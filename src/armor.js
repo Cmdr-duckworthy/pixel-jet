@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { scene } from './render.js'
-import { Build, makeMat } from './jet.js'
+import { Build, makeMat, primed } from './jet.js'
 
 // Two tanks built from the same kit: hull profile, track runs, turret, gun
 const LOOK = [
@@ -55,7 +55,7 @@ export function tankModel(kind, m = makeMat(0xffffff)) {
     }
     lugs.instanceMatrix.needsUpdate = true
   }
-  return { o, turret, pose, park() {}, stand: 0, fire: () => { recoil = 1.5 }, material: m }
+  return primed({ o, turret, pose, park() {}, stand: 0, fire: () => { recoil = 1.5 }, material: m }, [k.deck, k.side, k.low], [k.trim])
 }
 export const TANKS = [ // heavy: slow, thick, big gun. light: quick, thin, fast reload
   { max: 40, accel: 20, turn: .95, slew: 1.15, len: 4.4, wide: 2.6, high: 3.1, gun: 9, cool: 1.1, blast: 1, rams: true },

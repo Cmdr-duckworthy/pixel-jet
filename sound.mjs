@@ -15,7 +15,7 @@ const S = {
   tankguns: () => { game.setRide(3); game.keys.add('Space'); game.fx.swapTo(1); for (let i = 0; i < 40; i++) game.step(); game.fx.fireMissile(game.f.mount, game.aim) },
   muted: () => { game.f.throttle = 1; game.sfx.toggleMute() },
 }
-await Promise.all(Object.entries(S).map(async ([n, fn]) => {
+for (const [n, fn] of Object.entries(S)) {
   const p = await b.newPage(); p.on('pageerror', e => console.log(n, 'ERROR', e.message))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.evaluate(() => { game.play(); game.airborne() })
@@ -27,6 +27,6 @@ await Promise.all(Object.entries(S).map(async ([n, fn]) => {
     let peak = 0, zc = 0, el = 0, er = 0; const secs = []
     for (let s = 0; s < SEC; s++) { let e = 0; for (let i = s * 44100; i < (s + 1) * 44100; i++) { e += L[i] ** 2 + R[i] ** 2; el += L[i] ** 2; er += R[i] ** 2; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); if (i && L[i] * L[i - 1] < 0) zc++ } secs.push(+(10 * Math.log10(e / 88200 + 1e-9)).toFixed(1)) }
     return JSON.stringify({ above1500: +(10 * Math.log10(hiss + 1e-9)).toFixed(1), dBperSec: secs, peak: +peak.toFixed(2), brightHz: Math.round(zc / SEC / 2), rightMinusLeftDb: +(10 * Math.log10((er + 1e-9) / (el + 1e-9))).toFixed(1), dead: game.dead > 0 }) })()`)
-  console.log(n.padEnd(12), r)
-}))
+  console.log(n.padEnd(12), r); await p.close()
+}
 await b.close()

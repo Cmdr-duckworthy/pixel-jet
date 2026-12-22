@@ -47,7 +47,7 @@ export class Room extends DurableObject {
     if (++r.n > FAST || typeof raw !== 'string' || raw.length > 8000) return
     let m; try { m = JSON.parse(raw) } catch { return }
     const nums = (a, n) => Array.isArray(a) && a.length <= n && a.every(Number.isFinite)
-    const s = nums(m?.s, 24) ? m.s : undefined
+    const s = nums(m?.s, 26) ? m.s : undefined
     const e = Array.isArray(m?.e) ? m.e.slice(0, 60).filter(v => Array.isArray(v) && Object.hasOwn(KINDS, v[0]) && nums(v.slice(1), 14)) : undefined
     const n = nums(m?.n, 200) ? m.n : undefined, score = nums(m?.r, 16) ? m.r : undefined // computer enemies and the endless score, sent by the player whose game runs them
     if (!s && !e?.length && !n) return

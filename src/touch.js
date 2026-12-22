@@ -1,8 +1,9 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
 import { chaff } from './fx.js'
+import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
-const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
+export const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
 // flip turns up and down round for everything. The stick has its own default: pushing up climbs until the menu switch says otherwise.
 // point: the jet flies where the stick points. auto: the throttle looks after itself. hands: a keyboard was used since the last touch
 export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0, auto: true, hands: false, sliding: false, get up() { return saved.flip !== false }, get point() { return pad.on && !pad.tilting && !saved.direct && !pad.hands } }
@@ -74,12 +75,22 @@ export function showEnd(r, stunt, { again, home }) {
   $('e-again').onclick = () => { end.close(); again() }; $('e-main').onclick = () => { end.close(); home() }; end.oncancel = e => { e.preventDefault(); $('e-main').click() }
   end.showModal(); $('e-again').focus({ focusVisible: false })
 }
-export function setupTitle({ play, preview, name, icons, net, join, leave }) {
+export function setupTitle({ play, preview, dress, name, icons, net, join, leave }) {
   room = net; pixelName = name
   const page = $('title'), home = $('t-home'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
-  const step = (picking, quiet) => { friends.hidden = true; home.hidden = picking; pick.hidden = !picking; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
+  const step = (picking, quiet) => { friends.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name')); icons(document.querySelectorAll('#t-pick canvas,#m-ride canvas'))
   rides.forEach((r, i) => { r.onchange = () => { opts.ride = saved.ride = i; save(); preview(i); roomUi() } })
+  // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
+  const shop = $('t-shop'), chosen = () => [PAINTS, TRAILS].map((_, k) => +shop.querySelector(`[name=${['paint', 'trail'][k]}]:checked`).value)
+  const tell = (list, i) => { const l = list[i]; $('t-look').textContent = `${l.name}. ${l.how ? got(l) ? 'Earned: ' + l.how.replace('Endless: ', '').toLowerCase() : l.how + progress(l) : 'Yours from the start'}` }
+  for (const [k, list] of [PAINTS, TRAILS].entries()) for (const [i, l] of list.entries()) {
+    const b = document.createElement('label'), r = document.createElement('input'), c = document.createElement('canvas'), g = c.getContext('2d'), n = l.c.length; r.type = 'radio'; r.name = ['paint', 'trail'][k]; r.value = i; c.width = c.height = 12
+    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { g.fillStyle = '#' + l.c[k ? Math.floor(x / 12 * n) : x + y < 11 ? 0 : x + y < 17 ? 1 : 2].toString(16).padStart(6, '0'); g.fillRect(x, y, 1, 1) }
+    r.onchange = () => { dress(...chosen()); tell(list, i); if (got(l)) { saved[r.name] = i; save() } }; b.append(r, c); $('t-' + r.name + 's').append(b)
+  }
+  const visit = on => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(PAINTS, worn()[0]); (on ? shop.querySelector(':checked') : $('t-paint')).focus() }
+  $('t-paint').onclick = () => visit(true); shop.onsubmit = e => { e.preventDefault(); visit(false) }
   $('t-start').onclick = () => { endless = false; roomUi(); step(true) }; $('t-endless').onclick = () => { endless = true; roomUi(); step(true) }
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
@@ -97,12 +108,12 @@ export function setupTitle({ play, preview, name, icons, net, join, leave }) {
   const copy = async b => { const was = b.textContent; try { if (navigator.share && pad.on) await navigator.share({ url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied' } } catch (e) { if (e.name !== 'AbortError') b.textContent = 'Code: ' + net.code } setTimeout(() => { b.textContent = was }, 2500) }
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
-  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && home.hidden) back() })
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && home.hidden) shop.hidden ? back() : visit(false) })
   pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless) }
   return {
-    picking: () => !pick.hidden,
-    show() { page.hidden = false; document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
-    hide() { page.hidden = true; document.body.classList.remove('title'); document.activeElement?.blur(); document.querySelectorAll('[name=ride]').forEach((r, i) => { r.checked = i === opts.ride }) },
+    picking: () => !pick.hidden || !shop.hidden,
+    show() { page.hidden = false; dress(...worn()); document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
+    hide() { page.hidden = true; dress(...worn()); document.body.classList.remove('title'); document.activeElement?.blur(); document.querySelectorAll('[name=ride]').forEach((r, i) => { r.checked = i === opts.ride }) },
   }
 }
 

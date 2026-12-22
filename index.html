@@ -73,6 +73,7 @@ body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!importa
 #t-pick canvas{width:44px;height:44px;flex:none;image-rendering:pixelated}
 #t-pick b,#t-pick small{display:block}#t-pick small{font-size:12px;color:#dbd2d0}
 #t-pick div{display:flex;gap:8px}#t-play{flex:1}
+#title #t-pick button{padding:0 12px}#t-shop{width:300px}#t-shop fieldset{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 8px;padding:0;border:0}#t-shop legend{padding:0 0 6px;font-weight:700;text-shadow:2px 2px #110f1c}#t-shop label{position:relative;height:44px;box-sizing:border-box;padding:4px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}#t-shop label:has(:checked){border-color:#e8b050;background:#39395af2}#t-shop label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}#t-shop input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#t-shop canvas{display:block;width:100%;height:100%;image-rendering:pixelated}#t-shop .locked canvas{opacity:.35}#t-shop p{margin:0 0 8px;min-height:2.6em;text-shadow:1px 1px #110f1c}#title #t-done{width:100%;background:#e8b050}
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
 #t-friends fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends label:has(:disabled){opacity:.45}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
 #t-friends input:not([type=checkbox]){width:100%;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;color:#f3e4cf;background:#242133;border:2px solid #a5a3b8;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;text-transform:uppercase;-webkit-user-select:text;user-select:text}
@@ -80,7 +81,8 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 @media(min-height:640px) and (min-width:900px){#t-pick label{width:380px;padding:10px 14px}#t-pick canvas{width:88px;height:88px}#t-pick b{font-size:19px}#t-pick small{font-size:14px;margin-top:3px}}
 @media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}#t-pick label{width:290px;padding:2px 10px}#t-pick legend{padding-bottom:4px}#t-pick fieldset{gap:4px;margin-bottom:6px}#title #t-pick button{min-height:44px}}
 @media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
-@media(max-height:350px){#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
+@media(max-height:460px){#t-shop label{height:34px}#t-shop legend{padding-bottom:3px}#t-shop fieldset{margin-bottom:5px}#t-shop p{font-size:13px;margin-bottom:4px}}
+@media(max-height:350px){#title #t-pick div{gap:4px}#title #t-pick button{padding:0 7px;font-size:14px}#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
 /* The pause menu is one more cockpit panel: the ammo panel's frame, the picker's cards, and levers for switches */
 :is(#menu,#end){width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 12px);box-sizing:border-box;overflow:auto;padding:16px 20px;color:#f3e4cf;background:#39395a;border:4px solid #110f1c;border-radius:4px;box-shadow:inset 0 0 0 2px #55597a,inset 0 0 0 4px #242133;font:15px/1.35 ui-monospace,Menlo,monospace}
 :is(#menu,#end)[open]{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
@@ -128,7 +130,8 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Delta jet</b><small>Fastest: 820 knots</small><small>Special: missile swarm</small></span></label>
 <label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Heavy tank</b><small>Drives through buildings</small><small>Special: rooftop mortar</small></span></label>
 <label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Light tank</b><small>Fastest on the ground</small><small>Special: wall-piercing rail</small></span></label>
-</fieldset><div><button id="t-play">Play</button><button id="t-share" type="button" hidden>Share link</button><button id="t-back" type="button">Back</button></div></form>
+</fieldset><div><button id="t-play">Play</button><button id="t-share" type="button" hidden>Share</button><button id="t-paint" type="button">Paint</button><button id="t-back" type="button">Back</button></div></form>
+<form id="t-shop" hidden><fieldset id="t-paints"><legend>Paint</legend></fieldset><fieldset id="t-trails"><legend>Trail</legend></fieldset><p id="t-look" role="status"></p><button id="t-done">Done</button></form>
 <form id="t-friends" hidden autocomplete="off">
 <label>Your name (optional)<input id="t-name-in" maxlength="10" autocapitalize="characters" spellcheck="false"></label>
 <fieldset><legend>New room</legend><label><input id="t-enemies" type="checkbox">Enemies</label><label><input id="t-pvp" type="checkbox">PvP</label><label><input id="t-waves" type="checkbox">Endless</label></fieldset>
