@@ -42,6 +42,8 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 #b-guns{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 10px);width:88px;height:88px}
 #b-missile{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 10px);width:72px;height:72px}
 #pad #b-guns.hot{background:#d9542f;border-color:#ffe9a0;font-size:17px}
+/* Lies over the phone drawn on the picture */
+#b-comms{position:fixed;padding:0;background:none;border:0;touch-action:none;cursor:pointer}body:is(.title,.photo) #b-comms{display:none}
 /* Only there while something is locked on or on its way */
 #pad #b-chaff{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 108px);width:88px;height:60px;color:#110f1c;background:linear-gradient(90deg,#e8b050 calc(var(--ready)*100%),#6f6e84 0);border-color:#110f1c}#pad #b-chaff.ready{border-color:#fffdf5;box-shadow:0 0 0 3px #d9542f}#pad #b-chaff[hidden]{display:none}body.tank #pad #b-chaff{right:calc(var(--r) + 14px)}
 #pad #b-hover{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 92px);width:72px;height:48px}#pad #b-hover[hidden]{display:none}
@@ -129,13 +131,14 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 </style>
 </head>
 <body>
-<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, V chaff, J eject, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
+<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, V chaff, J eject, T answer the phone, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
 <div id="pad">
 <div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
 <p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
 <button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-signal">Signal</button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
+<button id="b-comms" hidden aria-label="Answer the phone"></button>
 <div id="signals"><button>Flares<i>X</i></button><button>Smoke<i>Y</i></button><button>Wave<i>B</i></button></div>
 <div id="photo"><button id="p-save">Save picture</button><button id="p-done">Done</button></div>
 <main id="title" hidden>

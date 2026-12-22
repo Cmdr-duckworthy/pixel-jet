@@ -3,6 +3,7 @@ import { W, H, camera } from './render.js'
 import { surface, blockAt } from './world.js'
 import { strip, CARRIER } from './height.js'
 import { threat } from './threat.js'
+import { quest } from './quests.js'
 import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news, helped, LOW } from './fx.js'
 
 const hud = document.getElementById('hud')
@@ -30,7 +31,7 @@ const BIG = { // 5x7, one hex byte per column, low bit on top
 }
 const GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', RED = '#d9542f', INK = '#110f1c', PANEL = '#39395a', EDGE = '#55597a', DEEP = '#242133', LABEL = '#a5a3b8'
 export const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h) }
-function text(s, x, y, c = GREEN, align = 0, shadow = false) {
+export function text(s, x, y, c = GREEN, align = 0, shadow = false) {
   s = String(s); x = Math.round(x - s.length * 4 * align / 2); y = Math.round(y)
   if (shadow) text(s, x + 1, y + 1, INK)
   g.fillStyle = c
@@ -166,11 +167,12 @@ function drawReel(inside, touch) { // beside the glass in the cockpit, top right
   for (const X of [x, x + w - 3]) for (let i = 0; i < 6; i++) { const Y = y + ((i * 9 - reel.pos * 26) % 54 + 54) % 54 - 4; px(X, Y, 3, 4, '#a5a3b8') } // sprocket teeth
   g.restore()
 }
-const cs = new Vector3(), home = { p: new Vector3() }
-const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e === home ? big('REPAIR ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
+const cs = new Vector3(), home = { p: new Vector3(), tag: 'REPAIR' }
+const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
 function drawTargets(f, seeker, inside, t) {
   const T = seeker.target, marks = foes.map(e => [e, e.friend ? CREAM : RED])
   if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
+  if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   for (const [e, RED] of marks) {
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20)) {
@@ -179,7 +181,7 @@ function drawTargets(f, seeker, inside, t) {
     } else { // arrow at the edge of the screen
       const a = Math.atan2(-cs.y, cs.x), x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - 70)
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
-      name(e, km, x - Math.cos(a) * (e === home ? 34 : 12), y - Math.sin(a) * 9 - 2, RED)
+      name(e, km, x - Math.cos(a) * (e.tag ? e.tag.length * 3 + 16 : 12), y - Math.sin(a) * 9 - 2, RED)
     }
   }
   if (!T) return
