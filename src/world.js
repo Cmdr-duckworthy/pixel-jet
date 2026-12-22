@@ -141,6 +141,14 @@ function windows(lit) {
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t
 }
 export const blockMat = new THREE.MeshLambertMaterial({ map: windows(false), emissiveMap: windows(true), emissive: 0xffffff })
+blockMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader // a colour below zero means the windows of that block are gone
+  .replace('#include <color_fragment>', 'bool gone=vColor.r<0.&&dot(diffuseColor.rgb,vec3(1.))<.95;diffuseColor.rgb*=abs(vColor.rgb);if(gone)diffuseColor.rgb=vec3(.012,.01,.02);')
+  .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(gone)totalEmissiveRadiance=vec3(0.);') }
+export function shatter(c, b) { // for show, until this part of the map is built again
+  b.broken = true; const a = c.blockMesh.instanceColor, e = c.edit?.blocks
+  for (let n = b.base * 3, i = 0; i < b.nx * b.nz * b.ny; i++, n += 3) if (!e?.has(b.base + i)) for (let k = 0; k < 3; k++) a.array[n + k] = -Math.abs(a.array[n + k])
+  a.needsUpdate = true
+}
 const TINTS = [0xe9c49b, 0xdbd2d0, 0xb39ca5, 0xcf8f78, 0x9eb6bc, 0xceb084, 0xf3e4cf]
 
 const groundIndex = []

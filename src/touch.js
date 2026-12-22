@@ -120,7 +120,7 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
 
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
-export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride, startSound, isMuted }) {
+export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride, startSound, isMuted, setLevels }) {
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -158,6 +158,8 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
   $('m-restart').onclick = () => { act('Again'); menu.close() }
   $('m-level').onclick = () => { level = lean; note('Level set.') }
   $('m-sound').onchange = () => act('KeyM')
+  const knobs = [$('m-engine'), $('m-effects')], turn = () => { saved.levels = knobs.map(k => k.value / 10); setLevels(...saved.levels) }
+  knobs.forEach((k, i) => { k.value = (saved.levels?.[i] ?? 1) * 10; k.oninput = () => { turn(); tick(6) }; k.onchange = save }); turn()
   // Swap: flick up or down and it ratchets once per 24 px, or just tap for the next one
   let sy = 0, moved = false
   hold($('b-swap'), e => { sy = e.clientY; moved = false }, e => { while (Math.abs(e.clientY - sy) > 24) { const d = Math.sign(e.clientY - sy); sy += d * 24; moved = true; swap(-d) } }, () => { if (!moved) swap(1) })

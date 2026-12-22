@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 // Every sound is synthesised from one noise buffer and a few oscillators.
-let ctx, out, tones, canopy, noise, loops, muted = false, voices = 0, tick = 0
+let ctx, out, engine, effects, tones, canopy, noise, loops, muted = false, voices = 0, tick = 0
 const last = {}, ear = new Vector3(), right = new Vector3(), d = new Vector3()
 const SOUND_SPEED = 700 // faster than real air, so distant blasts lag without feeling broken
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
@@ -8,32 +8,39 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g }
 const filter = (type, f, q = .7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b }
 function chain(...n) { n.reduce((a, b) => (a.connect(b), b)); return n.at(-1) }
-function loop(type, f, q) {
+function loop(type, f, q, bus = engine) {
   const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true
-  const b = filter(type, f, q), g = gain(0); chain(s, b, g, out); s.start(0, Math.random() * 2)
+  const b = filter(type, f, q), g = gain(0); chain(s, b, g, bus); s.start(0, Math.random() * 2)
   return { f: b.frequency, g: g.gain }
 }
 function tone(type, f) {
   const o = ctx.createOscillator(); o.type = type; o.frequency.value = f
-  const g = gain(0); chain(o, filter('lowpass', 3200), g, out); o.start(); return { f: o.frequency, g: g.gain }
+  const g = gain(0); chain(o, filter('lowpass', 3200), g, engine); o.start(); return { f: o.frequency, g: g.gain }
 }
 
 // Browsers only allow audio after a click or key press, so main.js calls this from those.
 export function start(c) {
   if (ctx) return resume()
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch {} // on an iPhone: play along with whatever else is playing instead of stopping it
   ctx = c ?? new AudioContext()
   noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
   const a = noise.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1
   out = gain(muted ? 0 : .8)
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 10; limit.attack.value = .002; limit.release.value = .2
   const soft = ctx.createWaveShaper(); soft.curve = Float32Array.from({ length: 1025 }, (_, i) => .95 * Math.tanh(i / 256 - 2)) // cannot clip, however much explodes
-  canopy = [filter('lowpass', 2e4), filter('lowpass', 2e4), filter('lowpass', 2e4)]; tones = gain(muted ? 0 : .8) // closing the canopy dulls everything; beeps a little less, or warnings would vanish on a phone
+  canopy = [filter('lowpass', 2e4), filter('lowpass', 2e4), filter('lowpass', 2e4)]; tones = gain(0) // closing the canopy dulls everything; beeps a little less, or warnings would vanish on a phone
+  engine = gain(0); effects = gain(0); engine.connect(out); effects.connect(out); setLevels()
   chain(out, canopy[0], canopy[1], limit, gain(.5), soft, ctx.destination)
-  chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), rain: loop('lowpass', 1300, .5), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
+  chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), rain: loop('lowpass', 1300, .5, effects), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
 }
 export const pause = () => { if (ctx?.state === 'running') ctx.suspend() }
 export const resume = () => { if (ctx?.state === 'suspended') ctx.resume() }
-export function toggleMute() { muted = !muted; if (ctx) for (const o of [out, tones]) o.gain.setTargetAtTime(muted ? 0 : .8, ctx.currentTime, .03); return muted }
+const levels = [1, 1] // engine, effects
+export function setLevels(a = levels[0], b = levels[1]) { // squared, so half way sounds like half
+  levels[0] = a; levels[1] = b; if (!ctx) return
+  for (const [o, v] of [[engine, a * a], [effects, b * b], [tones, muted ? 0 : .8 * b * b], [out, muted ? 0 : .8]]) o.gain.setTargetAtTime(v, ctx.currentTime, .03)
+}
+export function toggleMute() { muted = !muted; setLevels(); return muted }
 
 export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it rains, 0 to 1
   camera.getWorldPosition(ear); right.setFromMatrixColumn(camera.matrixWorld, 0)
@@ -70,7 +77,7 @@ function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack 
   st.pan.value = pan; s.buffer = noise; s.loop = true
   b.frequency.setValueAtTime(f0 * (1 - far), t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f1 * (1 - far * .5)), t + dur)
   const env = (g, v, dur) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur) }
-  env(g, v, dur); chain(s, b, g, st, out); s.start(t, Math.random() * 2); s.stop(t + dur + .02)
+  env(g, v, dur); chain(s, b, g, st, effects); s.start(t, Math.random() * 2); s.stop(t + dur + .02)
   if (thump) {
     const o = ctx.createOscillator(), og = gain(0)
     o.frequency.setValueAtTime(thump, t); o.frequency.exponentialRampToValueAtTime(thump * .3, t + dur * .6)
@@ -88,6 +95,8 @@ export const boom = (p, r) => {
   hit({ p, vol: .8 * r / 62, dur: .3, f0: 6000, f1: 700, range: 300 })
 }
 export const thunder = p => { hit({ p, vol: 1.5, dur: 3.6, f0: 420, f1: 45, thump: 52, attack: .12, range: 1500 }); hit({ p, vol: .7, dur: 1.1, f0: 1300, f1: 120, attack: .02, range: 700 }) }
+export const sonic = p => { for (const d of [0, 90]) setTimeout(hit, d, { p, vol: 2, dur: .5, f0: 5200, f1: 90, thump: 120, range: 500 }); hit({ p, vol: 1, dur: 2.4, f0: 500, f1: 50, thump: 48, attack: .05, range: 700 }) } // a double crack with a long roll
+export const glass = p => { if (every('glass', .07)) for (let i = 0; i < 3; i++) setTimeout(hit, i * 60, { p, vol: .5, dur: .25 + i * .1, f0: 7000 - i * 900, f1: 3200, type: 'bandpass', q: 5, range: 200 }) }
 export const cannon = p => { hit({ p, vol: 1.3, dur: 1, f0: 3200, f1: 70, thump: 105, range: 420 }); hit({ p, vol: .8, dur: .12, f0: 7000, f1: 900, range: 300 }) }
 export const flak = p => every('flak', .05) && hit({ p, vol: .7, dur: .28, f0: 1500, f1: 160, thump: 90, range: 260 })
 export const rubble = p => every('rubble', .09) && hit({ p, vol: .7, dur: .7, f0: 650, f1: 90, thump: 65, range: 330 })

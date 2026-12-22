@@ -21,6 +21,7 @@ import { seeker, stepFoes, stepSeeker, setWar, war, spawn, spawnTank, terrain } 
 import { baseDist, deck, strip, CARRIER } from './height.js'
 import { life, lifeAt, carNear, stepLife, stepCables, cables, resetLife } from './life.js'
 import { stepFlak } from './flak.js'
+import { passSound, stepCones, forget } from './boom.js'
 import { showSet, PARK, titleCamera, icon } from './title.js'
 import { gp, pollGamepad } from './gamepad.js'
 import { rush, startRush, stopRush, endRush, stepRush, favourite } from './rush.js'
@@ -61,7 +62,7 @@ function act(code) {
   if (code === 'KeyP') openMenu()
 }
 const tick = (ms = 8) => { sfx.notch(); fx.buzz(ms) } // a small click you can hear and, where the device can, feel
-setupTouch({ act, tick, name: drawName, setWar, setRide, swap: fx.swapAmmo, keys, ride: () => f, startSound: sfx.start, isMuted: () => muted })
+setupTouch({ act, tick, name: drawName, setWar, setRide, swap: fx.swapAmmo, keys, ride: () => f, startSound: sfx.start, isMuted: () => muted, setLevels: sfx.setLevels })
 // Phones report focus unreliably inside a frame, so any tap or key wakes the game and leaving the page pauses it.
 let active = document.hasFocus() && !pad.on
 const sleep = () => { active = false; keys.clear(); sfx.pause() }
@@ -147,7 +148,7 @@ const titleUi = setupTitle({ dress, play, net, join, leave, preview: parkRide, n
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 net.changed = () => { resetLife(); updateWorld(title ? PARK : f.pos, 0, 999); roomUi() }
 net.safe = () => !!dead || !!title || parked()
-function reset(pos, heading) { f.reset(pos, heading); dead = 0; pad.auto = true; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(); snap = true }
+function reset(pos, heading) { f.reset(pos, heading); dead = 0; pad.auto = true; body.visible = true; mend(ride.model); forget(); fx.clearRibbons(); fx.rearm(); snap = true }
 function crash() {
   dead = 2.4; died(); wreckage(ride.model, f.vel); body.visible = false; fx.explode(f.pos.clone(), f.tank ? 40 : 60)
   f.vel.set(0, 0, 0)
@@ -386,7 +387,9 @@ export function step() {
   if (rush.on) { stepRush(TICK, f, !dead, T, net.others().length + !dead); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 } setStep(TICK * rush.rate) }
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
-  stepFoes(DT, T)
+  for (const o of net.others()) if (!o.tank) passSound(o.id, o, DT)
+  if (!f.tank && !dead && passSound('me', f, DT)) { punch(13); fx.jolt(.9); fx.buzz(70, 1) }
+  stepCones(DT); stepFoes(DT, T)
   stepFlak(DT, net.on ? net.enemies : war.on, f, !dead && !f.tank && !f.landed)
   sfx.update(f, camera, !dead, cockpit, clock.storm)
   fx.stepFx(DT, f, !dead, keys.has('Space') || gp.fire, camera.position)
