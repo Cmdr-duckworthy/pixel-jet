@@ -1,0 +1,353 @@
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { scene, NOISE, skyTime } from './render.js'
+import { height, hash, forest, leaf, cityDist, baseDist, CITY, BASE, clamp, ss } from './height.js'
+
+export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
+export const BW = 14, BH = 12 // building block footprint and storey height
+const time = skyTime, M = N1 + 2, at2 = (i, j) => (j + 1) * M + i + 1 // height grid has a one-vertex border for smooth normals
+const GLSL = NOISE + `
+vec3 leafCol(float h){vec3 c=mix(hex(0x5a6b3f),hex(0xc08a30),smoothstep(.24,.36,h));c=mix(c,hex(0xcc622c),smoothstep(.42,.52,h));return mix(c,hex(0xb0382e),smoothstep(.58,.7,h));}`
+
+function patch(mat, colour, attr = '') {
+  mat.onBeforeCompile = s => {
+    s.uniforms.time = time
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${attr && 'attribute vec4 extra;varying vec4 vE;varying vec3 vN;'}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec4 wp4=vec4(position,1.);\n#ifdef USE_INSTANCING\nwp4=instanceMatrix*wp4;\n#endif\nvW=(modelMatrix*wp4).xyz;${attr && 'vE=extra;vN=normal;transformed.y*=1.-smoothstep(2250.,2750.,length(vW.xz-cameraPosition.xz));'}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float time;varying vec3 vW;${attr && 'varying vec4 vE;varying vec3 vN;'}${GLSL}`)
+      .replace('#include <color_fragment>', colour)
+  }
+  return mat
+}
+
+// All ground colouring happens per pixel: sea, biomes, fields, streets, runway.
+// extra = forest density, burn, autumn hue, true height (the sea is the ground mesh clamped to 0).
+const groundMat = patch(new THREE.MeshLambertMaterial(), `
+  vec3 p=vW,view=vW-cameraPosition;float up=normalize(vN).y,dist=length(view),h=vE.w;
+  float far=1.-smoothstep(300.,1500.,dist);
+  vec3 c;
+  if(h<0.){
+    float brush=vn(vec2(p.x/90.,p.z/26.)+time*.03)*.6+vn(vec2(p.x/30.,p.z/9.)-time*.05)*.4,deep=-h+brush*7.-3.;
+    c=mix(hex(0x34608e),hex(0x24396a),smoothstep(.3,.7,brush));
+    c=mix(hex(0x3f86a0),c,smoothstep(5.,13.,deep));
+    c=mix(hex(0x86ccc4),c,smoothstep(.5,6.,deep));
+    // Glints live in cells that grow with distance, so each stays about a pixel tall
+    float lod=exp2(floor(log2(max(dist,90.)/210.)));vec2 side=normalize(vec2(-view.z,view.x)),fw=vec2(side.y,-side.x);
+    vec2 g=vec2(dot(p.xz,vec2(1.,0.)),dot(p.xz,vec2(0.,1.)))/(lod*vec2(5.,1.7));vec2 cell=floor(g);
+    float tw=hs(cell+floor(time*2.5+hs(cell+3.)*7.)*.61);
+    float sunny=max(dot(normalize(view.xz),normalize(vec2(-.5,-.86))),0.);
+    float path=smoothstep(.93,1.,sunny)*smoothstep(120.,900.,dist);
+    path*=path;c=mix(c,hex(0xcfa58a),path*.4);
+    if(tw>.993-.5*path-.06*smoothstep(4.,0.,deep))c=mix(hex(0xdbe4ee),hex(0xffe9c0),path);
+    float foam=sin(-h*3.2-time*1.1+brush*7.);
+    if(h>-.5-brush*.6||(h>-2.6&&foam>.93))c=hex(0xf9f4f3);
+  }else{
+  float a=hs(floor(p.xz/2.)),b=vn(p.xz/38.),g=(a-.5)*far,dab=vn(p.xz/vec2(9.,15.)+p.y/11.);
+  float fo=vE.x+g*.05;
+  c=mix(hex(0x8f9150),hex(0xb9a55c),smoothstep(.3,.7,b+(dab-.5)*.5));
+  c=mix(c,hex(0x6d7d48),smoothstep(.62,.7,dab)*.6);
+  vec2 q=mat2(.92,.39,-.39,.92)*p.xz/vec2(120.,84.);float fh=hs(floor(q));vec2 fe=abs(fract(q)-.5);
+  if(fo<.44&&up>.975&&h>10.&&h<70.&&hs(floor(q/3.)+9.)>.6){
+    c=fh<.25?hex(0xcf9a5c):fh<.5?hex(0xceb084):fh<.75?hex(0x7d8a4a):hex(0xb0a45c);
+    c*=1.-.18*far*step(.5,fract(q.y*9.));
+    if(max(fe.x,fe.y)>.475)c=hex(0x5a6b3f);
+  }
+  float spot=vn(p.xz/17.),clump=smoothstep(.35,.7,spot);
+  vec3 wood=leafCol(clamp(vE.z+(vn(p.xz/27.+5.)-.5)*.55,0.,1.));
+  wood=mix(wood*.42,mix(wood,hex(0x4a3b53),.45),smoothstep(1300.,200.,dist))*(.65+.7*clump);
+  c=mix(c,wood,smoothstep(.47,.51,fo));
+  // Violet rock in broad brush strokes
+  float stroke=vn(vec2(p.x/40.+p.y/18.,p.z/40.-p.y/30.))*.6+vn(vec2(p.x/13.-p.y/7.,p.z/13.+p.y/9.))*.4;
+  float grit=vn(vec2(p.x/4.5+p.y/2.5,p.z/4.5-p.y/3.));stroke=stroke*.72+grit*.28;
+  stroke=mix(stroke,floor(stroke*9.+.5)/9.,far); // hard-edged dabs up close
+  vec3 rock=mix(hex(0x5d5882),hex(0xa99ab4),smoothstep(.3,.68,stroke));
+  rock=mix(rock,hex(0xcfada1),smoothstep(.66,.7,stroke)*.5);
+  rock=mix(rock,hex(0x9a8f62),smoothstep(.62,.68,up+(stroke-.5)*.5)*.65*smoothstep(330.,200.,h));
+  c=mix(c,rock,smoothstep(.87,.79,up+(dab-.5)*.12));
+  c=mix(c,rock,smoothstep(200.,270.,h+b*70.));
+  c=mix(c,hex(0xf3e4e0),smoothstep(400.,440.,h+b*80.+stroke*60.)*smoothstep(.55,.7,up+(stroke-.5)*.4));
+  c=mix(c,mix(hex(0xecd3a8),hex(0xcfa590),smoothstep(1.6,.6,h)),smoothstep(5.,4.,h+dab*3.));
+  float cd=length(p.xz-vec2(${CITY.x}.,${CITY.z}.));
+  if(cd<${CITY.r + 40}.&&h>4.){
+    vec2 l=mod(p.xz,60.);bool rx=l.x<13.,rz=l.y<13.;
+    c=hex(0xa89aa8)*(1.+g*.2);
+    if(rx||rz){c=hex(0x4e4a66)*(1.+g*.2);
+      if(rx!=rz){float m=rx?l.x:l.y,n=rx?p.z:p.x;if(abs(m-6.5)<.6&&fract(n/9.)<.5)c=hex(0xf3e4cf);}}
+  }
+  vec2 r=p.xz-vec2(${BASE.x}.,${BASE.z}.);
+  if(abs(r.y)<520.&&r.x>-40.&&r.x<215.&&h>8.){
+    float x=abs(r.x);
+    if(x<24.&&abs(r.y)<480.){c=hex(0x4e4a66)*(1.+g*.2);
+      if(x>22.||(x<.9&&fract(r.y/36.)<.55))c=hex(0xf9f4f3);
+      if(abs(r.y)>440.&&abs(r.y)<470.&&x<19.&&fract(x/5.)<.5)c=hex(0xf9f4f3);}
+    else if((r.x>62.&&r.x<84.)||(r.x>=24.&&r.x<=62.&&(abs(abs(r.y)-430.)<11.||abs(r.y)<11.))){c=hex(0x7c7690);if(abs(r.x-73.)<.7)c=hex(0xf0b850);}
+    else if(r.x>=84.&&r.x<200.&&abs(r.y)<230.){c=hex(0xa89aa8)*(1.+g*.2);if(min(fract(r.x/24.),fract(r.y/24.))<.04)c=hex(0x7c7690);}
+  }
+  c=mix(c,hex(0x33283f)*(1.+g),clamp(vE.y,0.,1.)*.85);
+  }
+  diffuseColor.rgb=c;`, 'extra')
+
+const tint = (g, c) => {
+  const k = new THREE.Color(c), n = g.attributes.position.count
+  g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [k.r, k.g, k.b][i % 3]), 3)); return g
+}
+const blob = (r, y, x, z, sq, k) => { // lumpy canopy with smooth normals
+  const g = new THREE.SphereGeometry(r, 7, 5).scale(1, sq, 1), p = g.attributes.position
+  for (let i = 0; i < p.count; i++) { const f = 1 + (hash(Math.round(p.getX(i) * 9), Math.round(p.getZ(i) * 9), k) - .5) * .28; p.setXYZ(i, p.getX(i) * f, p.getY(i) * f, p.getZ(i) * f) }
+  return tint(g.translate(x, y, z), 0xffffff)
+}
+const trunk = () => tint(new THREE.CylinderGeometry(.5, .8, 6, 4, 1, true).toNonIndexed().translate(0, 3, 0), 0x5b393f)
+const flat = g => g.index ? g.toNonIndexed() : g
+export const detail = { level: 0, trees: 1900, near: 620 } // lower levels draw fewer trees and shadows
+export function setDetail(l) {
+  if (l > 3) return
+  Object.assign(detail, { level: l, trees: [1900, 1400, 1000, 700][l], near: [620, 330, 180, 0][l] })
+  for (const c of chunks.values()) shade(c)
+}
+const shade = c => { if (c.treeMesh) c.treeMesh.castShadow = detail.level < 2; if (c.blockMesh) c.blockMesh.castShadow = detail.level < 3 }
+const farTree = new THREE.SphereGeometry(6, 5, 3).scale(1.1, .95, 1.1).translate(1, 5.6, 0); tint(farTree, 0xffffff)
+const treeGeo = mergeGeometries([trunk(), flat(blob(5.8, 6, 0, 0, .88, 1)), flat(blob(3.9, 4.6, 4, 1.4, .85, 2))])
+// Leaf dabs and a warm rim, both by world position, so crowns look painted rather than faceted
+const treeMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `#include <color_fragment>
+  float leafy=vn(vW.xz/1.5+vW.y/1.3)*.6+vn(vW.xz/.6-vW.y/.7)*.4;
+  diffuseColor.rgb*=.72+.6*smoothstep(.35,.62,leafy);`)
+
+const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)
+{ // top and bottom faces sample a plain texel instead of windows
+  const uv = blockGeo.attributes.uv; for (let i = 8; i < 16; i++) uv.setXY(i, .01, .01)
+}
+function windows(lit) {
+  const c = document.createElement('canvas'); c.width = c.height = 32
+  const g = c.getContext('2d'), r = (x, y, w, h, k) => { g.fillStyle = k; g.fillRect(x, y, w, h) }
+  r(0, 0, 32, 32, lit ? '#000' : '#fff')
+  if (!lit) for (const y of [15, 31]) r(0, y, 32, 1, '#c8bcc8')
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 4; x++) {
+    const on = (x * 3 + y * 5) % 7 === 3, X = 2 + x * 8, Y = 4 + y * 16
+    if (lit) r(X, Y, 4, 8, on ? '#e0a050' : '#000')
+    else { r(X, Y, 4, 8, '#55597a'); r(X, Y, 4, 2, '#8b83a6'); r(X - 1, Y + 8, 6, 1, '#b8acb8') }
+  }
+  const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t
+}
+const blockMat = new THREE.MeshLambertMaterial({ map: windows(false), emissiveMap: windows(true), emissive: 0xffffff })
+const TINTS = [0xe9c49b, 0xdbd2d0, 0xb39ca5, 0xcf8f78, 0x9eb6bc, 0xceb084, 0xf3e4cf]
+
+const groundIndex = []
+for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N1 + x; groundIndex.push(i, i + N1, i + 1, i + 1, i + N1, i + N1 + 1) }
+const groundIdx = new THREE.BufferAttribute(new Uint16Array(groundIndex), 1)
+
+export const chunks = new Map(), edits = new Map() // edits outlive chunks, so damage persists for the session
+const key = (cx, cz) => cx + ',' + cz
+const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), qt = new THREE.Quaternion(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0)
+const chunkAt = (x, z) => chunks.get(key(Math.floor(x / SIZE), Math.floor(z / SIZE)))
+const editOf = k => { let e = edits.get(k); if (!e) edits.set(k, e = { craters: [], blocks: new Map(), trees: new Map() }); return e }
+
+function dent(c, k) { // apply one crater to a chunk's height grid
+  for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) {
+    const d = Math.hypot(c.x + i * CELL - k.x, c.z + j * CELL - k.z) / k.r
+    if (d > 1.7) continue
+    c.H[at2(i, j)] += d < 1 ? -k.depth * (1 - d * d) : k.depth * .22 * (1 - Math.abs(d - 1.3) / .4)
+    if (i >= 0 && j >= 0 && i < N1 && j < N1) { const n = (j * N1 + i) * 4 + 1; c.extra[n] = Math.min(1, c.extra[n] + clamp(1.7 - d, 0, 1)) }
+  }
+}
+function refreshGround(c) {
+  const { position: p, normal: q, extra: e } = c.ground.geometry.attributes, H = c.H, y = (i, j) => Math.max(0, H[at2(i, j)])
+  for (let j = 0, n = 0; j < N1; j++) for (let i = 0; i < N1; i++, n++) {
+    const h = H[at2(i, j)], dx = y(i - 1, j) - y(i + 1, j), dz = y(i, j - 1) - y(i, j + 1), l = Math.hypot(dx, dz, CELL * 2)
+    p.array[n * 3 + 1] = Math.max(0, h); e.array[n * 4 + 3] = h
+    q.array[n * 3] = dx / l; q.array[n * 3 + 1] = CELL * 2 / l; q.array[n * 3 + 2] = dz / l
+  }
+  p.needsUpdate = q.needsUpdate = e.needsUpdate = true
+}
+
+const LEAVES = [0x4d6340, 0x7d8a4a, 0xc99232, 0xd97a30, 0xd2552c, 0xb83a2e, 0x9a2c34].map(h => new THREE.Color(h))
+const leafColour = h => LEAVES[clamp(Math.floor(h * 7.6 - .3), 0, 6)]
+function placeTree(c, i, fall = 0) {
+  const t = c.trees[i], e = c.edit?.trees.get(i)
+  qt.setFromAxisAngle(UP, t.rot)
+  let y = t.y
+  if (e !== undefined) { qt.premultiply(q2.setFromAxisAngle(v3.set(Math.sin(e), 0, -Math.cos(e)), -fall)); y = ground(t.x, t.z) + (fall > 1 ? .8 : 0) }
+  c.treeMesh.setMatrixAt(i, m4.compose(v3.set(t.x - c.x, y, t.z - c.z), qt, s3.set(t.s, t.s, t.s)))
+  c.treeMesh.instanceMatrix.needsUpdate = true
+}
+const q2 = new THREE.Quaternion()
+
+function placeBlock(c, b, n) {
+  const i = n % b.nx, j = Math.floor(n / b.nx) % b.nz, k = Math.floor(n / b.nx / b.nz), v = c.edit?.blocks.get(b.base + n)
+  // Dead ground-floor blocks stay as low, scorched rubble.
+  const h = v === undefined ? BH : k === 0 ? 1.5 + v * 4 : 0
+  m4.makeScale(h ? BW : 0, h, h ? BW : 0).setPosition(b.x + (i + .5) * BW - c.x, b.y + k * BH, b.z + (j + .5) * BW - c.z)
+  c.blockMesh.setMatrixAt(b.base + n, m4)
+  if (v !== undefined) c.blockMesh.setColorAt(b.base + n, col.set(0x6b5c5a))
+}
+
+function build(cx, cz) {
+  const k = key(cx, cz), c = { k, cx, cz, x: cx * SIZE, z: cz * SIZE, H: new Float32Array(M * M), extra: new Float32Array(N1 * N1 * 4), trees: [], buildings: [], edit: edits.get(k) }
+  const pos = new Float32Array(N1 * N1 * 3)
+  for (let j = 0, n = 0; j < N1; j++) for (let i = 0; i < N1; i++, n++) {
+    const x = c.x + i * CELL, z = c.z + j * CELL
+    pos[n * 3] = i * CELL; pos[n * 3 + 2] = j * CELL; c.extra[n * 4] = forest(x, z) * ss(20, 60, baseDist(x, z)); c.extra[n * 4 + 2] = leaf(x, z)
+  }
+  for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) c.H[at2(i, j)] = height(c.x + i * CELL, c.z + j * CELL)
+  const base = c.H.slice()
+  c.edit?.craters.forEach(e => dent(c, e))
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('extra', new THREE.BufferAttribute(c.extra, 4)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N1 * N1 * 3), 3)); g.setIndex(groundIdx)
+  c.ground = new THREE.Mesh(g, groundMat); c.ground.receiveShadow = true; refreshGround(c); g.computeBoundingSphere()
+  c.group = new THREE.Group(); c.group.position.set(c.x, 0, c.z); c.group.add(c.ground)
+  chunks.set(k, c)
+
+  // Trees use the untouched ground, so a crater never changes which trees exist.
+  const TG = 16, at = (x, z) => sample(base, x - c.x, z - c.z)
+  for (let j = 0; j < SIZE / TG; j++) for (let i = 0; i < SIZE / TG; i++) {
+    const gx = cx * 30 + i, gz = cz * 30 + j, r = hash(gx, gz, 60)
+    const x = c.x + (i + .15 + .7 * hash(gx, gz, 61)) * TG, z = c.z + (j + .15 + .7 * hash(gx, gz, 62)) * TG
+    const cd = cityDist(x, z), f = sample2(c.extra, x - c.x, z - c.z)
+    let park = false
+    if (cd < CITY.r + 60) { const lx = Math.floor(x / 60), lz = Math.floor(z / 60), mx = x - lx * 60, mz = z - lz * 60; if (lot(lx, lz) || mx < 17 || mz < 17) continue; park = r < .8 }
+    if (!park && r > (f > .5 ? .74 : f > .46 ? .12 : .02)) continue
+    if (baseDist(x, z) < 30) continue
+    const y = at(x, z)
+    if (y < 8 || y > 270 || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
+    c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })
+  }
+  if (c.trees.length) {
+    c.treeMesh = new THREE.InstancedMesh(treeGeo, treeMat, c.trees.length)
+    c.treeMesh.castShadow = c.treeMesh.receiveShadow = true
+    c.trees.forEach((t, i) => { placeTree(c, i, 1.5); c.treeMesh.setColorAt(i, leafColour(t.hue)) })
+    c.treeMesh.computeBoundingSphere(); c.group.add(c.treeMesh)
+  }
+
+  let n = 0
+  const add = (x, z, nx, nz, ny, tone) => {
+    let y = Infinity; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) y = Math.min(y, at(x + a * nx * BW, z + b * nz * BW))
+    if (y < 5) return
+    c.buildings.push({ x, z, y: y - .5, nx, nz, ny, tone, base: n, x1: x + nx * BW, z1: z + nz * BW, alive: nx * nz * ny }); n += nx * nz * ny
+  }
+  for (let lx = cx * 8; lx < cx * 8 + 8; lx++) for (let lz = cz * 8; lz < cz * 8 + 8; lz++) { // city lots are 60 units, 8 per chunk side
+    const l = lot(lx, lz); if (l) add(lx * 60 + 13 + (47 - l.nx * BW) / 2, lz * 60 + 13 + (47 - l.nz * BW) / 2, l.nx, l.nz, l.ny, l.tone)
+  }
+  for (const [x, z, nx, nz, ny, tone] of AIRBASE) if (Math.floor((BASE.x + x) / SIZE) === cx && Math.floor((BASE.z + z) / SIZE) === cz) add(BASE.x + x, BASE.z + z, nx, nz, ny, tone)
+  if (hash(cx, cz, 70) < .3) { // hamlets
+    const hx = c.x + 100 + hash(cx, cz, 71) * 200, hz = c.z + 100 + hash(cx, cz, 72) * 200, hh = at(hx, hz)
+    if (hh > 9 && hh < 75 && cityDist(hx, hz) > 950 && baseDist(hx, hz) > 300) for (let i = 0; i < 9; i++)
+      if (hash(cx * 9 + i, cz, 73) < .75) add(hx + (i % 3) * 38 + hash(cx * 9 + i, cz, 74) * 14, hz + Math.floor(i / 3) * 38, 1, 1, 1, i % 2 ? 0xf4f1e4 : 0xd9a090)
+  }
+  if (n) {
+    c.blockMesh = new THREE.InstancedMesh(blockGeo, blockMat, n); c.blockMesh.castShadow = c.blockMesh.receiveShadow = true
+    for (const b of c.buildings) for (let i = 0, t = b.nx * b.nz * b.ny; i < t; i++) {
+      const s = .92 + hash(b.base + i, cx, cz) * .12; c.blockMesh.setColorAt(b.base + i, col.set(b.tone).multiplyScalar(s))
+      placeBlock(c, b, i); if (c.edit?.blocks.has(b.base + i)) b.alive--
+    }
+    c.blockMesh.computeBoundingSphere(); c.group.add(c.blockMesh)
+  }
+  shade(c); scene.add(c.group)
+}
+const AIRBASE = [[130, -200, 4, 3, 1, 0x8a9a45], [130, -130, 4, 3, 1, 0x8a9a45], [130, -60, 4, 3, 1, 0x8a9a45], [160, 20, 1, 1, 4, 0xf4f1e4], [130, 60, 3, 2, 2, 0xc9c9c6], [130, 120, 4, 3, 1, 0x7d7b85], [130, 180, 2, 2, 1, 0xd9a090]]
+function lot(lx, lz) {
+  const d = cityDist(lx * 60 + 36, lz * 60 + 36), r = hash(lx, lz, 80)
+  if (d > CITY.r - 20 || r < .12) return null
+  const core = 1 - ss(60, 480, d)
+  return { nx: 2 + (hash(lx, lz, 81) > .5), nz: 2 + (hash(lx, lz, 82) > .5), ny: 1 + Math.floor(hash(lx, lz, 83) * 3 + core * (2 + hash(lx, lz, 84) * 9)), tone: TINTS[Math.floor(hash(lx, lz, 85) * TINTS.length)] }
+}
+function drop(c) {
+  scene.remove(c.group); c.ground.geometry.dispose(); c.treeMesh?.dispose(); c.blockMesh?.dispose(); chunks.delete(c.k)
+}
+
+function sample(H, lx, lz) { // same triangle split as the mesh
+  const x = clamp(lx / CELL, 0, N - .001), z = clamp(lz / CELL, 0, N - .001), i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, n = at2(i, j)
+  return u + v < 1 ? H[n] + (H[n + 1] - H[n]) * u + (H[n + M] - H[n]) * v
+    : H[n + M + 1] + (H[n + M] - H[n + M + 1]) * (1 - u) + (H[n + 1] - H[n + M + 1]) * (1 - v)
+}
+const sample2 = (E, lx, lz, k = 0) => E[(clamp(Math.round(lz / CELL), 0, N) * N1 + clamp(Math.round(lx / CELL), 0, N)) * 4 + k]
+export function ground(x, z) { const c = chunkAt(x, z); return c ? sample(c.H, x - c.x, z - c.z) : height(x, z) }
+export const surface = (x, z) => Math.max(0, ground(x, z))
+
+export function blockAt(x, y, z) {
+  const c = chunkAt(x, z); if (!c) return null
+  for (const b of c.buildings) if (x >= b.x && x < b.x1 && z >= b.z && z < b.z1 && y >= b.y && y < b.y + b.ny * BH) {
+    const n = (Math.floor((y - b.y) / BH) * b.nz + Math.floor((z - b.z) / BW)) * b.nx + Math.floor((x - b.x) / BW)
+    if (!c.edit?.blocks.has(b.base + n)) return { c, b, n }
+  }
+  return null
+}
+export function treeAt(x, y, z, pad = 0) {
+  const c = chunkAt(x, z); if (!c) return null
+  for (let i = 0; i < c.trees.length; i++) { const t = c.trees[i], r = 4.6 * t.s + pad; if (Math.abs(x - t.x) < r && Math.abs(z - t.z) < r && y < t.y + 11 * t.s + pad && !c.edit?.trees.has(i)) return { c, i, t } }
+  return null
+}
+export const solid = (x, y, z) => y < surface(x, z) || !!blockAt(x, y, z)
+
+const falling = []
+export function fellTree({ c, i }, dx, dz) { const dir = Math.atan2(-dz, -dx); const e = c.edit = editOf(c.k); if (e.trees.has(i)) return; e.trees.set(i, dir); falling.push({ c, i, a: 0, w: .4 }) }
+
+// Kill a block, then bring down every storey that lost most of its support.
+export function killBlock({ c, b, n }, onFall, all = false) {
+  const e = c.edit = editOf(c.k), per = b.nx * b.nz
+  const kill = (m, delay) => {
+    if (e.blocks.has(b.base + m)) return
+    e.blocks.set(b.base + m, Math.random()); b.alive--; placeBlock(c, b, m)
+    const k = Math.floor(m / per)
+    onFall(b.x + (m % b.nx + .5) * BW, b.y + (k + .5) * BH, b.z + (Math.floor(m / b.nx) % b.nz + .5) * BW, b.tone, delay, k)
+  }
+  if (!all) kill(n, 0)
+  let down = all
+  for (let k = 0; k < b.ny; k++) {
+    if (down) for (let m = 0; m < per; m++) kill(k * per + m, k * .05)
+    else { let alive = 0; for (let m = 0; m < per; m++) alive += !e.blocks.has(b.base + k * per + m); down = alive / per < .4 }
+  }
+  c.blockMesh.instanceMatrix.needsUpdate = true; c.blockMesh.instanceColor.needsUpdate = true
+}
+
+export function blast(p, r, onFall) {
+  const near = [...chunks.values()].filter(c => p.x > c.x - r * 2 && p.x < c.x + SIZE + r * 2 && p.z > c.z - r * 2 && p.z < c.z + SIZE + r * 2)
+  if (p.y - ground(p.x, p.z) < r * .5) {
+    const k = { x: p.x, z: p.z, r: r * .62, depth: r * .26 }
+    for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); dent(c, k); refreshGround(c) }
+  }
+  for (const c of near) {
+    for (const b of c.buildings) {
+      if (!b.alive) continue
+      const dx = p.x - clamp(p.x, b.x, b.x1), dy = p.y - clamp(p.y, b.y, b.y + b.ny * BH), dz = p.z - clamp(p.z, b.z, b.z1), d = Math.hypot(dx, dy, dz)
+      if (d < r * .35) killBlock({ c, b, n: 0 }, onFall, true)
+      else if (d < r) for (let n = 0; n < b.nx * b.nz * b.ny; n++) { // neighbours lose the blocks facing the blast
+        const x = b.x + (n % b.nx + .5) * BW, y = b.y + (Math.floor(n / b.nx / b.nz) + .5) * BH, z = b.z + (Math.floor(n / b.nx) % b.nz + .5) * BW
+        if (Math.hypot(x - p.x, y - p.y, z - p.z) < r * .8 && !c.edit?.blocks.has(b.base + n)) killBlock({ c, b, n }, onFall)
+      }
+    }
+    c.trees.forEach((t, i) => { if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) < r * 1.5) fellTree({ c, i }, t.x - p.x, t.z - p.z) })
+  }
+}
+
+// Clouds: puffs of low-poly blobs that drift and wrap around the jet
+const PUFFS = 280, cloudSpan = 5200
+const clouds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshLambertMaterial({ color: 0xf3e0d8, emissive: 0x8a7490, emissiveIntensity: .5 }), PUFFS)
+clouds.frustumCulled = false; scene.add(clouds)
+const puffs = Array.from({ length: PUFFS }, (_, i) => {
+  const g = Math.floor(i / 8), R = s => hash(i, g, s), C = s => hash(g, 5, s), big = .6 + C(3)
+  return { cx: C(1) * cloudSpan, cz: C(2) * cloudSpan, x: (R(4) - .5) * 190 * big, y: 400 + C(5) * 260 + R(6) * 16, z: (R(7) - .5) * 90 * big, r: (24 + R(8) * 30) * big }
+})
+const wrap = (x, c) => c + ((x - c) % cloudSpan + cloudSpan * 1.5) % cloudSpan - cloudSpan / 2
+
+let ring = [] // chunk offsets, nearest first
+for (let z = -RADIUS; z <= RADIUS; z++) for (let x = -RADIUS; x <= RADIUS; x++) if (Math.hypot(x, z) <= RADIUS + .3) ring.push([x, z])
+ring.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
+
+export function updateWorld(p, dt, budget = 1) {
+  time.value += dt
+  const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE)
+  for (const [x, z] of ring) if (!chunks.has(key(cx + x, cz + z))) { build(cx + x, cz + z); if (--budget <= 0) break }
+  for (const c of chunks.values()) {
+    if (Math.hypot(c.cx - cx, c.cz - cz) > RADIUS + 1.5) drop(c)
+    else if (c.treeMesh) { const d = Math.hypot(c.x + SIZE / 2 - p.x, c.z + SIZE / 2 - p.z); c.treeMesh.visible = d < detail.trees; c.treeMesh.geometry = d < detail.near ? treeGeo : farTree }
+  }
+  for (let i = falling.length; i--;) {
+    const f = falling[i]; f.w += f.w * 3.2 * dt + dt; f.a = Math.min(1.5, f.a + f.w * dt)
+    placeTree(f.c, f.i, f.a); if (f.a >= 1.5) falling.splice(i, 1)
+  }
+  const a = clouds.instanceMatrix.array, drift = time.value * 7
+  puffs.forEach((c, i) => {
+    const o = i * 16; a[o] = c.r; a[o + 5] = c.r * .5; a[o + 10] = c.r * .8; a[o + 15] = 1
+    a[o + 12] = wrap(c.cx + drift, p.x) + c.x; a[o + 13] = c.y; a[o + 14] = wrap(c.cz, p.z) + c.z
+  })
+  clouds.instanceMatrix.needsUpdate = true
+}

@@ -1,0 +1,96 @@
+// Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
+const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
+export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0 }
+export const opts = { action: saved.action ?? !matchMedia('(prefers-reduced-motion: reduce)').matches }
+export const menu = $('menu')
+export let openMenu = () => {}
+const note = s => { $('note').textContent = s }
+
+// Tilt: gravity in screen axes, so it works whichever way round the phone is held
+let tx = 0, lean = 0, level = null, seen = false
+const dead = (v, d) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d)
+function onTilt(e) {
+  if (e.beta === null || e.gamma === null) return
+  seen = true
+  const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, a = (window.screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180
+  const ux = -Math.cos(b) * Math.sin(g), uy = Math.sin(b), uz = Math.cos(b) * Math.cos(g)
+  const sx = ux * Math.cos(a) - uy * Math.sin(a), sy = ux * Math.sin(a) + uy * Math.cos(a)
+  tx = Math.asin(clamp(-sx, -1, 1)); lean = Math.atan2(uz, sy)
+  level ??= lean
+}
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
+export function steer() {
+  if (!pad.tilting) return { x: pad.x, y: pad.y }
+  return { x: clamp(dead(tx / .6, .08), -1, 1), y: clamp(dead(wrap(level - lean) / .45, .14), -1, 1) } // top edge towards you = nose up
+}
+
+const perms = Promise.race([Promise.resolve(window.claude?.use?.('permissions')).catch(() => null), new Promise(r => setTimeout(r, 6000, null))])
+function useStick() { pad.tilting = false; saved.tilt = false; save(); removeEventListener('deviceorientation', onTilt); $('s-stick').checked = true; document.body.classList.remove('tilt') }
+async function startTilt() { // must be called straight from a tap: iPhones only show their prompt then
+  const M = window.DeviceMotionEvent, asked = M?.requestPermission ? M.requestPermission().catch(() => 'denied') : Promise.resolve('granted')
+  note('Checking the motion sensor...')
+  if (await asked === 'granted') {
+    seen = false; level = null; addEventListener('deviceorientation', onTilt)
+    for (let i = 0; i < 12 && !seen; i++) await new Promise(r => setTimeout(r, 100))
+    if (seen) { pad.tilting = true; saved.tilt = true; save(); $('s-tilt').checked = true; document.body.classList.add('tilt'); note('Tilt is on. Hold the phone comfortably and press Set level.'); return }
+  }
+  return askPage()
+}
+async function askPage() { // the artifact page has its own permission; allowing it reloads the game
+  const p = saved.asked ? null : await perms
+  if (p) {
+    try {
+      if (await p.state('motion') !== 'unavailable') { saved.tilt = saved.asked = true; save(); note('Allow motion when asked. The game reloads, then tap to fly.'); await p.request(['motion']) }
+    } catch {}
+  }
+  useStick(); saved.asked = false; save()
+  note('Tilt is not available here, so the stick is on. If you opened this inside another app, open the link in Safari or Chrome instead, and allow motion.')
+}
+
+export function setupTouch({ act, setWar, swap, keys, f, startSound, isMuted }) {
+  const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
+  if (matchMedia('(pointer: coarse)').matches) show()
+  addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
+  // iPhones unlock sound and motion when a tap ends
+  let pending = saved.tilt
+  addEventListener('click', e => { startSound(); if (pending && !e.target.closest('#menu')) { pending = false; startTilt() } }, true)
+  addEventListener('contextmenu', e => { if (pad.on) e.preventDefault() })
+
+  const hold = (el, down, move, up) => {
+    el.addEventListener('pointerdown', e => { if (el.pid !== undefined) return; e.preventDefault(); el.pid = e.pointerId; el.setPointerCapture(e.pointerId); el.classList.add('down'); down?.(e); move?.(e) })
+    el.addEventListener('pointermove', e => { if (e.pointerId === el.pid) move?.(e) })
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { if (e.pointerId !== el.pid) return; el.pid = undefined; el.classList.remove('down'); up?.() })
+  }
+  const knob = $('knob')
+  hold($('stick'), null, e => {
+    const r = $('stick').getBoundingClientRect(), R = r.width / 2 - 14; let x = (e.clientX - r.left - r.width / 2) / R, y = (e.clientY - r.top - r.height / 2) / R
+    const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l
+    knob.style.transform = `translate(${x * R}px,${y * R}px)`; pad.x = dead(x, .1); pad.y = dead(y, .14) // pulling down lifts the nose
+  }, () => { pad.x = pad.y = 0; knob.style.transform = '' })
+  hold($('b-guns'), () => keys.add('Space'), null, () => keys.delete('Space'))
+  hold($('b-missile'), () => act('KeyF'))
+  hold($('b-roll'), () => f.startBarrel(steer().x < -.05 ? -1 : 1))
+  hold($('throttle'), null, e => { const r = $('throttle').getBoundingClientRect(); f.throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) })
+  // Not click: browsers swallow the click of a tap that lands just after a quick drag
+  hold($('b-view'), () => act('KeyC'))
+  openMenu = () => { if (menu.open) return; keys.clear(); note(''); $('m-sound').checked = !isMuted(); menu.showModal() }
+  hold($('b-menu'), null, null, openMenu)
+  $('m-close').onclick = () => menu.close()
+  $('m-restart').onclick = () => { act('KeyR'); menu.close() }
+  $('m-level').onclick = () => { level = lean; note('Level set.') }
+  $('m-sound').onchange = () => act('KeyM')
+  // Swap: flick up or down and it ratchets once per 24 px, or just tap for the next one
+  let sy = 0, moved = false
+  hold($('b-swap'), e => { sy = e.clientY; moved = false }, e => { while (Math.abs(e.clientY - sy) > 24) { const d = Math.sign(e.clientY - sy); sy += d * 24; moved = true; swap(-d) } }, () => { if (!moved) swap(1) })
+  $('m-war').checked = !!saved.war; setWar(!!saved.war)
+  $('m-war').onchange = e => { saved.war = e.target.checked; save(); setWar(saved.war); note(saved.war ? 'Enemy jets will turn up now and then.' : '') }
+  $('m-action').checked = opts.action
+  $('m-action').onchange = e => { opts.action = saved.action = e.target.checked; save() }
+  $('m-flip').checked = pad.flip
+  $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }
+  $('s-stick').onchange = () => { useStick(); note('') }
+  $('s-tilt').onclick = () => { if (!pad.tilting) startTilt() }
+}
+export function drawPad(f) { if (pad.on) $('fill').style.height = f.throttle * 100 + '%' }

@@ -1,0 +1,39 @@
+// Controller checks with simulated Xbox and PS5 pads.
+import { createRequire } from 'module'
+const { chromium } = createRequire('/opt/node-tools/')('playwright')
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) fail++ }
+async function check(id, label) {
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } })
+  p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && ok('no console error', false, m.text()))
+  await p.addInitScript(id => {
+    window.requestAnimationFrame = () => 1; document.hasFocus = () => true
+    window.G = { id, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), rumbles: 0, vibrationActuator: { playEffect: async () => { G.rumbles++ } } }
+    window.plugged = false; navigator.getGamepads = () => [null, plugged ? G : null]
+    window.hold = (i, v = 1) => { G.buttons[i] = { pressed: v > .1, value: v } }
+    window.run = n => { for (let i = 0; i < n; i++) { game.poll(); game.step() } game.draw() }
+    window.tap = i => { hold(i); run(1); hold(i, 0); run(1) }
+  }, id)
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
+  const g = f => p.evaluate(f), T = async (n, f) => { const r = await g(f); ok(`${label} ${n}`, r === true || r?.[0] === true, Array.isArray(r) ? r.slice(1).join(' ') : '') }
+  await T('ignored until plugged in', () => { game.auto = false; run(5); return game.gp.name === '' })
+  const name = await g(() => { plugged = true; run(2); return [game.gp.name, game.fx.news.text] }); ok(`${label} recognised`, name[0] === label, name.join(' / '))
+  await p.screenshot({ path: `${process.env.HOME}/shots/g-${label}.png` })
+  await T('right trigger speeds up, left slows down', () => { game.f.throttle = .5; hold(7); run(30); const a = game.f.throttle; hold(7, 0); hold(6); run(60); hold(6, 0); return [a > .7 && game.f.throttle < a - .4, a.toFixed(2), game.f.throttle.toFixed(2)] })
+  await T('half trigger is gentler', () => { game.f.throttle = .2; hold(7, .5); run(30); hold(7, 0); return [Math.abs(game.f.throttle - .35) < .02, game.f.throttle.toFixed(2)] })
+  await T('R1 next, L1 back', () => { const r = []; tap(5); r.push(game.fx.sel); tap(5); r.push(game.fx.sel); tap(4); r.push(game.fx.sel); tap(4); r.push(game.fx.sel); return [r.join() === '1,2,1,0', r] })
+  await T('swap rumbles', () => G.rumbles > 0)
+  await T('stick right banks right, back lifts the nose', () => { G.axes[0] = .8; run(25); G.axes[0] = 0; const bank = game.f.bank; run(200); game.f.reset(game.f.pos.clone().setY(500), 0); G.axes[1] = .9; run(30); G.axes[1] = 0; return [bank * 1 !== 0 && game.f.vel.y > 10, bank.toFixed(2), game.f.vel.y | 0] })
+  await T('same way as the D key', () => { game.f.reset(game.f.pos.clone().setY(500), 0); G.axes[0] = 1; run(20); G.axes[0] = 0; const a = game.f.bank; game.f.reset(game.f.pos.clone(), 0); game.keys.add('KeyD'); run(20); game.keys.delete('KeyD'); return [Math.abs(a - game.f.bank) < .02 && Math.abs(a) > .2, a.toFixed(2), game.f.bank.toFixed(2)] })
+  await T('drift inside the dead zone does nothing', () => { G.axes = [.1, -.1, .1, .1]; run(3); const i = game.input; const r = !i.roll && !i.pitch && !game.gp.lookX; G.axes = [0, 0, 0, 0]; return r })
+  await T('fire button launches, guns hold', () => { run(40); game.fx.rearm(); tap(2); const m = game.fx.missileCount(); hold(0); run(3); const s = game.gp.fire; hold(0, 0); run(1); return [m === 5 && s && !game.gp.fire, m] })
+  await T('barrel roll', () => { tap(1); const r = game.f.barrel > 0; run(90); return r })
+  await T('view button', () => { tap(3); const r = game.inCockpit; tap(3); return r && !game.inCockpit })
+  await T('right stick looks around, d-pad zooms', () => { G.axes[2] = 1; run(15); G.axes[2] = 0; const x = game.orbit.x; hold(12); run(20); hold(12, 0); const z = game.orbit.zoom; game.orbit.zoom = 0; return [Math.abs(x) > .3 && z < -.3, x.toFixed(2), z.toFixed(2)] })
+  await T('menu opens, d-pad and bottom button tick a box, right button closes', () => { tap(9); const o = menu.open; document.getElementById('m-war').focus(); tap(13); const id = document.activeElement.id, was = document.activeElement.checked; tap(0); const changed = document.activeElement.checked !== was; tap(0); tap(1); return [o && id === 'm-action' && changed && !menu.open, id, changed] })
+  await T('closing the menu does not fire', () => !game.gp.fire && !(game.f.barrel > 0))
+  await T('unplugging lets go of everything', () => { G.axes[0] = 1; hold(0); run(3); plugged = false; run(2); return !game.gp.name && !game.gp.fire && !game.gp.x })
+  await p.close()
+}
+await Promise.all([check('Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'XBOX'), check('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'PS5')])
+console.log('failures', fail); await b.close(); process.exit(fail ? 1 : 0)
