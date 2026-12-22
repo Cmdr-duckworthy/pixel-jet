@@ -17,8 +17,8 @@ export class Flight {
     Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140, gear: 0, wheels: false, landed: false, away: 0 })
   }
   startBarrel(dir) { if (this.barrel <= 0 && !this.landed) { this.barrel = ROLL_T; this.barrelDir = dir } }
-  // pitch +1 = nose up, roll +1 = right, yaw +1 = right
-  step({ pitch, roll, yaw, throttle }) {
+  // pitch +1 = nose up, roll +1 = right, yaw +1 = right. climb: with no pitch, the slope of the path to hold (sine, up is +)
+  step({ pitch, roll, yaw, throttle, climb }) {
     this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q)
     const v = Math.max(this.vel.length(), 1)
@@ -41,7 +41,10 @@ export class Flight {
     } else {
       // Hold altitude through a bank, then ease the flight path level.
       let n = u.y > 0.3 ? 1 / u.y : u.y
-      if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * 4, -1.5, 3) // climbs out by itself after a takeoff
+      if (climb !== undefined) {
+        if (u.y > 0) n += clamp((climb - this.vel.y / v) * 12, -3, 6) / Math.max(u.y, .35)
+        else if (Math.abs(f.y) > .85) n = 3 // straight up on its back: finish going over, then roll upright
+      } else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * 4, -1.5, 3) // climbs out by itself after a takeoff
       pr = path + 4 * (clamp(n * G / k * A_STALL - A0, -0.1, 0.24) - aoa)
     }
     if (v < V_STALL) pr -= (1 - v / V_STALL) * 2.5

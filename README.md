@@ -90,7 +90,7 @@ Drag to look around and use the wheel to zoom.
 
 ### Phones
 
-The stick banks the jet part way over and keeps rolling at the edge. Pull it down for a loop, and double tap it for a barrel roll. Tap or flick the ammo panel to swap. Pinch to zoom. Tilt steering is in the menu. In a tank the stick drives and dragging the picture aims.
+Put your thumb anywhere on the left and pull. The jet banks, turns and climbs that way by itself, and flies level when you let go. Hold it all the way up for a loop, and double tap for a barrel roll. The throttle looks after itself until you slide it. Push up on the runway to take off, and hold down near the ground to land. Tap or flick the ammo panel to swap. Pinch to zoom on the right side. A direct stick and tilt steering are in the menu. In a tank the stick drives and dragging the other side aims.
 
 ## Put it on an iPhone Home Screen
 

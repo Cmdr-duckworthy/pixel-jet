@@ -2,7 +2,9 @@
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
-export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0 }
+// flip turns up and down round for everything. The stick has its own default: pushing up climbs until the menu switch says otherwise.
+// point: the jet flies where the stick points. auto: the throttle looks after itself. hands: a keyboard was used since the last touch
+export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0, auto: true, hands: false, sliding: false, get up() { return saved.flip !== false }, get point() { return pad.on && !pad.tilting && !saved.direct && !pad.hands } }
 export const opts = { ride: saved.ride ?? 0, action: saved.action ?? !matchMedia('(prefers-reduced-motion: reduce)').matches }
 export const menu = $('menu')
 export let openMenu = () => {}
@@ -21,13 +23,13 @@ function onTilt(e) {
   level ??= lean
 }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
-export function steer() {
-  if (!pad.tilting) return { x: pad.x, y: pad.y }
-  return { x: clamp(dead(tx / .6, .08), -1, 1), y: clamp(dead(wrap(level - lean) / .45, .14), -1, 1) } // top edge towards you = nose up
+export function steer() { // y: + is down on the stick. lift: + is nose up, before the menu switch turns everything round
+  if (!pad.tilting) return { x: pad.x, y: pad.y, lift: saved.flip === undefined ? -pad.y : pad.y }
+  const y = clamp(dead(wrap(level - lean) / .45, .14), -1, 1); return { x: clamp(dead(tx / .6, .08), -1, 1), y, lift: y } // top edge towards you = nose up
 }
 
 const perms = Promise.race([Promise.resolve(window.claude?.use?.('permissions')).catch(() => null), new Promise(r => setTimeout(r, 6000, null))])
-function useStick() { pad.tilting = false; saved.tilt = false; save(); removeEventListener('deviceorientation', onTilt); $('s-stick').checked = true; document.body.classList.remove('tilt') }
+function useStick() { pad.tilting = false; saved.tilt = false; save(); removeEventListener('deviceorientation', onTilt); $(saved.direct ? 's-direct' : 's-stick').checked = true; document.body.classList.remove('tilt') }
 async function startTilt() { // must be called straight from a tap: iPhones only show their prompt then
   const M = window.DeviceMotionEvent, asked = M?.requestPermission ? M.requestPermission().catch(() => 'denied') : Promise.resolve('granted')
   note('Checking the motion sensor...')
@@ -62,7 +64,7 @@ export function setupTitle({ play, preview, name, icons, net, join, leave }) {
   room = net
   const page = $('title'), home = $('t-home'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
   const step = (picking, quiet) => { friends.hidden = true; home.hidden = picking; pick.hidden = !picking; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
-  name($('t-name')); icons([...pick.querySelectorAll('canvas')])
+  name($('t-name')); icons(document.querySelectorAll('#t-pick canvas,#m-ride canvas'))
   rides.forEach((r, i) => { r.onchange = () => { opts.ride = saved.ride = i; save(); preview(i) } })
   $('t-start').onclick = () => step(true)
   const back = () => { if (net.on) leave(); step(false) }
@@ -91,7 +93,7 @@ export function setupTitle({ play, preview, name, icons, net, join, leave }) {
 
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
-export function setupTouch({ act, setWar, setRide, swap, keys, ride, startSound, isMuted }) {
+export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride, startSound, isMuted }) {
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -105,22 +107,26 @@ export function setupTouch({ act, setWar, setRide, swap, keys, ride, startSound,
     el.addEventListener('pointermove', e => { if (e.pointerId === el.pid) move?.(e) })
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { if (e.pointerId !== el.pid) return; el.pid = undefined; el.classList.remove('down'); up?.() })
   }
-  const knob = $('knob')
-  hold($('stick'), e => {
-    if (tapEnd - tapAt < 200 && e.timeStamp - tapEnd < 250) { const r = $('stick').getBoundingClientRect(); ride().startBarrel?.(e.clientX < r.left + r.width / 2 ? -1 : 1) }
+  // The stick starts wherever the thumb lands, and its centre follows a thumb that slides further than it reaches
+  const stick = $('stick'), REACH = 54, put = (k, v) => stick.style.setProperty(k, v)
+  let ox = 0, oy = 0
+  hold(stick, e => {
+    pad.hands = false; ox = e.clientX; oy = e.clientY
+    if (tapEnd - tapAt < 200 && e.timeStamp - tapEnd < 250) { const r = stick.getBoundingClientRect(); ride().startBarrel?.(e.clientX < r.left + 80 ? -1 : 1) }
     tapAt = e.timeStamp
   }, e => {
-    const r = $('stick').getBoundingClientRect(), R = r.width / 2 - 14; let x = (e.clientX - r.left - r.width / 2) / R, y = (e.clientY - r.top - r.height / 2) / R
-    const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l
-    knob.style.transform = `translate(${x * R}px,${y * R}px)`; pad.x = dead(x, .1); pad.y = dead(y, .14) // pulling down lifts the nose
-  }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; knob.style.transform = '' })
+    const far = Math.hypot(e.clientX - ox, e.clientY - oy) / REACH, k = Math.max(0, 1 - 1 / (far || 1)); ox += (e.clientX - ox) * k; oy += (e.clientY - oy) * k
+    const r = stick.getBoundingClientRect(), x = (e.clientX - ox) / REACH, y = (e.clientY - oy) / REACH; pad.x = dead(x, .1); pad.y = dead(y, .14)
+    put('--x', ox - r.left + 'px'); put('--y', oy - r.top + 'px'); put('--dx', x * REACH + 'px'); put('--dy', y * REACH + 'px')
+  }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; stick.removeAttribute('style') })
   hold($('b-guns'), () => keys.add('Space'), null, () => keys.delete('Space'))
   hold($('b-missile'), () => act('KeyF'))
-  hold($('throttle'), null, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) })
+  hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC'))
-  openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; $('m-title').textContent = playing ? 'Paused' : 'Settings'; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); menu.showModal() }
+  openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu)
+  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
   $('m-restart').onclick = () => { act('KeyR'); menu.close() }
   $('m-level').onclick = () => { level = lean; note('Level set.') }
@@ -137,15 +143,28 @@ export function setupTouch({ act, setWar, setRide, swap, keys, ride, startSound,
   document.addEventListener('fullscreenchange', () => { full.checked = !!document.fullscreenElement })
   $('m-action').checked = opts.action
   $('m-action').onchange = e => { opts.action = saved.action = e.target.checked; save() }
-  $('m-flip').checked = pad.flip
   $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }
-  $('s-stick').onchange = () => { useStick(); note('') }
+  if (saved.direct) $('s-direct').checked = true
+  for (const id of ['s-stick', 's-direct']) $(id).onchange = () => { saved.direct = id === 's-direct'; useStick(); note('') }
   $('s-tilt').onclick = () => { if (!pad.tilting) startTilt() }
 }
+// Hints for someone's first flight and first drive, one at a time, gone once they have done it
+let done = 0, shown = 0
+function coach(f) {
+  const el = $('hint'), k = f.tank ? 'drove' : 'flew', busy = pad.x || pad.y; let s = ''
+  if (!saved[k] && (f.tank || pad.point && !f.landed)) {
+    if (busy) done++
+    if (f.tank) { s = 'Push the dot to drive. Drag the other side to aim.'; if (done > 150) { saved[k] = true; save(); done = 0 } }
+    else if (done < 100) s = 'Pull the dot where you want to fly. Let go to fly level.'
+    else { s = `Hold ${pad.up ? 'up' : 'down'} for a loop. Double tap for a barrel roll.`; if (++shown > 420 || f.barrel > 0) { saved[k] = true; save(); done = shown = 0 } }
+  }
+  if (el.textContent !== s) el.textContent = s
+}
 let placed = ''
-export function drawPad(f, box, scale) {
+export function drawPad(f, box, scale, ammo) {
   if (!pad.on) return
-  $('fill').style.height = f.throttle * 100 + '%'
+  coach(f); $('fill').style.transform = `scaleY(${f.throttle})`; $('throttle').classList.toggle('auto', pad.point && pad.auto)
+  if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo
   const at = [box.x, box.y, box.w, box.h].map(v => Math.round(v * scale) + 'px'), s = $('b-swap').style // the button lies over the drawn ammo reel
   if (at.join() !== placed) { placed = at.join(); [s.left, s.top, s.width, s.height] = at }
 }

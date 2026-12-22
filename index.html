@@ -24,13 +24,21 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 #pad>*{position:absolute;pointer-events:auto;touch-action:none;background:#24213359;border:2px solid #dbd2d080;border-radius:4px}
 #pad button{color:inherit;font:inherit;padding:0}
 #pad .down{background:#d9542fc0;border-color:#ffe9a0}
-#pad #stick{left:calc(var(--l) + 14px);bottom:calc(var(--b) + 10px);width:132px;height:132px}
-#stick.down,#throttle.down{background:#24213359!important}
-#knob{position:absolute;left:38px;top:38px;width:52px;height:52px;background:#a5a3b8b0;border:2px solid #110f1c;border-radius:4px;box-shadow:inset 0 5px #dbd2d0b0}
+/* The stick is wherever the thumb lands on this side: a dot under the thumb and smaller ones back to where it started */
+#pad #stick{left:var(--l);bottom:var(--b);width:38vw;height:66vh;height:66dvh;background:none;border:0;contain:layout;--x:80px;--y:calc(100% - 78px);--dx:0px;--dy:0px}
+#stick::before{content:'';position:absolute;inset:0 0 -40px -70px}
+#stick i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);margin:calc(var(--s) / -2);border-radius:50%;background:#f3e4cf;opacity:.35;--s:9px;--k:0;transform:translate(calc(var(--dx) * var(--k)),calc(var(--dy) * var(--k)));pointer-events:none}
+#stick i:nth-child(1){--s:13px}#stick i:nth-child(2){--k:.27}#stick i:nth-child(3){--k:.48}#stick i:nth-child(4){--k:.68;--s:11px}
+#stick #knob{--k:1;--s:46px;box-shadow:0 0 0 3px #110f1c80}
+#stick.down i{opacity:.95}
+#throttle.down{background:#24213359!important}
 .tilt #stick{display:none}
+#pad #hint{left:calc(var(--l) + 16px);bottom:calc(var(--b) + 122px);margin:0;max-width:230px;padding:8px 10px;background:#110f1cc0;border:0;line-height:1.35;pointer-events:none}
+#hint:empty{display:none}
 #throttle{right:calc(var(--r) + 10px);bottom:calc(var(--b) + 10px);width:26px;height:150px}
 #throttle::before{content:'';position:absolute;inset:-10px} /* easier to grab than it looks */
-#fill{position:absolute;inset:auto 0 0;background:#e8b050b0;border-top:5px solid #fffdf5}
+#fill{position:absolute;inset:0;transform-origin:bottom;background:#e8b050b0;border-top:5px solid #fffdf5}
+#throttle.auto::after{content:'AUTO';position:absolute;inset:auto -6px 5px;text-align:center;font-size:10px}
 #b-guns{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 10px);width:88px;height:88px}
 #b-missile{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 10px);width:72px;height:72px}
 #pad #b-swap{background:none;border:0}
@@ -39,9 +47,9 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 body.tank #throttle,body.tank #m-level{display:none}
 body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(var(--r) + 112px)}
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
-body:not(.touch) .phone{display:none!important}
-@media(orientation:portrait){#pad #stick,#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
-@media(max-width:420px){#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
+body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
+@media(orientation:portrait){#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
+@media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
 body.title #hud,body.title #pad{visibility:hidden}
 body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
 #title[hidden],#title [hidden]{display:none!important}
@@ -49,9 +57,10 @@ body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!importa
 #title h1{margin:0 0 18px;line-height:0}#t-name{width:min(324px,62vw);image-rendering:pixelated}
 #title.picking h1{display:none}
 #t-home{display:grid;gap:10px;width:230px}#menu #m-room{min-height:0;font-weight:700}
-#title button{min-height:48px;padding:0 18px;color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;cursor:pointer}
+#title button{min-height:48px;padding:0 18px}
+#title button,#menu button{color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;cursor:pointer;font:700 17px/1 ui-monospace,Menlo,monospace}#menu button{min-height:44px;padding-left:14px;padding-right:14px;font-size:15px}
 #title #t-start,#title #t-play{background:#e8b050}
-#title button:hover{background:#fffdf5}
+#title button:hover,#menu button:hover{background:#fffdf5}
 #t-pick fieldset{display:grid;gap:6px;margin:0 0 10px;padding:0;border:0}
 #t-pick legend{padding:0 0 8px;font-weight:700;text-shadow:2px 2px #110f1c}
 #t-pick label{position:relative;display:flex;align-items:center;gap:12px;width:300px;box-sizing:border-box;padding:6px 10px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}
@@ -63,35 +72,46 @@ body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!importa
 #t-pick b,#t-pick small{display:block}#t-pick small{font-size:12px;color:#dbd2d0}
 #t-pick div{display:flex;gap:8px}#t-play{flex:1}
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
-#t-friends fieldset{display:flex;gap:22px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}#t-friends [type=checkbox]{width:22px;height:22px;margin:0;accent-color:#e8b050}
+#t-friends fieldset{display:flex;gap:22px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
 #t-friends input:not([type=checkbox]){width:100%;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;color:#f3e4cf;background:#242133;border:2px solid #a5a3b8;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;text-transform:uppercase;-webkit-user-select:text;user-select:text}
 body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){display:none!important}
 @media(min-height:640px) and (min-width:900px){#t-pick label{width:380px;padding:10px 14px}#t-pick canvas{width:88px;height:88px}#t-pick b{font-size:19px}#t-pick small{font-size:14px;margin-top:3px}}
 @media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}#t-pick label{width:290px;padding:2px 10px}#t-pick legend{padding-bottom:4px}#t-pick fieldset{gap:4px;margin-bottom:6px}#title #t-pick button{min-height:44px}}
 @media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
 @media(max-height:350px){#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
-#menu{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 16px);box-sizing:border-box;overflow:auto;padding:14px 18px;color:#f3e4cf;background:#39395a;border:2px solid #a5a3b8;border-radius:4px;font:16px/1.4 ui-monospace,Menlo,monospace}
+/* The pause menu is one more cockpit panel: the ammo panel's frame, the picker's cards, and levers for switches */
+#menu{width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 12px);box-sizing:border-box;overflow:auto;padding:16px 20px;color:#f3e4cf;background:#39395a;border:4px solid #110f1c;border-radius:4px;box-shadow:inset 0 0 0 2px #55597a,inset 0 0 0 4px #242133;font:15px/1.35 ui-monospace,Menlo,monospace}
+#menu[open]{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
 #menu::backdrop{background:#110f1c99}
-#menu h1{margin:0 0 6px;font-size:20px}
-#menu fieldset{display:flex;flex-wrap:wrap;gap:0 20px;margin:0;padding:0;border:0}
-#menu legend{padding:0;font-weight:700}
-#menu label[hidden]{display:none}#menu label:not([hidden]){display:flex;align-items:center;gap:10px;min-height:42px}
-#menu fieldset{display:grid;grid-template-columns:1fr 1fr}#menu legend{grid-column:1/-1}
-@media(max-height:560px){#menu{width:min(640px,calc(100vw - 24px));padding:8px 16px}#menu[open]{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}#menu>:not(label){grid-column:1/-1}#menu h1{display:none}#menu label:not([hidden]){min-height:36px}#menu fieldset:first-of-type{grid-template-columns:repeat(4,auto)}#menu p{min-height:0;margin:0 0 4px;font-size:13px}#menu div{grid-column:1/3!important}#menu #legal{grid-column:3!important;margin:0}}
-@media(max-width:600px){#menu label:not([hidden]){min-height:39px}#menu fieldset:first-of-type{grid-template-columns:1fr 1fr!important}}
-#menu input{width:20px;height:20px;margin:0;accent-color:#e8b050}
-#menu p{min-height:1.4em;margin:4px 0 8px;font-size:14px}
-#menu div{position:sticky;bottom:0;padding:4px 0;background:#39395a;display:flex;flex-wrap:wrap;gap:8px}
-#menu button{min-height:44px;padding:0 14px;color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;font:inherit}
-#menu #legal{margin:10px 0 0}#legal a{display:inline-block;margin-right:20px;padding:8px 0;color:inherit}
+#menu>*{grid-column:1/-1;margin:0}
+#menu h1{line-height:0}#m-title{height:24px;image-rendering:pixelated}
+#menu fieldset{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0;border:0}#menu fieldset.phone{grid-template-columns:repeat(3,1fr)}
+#menu legend{padding:0 0 4px;font-weight:700;text-shadow:2px 2px #110f1c}
+#menu label{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:4px 10px;font-weight:700;line-height:1.15;background:#242133;border:2px solid #55597a;border-radius:4px;cursor:pointer}#menu label[hidden]{display:none}
+#menu>label{grid-column:span 4}
+#menu label:hover{border-color:#dbd2d0}#menu label:has([type=radio]:checked){background:#4c495d;border-color:#e8b050}
+#menu label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}
+#menu [type=radio]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#menu canvas:not(#m-title){width:44px;height:44px;flex:none;image-rendering:pixelated}
+#menu p{font-size:13px}#menu p:empty{display:none}#menu #m-room{font-size:15px;font-weight:700}
+#menu div{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:-12px;padding:6px 0;background:#39395a;z-index:1}
+#menu #legal a{display:inline-block;margin-right:20px;padding:6px 0;color:inherit}
 #menu #m-close{background:#e8b050}
+/* Switches: a lever that sits left for off and right for on */
+[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;margin:0;cursor:pointer;background:linear-gradient(#a5a3b8 5px,#6f6e84 5px) 2px 2px/16px 14px no-repeat #110f1c;border:2px solid #6f6e84;border-radius:2px}
+[type=checkbox]:checked{background-image:linear-gradient(#ffe9a0 5px,#e8b050 5px);background-position:18px 2px;border-color:#e8b050}
+#title button,#menu button{box-shadow:inset 0 -5px #110f1c40;padding-bottom:4px}
+#title button:active,#menu button:active{box-shadow:inset 0 3px #110f1c40;padding:4px 14px 0}
+@media(max-width:600px){#menu{padding:14px 14px}#menu fieldset{grid-template-columns:1fr 1fr}#menu fieldset.phone{grid-template-columns:repeat(3,1fr)}#menu>label{grid-column:span 6}#menu label{padding:4px 8px;font-size:14px}#menu fieldset.phone label{font-size:12px}#menu button{padding-left:10px;padding-right:10px}}
+@media(max-height:460px){#menu{width:min(700px,calc(100vw - 20px));padding:10px 14px}#menu[open],#menu fieldset{gap:5px}#menu legend{display:none}#menu label{min-height:38px;font-size:14px;padding:1px 8px}#menu canvas:not(#m-title){width:36px;height:36px}#m-title{height:16px}#menu p{font-size:12px}#menu button{min-height:40px}#menu>div{grid-column:1/-1}#menu div{bottom:-10px}}
 :focus-visible{outline:3px solid #ffe9a0;outline-offset:2px}
 </style>
 </head>
 <body>
 <div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
 <div id="pad">
-<div id="stick" role="application" aria-label="Steering stick"><i id="knob"></i></div>
+<div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
+<p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
 <button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
@@ -112,20 +132,21 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 <p id="t-status" role="status"></p><button id="t-home-again" type="button">Back</button></form>
 </main>
 <dialog id="menu" aria-labelledby="m-title">
-<h1 id="m-title">Paused</h1>
+<h1><canvas id="m-title" role="img" aria-label="Paused"></canvas></h1>
 <p id="m-room"></p>
 <fieldset id="m-ride"><legend>Play as</legend>
-<label><input type="radio" name="ride">Twin jet</label><label><input type="radio" name="ride">Delta jet</label>
-<label><input type="radio" name="ride">Heavy tank</label><label><input type="radio" name="ride">Light tank</label></fieldset>
+<label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Twin jet</label><label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Delta jet</label>
+<label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Heavy tank</label><label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Light tank</label></fieldset>
 <label><input type="checkbox" id="m-war">Enemies</label>
 <label><input type="checkbox" id="m-action">Action camera</label>
 <label><input type="checkbox" id="m-flip">Flip up and down</label>
 <label><input type="checkbox" id="m-sound" checked>Sound</label>
 <label hidden><input type="checkbox" id="m-full">Full screen</label>
 <fieldset class="phone"><legend>Steering</legend>
-<label><input type="radio" name="steer" id="s-stick" checked>Touch stick</label>
+<label><input type="radio" name="steer" id="s-stick" checked>Fly where I point</label>
+<label><input type="radio" name="steer" id="s-direct">Direct stick</label>
 <label><input type="radio" name="steer" id="s-tilt">Tilt the phone</label></fieldset>
-<p class="phone tips">Double tap the stick for a barrel roll. Tap or flick the ammo panel to swap.<span id="m-home" hidden> For the whole screen on an iPhone, tap Share, then Add to Home Screen.</span></p>
+<p class="phone tips">Put your thumb anywhere on the left and pull: the jet flies that way. Hold it all the way up for a loop, double tap for a barrel roll. Slide the throttle to work it yourself. To land, hold down near the ground.<span id="m-home" hidden> For the whole screen on an iPhone, tap Share, then Add to Home Screen.</span></p>
 <p id="note" role="status"></p>
 <div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
 <p id="legal"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></p>
