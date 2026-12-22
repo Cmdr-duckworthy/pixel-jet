@@ -147,7 +147,8 @@ const titleUi = setupTitle({ dress, play, net, join, leave, preview: parkRide, n
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 net.changed = () => { resetLife(); updateWorld(title ? PARK : f.pos, 0, 999); roomUi() }
 net.safe = () => !!dead || !!title || parked()
-function reset(pos, heading) { f.reset(pos, heading); dead = 0; pad.auto = true; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(); snap = true }
+let held = 0 // the climb or dive kept for a while once the thumb lets go
+function reset(pos, heading) { f.reset(pos, heading); dead = held = 0; pad.auto = true; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(); snap = true }
 function crash() {
   dead = 2.4; died(); wreckage(ride.model, f.vel); body.visible = false; fx.explode(f.pos.clone(), f.tank ? 40 : 60)
   f.vel.set(0, 0, 0)
@@ -287,21 +288,23 @@ let mark = null
 function flyTo(x, y) {
   const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 40)
   fwd.set(0, 0, -1).applyQuaternion(f.q); mark = null
-  if (pad.auto) input.throttle = clamp((autoThrottle(y, v, x) - f.throttle) * 6, -1, 1)
-  if (f.landed) { input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
+  if (pad.auto) input.throttle = clamp((autoThrottle(y || Math.max(held, 0), v, x) - f.throttle) * 6, -1, 1)
+  if (f.landed) { held = 0; input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
   // Level axes around the way it is flying: side to the right, over straight up from the path
   const go = way.copy(f.vel).divideScalar(v), side = off.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(f.q); side.normalize()
   const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
   if (x || y) mark = aimed.copy(f.pos).addScaledVector(go, 300).addScaledVector(side, x * 110).addScaledVector(over, y * 80)
-  if (y > .92) { input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop
-  let climb = y > 0 ? y * .95 : y * .85
+  if (y > .92) { held = 0; input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop
+  held = f.wheels ? 0 : y ? clamp(go.y, -.5, .5) : held * Math.exp(-DT / 3) // drifts back to level over a few seconds
+  let climb = y > 0 ? y * .95 : y * .85 || held
   if (!y && f.away > 0) climb = .22
   // Never flown into the ground: level off just above it, or settle gently once the wheels are down. Rolled past the vertical it needs longer to come round
   const slow = f.wheels ? 1.2 : 1.6 + clamp(Math.abs(f.bank) - .9, 0, 1.6) * .5
   for (const s of [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + 1.5 * !f.wheels - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
   // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
   // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
-  const most = clamp(.0068 * v * v / G * (1 + .7 * sweet(v)), 1.2, 6.5 + 3 * sweet(v)), turn = x * Math.abs(x) * most; let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
+  const most = clamp(.0068 * v * v / G * (1 + .7 * sweet(v)), 1.2, 6.5 + 3 * sweet(v)), turn = x * Math.abs(x) ** .3 * most // small pushes already turn
+  let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
   under = lift < 0 && (under || Math.abs(x) > .3 || go.y > .8)
   if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
   if (lift < 0 && !under) { input.load = lift; input.roll = clamp((x * .8 - f.bank) * 2.5, -1, 1); return } // straight down: ease the nose over with the wings level
@@ -312,7 +315,7 @@ function flyTo(x, y) {
 // Let go near level and the wings settle; let go further over, or upside down, and it stays there. Low down, or with the wheels out, flyTo takes over
 let saving = 0 // seconds left of flyTo keeping the jet off the ground
 function flySeat(x, y) {
-  const v = Math.max(f.speed, 40), climb = f.vel.y / v, over = Math.abs(f.bank)
+  held = 0; const v = Math.max(f.speed, 40), climb = f.vel.y / v, over = Math.abs(f.bank)
   if (!f.landed && !f.wheels) {
     // Room it takes to come round from here: roll upright, then pull out of the dive. Rising ground ahead counts as well
     const c = Math.min(climb, 0) + Math.min(up.set(0, 1, 0).applyQuaternion(f.q).y, 0) * Math.max(y, 0) * .4, drop = v * v / 85 * (1 - Math.sqrt(Math.max(0, 1 - c * c))) - (over / 2.4 + .4) * v * c, at = [0, .6, 1.7].map(s => lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s))
