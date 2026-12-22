@@ -24,7 +24,7 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | M | Sound |
 | V | Chaff, against homing missiles |
 | J | Eject |
-| T | Answer the phone (View on a controller, or tap it) |
+| T | Answer the phone (d-pad left on a controller, or tap it) |
 | R | Reset |
 
 You start on the runway: hold the throttle up and the jet takes off. To land, throttle back and fly low; the wheels drop by themselves below about 375 knots, on any open ground. Throttle right down to brake, and up again to leave.

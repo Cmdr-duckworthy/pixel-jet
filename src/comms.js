@@ -7,7 +7,7 @@ const INK = '#110f1c', PANEL = '#39395a', EDGE = '#6f6e84', DARK = '#242133', CR
 const button = document.getElementById('b-comms'), WIDE = 84, BASE = 25, LID = 36
 let was = ''
 function lines(s, n) { const out = ['']; for (const w of s.split(' ')) { if ((out.at(-1) + ' ' + w).trim().length > n) out.push(''); out[out.length - 1] = (out.at(-1) + ' ' + w).trim() } return out }
-// key: what is printed on the answer key, or nothing for a picture of a handset
+// key: what is printed on the answer key, 'PAD' for a d-pad with its left arm lit, or nothing for a picture of a handset
 export function drawComms(inside, tank, touch, key, t, shown) {
   const q = quest, on = shown && q.rise > .02, k = touch ? 2 : 1, up = W < H, open = Math.max(0, Math.min(1, q.open)), lid = Math.round(LID * open), h = BASE + lid + 9
   let at = ''
@@ -29,7 +29,8 @@ export function drawComms(inside, tank, touch, key, t, shown) {
     text(q.mark.tag, 7, b + 7, CREAM); const s = Math.max(0, Math.ceil(q.left)), hurry = s < 30 && t % .5 < .25
     if (ring) { if (lit) text('CALLING', 7, b + 14, AMBER) } else if (q.stage === 'go') { text(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 7, b + 14, hurry ? RED : AMBER); if (q.count) text('X' + q.count, 50 - String(q.count).length * 4, b + 14, RED) }
     px(57, b + 5, 24, 16, INK); px(58, b + 6 + low, 22, 14 - low, ring && lit ? '#5fc987' : '#3f8a62'); if (low < 2) px(58, b + 18, 22, 2, '#2a5c48'); px(58, b + 6 + low, 22, 1, GREEN)
-    if (key) text(key, 70, b + 10 + low, INK, 1); else { px(64, b + 9 + low, 10, 2, INK); px(63, b + 10 + low, 3, 4, INK); px(72, b + 10 + low, 3, 4, INK) }
+    if (key === 'PAD') { const Y = b + 7 + low; px(67, Y, 3, 11, INK); px(63, Y + 4, 11, 3, INK); px(63, Y + 4, 4, 3, CREAM) }
+    else if (key) text(key, 70, b + 10 + low, INK, 1); else { px(64, b + 9 + low, 10, 2, INK); px(63, b + 10 + low, 3, 4, INK); px(72, b + 10 + low, 3, 4, INK) }
     g.restore()
     if (q.stage) at = [x, y, WIDE * k, h * k].map(v => Math.round(v * scale) + 'px').join()
   }
