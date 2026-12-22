@@ -3,7 +3,7 @@ import { createRequire } from 'module'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) fail++ }
-async function check(id, label) {
+async function check(id, label, old) {
   const p = await b.newPage({ viewport: { width: 960, height: 540 } })
   p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && ok('no console error', false, m.text()))
   await p.addInitScript(id => {
@@ -14,7 +14,14 @@ async function check(id, label) {
     window.run = n => { for (let i = 0; i < n; i++) { game.poll(); game.step() } game.draw() }
     window.tap = i => { hold(i); run(1); hold(i, 0); run(1) }
   }, id)
-  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.evaluate(() => { game.play(); game.airborne() })
+  if (old) await p.addInitScript(() => { const F = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function () { F.call(this) } }) // Chrome before 145 ignores focusVisible
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
+  if (old) { // started with the mouse, then picked up the controller
+    await p.click('#t-start'); await p.click('#t-play')
+    const r = await p.evaluate(() => { plugged = true; run(2); tap(9); const seen = () => { const e = document.activeElement; return getComputedStyle(e.closest('label') ?? e).outlineStyle === 'solid' }, r = [seen()]; for (let i = 0; i < 9; i++) { tap(13); r.push(seen()) } return [menu.open && !document.activeElement.matches(':focus-visible'), ...r] })
+    ok(label + ' highlight shows in the pause menu', r.every(Boolean), r.join()); return p.close()
+  }
+  await p.evaluate(() => { game.play(); game.airborne() })
   const g = f => p.evaluate(f), T = async (n, f) => { const r = await g(f); ok(`${label} ${n}`, r === true || r?.[0] === true, Array.isArray(r) ? r.slice(1).join(' ') : '') }
   await T('ignored until plugged in', () => { game.auto = false; run(5); return game.gp.name === '' })
   const name = await g(() => { plugged = true; run(2); return [game.gp.name, game.fx.news.text] }); ok(`${label} recognised`, name[0] === label, name.join(' / '))
@@ -32,16 +39,17 @@ async function check(id, label) {
   await T('view button', () => { tap(3); const r = game.inCockpit; tap(3); return r && !game.inCockpit })
   await T('right stick looks around, pressing it steps the zoom', () => { G.axes[2] = 1; run(15); G.axes[2] = 0; const x = game.orbit.x; tap(11); tap(11); const z = game.orbit.zoom; game.orbit.zoom = 0; return [Math.abs(x) > .3 && z < -.3, x.toFixed(2), z.toFixed(2)] })
   await T('d-pad up fires chaff once, then reloads', () => { tap(12); const a = game.fx.chaff.ready; run(20); tap(12); const b = game.fx.chaff.ready; return [a < .1 && b > a, a, b] })
-  await T('menu opens, d-pad and bottom button tick a box, right button closes', () => { tap(9); const o = menu.open; document.getElementById('m-war').focus(); tap(13); const id = document.activeElement.id, was = document.activeElement.checked; tap(0); const changed = document.activeElement.checked !== was; tap(0); tap(1); return [o && id === 'm-action' && changed && !menu.open, id, changed] })
+  await T('menu opens, d-pad and bottom button tick a box, right button closes', () => { tap(9); const o = menu.open; document.getElementById('m-war').focus(); tap(15); const id = document.activeElement.id, was = document.activeElement.checked; tap(0); const changed = document.activeElement.checked !== was; tap(0); tap(1); return [o && id === 'm-action' && changed && !menu.open, id, changed] })
   await T('closing the menu does not fire', () => !game.gp.fire && !(game.f.barrel > 0))
-  await T('pause menu: down and up go like Tab, sideways moves through the vehicles', () => {
-    const at = () => document.activeElement.id || document.activeElement.name + document.activeElement.value, r = []; tap(9); document.querySelector('[name=ride]:checked').focus()
-    for (const i of [13, 13, 12, 12, 15, 13, 12, 12, 12]) { tap(i); r.push(at()) } tap(1); return [r.join() === 'm-war,m-action,m-war,ride0,ride1,m-war,ride0,' + r[7] + ',' + r[8] && !/ride/.test(r[7] + r[8]) && !menu.open, r] })
+  await T('pause menu: down and up go one row at a time, sideways moves along it', () => {
+    const at = () => document.activeElement.id || document.activeElement.name + document.activeElement.value, r = []; tap(9); document.querySelector('[name=ride]').focus()
+    for (const i of [13, 13, 13, 13, 13, 12, 12, 12, 12, 12, 15, 15, 13, 13, 13]) { tap(i); r.push(at()) } tap(1)
+    return [r.join() === 'ride6,m-war,m-sound,m-full,m-close,m-full,m-sound,m-war,ride6,ride0,ride1,ride4,ride3,m-action,m-engine' && !menu.open, r] })
   await T('menu picks a tank', () => { tap(9); document.querySelectorAll('[name=ride]')[4].focus(); tap(15); tap(0); tap(1); run(10); return !!game.f.tank && !menu.open })
   await T('tank: stick or trigger drives, stick turns', () => { const at = () => game.f.pos.clone(); let a = at(); G.axes[1] = -1; run(60); G.axes[1] = 0; const d1 = at().distanceTo(a); run(90); a = at(); hold(6); run(60); hold(6, 0); const back = game.f.v; run(90); const y = game.f.yaw; G.axes[0] = 1; run(40); G.axes[0] = 0; return [d1 > 8 && back < -5 && game.f.yaw > y + .15, d1.toFixed(1), back.toFixed(1), (game.f.yaw - y).toFixed(2)] })
   await T('tank: right stick aims, R1 swaps, square fires', () => { const y = game.f.aimYaw, p = game.f.aimPitch; G.axes[2] = 1; G.axes[3] = -.7; run(20); G.axes[2] = G.axes[3] = 0; const r = [game.f.aimYaw - y, game.f.aimPitch - p]; tap(5); run(40); tap(2); const n = game.fx.missileCount(); tap(1); return [r[0] > .3 && r[1] > .05 && game.fx.sel === 2 && n < 6, r.map(v => v.toFixed(2)), n] })
   await T('unplugging lets go of everything', () => { G.axes[0] = 1; hold(0); run(3); plugged = false; run(2); return !game.gp.name && !game.gp.fire && !game.gp.x })
   await p.close()
 }
-await Promise.all([check('Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'XBOX'), check('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'PS5')])
+await Promise.all([check('Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'XBOX'), check('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'PS5'), check('Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'XBOX in an older browser after the mouse:', true)])
 console.log('failures', fail); await b.close(); process.exit(fail ? 1 : 0)
