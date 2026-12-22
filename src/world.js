@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { scene, NOISE, skyTime } from './render.js'
+import { scene, NOISE, skyTime, clock } from './render.js'
 import { height, hash, forest, leaf, cityDist, baseDist, strip, CITY, BASE, SPAN, clamp, ss } from './height.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
@@ -71,6 +71,10 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   if(cd<${CITY.r + 40}.&&h>4.){
     vec2 l=mod(p.xz,60.);bool rx=l.x<13.,rz=l.y<13.;
     c=hex(0xa89aa8)*(1.+g*.2);
+    if(sky[12].x>0.){ // street lamps, at every other crossing and half way along
+      vec2 q=mod(p.xz-6.5+15.,30.)-15.;float d=length(q);
+      if(rx||rz)totalEmissiveRadiance+=hex(0xe08a35)*sky[12].x*(d<max(1.3,dist*.004)?1.6:.5*exp(-d*.16));
+    }
     if(rx||rz){c=hex(0x4e4a66)*(1.+g*.2);
       if(rx!=rz){float m=rx?l.x:l.y,n=rx?p.z:p.x;if(abs(m-6.5)<.6&&fract(n/9.)<.5)c=hex(0xf3e4cf);}}
   }
@@ -82,6 +86,13 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
       if(abs(r.y)>440.&&abs(r.y)<470.&&x<19.&&fract(x/5.)<.5)c=hex(0xf9f4f3);}
     else if((r.x>62.&&r.x<84.)||(r.x>=24.&&r.x<=62.&&(abs(abs(r.y)-430.)<11.||abs(r.y)<11.))){c=hex(0x7c7690);if(abs(r.x-73.)<.7)c=hex(0xf0b850);}
     else if(r.x>=84.&&r.x<200.&&abs(r.y)<230.){c=hex(0xa89aa8)*(1.+g*.2);if(min(fract(r.x/24.),fract(r.y/24.))<.04)c=hex(0x7c7690);}
+  }
+  if(sky[12].x>0.&&abs(r.y)<920.&&abs(r.x)<30.&&h>4.){ // runway lights: edges, ends and the approach, never smaller than a pixel or two
+    float x=abs(r.x),y=abs(r.y),w=max(1.1,dist*.0035);vec3 l=vec3(0.);
+    if(y<482.&&abs(x-23.)<w&&abs(mod(r.y+12.,24.)-12.)<w*1.4)l=hex(0xffe9a0);
+    if(abs(y-482.)<w*1.3&&x<23.&&abs(mod(x,5.)-2.5)<max(1.,w*.7))l=hex(0x7cc7c4);
+    if(y>500.&&abs(mod(y,48.)-24.)<w*1.5&&x<w+step(mod(y,144.),48.)*9.)l=hex(0xfffdf5);
+    totalEmissiveRadiance+=l*sky[12].x*(1.-clamp(vE.y,0.,1.))*1.5;
   }
   c=mix(c,hex(0x33283f)*(1.+g),clamp(vE.y,0.,1.)*.85);
   }
@@ -347,7 +358,7 @@ for (let z = -RADIUS; z <= RADIUS; z++) for (let x = -RADIUS; x <= RADIUS; x++) 
 ring.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
 
 export function updateWorld(p, dt, budget = 1) {
-  time.value += dt
+  time.value += dt; blockMat.emissiveIntensity = 1 + clock.dark * 1.6; clouds.material.emissiveIntensity = .5 * clock.dim ** 2
   const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE)
   for (const [x, z] of ring) if (!chunks.has(key(cx + x, cz + z))) { build(cx + x, cz + z); if (--budget <= 0) break }
   for (const c of chunks.values()) {

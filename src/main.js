@@ -1,11 +1,12 @@
 import * as THREE from 'three'
-import { scene, camera, render, renderer, aimSun, stats, resize, W, H } from './render.js'
+import { scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, W, H } from './render.js'
 import { Flight, DT } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
 import { updateWorld, surface, ground, blockAt, treeAt, solid, chunks, edits, detail, setDetail } from './world.js'
 import * as fx from './fx.js'
+import { aimBombs, sight } from './bombs.js'
 import * as sfx from './audio.js'
 import { drawHud, fitHud, drawName, box, scale, OY } from './hud.js'
 import { net, join, leave, died, fired, stepNet } from './net.js'
@@ -80,7 +81,7 @@ for (const n of ['pointerup', 'pointercancel']) screen.addEventListener(n, e => 
 const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYaw + x * k); f.aimPitch = THREE.MathUtils.clamp(f.aimPitch + y * k, -.2, .62) } // finer through the sight
 function setRide(i) {
   const from = f.pos.clone(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
-  document.body.classList.toggle('tank', !!f.tank); fx.armFor(f); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
+  document.body.classList.toggle('tank', !!f.tank); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
   begin(from)
 }
 // Everyone starts at the nearest airstrip: jets lined up on the runway, tanks on the grass beside it
@@ -96,10 +97,10 @@ function parkRide(i) {
   body.visible = false; ride.model.park(false); ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
   wasAt.copy(PARK); wasAt.y = ground(PARK.x, PARK.z) + ride.model.stand; f.reset(wasAt, Math.PI - .38)
   if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1 }
-  fx.armFor(f); fx.rearm(); ride.model.park(true); body.visible = true
+  fx.armFor(RIDES.indexOf(ride)); fx.rearm(); aimBombs(f, 0); ride.model.park(true); body.visible = true
 }
 function showTitle() {
-  leave(); title = true; dead = 0; cockpit = false; view = 0; keys.clear(); setWar(war.on); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
+  leave(); title = true; dead = 0; cockpit = false; view = 0; keys.clear(); setClock(0); setWar(war.on); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
 function play(i = opts.ride) {
   title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true
@@ -121,7 +122,8 @@ const fit = () => { const { width, height } = screen.getBoundingClientRect(); if
 // Camera. Distance is solved from the lens so the 10-unit jet always spans about 10% of the frame.
 const SHARE = .1, ELEV = .36, TILT = .2
 const rig = new THREE.Quaternion(), want = new THREE.Quaternion(), look = new THREE.Matrix4(), o = new THREE.Vector3(), fwd = new THREE.Vector3(), up = new THREE.Vector3(), off = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion()
-let snap = true, fov = 55, share = SHARE, view = 0, burner = false
+let snap = true, fov = 55, share = SHARE, view = 0, burner = false, peer = 0 // peer: 0 to 1, how far the camera has tilted down to aim bombs
+const bombing = () => !!fx.AMMO[fx.sel].bombs && !dead && !f.landed
 const spring = () => ({ x: 0, v: 0 }), pull = (s, to, k, c) => { s.v += ((to - s.x) * k - s.v * c) * DT; s.x += s.v * DT }
 const lean = spring(), swing = spring(), dip = spring(), kick = spring()
 const punch = n => { if (opts.action) kick.v += n * 14 }
@@ -135,6 +137,8 @@ function moveCamera() {
   if (!f.tank && f.throttle > .75 !== burner) { burner = !burner; if (burner) { punch(6); if (act) fx.jolt(.4) } }
   if (act && !dead && !f.tank && f.pos.y - surface(f.pos.x, f.pos.z) < 45 && f.speed > 150) fx.jolt(.16) // rattle when low and fast
 
+  peer += ((bombing() ? 1 : 0) - peer) * (snap ? 1 : .055)
+
   const to = cockpit && !dead ? 1 : 0
   if (dead) view = 0; else if (snap || !act) view = to; else view = clamp(view + Math.sign(to - view) * DT / .45, 0, 1)
   const s = smoothstep(view, 0, 1)
@@ -146,7 +150,7 @@ function moveCamera() {
   if (f.tank) tankChase(wide); else jetChase(wide)
   camera.fov = wide
   if (s > 0) { // dive into the seat, or shoot back out of it
-    if (f.tank) { seat.copy(f.mount.pos); seat.y += .9; seatQ.setFromEuler(e.set(f.tilt + f.aimPitch, -f.aimYaw, 0)) } else { seat.set(0, 1.3, -2.6).applyQuaternion(f.q).add(f.pos); seatQ.copy(f.q) }
+    if (f.tank) { seat.copy(f.mount.pos); seat.y += .9; seatQ.setFromEuler(e.set(f.tilt + f.aimPitch, -f.aimYaw, 0)) } else { seat.set(0, 1.3, -2.6).applyQuaternion(f.q).add(f.pos); seatQ.copy(f.q).multiply(q.setFromEuler(e.set(-.26 * peer, 0, 0))) }
     camera.position.lerp(seat, s); camera.quaternion.slerp(seatQ, s)
     camera.fov = wide + (tall((f.tank ? 30 + orbit.zoom * 14 : 62) + kick.x) - wide) * s + Math.sin(Math.PI * view) * 16
     camera.setViewOffset(W, H, 0, (H / 2 - OY - (f.tank ? 180 : 148)) * s, W, H) // line up with the glass
@@ -167,7 +171,7 @@ function jetChase(wide) {
   if (!orbit.drag && orbit.idle > 2) { orbit.x = Math.atan2(Math.sin(orbit.x), Math.cos(orbit.x)) * .95; orbit.y *= .95 }
   const yaw = orbit.x + swing.x
   const dist = ride.span / share / (2 * Math.tan(wide * Math.PI / 360) * W / H) * (1 + .33 * Math.abs(Math.sin(yaw))) // side-on the exhaust makes it longer
-  let elev = ELEV + orbit.y + dip.x
+  let elev = ELEV + orbit.y + dip.x + peer * .32 * (1 - smoothstep(-fwd.y, .15, .6)) // already diving: the ground is in view
   for (let i = 0; i < 24; i++, elev += .08) { // swing up over terrain instead of clipping through it
     off.set(0, 0, dist).applyQuaternion(q.setFromEuler(e.set(-elev, yaw, 0))).applyQuaternion(rig)
     let ok = true
@@ -261,10 +265,12 @@ export function step() {
   }
   if (dead) { dead -= DT; if (dead <= 0) begin() }
   else { if (!f.tank) { fly(); collide() } if (parked()) fx.repair(DT); if (!dead && fx.player.hp <= 0) crash() }
+  setClock(net.on ? Date.now() / 1000 : clock.t + DT) // shortcut: friends share the time of day through their own clocks; send it with the room if a wrong clock ever matters
   updateWorld(f.pos, DT)
   if (!dead) findAim()
   stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0, ticks++)
-  ride.model.pose(f, input, fx.loaded, t, fx.sel, fx.swapping / .42)
+  ride.model.pose(f, input, fx.loaded, t, fx.AMMO[fx.sel].tip, fx.swapping / .42)
+  aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
   stepFoes(DT, [{ f, alive: !dead && !parked() }, ...net.others().map(f => ({ f, alive: !parked(f) }))]) // nobody attacks you while you are parked at an airstrip
@@ -273,7 +279,7 @@ export function step() {
 }
 export function draw() {
   if (title) { // no sky ahead to light, so the shadows can be fine
-    ride.model.pose(f, STILL, fx.loaded, t, fx.sel, 0); titleCamera(ride.show, t, titleUi.picking()); aimSun(PARK, 70); render(); return
+    ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); titleCamera(ride.show, t, titleUi.picking()); aimSun(PARK, 70); render(); return
   }
   aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render()
@@ -299,5 +305,5 @@ function loop(now) {
   while (acc >= DT - 1e-6) { acc -= DT; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { auto: true, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, net, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { auto: true, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

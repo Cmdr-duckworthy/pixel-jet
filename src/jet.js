@@ -7,7 +7,7 @@ export const makeMat = color => {
   return mat
 }
 const mat = makeMat(0xffffff)
-export const TIPS = [0xffc860, 0xff8a70, 0x9fd8ff].map(makeMat) // missile paint: homing, strike, swarm
+export const TIPS = [0xffc860, 0xff8a70, 0x9fd8ff, 0x8fa860].map(makeMat) // missile paint: homing, strike, swarm, bombs
 const RED = 0xd9482f, DARK = 0x303048
 
 // Collects flat-coloured triangles; flat shading means winding does not matter.

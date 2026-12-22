@@ -18,7 +18,7 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | Left / Right | Yaw |
 | Space | Guns |
 | F | Fire missile |
-| X / Z, or 1 2 3 | Swap ammo |
+| X / Z, or 1 2 3 | Swap weapon |
 | C | Cockpit view |
 | P | Menu |
 | M | Sound |
@@ -41,6 +41,25 @@ The hull only mends while you are stopped at an airstrip. When it gets low, a gr
 | C | Gunner's sight |
 
 The heavy tank drives through buildings. The light tank is faster and reloads sooner.
+
+### Weapons
+
+Everything carries three weapons besides its guns, and the third is special to it.
+
+| Vehicle | 1 | 2 | 3 |
+| --- | --- | --- | --- |
+| Twin jet | Homing missile | Strike missile | Carpet bomb: a stick of eight |
+| Delta jet | Homing missile | Strike missile | Swarm: six small missiles |
+| Heavy tank | Guided missile | Shell | Mortar: over the rooftops with a big blast |
+| Light tank | Guided missile | Shell | Rail shot: straight through walls and armour |
+
+With the carpet bomb chosen the camera tilts down and a target on the ground shows where the bombs will land and how far the blasts reach.
+
+Homing and guided missiles steer themselves, but do less damage: a heavy tank takes two. The others bend a little towards an enemy close to the sight, which turns red when they will.
+
+### Time of day
+
+A day lasts 12 minutes, from sunset through night, dawn and day. The runway, streets and windows light up after dark. Everyone in a room sees the same time.
 
 ### Controllers
 

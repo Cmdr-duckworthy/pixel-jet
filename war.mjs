@@ -37,9 +37,12 @@ await g(() => run(9)); await shot('w-swap2')
 await g(() => run(40)); ok('reel settles on STRIKE', await g(() => game.fx.sel === 1 && !game.fx.swapping && Math.abs(game.fx.reel.pos - game.fx.reel.to) < .02)); await shot('w-strike')
 await key('KeyZ'); await key('KeyZ'); ok('Z goes backwards', await g(() => game.fx.sel) === 2)
 for (const [k, n] of [['Digit1', 0], ['Digit3', 2], ['Digit2', 1], ['Digit3', 2]]) { await key(k); ok(k, await g(() => game.fx.sel) === n && await g(() => ((game.fx.reel.to % 3) + 3) % 3) === n) }
+await g(() => game.setRide(1)) // the delta carries the swarm
+await key('Digit3')
 const swarm = await g(() => { at(100, 180, -1700); run(12, 'KeyW'); run(20); const c = cut(); game.fx.fireMissile(game.f, game.aim); run(28); return c }); await shot('w-swarm')
 const broke = await p.evaluate(c => { run(200); return cut() - c }, swarm); ok('swarm breaks what it is aimed at', broke > 0, broke)
 ok('racks are separate', await g(() => { game.fx.rearm(); game.fx.fireMissile(game.f, game.aim); const a = game.fx.missileCount(); game.fx.swapTo(0); return a === 5 && game.fx.missileCount() === 6 }))
+await g(() => game.setRide(0))
 
 // Enemies
 const kill = await g(() => { at(0, 600, 1000); game.fx.rearm(); run(40); const e = foe(420); let n = 0; while (game.seeker.lock < 1 && n++ < 200) run(1); return [n, game.seeker.target === e] })

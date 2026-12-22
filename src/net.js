@@ -86,7 +86,7 @@ function event(p, e) {
   else if (e[0] === 'b' || e[0] === 't') damage(e, fx.onFall)
   else if (e[0] === 'f') {
     const lock = e[12] === net.id ? 'me' : e[12] > 9 ? enemy(e[12] - 10) : net.players.get(e[12]); if (lock === 'me') { fx.say('MISSILE'); sfx.alarm() }
-    fx.ghostFire({ pos: at.set(e[2], e[3], e[4]), q: way.set(e[5], e[6], e[7], e[8]).normalize(), vel: p.v, spec: p.f.spec ?? {}, tank: p.ground }, e[1], new THREE.Vector3(e[9], e[10], e[11]), lock)
+    fx.ghostFire({ pos: at.set(e[2], e[3], e[4]), q: way.set(e[5], e[6], e[7], e[8]).normalize(), vel: p.v, spec: p.f.spec ?? {}, tank: p.ground, live: p.f }, e[1], new THREE.Vector3(e[9], e[10], e[11]), lock)
   } else if (e[0] === 'd') { if (host) wound(e[1], e[2]) }
   else if (e[0] === 'g') fx.foeShoot({ p: at.set(e[1], e[2], e[3]), d: new THREE.Vector3(e[4], e[5], e[6]) }, 'ai')
   else if (e[0] === 'c') { const t = enemy(e[1]); if (t?.ground) { t.m.fire(); fx.foeShell(t, new THREE.Vector3(e[2], e[3], e[4]), 'ai') } }
@@ -94,7 +94,7 @@ function event(p, e) {
   else if (e[0] === 'k') fx.say(e[1] ? `${nameOf(e[1])} GOT ${p.name}` : p.name + ' WENT DOWN')
 }
 export function died() { if (!net.on) return; const by = hitAge < 8 ? hitBy : 0; out.push(['k', by]); if (by) fx.say(nameOf(by) + ' GOT YOU'); hitAge = 99 }
-export const fired = (f, aim, lock) => { if (net.on) fx.tell('f', fx.sel, ...f.mount.pos, ...f.mount.q.toArray(), ...aim, lock?.id ?? (lock?.slot >= 0 ? lock.slot + 10 : 0)) }
+export const fired = (f, aim, lock) => { if (net.on) fx.tell('f', fx.AMMO[fx.sel].id, ...f.mount.pos, ...f.mount.q.toArray(), ...aim, lock?.id ?? (lock?.slot >= 0 ? lock.slot + 10 : 0)) }
 
 const no = [false, false, false, false, false, false]
 export function stepNet(dt, t, f, ride, input, alive, firing) {

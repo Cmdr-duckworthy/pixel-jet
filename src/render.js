@@ -2,19 +2,37 @@ import * as THREE from 'three'
 export let W = 640, H = 360 // the picture takes the shape of the screen: at least 640x360, or 360 wide on an upright phone
 export const SUN = new THREE.Vector3(-0.62, 0.46, -0.5).normalize()
 
-const SUN_DISC = new THREE.Vector3(-0.5, 0.15, -0.86).normalize() // drawn lower than the light, for a sunset with readable shadows
+const LOW = new THREE.Vector2(-0.5, -0.86).normalize() // where the sun sets. Shadows always fall from SUN, higher up, so they stay readable and never crawl
 export const NOISE = /* glsl */`
 float hs(vec2 p){p=fract(p*vec2(.1031,.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 vec3 hex(int c){return pow(vec3((c>>16)&255,(c>>8)&255,c&255)/255.,vec3(2.2));}
 float bayer(vec2 f){ivec2 p=ivec2(f);int x=p.x&3,y=p.y&3,q=x^y;return float(((q&1)<<3)|((y&1)<<2)|(q&2)|((y&2)>>1))/16.+.03;}`
+// Time of day. Each look: sky low, middle and top (away from the sun, then towards it), distant air, clouds lit and dim, then sun light and sky light.
+const rgb = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => v / 255)
+const LOOKS = {
+  sunset: { sky: [.80, .68, .72, .97, .83, .60, .66, .56, .70, .86, .72, .66, .46, .42, .64, .30, .24, .42, ...[0xdfb8a8, 0xf5d6a1, 0x8a78a0, 0xc19da5].flatMap(rgb)], light: [0xffdcb4, 3.3, 0xb9b0dc, 0x8a7080, 2.1], dark: 0, dim: 1 },
+  dusk: { sky: [.46, .36, .56, .85, .47, .42, .32, .27, .48, .52, .33, .50, .20, .19, .38, .10, .08, .20, ...[0x8a6a90, 0xcf7a6a, 0x4a3b63, 0x713f60].flatMap(rgb)], light: [0xd89aa8, 1.6, 0x8f8ace, 0x5a4a70, 1.8], dark: .7, dim: .65 },
+  night: { sky: [.17, .22, .42, .20, .26, .46, .11, .14, .32, .13, .17, .36, .07, .07, .17, .025, .035, .10, ...[0x3b436d, 0x55597a, 0x202f5b, 0x273663].flatMap(rgb)], light: [0xa8c0ff, 1.5, 0x6a80c8, 0x343a60, 1.7], dark: 1, dim: .42 },
+  dawn: { sky: [.72, .62, .74, .98, .74, .62, .52, .52, .74, .80, .62, .68, .36, .38, .64, .24, .22, .40, ...[0xd7b5ad, 0xf5d6a1, 0x9380a1, 0xc19da5].flatMap(rgb)], light: [0xffc8b0, 2.5, 0xb0b0e0, 0x7a7090, 2], dark: .2, dim: .85 },
+  day: { sky: [.80, .86, .88, .93, .90, .80, .56, .72, .84, .66, .78, .84, .30, .50, .70, .20, .30, .46, ...[0xf9f4f3, 0xfffdf5, 0xb0bccb, 0xc5cad6].flatMap(rgb)], light: [0xfff2dc, 3.6, 0xbcd0e8, 0x8a8878, 2.2], dark: 0, dim: 1 },
+}
+export const DAY = 720 // seconds from one sunset to the next
+const TIMES = [ // when, look, height of the sun and of the moon
+  [0, 'sunset', .15, -.4], [150, 'sunset', .1, -.4], [200, 'dusk', -.06, -.05], [250, 'night', -.4, .13], [450, 'night', -.4, .2],
+  [500, 'dawn', .05, .05], [560, 'day', .42, -.4], [680, 'day', .42, -.4], [DAY, 'sunset', .15, -.4],
+]
+const skyNow = new Float32Array(39) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, 0]
+for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.sky = { value: skyNow } // every fogged material shares this one array
+export const skyUniform = { value: skyNow }
 // Sky colour doubles as fog colour, so terrain melts into the sky behind it.
 export const SKY = /* glsl */`
+uniform vec3 sky[13];
 vec3 skyCol(vec3 d){
-  float y=max(d.y,0.), s=max(dot(normalize(d.xz+1e-5),normalize(vec2(${SUN_DISC.x.toFixed(4)},${SUN_DISC.z.toFixed(4)}))),0.);
-  vec3 c=mix(vec3(.80,.68,.72),vec3(.97,.83,.60),s*s);
-  c=mix(c,mix(vec3(.66,.56,.70),vec3(.86,.72,.66),s*s*s),smoothstep(.02,.3,y));
-  c=mix(c,vec3(.46,.42,.64),smoothstep(.2,.75,y));
+  float y=max(d.y,0.), s=max(dot(normalize(d.xz+1e-5),normalize(vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),0.);
+  vec3 c=mix(sky[0],sky[1],s*s);
+  c=mix(c,mix(sky[2],sky[3],s*s*s),smoothstep(.02,.3,y));
+  c=mix(c,sky[4],smoothstep(.2,.75,y));
   return pow(c,vec3(2.2));
 }`
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'
@@ -22,7 +40,7 @@ THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogP=transpose(mat3(viewMatrix)
 THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogNear;uniform float fogFar;varying vec3 vFogP;${SKY}\n#endif`
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 float fogD=length(vFogP);
-gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.30,.24,.42),smoothstep(300.,1900.,fogD)*.42); // violet air before the sky takes over
+gl_FragColor.rgb=mix(gl_FragColor.rgb,sky[5],smoothstep(300.,1900.,fogD)*.42); // violet air before the sky takes over
 gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD));
 #endif`
 
@@ -57,7 +75,21 @@ sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
 sun.shadow.bias = -0.002
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 2600 })
-scene.add(sun, sun.target, new THREE.HemisphereLight(0xb9b0dc, 0x8a7080, 2.1))
+const air = new THREE.HemisphereLight()
+scene.add(sun, sun.target, air)
+export const clock = { t: 0, dark: 0, dim: 1 } // seconds since sunset; dark: how lit up lamps are; dim: how much light smoke catches
+const mixed = new THREE.Color()
+export function setClock(t) {
+  t = clock.t = (t % DAY + DAY) % DAY
+  let i = 0; while (t >= TIMES[i + 1][0]) i++
+  const [t0, a, sun0, moon0] = TIMES[i], [t1, b, sun1, moon1] = TIMES[i + 1], A = LOOKS[a], B = LOOKS[b], k = (t - t0) / (t1 - t0), mix = (x, y) => x + (y - x) * k
+  for (let j = 0; j < 30; j++) skyNow[j] = mix(A.sky[j], B.sky[j])
+  for (const [at, y] of [[30, mix(sun0, sun1)], [33, mix(moon0, moon1)]]) { const l = Math.hypot(1, y); skyNow[at] = LOW.x / l; skyNow[at + 1] = y / l; skyNow[at + 2] = LOW.y / l }
+  skyNow[36] = clock.dark = mix(A.dark, B.dark); skyNow[37] = clock.dim = mix(A.dim, B.dim)
+  const [s0, si, h0, g0, hi] = A.light, [s1, sj, h1, g1, hj] = B.light
+  sun.color.set(s0).lerp(mixed.set(s1), k); sun.intensity = mix(si, sj); air.color.set(h0).lerp(mixed.set(h1), k); air.groundColor.set(g0).lerp(mixed.set(g1), k); air.intensity = mix(hi, hj)
+}
+setClock(0)
 export function aimSun(c, half = 420) { // half: how far the shadow map reaches, small for close-ups
   const k = sun.shadow.camera; if (k.right !== half) { k.left = k.bottom = -half; k.right = k.top = half; k.updateProjectionMatrix() }
   const s = half / 1024 * 16 // move in coarse steps so shadow edges do not crawl
@@ -69,20 +101,27 @@ export const skyTime = { value: 0 }
 const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  uniforms: { time: skyTime },
+  uniforms: { time: skyTime, sky: skyUniform },
   fragmentShader: `varying vec3 d;uniform float time;${NOISE}${SKY}
   void main(){
-    vec3 n=normalize(d),c=skyCol(n);float s=dot(n,vec3(${SUN_DISC.toArray().map(x => x.toFixed(4))}));
+    vec3 n=normalize(d),c=skyCol(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x;
+    if(dark>.05&&n.y>.02){ // stars: one here and there in a grid, each about a pixel
+      vec2 g=n.xz/(n.y+.35)*95.;float h=hs(floor(g));
+      if(h>.955&&length(fract(g)-.5)<.24)c=mix(c,mix(hex(0x7197a5),hex(0xfffdf5),step(.985,h)),dark*smoothstep(.02,.2,n.y));
+    }
     // Brushed cirrus: noise stretched along one wind direction on a flat cloud deck
     vec2 p=n.xz/(max(n.y,0.)+.1);p=mat2(.88,.47,-.47,.88)*p;p.x+=time*.004;
     float a=vn(vec2(p.x*.5,p.y*5.))*.55+vn(vec2(p.x*1.1+7.,p.y*13.))*.3+vn(vec2(p.x*2.6,p.y*31.))*.15;
     float m=vn(p*.55+3.)*.35,q=a+m-.17,up=smoothstep(.03,.16,n.y);
-    vec3 lit=mix(hex(0xdfb8a8),hex(0xf5d6a1),smoothstep(.2,.95,s)),dim=mix(hex(0x8a78a0),hex(0xc19da5),smoothstep(.1,.9,s));
+    vec3 lit=pow(mix(sky[6],sky[7],smoothstep(.2,.95,max(s,mo*dark))),vec3(2.2)),dim=pow(mix(sky[8],sky[9],smoothstep(.1,.9,s)),vec3(2.2));
     c=mix(c,dim,smoothstep(.47,.4,q)*up*.55);
     c=mix(c,lit,smoothstep(.54,.6,q)*up*.8);
-    c=mix(c,mix(lit,hex(0xf3e4cf),.6),smoothstep(.66,.69,q)*up*.8);
-    c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9);
-    if(s>.9938)c=n.y>.128?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
+    c=mix(c,mix(lit,hex(0xf3e4cf),.6*(1.-dark)),smoothstep(.66,.69,q)*up*.8);
+    float up2=smoothstep(-.02,.0,n.y);
+    c=mix(c,hex(0x55597a),smoothstep(.985,.9985,mo)*.6*dark);
+    if(mo>.9986&&n.y>0.)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
+    c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
+    if(s>.9938&&n.y>0.)c=n.y>.128?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
     gl_FragColor=vec4(c,1.);}`,
 }))
 sky.renderOrder = -10
