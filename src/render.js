@@ -11,16 +11,17 @@ float bayer(vec2 f){ivec2 p=ivec2(f);int x=p.x&3,y=p.y&3,q=x^y;return float(((q&
 // Time of day. Each look: sky low, middle and top (away from the sun, then towards it), distant air, clouds lit and dim, then sun light and sky light.
 const rgb = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => v / 255)
 const LOOKS = {
+  golden: { sky: [.93, .73, .52, 1, .76, .38, .84, .66, .56, .98, .71, .38, .50, .50, .64, .56, .36, .30, ...[0xf6d08c, 0xffe9a0, 0xa7828a, 0xdc9058].flatMap(rgb)], light: [0xffbc68, 3.9, 0xc8b8d0, 0x9a7050, 2.2], dark: 0, dim: 1 },
   sunset: { sky: [.80, .68, .72, .97, .83, .60, .66, .56, .70, .86, .72, .66, .46, .42, .64, .30, .24, .42, ...[0xdfb8a8, 0xf5d6a1, 0x8a78a0, 0xc19da5].flatMap(rgb)], light: [0xffdcb4, 3.3, 0xb9b0dc, 0x8a7080, 2.1], dark: 0, dim: 1 },
   dusk: { sky: [.46, .36, .56, .85, .47, .42, .32, .27, .48, .52, .33, .50, .20, .19, .38, .10, .08, .20, ...[0x8a6a90, 0xcf7a6a, 0x4a3b63, 0x713f60].flatMap(rgb)], light: [0xd89aa8, 1.6, 0x8f8ace, 0x5a4a70, 1.8], dark: .7, dim: .65 },
   night: { sky: [.17, .22, .42, .20, .26, .46, .11, .14, .32, .13, .17, .36, .07, .07, .17, .025, .035, .10, ...[0x3b436d, 0x55597a, 0x202f5b, 0x273663].flatMap(rgb)], light: [0xa8c0ff, 1.5, 0x6a80c8, 0x343a60, 1.7], dark: 1, dim: .42 },
   dawn: { sky: [.72, .62, .74, .98, .74, .62, .52, .52, .74, .80, .62, .68, .36, .38, .64, .24, .22, .40, ...[0xd7b5ad, 0xf5d6a1, 0x9380a1, 0xc19da5].flatMap(rgb)], light: [0xffc8b0, 2.5, 0xb0b0e0, 0x7a7090, 2], dark: .2, dim: .85 },
   day: { sky: [.80, .86, .88, .93, .90, .80, .56, .72, .84, .66, .78, .84, .30, .50, .70, .20, .30, .46, ...[0xf9f4f3, 0xfffdf5, 0xb0bccb, 0xc5cad6].flatMap(rgb)], light: [0xfff2dc, 3.6, 0xbcd0e8, 0x8a8878, 2.2], dark: 0, dim: 1 },
 }
-export const DAY = 720 // seconds from one sunset to the next
+export const DAY = 720 // seconds from one golden hour to the next
 const TIMES = [ // when, look, height of the sun and of the moon
-  [0, 'sunset', .15, -.4], [150, 'sunset', .1, -.4], [200, 'dusk', -.06, -.05], [250, 'night', -.4, .13], [450, 'night', -.4, .2],
-  [500, 'dawn', .05, .05], [560, 'day', .42, -.4], [680, 'day', .42, -.4], [DAY, 'sunset', .15, -.4],
+  [0, 'golden', .19, -.4], [100, 'golden', .1, -.4], [150, 'sunset', .03, -.4], [200, 'dusk', -.06, -.05], [250, 'night', -.4, .13], [450, 'night', -.4, .2],
+  [500, 'dawn', .05, .05], [560, 'day', .42, -.4], [650, 'day', .42, -.4], [DAY, 'golden', .19, -.4],
 ]
 const skyNow = new Float32Array(39) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, storm]
 for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.sky = { value: skyNow } // every fogged material shares this one array
@@ -49,7 +50,8 @@ const PALETTE = `f9f4f3 dbd2d0 e9c49b cfada1 6e9eab d18f67 a1c0c6 906752 9f8178 
 5f6367 585269 4c495d 4a3b53 375982 a54d45 664f53 78605b 713649 8b403f 65364d 583652 713a30 5b393f 3f3958 32496e 39395a 303e4b 333045 482c28 242133 1d1a2c 110f1c
 f3e4cf f5d6a1 cbd5db eecd9a e7c499 e6c8b2 d5b19f dfb893 d7b5ad ceb084 9eb6bc cea9a8 c19da5 bfa873 c48661 b295a7 b4998e a79071 a089a4 9d8887 7197a5 9380a1 9f7960 b16152
 958076 857695 8c6555 6f6e84 507392 55597a 425f85 964748 743a45 4e4e6a 34507a 3b436d 273663 2a3d6b 202f5b 1c2850 181d39
-c4402f d9542f 8f2a30 e08a35 d9a93c 7d8a4a 5a6b3f 3d5443 2e4a48 4fa0ae 7cc7c4 2f6f96 b0a45c e0603c f08a50 ffe9a0 fffdf5 c5cad6 8f95ab 5d6280`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
+c4402f d9542f 8f2a30 e08a35 d9a93c 7d8a4a 5a6b3f 3d5443 2e4a48 4fa0ae 7cc7c4 2f6f96 b0a45c e0603c f08a50 ffe9a0 fffdf5 c5cad6 8f95ab 5d6280
+fcc566 f8b552 f2a24c f6d08c eebb7a e8a566 dc9058`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
 const LUT = 48 // nearest-palette lookup cube, so the screen pass costs one texture read
 const cube = new Uint8Array(LUT ** 3 * 4)
 for (let b = 0, n = 0; b < LUT; b++) for (let g = 0; g < LUT; g++) for (let r = 0; r < LUT; r++, n += 4) {
@@ -77,7 +79,7 @@ sun.shadow.bias = -0.002
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 2600 })
 const air = new THREE.HemisphereLight()
 scene.add(sun, sun.target, air)
-export const clock = { t: 0, dark: 0, dim: 1, storm: 0 } // storm: 0 to 1, set by storm.js; seconds since sunset; dark: how lit up lamps are; dim: how much light smoke catches
+export const clock = { t: 0, dark: 0, dim: 1, storm: 0 } // storm: 0 to 1, set by storm.js; seconds since golden hour began; dark: how lit up lamps are; dim: how much light smoke catches
 const mixed = new THREE.Color()
 export function setClock(t) {
   t = clock.t = (t % DAY + DAY) % DAY
