@@ -9,6 +9,7 @@ let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n,
 async function player(url, name, size = [960, 540]) {
   const p = await (await b.newContext({ viewport: { width: size[0], height: size[1] } })).newPage()
   p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && ok('no console error', false, m.text()))
+  if (name === 'Bee') await p.addInitScript(() => { localStorage['pixel-jet'] = '{"paint":2,"trail":2}' })
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; window.run = n => { for (let i = 0; i < n; i++) game.step() }
     window.R = () => { const r = game.rush; return { run: r.run, over: r.over, wave: r.wave, score: r.score, mult: r.mult, kills: r.kills, mine: r.mine } }
     window.put = (x, y, z) => { game.f.reset(game.f.pos.clone().set(x, y, z), 0); game.fx.player.hp = 100 }
@@ -25,6 +26,7 @@ const B = await add('Bee'), every = f => Promise.all(all.map(p => p.g(f))), air 
 const until = async (f, n = 60) => { for (let i = 0; i < n; i++) { if (await f()) return true; await air(); await together(20) } return false }
 await together(150); ok('nothing happens until someone takes off', (await every(() => game.rush.on && game.rush.wave === 0 && game.war.mode)).join() === 'host,guest', await every(() => [game.rush.on, game.rush.wave, game.war.mode]))
 await air(); await together(130); let r = await every(() => R()); ok('the first wave comes for both', r.every(x => x.wave === 1), r)
+ok('friends see the paint job and the trail', await A.g(() => { const p = [...game.net.players.values()][0]; return p.look === 66 && p.rides[0].material.coat.kind.value === 1 && !!p.ribbons })); await B.g(() => put(14, 420, 880)); await A.g(() => put(0, 420, 900)); await together(60); await A.shot('painted')
 const foe = p => until(() => p.g(() => bots().some(e => e.slot >= 0 && e.hp > 0)))
 const get = (p, by) => p.g(by => { const e = game.fx.foes.find(e => e.slot >= 0 && e.hp > 0); e.by = by; e.hp = 0 }, by)
 await foe(B); const s0 = r[0].score; await get(B, 'STRIKE'); await together(25); r = await every(() => R()); ok('a guest gets the kill and both get the points', r[1].mine === 1 && r[0].mine === 0 && r.every(x => x.kills === 1 && x.mult === 2 && x.score === r[0].score) && r[0].score > s0, r); await A.shot('friend-scored')

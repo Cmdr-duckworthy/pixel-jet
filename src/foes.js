@@ -19,7 +19,8 @@ const all = () => [...pool.slice(0, 3), ...armour.slice(0, 3), ...pool.slice(3),
   clearFoes = () => all().forEach(remove)
 export function setWar(on) { war.on = on; war.next = 6; if (!on) clearFoes() }
 const plain = e => { if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
-const down = e => { e.who = e.by ? war.me : e.who ?? 0; foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
+const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
+const down = e => { e.who = e.by ? war.me : e.who ?? 0; if (e.by) downed(e); foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
 const remove = e => { plain(e); e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 
 export function spawn(f, ahead = 1300) {
@@ -107,7 +108,7 @@ export function unpack(n) {
     const e = all()[n[i]]; if (!e) continue; const [, left, x, y, z, vx, vy, vz, a, b, c, d, g, h, j, k] = n.slice(i, i + 16), fresh = !e.o.visible, hp = Math.max(0, Math.floor(left)); seen.add(e); e.side = left % 1 ? -1 : 1
     e.to.set(x, y, z); e.v.set(vx, vy, vz); e.tq.set(a, b, c, d).normalize(); e.tm.set(g, h, j, k).normalize(); e.age = 0
     if (fresh) { mend(e.jet ?? e.m); e.p.copy(e.to); e.o.quaternion.copy(e.tq); if (e.ground) { e.t.reset(goal.copy(e.to), 0); e.t.q.copy(e.tq); e.t.mount.q.copy(e.tm); e.m.material.color.set(0xc8606c) } e.o.visible = true; e.down = 0; if (hp > 0) { foes.push(e); say(e.ground ? 'ENEMY TANK' : 'ENEMY JET'); sfx.alarm() } }
-    if (hp <= 0 && foes.includes(e)) { foes.splice(foes.indexOf(e), 1); if (hooks.fallen) { if (Math.trunc(-left) !== war.me) e.by = null; else e.by ??= 'CHAIN'; hooks.fallen(e) } else say('TARGET DOWN'); blowUp(e); e.m?.material.color.set(0x4a4252) }
+    if (hp <= 0 && foes.includes(e)) { foes.splice(foes.indexOf(e), 1); if (Math.trunc(-left) !== war.me) e.by = null; else { e.by ??= 'CHAIN'; downed(e) } if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN'); blowUp(e); e.m?.material.color.set(0x4a4252) }
     e.hp = e.sent = hp
   }
   for (const e of all()) if (e.o.visible && !seen.has(e)) remove(e)

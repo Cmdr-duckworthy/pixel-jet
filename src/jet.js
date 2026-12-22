@@ -1,14 +1,47 @@
 import * as THREE from 'three'
 import { scene, NOISE } from './render.js'
 
+// Paint jobs: `skin` holds where a panel is on the vehicle, and w which part it is: 2 bodywork, 3 fins and tips. Anything without it keeps its own colour
+const PATTERN = `
+#ifdef USE_COLOR
+  if(kind>=0.&&vSkin.w>1.5){vec3 P=vSkin.xyz;float m=0.;float a=abs(P.x);bool tip=a>2.6||P.z>2.9;
+  if(kind==1.)m=float(abs(a-.3)<.15||abs(a-3.3)<.35);
+  else if(kind==2.){float n=sin(P.x*1.7+sin(P.z*1.1)*1.6)+sin(P.z*1.5+sin(P.x*1.3+P.y)*1.8);m=n>.6?1.:n<-1.?2.:0.;}
+  else if(kind==3.)m=float(sin(P.z*3.4+a*1.7+sin(P.x*3.+P.y)*.9)>.4);
+  else if(kind==4.)m=float(tip&&mod(floor(P.x*1.7)+floor(P.z*1.7)+floor(P.y*1.7),2.)>.5);
+  else if(kind==5.)m=tip?1.+step(.5,fract((P.x+P.z+P.y)*.55)):0.;
+  else if(kind==6.){float e=P.z+2.6*abs(fract(P.x*.9+P.y*.6+.25)-.5);m=e<-2.6?2.:e<-.6?1.:0.;}
+  else if(kind==7.)m=float(bayer(gl_FragCoord.xy)<(P.z+4.5)/9.);
+  if(vSkin.w>2.5)m=m==2.&&kind!=5.?0.:2.;
+  diffuseColor.rgb=diffuse*(m<.5?paintA:m<1.5?paintB:paintC)*clamp(dot(vColor.rgb,vec3(.3,.6,.1))/lit,.32,1.1);}
+#endif
+`
 export const makeMat = color => {
+  const u = { kind: { value: -1 }, lit: { value: 1 }, paintA: { value: new THREE.Color() }, paintB: { value: new THREE.Color() }, paintC: { value: new THREE.Color() } }
   const mat = new THREE.MeshLambertMaterial({ color,vertexColors: true, side: THREE.DoubleSide, flatShading: true, emissive: 0x34344a })
-  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // marks pixels for the ink outline') }
+  mat.coat = u
+  mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skin;varying vec4 vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin=skin;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSkin;uniform float kind,lit;uniform vec3 paintA,paintB,paintC;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>' + PATTERN).replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // marks pixels for the ink outline') }
   return mat
 }
 const mat = makeMat(0xffffff)
 export const TIPS = [0xffc860, 0xff8a70, 0x9fd8ff, 0x8fa860].map(makeMat) // missile paint: homing, strike, swarm, bombs
 const RED = 0xd9482f, DARK = 0x303048
+
+const key = (r, g, b) => [r, g, b].map(v => v.toFixed(3)).join(), tone = h => { const k = new THREE.Color(h); return key(k.r, k.g, k.b) }
+export function primed(model, body, accent) { // work out once which panels can be painted
+  const B = new Set(body.map(tone)), A = new Set(accent.map(tone)), l = new THREE.Color(body[0]); model.material.coat.lit.value = l.r * .3 + l.g * .6 + l.b * .1
+  model.o.traverse(o => {
+    const c = o.geometry?.attributes.color, p = o.geometry?.attributes.position; if (!c || o.isInstancedMesh || o.userData.gear || o.userData.arm) return
+    const s = new Float32Array(c.count * 4); for (let i = 0; i < c.count; i++) { const k = key(c.getX(i), c.getY(i), c.getZ(i)); s.set([p.getX(i) + o.position.x, p.getY(i) + o.position.y, p.getZ(i) + o.position.z, B.has(k) ? 2 : A.has(k) ? 3 : 1], i * 4) }
+    o.geometry.setAttribute('skin', new THREE.BufferAttribute(s, 4))
+  })
+  return model
+}
+export function paint(model, look, plain = 0xffffff) { // plain: the colour it has without a paint job
+  const u = model.material.coat; u.kind.value = look.name === 'Factory' ? -1 : look.kind ?? 0; [u.paintA, u.paintB, u.paintC].forEach((c, i) => c.value.setHex(look.c[i]))
+  model.material.color.setHex(u.kind.value < 0 ? plain : 0xffffff); model.base = model.material.color.clone()
+}
 
 // Collects flat-coloured triangles; flat shading means winding does not matter.
 export class Build {
@@ -179,9 +212,13 @@ function comet(mat) {
   }
   return { body, surf, pylons: inside(), flames: [[0, 5.9, 1.7]], low: -.55 }
 }
+const TONES = { // hull and accent colours of each, for the paint jobs
+  0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
+  4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0xf0e4d2, 0xc9b7a4, 0x4a3d4c], [0xc8743c]],
+}
 const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet }
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
-  const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : mat, { body, surf, pylons, flames: F, swing = 0, low = -.03 } = SHAPES[kind](m), o = new THREE.Group()
+  const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : makeMat(0xffffff), { body, surf, pylons, flames: F, swing = 0, low = -.03 } = SHAPES[kind](m), o = new THREE.Group()
   const flames = F.map(([x, z, k]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(1, 1, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, low, z); return o })
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
@@ -208,5 +245,5 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x))))
   }
   for (const m of pylons) m.userData.arm = true
-  return { o, pose, park, stand: 2.1, rails: rails.map(m => m.home), material: m }
+  return primed({ o, pose, park, stand: 2.1, rails: rails.map(m => m.home), material: m }, ...TONES[kind])
 }

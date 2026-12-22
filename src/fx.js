@@ -117,7 +117,7 @@ const land = (p, color, speed) => { // a falling block breaks up; the faster it 
   for (let i = 0; i < few(4); i++) lump(p.x + R(5), p.y, p.z + R(5), R(20 * k), 5 + Math.random() * 14 * k, R(20 * k), color, i ? 2 + Math.random() * 2.5 : 5.5)
 }
 const fell = (d, own, gen) => {
-  if (own && mine) hooks.score?.('BLOCKS', d.hit.length + d.fall.length, d.fall[0] ?? d.hit[0])
+  if (own && mine) { hooks.score?.('BLOCKS', d.hit.length + d.fall.length, d.fall[0] ?? d.hit[0]); hooks.feat('block', d.hit.length + d.fall.length) }
   d.hit.forEach((h, i) => {
     if (d.from) v.subVectors(h, d.from).normalize(); else v.set(R(.5), .1, R(.5))
     for (let k = 0; k < (d.hit.length > 12 ? 1 : 3); k++) lump(h.x + R(5), h.y + R(4), h.z + R(5), v.x * 34 + R(12), v.y * 22 + 12 + R(10), v.z * 34 + R(12), d.b.tone, k ? 1.8 + Math.random() * 2.4 : 5)
@@ -137,7 +137,7 @@ export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
 export const foes = [] // live enemies: { p, v, hp }
 export const share = { to: null }, tell = (...e) => share.to?.(e) // in an online room, what this player destroys is passed on
-export const hooks = { score: null, fallen: null } // endless mode listens in: score(what, how much, where) and fallen(enemy)
+export const hooks = { score: null, fallen: null, feat: () => {} } // endless mode listens in: score(what, how much, where) and fallen(enemy)
 let cause = 'CHAIN', mine = true // which weapon is doing the damage, and whether it is the player's
 const blame = (what, f) => { cause = what; f(); cause = 'CHAIN' }
 const wreck = (o, n, light) => { if (o.hp > 0) o.by = cause; o.hp = o.boss ? o.hp - (light ? 12 : n * .25) : o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
@@ -152,8 +152,8 @@ export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
 export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough * (player.guard ?? 1); if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
 export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
-export function dust(f) { // thrown up behind the tracks
-  for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, 0xd8c0a0, 1.5) }
+export function dust(f, look = {}) { // thrown up behind the tracks
+  for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, look.c && look.name !== 'Vapour' ? look.c[Math.floor(Math.random() * look.c.length)] : 0xd8c0a0, 1.5) }
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
   mine = !byFoe; if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
@@ -163,7 +163,7 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   sfx.boom(p, r)
   for (const g of guns) if (g.p.distanceTo(p) < r * .75 && !life.dead.has(g.k)) { g.hp = 0; if (byFoe === 'net') life.dead.set(g.k, life.t + 120) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
-    if (!byFoe) hooks.score?.('TRAFFIC', d.r > 9 ? 200 : 100, d)
+    if (!byFoe) { hooks.score?.('TRAFFIC', d.r > 9 ? 200 : 100, d); if (d.first) hooks.feat(d.first) }
     sfx.boom(d, d.r); for (let i = 0; i < few(4); i++) fire(d.x + R(d.r * .3), d.y + R(2), d.z + R(d.r * .3), d.r * .5, d.r * (.4 + Math.random() * .4), 1 + Math.random(), i * .08)
     for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
     smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
@@ -390,26 +390,37 @@ export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; pla
 
 // Wingtip vortices: two camera-facing ribbons, 2 s of history each
 const LEN = 120
-const ribbons = [-1, 1].map(side => {
+const tint = new Map(), tints = look => { if (!tint.has(look)) tint.set(look, look.c.map(h => new THREE.Color(h))); return tint.get(look) }
+const pair = () => [-1, 1].map(side => {
   const g = new THREE.BufferGeometry(), idx = []
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LEN * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(LEN * 8).fill(1), 4))
   for (let i = 0; i < LEN - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
   g.setIndex(idx)
   const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); o.frustumCulled = false; scene.add(o)
-  return { side, o, pts: Array.from({ length: LEN }, () => ({ p: new THREE.Vector3(), a: 0 })) }
+  return { side, o, pts: Array.from({ length: LEN }, () => ({ p: new THREE.Vector3(), a: 0, n: 0 })) }
 })
-function stepRibbons(f, alive, cam) {
-  const pull = alive ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0
+const ribbons = pair(); let laid = 0
+const VAPOUR = { name: 'Vapour', c: [0xffffff] }
+export const wearing = { trail: VAPOUR }
+export function stepTrail(o, look, f, on, cam = ear) { // a friend's: only made once they wear one
+  if (look.name === 'Vapour' && !o.ribbons) return
+  stepRibbons(f, on && look.name !== 'Vapour', cam, o.ribbons ??= pair(), look)
+}
+export function dropTrail(o) { for (const r of o.ribbons ?? []) { r.o.removeFromParent(); r.o.geometry.dispose(); r.o.material.dispose() } o.ribbons = null }
+function stepRibbons(f, alive, cam, ribbons, look) {
+  const plain = look.name === 'Vapour', cols = tints(look); laid++
+  const pull = !plain ? alive && !f.landed && f.vel.lengthSq() > 3600 ? 1 : 0 : alive ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0
   for (const r of ribbons) {
     const head = r.pts.pop(); r.pts.unshift(head)
-    head.p.set(r.side * 4.8, 0, 2.7).applyQuaternion(f.q).add(f.pos); head.a = pull
+    head.p.set(r.side * 4.8, 0, 2.7).applyQuaternion(f.q).add(f.pos); head.a = pull; head.n = Math.floor(laid / 3)
     const pa = r.o.geometry.attributes.position, ca = r.o.geometry.attributes.color
     for (let i = 0; i < LEN; i++) {
       const e = r.pts[i], n = r.pts[Math.min(i + 1, LEN - 1)], b = r.pts[Math.max(i - 1, 0)], t = i / LEN
       v.subVectors(b.p, n.p); w.subVectors(cam, e.p); v.cross(w)
-      const l = v.length(); v.multiplyScalar(l > 1e-4 ? (.13 + t * .3) / l : 0)
+      const l = v.length(); v.multiplyScalar(l > 1e-4 ? (plain ? .13 + t * .3 : .26 + t * .5) / l : 0)
       pa.setXYZ(i * 2, e.p.x + v.x, e.p.y + v.y, e.p.z + v.z); pa.setXYZ(i * 2 + 1, e.p.x - v.x, e.p.y - v.y, e.p.z - v.z)
-      const a = e.a * (1 - t) ** 1.2 * .85; ca.setW(i * 2, a); ca.setW(i * 2 + 1, a)
+      const a = e.a * (1 - t) ** 1.2 * .85; const k = cols[look.fire ? Math.min(cols.length - 1, i >> 2) : e.n % cols.length]
+      ca.setXYZW(i * 2, k.r, k.g, k.b, a); ca.setXYZW(i * 2 + 1, k.r, k.g, k.b, a)
     }
     pa.needsUpdate = ca.needsUpdate = true
   }
@@ -488,5 +499,5 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (Math.random() < .3) smoke(e.p.x + R(8), e.p.y + 6, e.p.z + R(8), 6, 4.5, 0x5a5070, 16)
   }
   stepRubble(dt); stepWaves(dt); stepWear(dt, smoke, fire)
-  chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); stepRibbons(f, alive, cam)
+  chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); stepRibbons(f, alive && !f.tank, cam, ribbons, wearing.trail)
 }

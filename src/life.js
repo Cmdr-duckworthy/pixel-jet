@@ -164,8 +164,8 @@ export function strikeLife(p, r) {
   }
   for (const e of solids) if (e.on && !life.dead.has(e.k) && Math.abs(p.y - e.y - 6) < r + 12 && reach(e, p.x, p.z) < r * .5) {
     if (e.kind === 'ship') { if ((e.hurt = (e.hurt ?? 0) + r) < FULL) continue; e.hurt = 0 }
-    life.dead.set(e.k, life.t + (e.kind === 'ship' ? 100 : 75))
-    for (const o of solids) if (o.k === e.k) { o.on = false; for (const n of o.kind === 'ship' ? [-.7, -.2, .3, .8] : [0]) out.push({ x: o.x - Math.sin(o.a) * o.l * n, y: o.y + 8, z: o.z + Math.cos(o.a) * o.l * n, r: 24 }) }
+    life.dead.set(e.k, life.t + (e.kind === 'ship' ? 100 : 75)); let first = e.kind // named once, on its first piece
+    for (const o of solids) if (o.k === e.k) { o.on = false; for (const n of o.kind === 'ship' ? [-.7, -.2, .3, .8] : [0]) out.push({ x: o.x - Math.sin(o.a) * o.l * n, y: o.y + 8, z: o.z + Math.cos(o.a) * o.l * n, r: 24, first }), first = '' }
   }
   return out
 }
