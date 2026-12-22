@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
-import { Flight, DT, TICK, G, setStep, sweet } from './flight.js'
+import { Flight, JETS, DT, TICK, G, setStep, sweet } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
@@ -26,10 +26,13 @@ import { end, showEnd, pad, opts, openMenu, roomUi, steer, menu, setupTouch, set
 const aim = new THREE.Vector3()
 // What you can play as. span: width the camera frames, show: the same for the main menu, tough: how much damage gets through
 const RIDES = [
-  { f: new Flight(), model: jetModel(0), span: 10.4, show: 11, tough: 1 },
-  { f: new Flight({ thrust: 1.3, roll: 1.25, pitch: .8 }), model: jetModel(1), span: 10.4, show: 11, tough: 1.2 },
+  { f: new Flight(JETS[0]), model: jetModel(0), span: 10.4, show: 11, tough: 1 },
+  { f: new Flight(JETS[1]), model: jetModel(1), span: 10.4, show: 11, tough: 1.2 },
   { f: new Tank(TANKS[0]), model: tankModel(0), span: 7, show: 12, tough: .5 },
   { f: new Tank(TANKS[1]), model: tankModel(1), span: 5.8, show: 10.5, tough: .8 },
+  { f: new Flight(JETS[4]), model: jetModel(4), span: 10.4, show: 11.5, tough: 1.1 },
+  { f: new Flight(JETS[5]), model: jetModel(5), span: 10.4, show: 11, tough: 1 },
+  { f: new Flight(JETS[6]), model: jetModel(6), span: 10.4, show: 13, tough: 1.4 },
 ]
 let ride = RIDES[0], f = ride.f, body = ride.model.o
 for (const r of RIDES) if (r.model.rails) r.f.rails = r.model.rails; else r.f.follow = true
@@ -44,8 +47,10 @@ function act(code) {
   if (code === 'KeyC') { cockpit = !cockpit; if (opts.action) sfx.whoosh() }
   if (code === 'KeyR') rush.on ? rush.coop || fx.say('ONE LIFE - RESTART FROM THE MENU') : begin() // too close to the throttle to end a run by accident
   if (code === 'Again') rush.on ? rush.coop || endless() : begin()
-  if (code === 'KeyF' && !dead && fx.fireMissile(f.mount, aim, seeker.lock === 1 ? seeker.target : null)) { fired(f, aim, seeker.lock === 1 && fx.sel === 0 ? seeker.target : null); punch(f.tank && fx.sel ? 11 : 7); if (f.tank && fx.sel) ride.model.fire() }
+  const shot = code === 'KeyF' && !dead && fx.fireMissile(f.mount, aim, seeker.lock === 1 ? seeker.target : null)
+  if (shot) { for (const l of shot.length ? shot : [seeker.lock === 1 && fx.sel === 0 ? seeker.target : null]) fired(f, aim, l); punch(f.tank && fx.sel ? 11 : 7); if (f.tank && fx.sel) ride.model.fire() }
   if (code === 'KeyV' && !dead) fx.fireChaff(f)
+  if (code === 'KeyH' && !dead && f.toggleHover?.()) { sfx.clunk(); if (f.hover) sfx.whoosh(); fx.buzz(30); punch(4) }
   if (code === 'KeyX') fx.swapAmmo(1)
   if (code === 'KeyZ') fx.swapAmmo(-1)
   if (code.startsWith('Digit')) fx.swapTo(code[5] - 1)
@@ -60,10 +65,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) sleep
 addEventListener('pointerdown', () => { active = true }, true)
 const padButtons = { // standard layout: bottom, right, left and top buttons, then L1 and R1
   1: () => !dead && !f.tank && f.startBarrel(gp.x < -.05 ? -1 : 1), 2: () => act('KeyF'), 3: () => act('KeyC'),
-  4: () => act('KeyZ'), 5: () => act('KeyX'), 8: () => act('KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 11: () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }, // d-pad up, and pressing the right stick
+  4: () => act('KeyZ'), 5: () => act('KeyX'), 8: () => act('KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => act('KeyH'), 11: () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }, // d-pad up, and pressing the right stick
 }
 const padHooks = { press: i => { if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }
-const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyV', 'KeyR', 'KeyM', 'KeyX', 'KeyZ', 'KeyP', 'Digit1', 'Digit2', 'Digit3']
+const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyV', 'KeyH', 'KeyR', 'KeyM', 'KeyX', 'KeyZ', 'KeyP', 'Digit1', 'Digit2', 'Digit3']
 addEventListener('keydown', e => {
   if (title || menu.open || end.open || !USED.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault(); if (e.repeat) return
@@ -131,7 +136,7 @@ function play(i = opts.ride, run = false) {
   title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true; document.body.classList.toggle('rush', run); if (run) endless(!net.on)
   if (net.on) fx.say('ROOM ' + net.code); else if (pad.on && !pad.point && !f.tank) fx.say('DOUBLE TAP STICK TO ROLL')
 }
-const titleUi = setupTitle({ play, net, join, leave, preview: parkRide, name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach((c, i) => icon(c, RIDES[i % 4].model.o)) })
+const titleUi = setupTitle({ play, net, join, leave, preview: parkRide, name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach((c, i) => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 net.changed = () => { resetLife(); updateWorld(title ? PARK : f.pos, 0, 999); roomUi() }
 net.safe = () => !!dead || !!title || parked()
@@ -167,7 +172,7 @@ function moveCamera() {
   const to = cockpit && !dead ? 1 : 0
   if (dead) view = 0; else if (snap || !act) view = to; else view = clamp(view + Math.sign(to - view) * DT / .45, 0, 1)
   const s = smoothstep(view, 0, 1)
-  const fast = clamp((f.speed - 90) / 150, 0, 1), chaseFov = 52 + Math.max(0, orbit.zoom) * 16 + fast * 14
+  const fast = clamp((f.speed - 90) / 150, 0, 1) + clamp((f.speed - 260) / 500, 0, 1) * .9, chaseFov = 52 + Math.max(0, orbit.zoom) * 16 + fast * 14
   share += (SHARE * (W < H ? 1.5 : 1) * (orbit.zoom < 0 ? 1 - orbit.zoom * 1.14 : 1 - orbit.zoom * .5) - share) * (snap ? 1 : .12) // the jet spans 5% of the width zoomed out, 10% by default, 21% zoomed in
   fov += (chaseFov - fov) * (snap ? 1 : .06)
   const tall = x => W < H ? Math.atan(Math.tan(x * Math.PI / 360) * 1.5) * 360 / Math.PI : x // an upright screen needs a taller lens to see as far sideways
@@ -265,7 +270,7 @@ const on = (a, b) => keys.has(a) - keys.has(b)
 function fly() {
   wasAt.copy(f.pos)
   if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
-  const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input)
+  const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z) < 30) fx.dust(f)
   if (f.touch(ground)) { if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
@@ -324,7 +329,7 @@ function autoThrottle(y, v, turn = 0) { // turn: how hard, to slow down for a ti
   if (f.landed) return y > .5 ? 1 : y > .15 ? .3 : 0 // push to roll, let go to brake
   if (f.away > 0) return 1
   const landing = y < -.2 && f.pos.y - surface(f.pos.x, f.pos.z) < 70 || f.wheels && y < .2 // holding down near the ground means land
-  return clampT(.45 + ((landing ? 105 : 155 - 27 * turn * turn) - v) * .02 + Math.max(y, 0) * .3)
+  return clampT(.45 + ((landing ? 105 : f.spec.cruise ? f.spec.cruise - 200 * turn * turn : 155 - 27 * turn * turn) - v) * .02 + Math.max(y, 0) * .3)
 }
 const way = new THREE.Vector3(); let under = false
 const clampT = v => THREE.MathUtils.clamp(v, .05, 1), aimed = new THREE.Vector3()
@@ -334,7 +339,8 @@ export function step() {
   if (f.tank) driveTank()
   else {
     input.pitch = on('KeyS', 'KeyW'); input.roll = on('KeyD', 'KeyA'); input.yaw = on('ArrowRight', 'ArrowLeft'); input.throttle = THREE.MathUtils.clamp(on('KeyE', 'KeyQ') + on('ArrowUp', 'ArrowDown'), -1, 1)
-    if (pad.point && !gp.name) { const s = steer(); (cockpit ? flySeat : flyTo)(s.x, pad.flip ? -s.lift : s.lift) }
+    if (f.hovering) { if (pad.on && !gp.name) { const s = steer(); input.pitch += s.y; input.roll += s.x; if (pad.sliding) input.throttle = f.throttle * 2 - 1; pad.auto = true } }
+    else if (pad.point && !gp.name) { const s = steer(); (cockpit ? flySeat : flyTo)(s.x, pad.flip ? -s.lift : s.lift) }
     else if (pad.on) { // part way sideways holds a banked turn, all the way keeps rolling; letting go levels out
       const s = steer(); input.pitch += s.lift
       fwd.set(0, 0, -1).applyQuaternion(f.q)
@@ -347,7 +353,7 @@ export function step() {
       add('pitch', gp.y * Math.abs(gp.y)); add('roll', gp.x * Math.abs(gp.x)); add('yaw', gp.yaw); add('throttle', gp.throttle) // squared, for fine aim near the middle
       if (!cockpit && (gp.lookX || gp.lookY)) { orbit.x -= gp.lookX * .045; orbit.y = THREE.MathUtils.clamp(orbit.y + gp.lookY * .03, -1.5, 1.1); orbit.idle = 0 }
     }
-    if (pad.flip && !(pad.point && !gp.name)) input.pitch = -input.pitch
+    if (pad.flip && !f.hovering && !(pad.point && !gp.name)) input.pitch = -input.pitch
   }
   if (dead) { dead -= DT; if (dead <= 0) { if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
   else { if (!f.tank) { fly(); collide()

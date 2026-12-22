@@ -1,6 +1,6 @@
 import assert from 'node:assert'
 import { Vector3 } from 'three'
-import { Flight } from './src/flight.js'
+import { JETS, Flight } from './src/flight.js'
 const idle = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
 const run = (j, input, sec) => { for (let i = 0; i < sec * 60; i++) j.step({ ...idle, ...input }) }
 const log = (n, j) => console.log(n, 'v', j.speed.toFixed(0), 'alt', j.pos.y.toFixed(0), 'bank', (j.bank * 57.3).toFixed(0), 'g', j.g.toFixed(1), 'aoa', (j.aoa * 57.3).toFixed(1))
@@ -78,5 +78,20 @@ console.log('landing ok')
   const turn = (spec, v) => { const f = new Flight(spec); f.pos.y = 900; f.vel.set(0, 0, -v); let a = 0; const was = f.vel.clone(); for (let i = 0; i < 90; i++) { was.copy(f.vel); f.step({ pitch: i > 30 ? 1 : 0, roll: Math.max(-1, Math.min(1, (1.4 - f.bank) * 3)), yaw: 0, throttle: 0 }); if (i > 45) a += was.angleTo(f.vel) } return a / 44 * 60 }
   const [slow, best, fast] = [80, 145, 240].map(v => turn({}, v)), wide = turn({ thrust: 1.3, roll: 1.25, pitch: .8 }, 145)
   if (!(best > fast * 1.6 && best > slow * 1.6 && wide < best * .95)) throw Error(`turning ${[slow, best, fast, wide].map(x => x.toFixed(2))}`)
+  if (!(turn(JETS[4], 80) > slow * 1.3 && turn(JETS[4], 145) <= best * 1.01)) throw Error(`raptor turning ${turn(JETS[4], 80)} ${turn(JETS[4], 145)} against ${slow} ${best}`)
   console.log('turning ok')
+}
+
+// The hypersonic one is far faster than the rest, and the F-35B hovers, lands and lifts off on the spot
+{
+  const top = i => { const f = new Flight(JETS[i]); f.pos.y = 900; for (let t = 0; t < 7200; t++) f.step({ pitch: 0, roll: 0, yaw: 0, throttle: 1 }); return f.speed * 3 }
+  const [twin, delta, raptor, lightning, comet] = [0, 1, 4, 5, 6].map(top); console.log('knots', [twin, delta, raptor, lightning, comet].map(Math.round).join(' '))
+  if (!(comet > 2300 && comet > delta * 2.5 && lightning < delta)) throw Error('top speeds')
+  const f = new Flight(JETS[5]), still = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }, go = (n, k) => { for (let i = 0; i < n * 60; i++) { if (f.landed) f.taxi({ ...still, ...k }, () => 10); else { f.step({ ...still, ...k }); f.touch(() => 10) } } }
+  if (new Flight(JETS[4]).toggleHover()) throw Error('only the F-35B hovers')
+  f.pos.y = 200; f.toggleHover(); go(12); const y = f.pos.y; go(3); if (!(f.speed < 1 && Math.abs(f.pos.y - y) < 1 && y > 150)) throw Error(`hover ${f.speed} ${y}`)
+  go(2, { pitch: -1 }); if (f.speed < 30) throw Error('forwards'); go(4); go(3, { roll: 1 }); go(15, { throttle: -1 }); if (!(f.landed && f.speed < 1)) throw Error(`hover landing ${f.pos.y} ${f.speed}`)
+  f.toggleHover(); go(4); if (!(f.pos.y > 25 && f.speed < 3)) throw Error(`lift off ${f.pos.y}`)
+  f.toggleHover(); go(5); if (!(f.speed > 110 && !f.hovering && f.pos.y > 25)) throw Error(`away ${f.speed} ${f.pos.y}`)
+  console.log('new jets ok')
 }

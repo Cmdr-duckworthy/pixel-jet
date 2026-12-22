@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import * as fx from './fx.js'
 import { jetModel } from './jet.js'
+import { JETS } from './flight.js'
 import { tankModel, TANKS } from './armor.js'
 import { lockedBy } from './threat.js'
 import { war, setMode, pack, unpack, wound, enemy } from './foes.js'
@@ -79,8 +80,8 @@ function heard(m) {
 function state(p, s) {
   const [ride, alive, x, y, z, a, b, c, d, vx, vy, vz, throttle, gear, firing, roll, pitch, e, g, h, k, left, right, hull = 100] = s, f = p.f
   const back = p.age > 1 || !p.alive // seen again after a gap
-  Object.assign(p, { ride: ride & 3, alive: !!alive, friend: !net.pvp, firing: !!firing, hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: ride > 1, age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
-  Object.assign(f, { throttle, gear, left, right, tank: p.ground, spec: TANKS[p.ride - 2] ?? {} }); p.input.roll = roll; p.input.pitch = pitch
+  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.pvp, firing: !!firing, hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
+  Object.assign(f, { throttle, gear, left, right, fan: p.ground ? 0 : left, tank: p.ground, spec: TANKS[p.ride - 2] ?? JETS[p.ride] }); p.input.roll = roll; p.input.pitch = pitch
   if (back || p.f.pos.distanceToSquared(p.to) > 22500) { f.pos.copy(p.to); f.q.copy(p.tq); f.mount.q.copy(p.tm) }
 }
 const at = new THREE.Vector3(), way = new THREE.Quaternion()
@@ -127,5 +128,5 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
   if (net.enemies && !host && hostAge > 3 && ![...net.players.values()].some(p => p.id < net.id && p.age < 3)) { host = true; setMode('host') }
   if (++ticks % 5 || ws?.readyState !== 1) return
   const r = (v, n = 3) => +v.toFixed(n), m = f.mount
-  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() : undefined, s: [ride, +alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? 0), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side], e: out.splice(0, 60) }))
+  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() : undefined, s: [ride, +alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? f.fan), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side], e: out.splice(0, 60) }))
 }

@@ -112,9 +112,77 @@ function delta(mat) {
   surf.push({ m: pivot(new Build().slab([[.2, 4.7], [2, 4.65], [2, 5.2], [.2, 5.4]], 0, .14, MID, MID, fin).mesh(mat), 0, 0, 4.7), yaw: .45 })
   return { body, surf, pylons, flames: [[0, 5.4, 1.45]] }
 }
+// F-22: broad diamond wings, canted fins, flat nozzles. Missiles stay inside, as on the real one
+const BAY = [-1, 1].flatMap(s => [.3, .7, 1.1].map(x => [s * x, -.7, .4]))
+const inside = () => BAY.map(p => { const m = missileMesh(); m.position.set(...p); m.scale.setScalar(.01); return m })
+function raptor(mat) {
+  const LIT = 0xb9c0c9, MID = 0x8a93a1, LOW = 0x596173, LINE = 0x3f4558, EDGE = 0xd3d8dd, surf = []
+  const body = new Build()
+    .loft([[-7, .04, .02, -.08], [-5.6, .5, .3, -.3], [-3.8, .85, .5, -.46], [-1.4, 1.5, .62, -.6], [1.6, 1.75, .56, -.6], [4.4, 1.3, .36, -.4]], LIT, LOW)
+    .loft([[-7.05, .05, .03, -.09], [-6.3, .28, .16, -.2]], MID)
+    .loft([[-5, .16, .42, .2], [-4.1, .42, 1.02, .3], [-3, .46, 1.14, .4], [-1.2, .24, .84, .5]], 0xe0a85c, 0x8a6a48)
+    .loft([[-1.3, .3, .9, .4], [3.4, .3, .62, .3]], MID)
+  for (const s of [-1, 1]) {
+    body.loft([[-3.3, .36, .34, -.56], [-1, .5, .46, -.64]], LIT, LOW, s * 1.08).loft([[-3.36, .29, .27, -.49], [-3.2, .29, .27, -.49]], 0x1d1a2c, 0x1d1a2c, s * 1.08)
+      .loft([[4.2, .5, .3, -.36], [5.5, .44, .13, -.18]], LINE, 0x303048, s * .56)
+      .slab(flip([[1.3, -1.7], [4.8, 1.8], [4.8, 2.6], [3.9, 3.2], [1.3, 3]], s), .05, .2, LIT, LOW)
+      .slab(flip([[1.35, -1.7], [4.82, 1.8], [4.82, 2.05], [1.35, -1.3]], s), .06, .22, EDGE, MID)
+      .slab(flip([[1.7, 1.6], [4.3, 2.1], [4.3, 2.22], [1.7, 1.74]], s), .13, .1, LINE)
+    const fin = ([a, y, z]) => [s * (1.35 + a * .48) + y, .4 + a * .88, z]
+    body.slab([[0, 1.7], [2.5, 3.3], [2.5, 4.3], [1, 5], [0, 4.6]], 0, .18, LIT, MID, fin).slab([[2, 3], [2.55, 3.32], [2.55, 4.3], [2, 4.55]], 0, .22, MID, LINE, fin)
+    surf.push({ m: pivot(new Build().slab(flip([[1.5, 3], [3.9, 3.2], [3.9, 3.6], [1.5, 3.6]], s), .05, .16, MID, LOW).mesh(mat), 0, .05, 3), roll: s * .5 })
+    surf.push({ m: pivot(new Build().slab(flip([[1.2, 3.7], [3.5, 4.9], [3.5, 5.5], [2.5, 6.1], [1.2, 5.4]], s), 0, .16, LIT, LOW).mesh(mat), 0, 0, 4.6), pitch: -.45, roll: s * .15 })
+  }
+  return { body, surf, pylons: inside(), flames: [[-.56, 5.4, .8], [.56, 5.4, .8]] }
+}
+// F-35B: short and deep, one round nozzle that swings down, and a lift fan under a lid behind the canopy
+function lightning(mat) {
+  const LIT = 0x9aa3ab, MID = 0x747d8b, LOW = 0x4b5265, LINE = 0x363b4e, PALE = 0xbcc3c6, surf = []
+  const body = new Build()
+    .loft([[-6.3, .05, .02, -.1], [-5, .56, .36, -.4], [-3.4, .92, .6, -.66], [-1.2, 1.35, .84, -.86], [1.6, 1.4, .78, -.86], [3.6, .95, .56, -.66], [4.5, .72, .5, -.56]], LIT, LOW)
+    .loft([[-6.35, .06, .03, -.11], [-5.7, .3, .18, -.24]], MID)
+    .loft([[-4.7, .18, .44, .2], [-3.9, .44, 1.08, .3], [-3, .46, 1.22, .4], [-2.1, .4, 1.12, .5]], 0xe0a85c, 0x5a6478)
+    .loft([[-.4, .56, 1.12, .5], [3.2, .3, .72, .4]], MID)
+    .slab([[-.5, -2], [.5, -2], [.5, -.5], [-.5, -.5]], .96, .1, 0x1d1a2c)
+    .slab([[-.5, -2], [.5, -2], [.5, -.5], [-.5, -.5]], -.86, .1, 0x1d1a2c)
+  for (const s of [-1, 1]) {
+    body.loft([[-3, .38, .5, -.46], [-.6, .46, .66, -.66]], LIT, LOW, s * 1.12).loft([[-3.06, .3, .42, -.38], [-2.9, .3, .42, -.38]], 0x1d1a2c, 0x1d1a2c, s * 1.12)
+      .slab(flip([[1.2, -1.1], [4.6, 1.7], [4.6, 2.6], [1.2, 2.9]], s), .15, .2, LIT, LOW)
+      .slab(flip([[1.25, -1.1], [4.63, 1.7], [4.63, 1.95], [1.25, -.7]], s), .16, .22, PALE, MID)
+      .slab(flip([[2.7, .8], [2.8, .85], [2.8, 2.5], [2.7, 2.5]], s), .24, .1, LINE)
+    const fin = ([a, y, z]) => [s * (1.15 + a * .44) + y, .45 + a * .9, z]
+    body.slab([[0, 2], [2.1, 3.5], [2.1, 4.4], [0, 4.3]], 0, .18, LIT, MID, fin).slab([[1.7, 3.2], [2.15, 3.52], [2.15, 4.4], [1.7, 4.38]], 0, .22, PALE, LINE, fin)
+    surf.push({ m: pivot(new Build().slab(flip([[1.3, 2.9], [4, 2.65], [4, 3.1], [1.3, 3.5]], s), .15, .16, MID, LOW).mesh(mat), 0, .15, 2.9), roll: s * .5 })
+    surf.push({ m: pivot(new Build().slab(flip([[1, 3.5], [3.2, 4.5], [3.2, 5.2], [1, 5.3]], s), 0, .16, LIT, LOW).mesh(mat), 0, 0, 4.2), pitch: -.4, roll: s * .15 })
+  }
+  surf.push({ m: pivot(new Build().slab([[-.56, -2.1], [.56, -2.1], [.56, -.4], [-.56, -.4]], 1.08, .14, MID, LINE).mesh(mat), 0, 1.08, -.4), fan: 1.15 })
+  surf.push({ m: pivot(new Build().loft([[4.4, .7, .5, -.56], [5.5, .5, .4, -.46]], LINE, 0x303048).mesh(mat), 0, 0, 4.5), fan: 1.5 })
+  return { body, surf, pylons: inside(), flames: [[0, 5.4, 1.4]], swing: 4.5 }
+}
+// Comet: our own hypersonic jet. A flat wedge that rides its own shock wave, drooped tips, copper edges, one big engine underneath
+function comet(mat) {
+  const LIT = 0xf0e4d2, MID = 0xc9b7a4, LOW = 0x4a3d4c, COPPER = 0xc8743c, LINE = 0x6a5560, surf = []
+  const body = new Build()
+    .loft([[-8.6, .06, .02, -.06], [-5, .75, .34, -.2], [-1, 1.4, .72, -.34], [3, 1.5, .7, -.4], [5.4, 1.2, .3, -.34]], LIT, LOW)
+    .loft([[-4.3, .2, .42, .2], [-3.5, .36, .74, .3], [-2.3, .3, .8, .4]], 0x4d7792, 0x2f3f5c)
+    .loft([[-1.8, .95, -.3, -.95], [1.4, 1.05, -.3, -1.25], [4.6, .95, -.3, -1.05], [6, .8, -.28, -.78]], MID, LINE)
+    .loft([[-1.86, .82, -.38, -.87], [-1.6, .82, -.38, -.87]], 0x1d1a2c)
+    .slab([[-.16, -1.6], [.16, -1.6], [.16, 5], [-.16, 5]], .74, .16, COPPER)
+  for (const s of [-1, 1]) {
+    body.slab(flip([[.05, -8.4], [1.2, -3.6], [2.9, 1.8], [2.9, 4.4], [1, 5]], s), 0, .2, LIT, LOW)
+      .slab(flip([[.05, -8.5], [1.24, -3.6], [2.95, 1.8], [2.95, 2.5], [1.05, -2.8]], s), .02, .22, COPPER, LINE)
+    const tip = ([x, y, z]) => [s * (2.9 + x * .72), y - x * .62, z]
+    body.slab([[0, 1.8], [1.7, 4], [1.7, 5], [0, 4.4]], 0, .18, MID, LOW, tip)
+    const fin = ([a, y, z]) => [s * (1.35 - a * .22) + y, .3 + a, z] // leaning inwards
+    body.slab([[0, 2.6], [1.5, 4.4], [1.5, 5.2], [0, 5]], 0, .16, LIT, MID, fin).slab([[1.1, 3.9], [1.55, 4.42], [1.55, 5.2], [1.1, 5.15]], 0, .2, COPPER, COPPER, fin)
+    surf.push({ m: pivot(new Build().slab(flip([[1.1, 4.7], [2.8, 4.4], [2.8, 5], [1.1, 5.5]], s), 0, .15, MID, LOW).mesh(mat), 0, 0, 4.7), pitch: -.35, roll: s * .4 })
+  }
+  return { body, surf, pylons: inside(), flames: [[0, 5.9, 1.7]], low: -.55 }
+}
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet }
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
-  const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : mat, { body, surf, pylons, flames: F } = [fighter, delta][kind](m), o = new THREE.Group()
-  const flames = F.map(([x, z, k]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(1, 1, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, -.03, z); return o })
+  const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : mat, { body, surf, pylons, flames: F, swing = 0, low = -.03 } = SHAPES[kind](m), o = new THREE.Group()
+  const flames = F.map(([x, z, k]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(1, 1, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, low, z); return o })
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
   rails.forEach(m => { m.home = m.position.clone() })
@@ -128,12 +196,14 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     o.position.copy(f.pos); o.quaternion.copy(f.q)
     const k = .2
     a += ((f.barrel > 0 ? f.barrelDir : input.roll) - a) * k; e += (input.pitch - e) * k; r += (input.yaw - r) * k
-    for (const s of surf) if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
+    const fan = f.fan ?? 0
+    for (const s of surf) if (s.fan) s.m.rotation.x = fan * s.fan; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
     rails.forEach((m, i) => { // after a swap each missile slides forward onto its rail, one after another
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2
     })
     wheels.visible = f.gear > 0; wheels.position.y = (1 - f.gear) * 1.6 // folds up into the belly
+    if (swing) for (const l of flames) { const a = fan * 1.5, r = F[0][1] - swing; l.rotation.x = a; l.position.set(0, low - Math.sin(a) * r, swing + Math.cos(a) * r) } // follows the nozzle down
     const ab = Math.max(0, f.throttle - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x))))
   }

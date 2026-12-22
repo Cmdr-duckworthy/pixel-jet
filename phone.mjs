@@ -54,14 +54,14 @@ async function touch() {
 }
 async function tank() {
   const d = await phone(844, 390), pos = () => d.g('[game.f.pos.x,game.f.pos.z,game.f.yaw,game.f.aimYaw,game.f.aimPitch]')
-  await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.waitForTimeout(150); await d.p.locator('label:has([name=ride])').nth(3).tap(); await d.p.locator('#m-close').tap(); await d.g('game.auto=false'); await run(d, 30)
+  await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.waitForTimeout(150); await d.p.locator('label:has([name=ride][value="3"])').tap(); await d.p.locator('#m-close').tap(); await d.g('game.auto=false'); await run(d, 30)
   ok('menu puts you in the light tank', await d.g('game.f.tank && game.f.spec.max === 66') && !await d.p.locator('#throttle').isVisible() )
   const a = await pos(); await pull(d, 0, -45); await d.down(2, { x: 420, y: 170 }); await d.move(2, { x: 480, y: 150 }); await run(d, 90); const c = await pos()
   ok('stick up drives forward', Math.hypot(c[0] - a[0], c[1] - a[1]) > 25, Math.hypot(c[0] - a[0], c[1] - a[1]).toFixed(0)); ok('second finger aims right and up while driving', c[3] > a[3] + .15 && c[4] > a[4] + .03); await d.p.screenshot({ path: S + 'p-tank.png' }); await d.up(2); await d.up(1); await d.p.waitForTimeout(300)
   await pull(d, 45, 0); await run(d, 60); ok('stick right turns right', (await pos())[2] > c[2] + .3, [c[2], (await pos())[2]]); await d.up(1); await run(d, 120); ok('stops when released', await d.g('game.f.speed') < 1)
   await d.down(1, await d.at('#b-swap')); await d.up(1); await run(d, 40); await d.down(1, await d.at('#b-missile')); await d.up(1); await run(d, 2); ok('swaps and fires a shell', await d.g('game.fx.sel') === 2 && await d.g('game.fx.missileCount()') < 6, await d.g('game.fx.missileCount()'))
   await d.p.locator('#b-view').tap(); await run(d, 60); await d.p.screenshot({ path: S + 'p-tank-sight.png' }); ok('sight opens', await d.g('game.inCockpit'))
-  await d.p.reload(); await d.p.waitForTimeout(700); await d.g('game.play()'); ok('tank remembered after reload', await d.g('game.f.tank === true') && await d.p.locator('[name=ride]').nth(3).isChecked())
+  await d.p.reload(); await d.p.waitForTimeout(700); await d.g('game.play()'); ok('tank remembered after reload', await d.g('game.f.tank === true') && await d.p.locator('[name=ride][value="3"]').isChecked())
 }
 async function tilt() { // landscape, top of phone to the left: beta 0, gamma -60 is a comfortable hold
   const d = await phone(844, 390, () => { window.ori = { beta: 0, gamma: -60 }; Object.defineProperty(screen.orientation, 'angle', { get: () => 90 }); setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', window.ori)), 30)
@@ -78,7 +78,7 @@ async function tilt() { // landscape, top of phone to the left: beta 0, gamma -6
 async function notch() { // the safe areas of an iPhone 16 Pro, on its side and upright
   for (const [w, h, i] of [[874, 402, [0, 62, 21, 62]], [402, 874, [62, 0, 34, 0]], [750, 330, [0, 59, 21, 59]]]) { const d = await phone(w, h), cdp = await d.p.context().newCDPSession(d.p)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: i[0], right: i[1], bottom: i[2], left: i[3] } }); await d.p.setViewportSize({ width: w, height: h - 1 }); await d.p.waitForTimeout(200); await d.p.setViewportSize({ width: w, height: h }); await d.p.waitForTimeout(200); await d.p.touchscreen.tap(w / 2, h / 3); await d.g('game.auto=false'); await run(d, 60)
-    for (const ride of [0, 2]) { await d.g(`game.setRide(${ride})`); await run(d, 40)
+    for (const ride of [0, 2, 5]) { await d.g(`game.setRide(${ride})`); await run(d, 40)
       const o = await d.g(`(()=>{const c=document.getElementById('gl').getBoundingClientRect(),bad=[];if(c.width!==innerWidth||c.height!==innerHeight||c.left||c.top)bad.push('picture '+[c.width,c.height]);for(const e of document.querySelectorAll('#pad>*')){const r=e.getBoundingClientRect();if(e.offsetWidth&&(r.left<${i[3]}||r.top<${i[0]}||r.right>innerWidth-${i[1]}||r.bottom>innerHeight-${i[2]}))bad.push(e.id)}const g=document.getElementById('gl');if(Math.abs(g.width/g.height-innerWidth/innerHeight)>.01)bad.push('stretched');return bad.join()})()`)
       ok(`fills ${w}x${h}, controls clear of the notch, ride ${ride}`, !o, o); await d.p.screenshot({ path: S + `n-${w}-${ride}.png` })
       await d.g('game.cockpit=true'); await run(d, 60); await d.p.screenshot({ path: S + `n-${w}-${ride}-in.png` }); await d.g('game.cockpit=false') } } }
