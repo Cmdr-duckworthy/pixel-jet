@@ -48,6 +48,7 @@ const RIDES = [
   { f: new Flight(JETS[5]), model: jetModel(5), span: 10.4, show: 11, tough: 1 },
   { f: new Flight(JETS[6]), model: jetModel(6), span: 10.4, show: 13, tough: 1.4 },
 ]
+RIDES.forEach((r, i) => { r.f.ride = i }) // picks the cockpit
 let ride = RIDES[0], f = ride.f, body = ride.model.o
 for (const r of RIDES) if (r.model.rails) r.f.rails = r.model.rails; else r.f.follow = true
 const input = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }

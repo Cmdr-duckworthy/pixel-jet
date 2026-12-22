@@ -1,9 +1,10 @@
 import { Vector3 } from 'three'
 import { W, H, camera } from './render.js'
-import { surface, blockAt } from './world.js'
+import { surface } from './world.js'
 import { strip, CARRIER } from './height.js'
 import { threat } from './threat.js'
 import { quest } from './quests.js'
+import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
 import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news, helped, LOW } from './fx.js'
 
 const hud = document.getElementById('hud')
@@ -29,7 +30,7 @@ const BIG = { // 5x7, one hex byte per column, low bit on top
   A: '7E1111117E', B: '7F49494936', C: '3E41414122', D: '7F4141221C', E: '7F49494941', F: '7F09090901', G: '3E4149497A', H: '7F0808087F', I: '00417F4100', J: '2040413F01', K: '7F08142241', L: '7F40404040', M: '7F020C027F',
   N: '7F0408107F', O: '3E4141413E', P: '7F09090906', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0708700807', '.': '0060600000', ':': '0036360000', '-': '0808080808', '+': '08083E0808', ',': '0050300000',
 }
-const GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', RED = '#d9542f', INK = '#110f1c', PANEL = '#39395a', EDGE = '#55597a', DEEP = '#242133', LABEL = '#a5a3b8'
+export const GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', RED = '#d9542f', INK = '#110f1c', PANEL = '#39395a', EDGE = '#55597a', DEEP = '#242133', LABEL = '#a5a3b8'
 export const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h) }
 export function text(s, x, y, c = GREEN, align = 0, shadow = false) {
   s = String(s); x = Math.round(x - s.length * 4 * align / 2); y = Math.round(y)
@@ -47,63 +48,19 @@ export function drawName(canvas, name) { // the game's name in the same pixel le
   const live = g; canvas.width = name.length * 6; canvas.height = 8; g = canvas.getContext('2d')
   big(name, 1, 1, INK, 0, false); big(name, 0, 0, CREAM, 0, false); g = live
 }
-function line(x0, y0, x1, y1, c, dash = 0) {
+export function line(x0, y0, x1, y1, c, dash = 0) {
   x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1)
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); if (n > 1200) return
   g.fillStyle = c
   for (let i = 0; i <= n; i++) if (!dash || i % (dash * 2) < dash) g.fillRect(Math.round(x0 + (x1 - x0) * i / (n || 1)), Math.round(y0 + (y1 - y0) * i / (n || 1)), 1, 1)
 }
-function disc(cx, cy, r, c) { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r + r * .6 - y * y)); g.fillRect(cx - w, cy + y, w * 2 + 1, 1) } }
-const polar = (x, y, a, r) => [x + Math.sin(a) * r, y - Math.cos(a) * r]
-const hand = (x, y, a, r, c, from = 0) => line(...polar(x, y, a, from), ...polar(x, y, a, r), c)
+export function disc(cx, cy, r, c) { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r + r * .6 - y * y)); g.fillRect(cx - w, cy + y, w * 2 + 1, 1) } }
+export const polar = (x, y, a, r) => [x + Math.sin(a) * r, y - Math.cos(a) * r]
+export const hand = (x, y, a, r, c, from = 0) => line(...polar(x, y, a, from), ...polar(x, y, a, r), c)
 
 const v = new Vector3(), d = new Vector3()
 function toScreen(p) { v.copy(p).project(camera); return { x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2, ok: v.z < 1 } }
 const project = toScreen, ray = (az, el) => d.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(500).add(camera.position)
-
-// Static cockpit, drawn once: canopy bows, coaming, combiner glass, panels and dial faces
-const GLASS = [228, 72, 413], SPEED = [143, 327], BALL = [193, 327], ALT = [243, 327], RPM = [[390, 318], [424, 318]], EGT = [[390, 352], [424, 352]], CLOCK = [471, 321], MAP = [319, 353]
-const FX = 320, FY = 440, frame = document.createElement('canvas'); frame.width = 640 + FX * 2; frame.height = 360 + FY // room to spare for wide and tall screens
-{
-  const H = 360, live = g; g = frame.getContext('2d'); g.translate(FX, FY)
-  for (let x = -FX; x < 640 + FX; x++) { const u = Math.abs(x - 319.5) / 320, y = Math.round(279 + 21 * u * u); px(x, y, 1, 1, '#b07a5c'); px(x, y + 1, 1, H, DEEP); px(x, y + 2, 1, 1, '#1d1a2c'); if (y + 13 < 300 && x % 3) px(x, y + 13, 1, 1, '#1d1a2c') }
-  for (let i = -100 - FY; i <= 193; i++) for (const s of [0, 1]) { // canopy bows
-    const x = Math.round(i < 0 ? -4 + i * .33 : -4 + 38 * (i / 138) ** .85), X = s ? 634 - x : x; px(X, 100 + i, 6, 1, DEEP); px(s ? X : X + 5, 100 + i, 1, 1, '#a8735c'); if (Math.abs(i) % 23 === 11) px(X + 2, 100 + i, 1, 1, LABEL)
-  }
-  for (const x of [GLASS[0], GLASS[2]]) { px(x, GLASS[1] + 6, 2, 202, INK); px(x === GLASS[0] ? x + 2 : x - 1, 252, 1, 28, EDGE) }
-  px(GLASS[0] + 6, GLASS[1], 175, 1, INK); for (let i = 0; i < 6; i++) { px(GLASS[0] + i, GLASS[1] + 6 - i, 1, 2, INK); px(GLASS[2] + 1 - i, GLASS[1] + 6 - i, 1, 2, INK) }
-  const panel = (x, y, w) => { px(x, y, w, H - y, PANEL); px(x, y, w, 1, EDGE); px(x, y, 1, H - y, EDGE); px(x + w - 1, y, 1, H - y, DEEP); for (const X of [x + 3, x + w - 5]) { px(X, y + 3, 2, 2, LABEL); px(X + 1, y + 4, 1, 1, INK) } }
-  panel(3, 311, 68); panel(76, 298, 36); panel(116, 298, 154); panel(274, 298, 92); panel(371, 298, 71); panel(448, 298, 66); panel(519, 311, 118)
-  const sw = (x0, n) => { for (let i = 0; i < n; i++) for (const y of [320, 336]) { const up = (i * 7 + y) % 3 > 0, x = x0 + i * 11; px(x, y, 4, 8, INK); px(x, y + (up ? 0 : 4), 4, 4, LABEL); px(x, y + (up ? 0 : 4), 4, 1, CREAM) } }
-  sw(12, 5); sw(527, 3); sw(604, 3)
-  text('THRUST', 94, 302, LABEL, 1); px(84, 310, 20, 41, INK); text('A', 106, 312, RED); text('B', 106, 319, RED)
-  const dial = (x, y, r, ticks, from, to, red = 9) => { disc(x, y, r + 1, EDGE); disc(x, y, r, INK); for (let i = 0; i <= ticks; i++) { const a = from + (to - from) * i / ticks; line(...polar(x, y, a, r - 2), ...polar(x, y, a, r - (i % 2 ? 4 : 6)), i / ticks > red ? RED : CREAM) } }
-  dial(...SPEED, 23, 16, -2.4, 2.4, .85); ['1', '3', '5', '7'].forEach((n, i) => { const [x, y] = polar(...SPEED, -1.8 + i * 1.2, 12); text(n, x - 1, y - 2, LABEL) }); text('KT', SPEED[0] + 1, 341, LABEL, 1)
-  disc(...BALL, 24, EDGE); disc(...BALL, 23, INK)
-  dial(...ALT, 23, 20, 0, Math.PI * 2); text('0', 242, 311, LABEL); text('2', 256, 322, LABEL); text('8', 227, 322, LABEL)
-  px(279, 303, 82, 57, INK); text('MAP', 282, 305, AMBER); text('1.0NM', 341, 305, AMBER)
-  text('RPM', 407, 300, LABEL, 1); text('EGT', 407, 335, LABEL, 1)
-  for (const c of [...RPM, ...EGT]) dial(...c, 13, 8, -2.3, 2.3, .8)
-  dial(...CLOCK, 18, 12, 0, Math.PI * 2); text('LOCAL', 493, 306, LABEL); px(492, 313, 21, 9, INK); text('TIME', 495, 325, EDGE)
-  for (const x of [452, 484]) { px(x, 342, 27, 9, INK); px(x, 342, 27, 1, EDGE) }
-  px(562, 316, 37, 44, '#242133'); px(562, 316, 37, 1, INK)
-  g = live
-}
-
-// Ground radar: a fan of pixels ahead of the jet, repainted by a sweeping beam
-const radar = document.createElement('canvas'); radar.width = 82; radar.height = 44
-const rg = radar.getContext('2d'), fan = []
-for (let y = 0; y < 44; y++) for (let x = 0; x < 82; x++) { const dx = x - 40.5, dy = 43 - y, r = Math.hypot(dx, dy), a = Math.atan2(dx, dy); if (r < 43 && r > 3 && Math.abs(a) < .85) fan.push({ x, y, r, a }) }
-fan.sort((a, b) => a.a - b.a)
-let beam = 0
-const AMBERS = ['#1a100c', '#3a2214', '#6b4018', '#a86a24', '#e8b050', '#ffe9a0']
-function sweep(f, heading) {
-  for (let i = 0; i < 26; i++) {
-    const p = fan[beam = (beam + 1) % fan.length], a = heading + p.a, x = f.pos.x + Math.sin(a) * p.r * 42, z = f.pos.z - Math.cos(a) * p.r * 42, h = surface(x, z)
-    const slope = h - surface(x + 14, z), k = h <= 0 ? 0 : blockAt(x, h + 5, z) ? 4 + (p.x & 1) : Math.max(1, Math.min(5, Math.floor(1.5 + h / 130 + slope / 7)))
-    rg.fillStyle = AMBERS[k]; rg.fillRect(p.x, p.y, 1, 1)
-  }
-}
 
 // Pixel missiles for the reel, one per ammo type
 const ICON = [
@@ -210,7 +167,6 @@ const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F F
 const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   D-PAD UP SMOKE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
-let sx = 0, sy = 0
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room }) {
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24
@@ -219,57 +175,34 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   sweep(f, az)
   if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive) drawTank(f, hd, touch) }
   else if (inside) {
+    const cab = cockpitOf(f), glass = cab.glass, low = f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5
     g.save(); g.translate(OX, OY); const project = p => { const q = toScreen(p); q.x -= OX; q.y -= OY; return q }, dirAt = (az, el) => project(ray(az, el))
-    // Heading tape
-    for (let i = -34; i <= 34; i++) { const k = (hd + i + 360) % 360; if (k % 5 === 0) { px(320 + i * 2, 31, 1, k % 10 ? 2 : 4, GREEN); if (k % 10 === 0) text(pad(k / 10, 2), 321 + i * 2, 23, GREEN, 1, true) } }
-    big(pad(hd, 3), 321, 40, GREEN, 1)
-    // Horizon-locked chevrons, visible only through the combiner glass
+    if (cab.figures !== false) { // heading tape
+      for (let i = -34; i <= 34; i++) { const k = (hd + i + 360) % 360; if (k % 5 === 0) { px(320 + i * 2, 31, 1, k % 10 ? 2 : 4, GREEN); if (k % 10 === 0) text(pad(k / 10, 2), 321 + i * 2, 23, GREEN, 1, true) } }
+      big(pad(hd, 3), 321, 40, GREEN, 1)
+    }
     g.save(); g.translate(0, slide)
-    px(GLASS[0] + 2, GLASS[1] + 1, 183, 208, 'rgba(36,33,70,.2)')
-    g.save(); g.beginPath(); g.rect(GLASS[0] + 3, GLASS[1] + 2, 182, 206); g.clip()
-    for (let p = -80; p <= 80; p += 10) {
-      const e = p / deg, a = dirAt(az - .11, e), b = dirAt(az - .035, e), c = dirAt(az + .035, e), h = dirAt(az + .11, e), m = dirAt(az, e - .02)
-      if (![a, b, c, h, m].every(q => q.ok)) continue
-      line(a.x, a.y, b.x, b.y, GREEN, p < 0 ? 3 : 0); line(c.x, c.y, h.x, h.y, GREEN, p < 0 ? 3 : 0)
-      if (p) { text(Math.abs(p), h.x + 4, h.y - 2) } else { line(b.x, b.y, m.x, m.y, GREEN); line(m.x, m.y, c.x, c.y, GREEN) }
+    if (cab.figures !== false) {
+      // Horizon-locked chevrons, visible only through the glass, or anywhere ahead through a helmet
+      const [x0, y0, x1] = glass ?? [200, 56, 440]
+      if (glass) tint(cab)
+      g.save(); g.beginPath(); g.rect(x0 + 3, y0 + 2, x1 - x0 - 3, 278 - y0); g.clip()
+      for (let p = -80; p <= 80; p += 10) {
+        const e = p / deg, a = dirAt(az - .11, e), b = dirAt(az - .035, e), c = dirAt(az + .035, e), h = dirAt(az + .11, e), m = dirAt(az, e - .02)
+        if (![a, b, c, h, m].every(q => q.ok)) continue
+        line(a.x, a.y, b.x, b.y, GREEN, p < 0 ? 3 : 0); line(c.x, c.y, h.x, h.y, GREEN, p < 0 ? 3 : 0)
+        if (p) { text(Math.abs(p), h.x + 4, h.y - 2) } else { line(b.x, b.y, m.x, m.y, GREEN); line(m.x, m.y, c.x, c.y, GREEN) }
+      }
+      const q = project(d.copy(f.vel).multiplyScalar(5).add(camera.position)) // flight path diamond
+      if (q.ok) { line(q.x - 4, q.y, q.x, q.y - 4, GREEN); line(q.x, q.y - 4, q.x + 4, q.y, GREEN); line(q.x + 4, q.y, q.x, q.y + 4, GREEN); line(q.x, q.y + 4, q.x - 4, q.y, GREEN) }
+      g.restore()
+      for (let i = -5; i <= 5; i++) { px(256 - (i % 5 ? 0 : 3), 143 + i * 7 + kt % 10 * .7, i % 5 ? 3 : 6, 1, GREEN); px(383, 143 + i * 7 + ft % 50 * .14, i % 5 ? 3 : 6, 1, GREEN) }
+      const box = (x, w, s) => { px(x, 137, w, 13, 'rgba(17,15,28,.45)'); px(x, 137, w, 1, GREEN); px(x, 149, w, 1, GREEN); px(x, 137, 1, 13, GREEN); px(x + w - 1, 137, 1, 13, GREEN); big(s, x + 3, 140, GREEN, 0, false) }
+      box(234, 23, pad(kt, 3)); box(382, 28, pad(ft, 4)); big('KT', 235, 94); big('FT', 397, 94)
+      big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(agl, 1), 410 - (2 + pad(agl, 1).length) * 6, 190)
+      for (let i = 0; i < 6; i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
     }
-    const q = project(d.copy(f.vel).multiplyScalar(5).add(camera.position)) // flight path diamond
-    if (q.ok) { line(q.x - 4, q.y, q.x, q.y - 4, GREEN); line(q.x, q.y - 4, q.x + 4, q.y, GREEN); line(q.x + 4, q.y, q.x, q.y + 4, GREEN); line(q.x, q.y + 4, q.x - 4, q.y, GREEN) }
-    g.restore()
-    for (let i = -5; i <= 5; i++) { px(256 - (i % 5 ? 0 : 3), 143 + i * 7 + kt % 10 * .7, i % 5 ? 3 : 6, 1, GREEN); px(383, 143 + i * 7 + ft % 50 * .14, i % 5 ? 3 : 6, 1, GREEN) }
-    const box = (x, w, s) => { px(x, 137, w, 13, 'rgba(17,15,28,.45)'); px(x, 137, w, 1, GREEN); px(x, 149, w, 1, GREEN); px(x, 137, 1, 13, GREEN); px(x + w - 1, 137, 1, 13, GREEN); big(s, x + 3, 140, GREEN, 0, false) }
-    box(234, 23, pad(kt, 3)); box(382, 28, pad(ft, 4)); big('KT', 235, 94); big('FT', 397, 94)
-    big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(agl, 1), 410 - (2 + pad(agl, 1).length) * 6, 190)
-    for (let i = 0; i < 6; i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
-
-    g.drawImage(frame, -FX, -FY); if (H - OY > 360) px(-OX, 360, W, H, DEEP)
-    for (let i = 0; i < 9; i++) px(91, 348 - i * 4.4, 6, 1, i > 6 ? RED : EDGE); px(87, 348 - f.throttle * 36, 14, 3, CREAM); px(87, 350 - f.throttle * 36, 14, 1, LABEL)
-    hand(...SPEED, -2.4 + Math.min(1, kt / 800) * 4.8, 17, CREAM); disc(...SPEED, 2, LABEL)
-    // Attitude ball
-    const pitch = Math.asin(d.set(0, 0, -1).applyQuaternion(f.q).y), sin = Math.sin(f.bank), cos = Math.cos(f.bank)
-    for (let y = -20; y <= 20; y++) for (let x = -20; x <= 20; x++) if (x * x + y * y < 420) {
-      const u = y * cos + x * sin - pitch * 26, w = x * cos - y * sin, bar = Math.round(u) % 6 === 0 && Math.abs(w) < (Math.round(u) % 12 ? 4 : 7)
-      g.fillStyle = Math.abs(u) < .6 || (bar && Math.abs(u) < 18) ? '#f9f4f3' : u < 0 ? (u < -12 ? '#6f7fc0' : '#93a5d8') : u > 12 ? '#713a30' : '#906752'; g.fillRect(BALL[0] + x, BALL[1] + y, 1, 1)
-    }
-    px(BALL[0] - 9, BALL[1], 6, 1, AMBER); px(BALL[0] + 4, BALL[1], 6, 1, AMBER); px(BALL[0], BALL[1], 1, 1, AMBER)
-    hand(...ALT, ft % 1000 / 1000 * Math.PI * 2, 18, CREAM); hand(...ALT, ft % 10000 / 10000 * Math.PI * 2, 10, AMBER); disc(...ALT, 2, LABEL)
-    px(231, 332, 25, 9, '#55513f'); px(232, 333, 23, 7, INK); text(pad(ft, 5), 234, 334, '#ffe9a0')
-    g.drawImage(radar, 279, 311)
-    for (let i = -17; i <= 17; i++) for (const r of [23, 43]) { const [x, y] = polar(...MAP, i * .05, r); px(x, y, 1, 1, i % 2 ? AMBER : '#6b4018') }
-    line(319, 352, ...polar(...MAP, fan[beam].a, 42), '#a86a24'); line(319, 352, 319, 311, AMBER, 2); px(318, 350, 3, 2, CREAM)
-    for (const e of foes) { const dx = e.p.x - f.pos.x, dz = e.p.z - f.pos.z, r = Math.hypot(dx, dz) / 42, b = Math.atan2(dx, -dz) - az, k = Math.atan2(Math.sin(b), Math.cos(b)); if (r < 42 && Math.abs(k) < .85) { const [x, y] = polar(...MAP, k, r); px(x - 1, y - 1, 3, 3, e.friend ? CREAM : RED) } }
-    const rev = .3 + f.throttle * .65
-    RPM.forEach((c, i) => { hand(...c, -2.3 + (rev + i * .02) * 4.6, 9, CREAM); disc(...c, 1, LABEL); text(pad(rev * 100 + i * 2, 2), c[0] + 1, c[1] + 6, '#ffe9a0', 1) })
-    EGT.forEach((c, i) => { hand(...c, -2.3 + (.2 + f.throttle * .7 + i * .03) * 4.6, 9, AMBER) })
-    const now = new Date(), mm = now.getMinutes(), hh = now.getHours()
-    hand(...CLOCK, (hh % 12 + mm / 60) / 6 * Math.PI, 9, AMBER); hand(...CLOCK, mm / 30 * Math.PI, 14, CREAM); hand(...CLOCK, now.getSeconds() / 30 * Math.PI, 13, RED); text(pad(hh, 2) + ':' + pad(mm, 2), 493, 315, '#ffe9a0')
-    const low = f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5
-    text('STALL', 466, 344, f.stalled && blink ? RED : EDGE, 1); text('LOW', 498, 344, low && blink ? RED : EDGE, 1)
-    // Side stick
-    sx += ((f.barrel > 0 ? f.barrelDir : input.roll) * 9 - sx) * .25; sy += (input.pitch * 5 - sy) * .25
-    const X = Math.round(575 + sx), Y = Math.round(306 + sy)
-    for (let i = 0; i < 18; i++) px(578 + sx * (1 - i / 18), Y + 22 + i * (353 - Y - 22) / 18, 5, 4, i % 4 ? '#303048' : EDGE)
-    px(X - 1, Y - 1, 13, 26, INK); px(X, Y, 11, 24, '#4c495d'); px(X + 1, Y + 1, 3, 21, '#6f6e84'); px(X + 9, Y + 6, 2, 17, '#333045'); px(X + 3, Y + 3, 4, 4, RED); px(X + 3, Y + 3, 4, 1, '#f08a50'); px(X + 8, Y + 10, 2, 3, AMBER); for (let i = 0; i < 3; i++) px(X + 1, Y + 13 + i * 3, 8, 1, '#333045')
+    drawCockpit({ f, t, az, hd, kt, ft, blink, low }, input); if (H - OY > 360) px(-OX, 360, W, H, cab.T.deep)
     g.restore(); g.restore()
   } else if (alive && touch) { // just the two numbers: the slider already shows the throttle
     g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT', 7, 7, CREAM); big(pad(ft, 4) + ' FT', 7, 17, CREAM); g.restore()
