@@ -42,6 +42,14 @@ for (const i of [0, 1]) {
 await g(() => { go(1844, 24.1, -540, 0); game.f.settle(0); run(20, 'KeyE'); let top = 0; for (let i = 0; i < 1200 && !game.dead; i++) { run(1); top = Math.max(top, game.f.pos.y) } window.top0 = top }); s = await g(() => at()); ok('rolling slowly off the edge never flies', s.dead && await g(() => top0 < 26), s)
 await g(() => { go(1879, 24.1, -600, 0); game.f.settle(0); for (let i = 0; i < 500; i++) run(1, ...(game.f.throttle < .12 && game.f.v < 8 ? ['KeyE'] : [])) }); s = await g(() => at()); ok('the tower stops a taxiing jet', !s.dead && s.y < 27, s)
 await g(() => { go(1879, 38, -400, 0); run(140) }); s = await g(() => at()); ok('flying into the tower is a crash', s.dead, s)
+// The caught cable: stretches with the jet, drops when it stops, slides back
+const V = () => g(() => game.cables.map(c => [Math.round(c.pull), +c.y.toFixed(1), Math.round(c.x)]))
+for (const [n, z, h, x] of [['north', -560, 0, 1844], ['north, off centre', -602, 0, 1836], ['south', -700, Math.PI, 1846]]) {
+  await g(([x, z, h]) => { go(x, 24.1, z, h); game.f.settle(h, 88); game.f.wire = true; run(18) }, [x, z, h]); const mid = await V(); if (h === 0) await shot('v-cable-a' + z); await g(() => { let k = 0; while (game.f.wire && k++ < 300) run(1) }); const end = await V(), gap = await g(() => Math.abs(game.f.pos.z + 700)); await shot('v-cable-b' + z)
+  await g(() => run(30)); const slack = await V(); await shot('v-cable-c' + z); await g(() => run(200)); const back = await V()
+  const pull = a => Math.max(...a.map(c => Math.abs(c[0]))), high = a => Math.max(...a.map(c => c[1]))
+  ok('cable, landing ' + n, end.filter(c => c[0]).length === 1 && pull(end) > 8 && pull(end) >= pull(mid) && high(end) > 1 && high(slack) === 0 && pull(slack) > 8 && pull(back) === 0, { mid, end, slack, back })
+}
 // Guns
 const quiet = await g(() => { game.setWar(false); go(100, 160, -2300, 0); game.fx.player.hp = 100; run(240); return [game.fx.foes.length, at().hp] }); ok('guns stay silent with enemies off', quiet[0] === 0 && quiet[1] === 100, quiet)
 const loud = await g(() => { game.setWar(true); game.war.next = 1e9; let low = 100, n = 0; for (let k = 0; k < 6; k++) { go(-500 + k * 200, 200, -2200, 0); game.fx.player.hp = 100; run(260); n = Math.max(n, game.fx.foes.length); low = Math.min(low, game.fx.player.hp) } return [n, low] }); ok('guns wake with enemies on, and hurt but rarely kill', loud[0] > 1 && loud[1] > 20, loud); await shot('v-flak')

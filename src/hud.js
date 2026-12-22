@@ -141,9 +141,10 @@ function drawSight(f, aim, hd) { // gunner's periscope
   const m = String(Math.round(aim.distanceTo(f.pos))); big('RANGE ' + (aim.distanceTo(f.pos) > 1700 ? '----' : m.padStart(4, '0')), x0 + 54, 300, AMBER); big(kmh(f), x1 - 103, 300, AMBER); big(String(hd).padStart(3, '0'), 321, 42, AMBER, 1)
   plan(f, 56, 182); g.restore()
 }
-function drawReel(inside, touch) { // beside the glass in the cockpit, top right outside. On phones it is twice the size, one row deep outside, and is itself the swap control
-  const s = touch ? 2 : 1, up = W < H, slim = touch && (up || !inside), x = 0, y = 0, w = 96, h = slim ? 22 : 46, lit = swapping > 0
-  if (inside && !slim) { box.x = OX + (touch ? 28 : 432); box.y = OY + (touch ? 100 : 196) }
+function drawReel(inside, touch) { // beside the glass in the cockpit, top right outside. On phones it is twice the size, one row deep, top left in the cockpit, and is itself the swap control
+  const s = touch ? 2 : 1, up = W < H, x = 0, y = 0, w = 96, h = touch ? 22 : 46, lit = swapping > 0
+  if (inside && !touch) { box.x = OX + 432; box.y = OY + 196 }
+  else if (inside) { box.x = safe.l + 14; box.y = safe.t + 12 / scale }
   else { box.x = safe.r - (w + (touch ? 5 : 10)) * s - (touch && !up ? 116 / scale : 0); box.y = safe.t + (!touch ? 10 : (up ? 66 : 12) / scale) }
   box.w = w * s; box.h = h * s
   const j = lit ? Math.round(Math.sin(swapping * 90) * 1.5) : 0

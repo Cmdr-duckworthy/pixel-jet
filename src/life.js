@@ -81,6 +81,37 @@ const shipAt = i => {
 }
 const ships = many(ship, SHIPS.length), shipLamps = many(box(box(box(new Build(), 0, 18.4, 41, 14, 1.2, .6, 0xffe9a0), 0, 29, 49, 1.6, 1.6, 1.6, 0xe0402c), 0, 12, -58, 1.6, 1.6, 1.6, 0xfffdf5), SHIPS.length, glow)
 
+// Arresting cables, only for show: the wheels are caught wherever they touch. The one a jet takes stretches into a V behind it, drops when it stops, then slides back
+const ENDS = [-28, 16]
+export const cables = [0, 1, 2, 3].map(i => ({ z: C.l / 2 - 60 - i * 26, x: -6, pull: 0, y: 0, by: null, met: false, dir: -1, rest: 0 })) // x, pull: how far the middle has been drawn out. y: how far off the deck it is
+const rope = many(box(new Build(), 0, 0, 0, .8, .5, 1, 0xf3eee4), cables.length * 2)
+const lay = () => { // each half runs from its anchor to the middle
+  cables.forEach((c, i) => ENDS.forEach((e, j) => { const dx = c.x - e, len = Math.hypot(dx, c.pull), k = (i * 2 + j) * 16, m = rope.instanceMatrix.array, ux = dx / len, uz = c.pull / len
+    m.set([-uz, 0, ux, 0, 0, 1, 0, 0, dx, c.y, c.pull, 0, C.x + (e + c.x) / 2, C.y + .7 + c.y / 2, C.z + c.z + c.pull / 2, 1], k) }))
+  rope.instanceMatrix.needsUpdate = true
+}
+lay()
+export function stepCables(dt, jets) { // jets: { pos, vel, held } for whoever is on the deck
+  let moved = false
+  for (const j of jets) if (j.held && !cables.some(c => c.by === j.id) && Math.abs(j.vel.z) > 25) { // the last one crossed if that was just now, otherwise the next one ahead
+    const dir = Math.sign(j.vel.z), past = c => (j.pos.z - C.z - c.z) * dir, free = cables.filter(c => !c.by)
+    const c = free.filter(c => past(c) >= 0 && past(c) < 18).sort((a, b) => past(a) - past(b))[0] ?? free.filter(c => past(c) < 0).sort((a, b) => past(b) - past(a))[0]
+    if (c) Object.assign(c, { by: j.id, dir, met: false })
+  }
+  for (const c of cables) {
+    const j = c.by && jets.find(j => j.id === c.by)
+    if (j?.held) { // hooked on just behind the tail
+      const to = j.pos.z - C.z - c.z - c.dir * 5; if (!c.met && to * c.dir <= 0) continue
+      const k = c.met ? .5 : .3; c.met = true; c.pull += (to - c.pull) * k; c.x += (clamp(j.pos.x - C.x, ENDS[0] + 3, ENDS[1] - 3) - c.x) * k; c.y += (1.3 - c.y) * .3; c.rest = .9; moved = true
+    } else {
+      c.by = null; if (!c.pull && !c.y) continue
+      moved = true; c.y = Math.max(0, c.y - 6 * dt); if ((c.rest -= dt) > 0) continue // lies slack for a moment first
+      const k = Math.exp(-3 * dt); c.pull *= k; c.x = -6 + (c.x + 6) * k; if (Math.abs(c.pull) < .1) { c.pull = 0; c.x = -6 }
+    }
+  }
+  if (moved) lay()
+}
+
 // The carrier lies still, deck at C.y, bow to the north
 {
   const w = C.w / 2, l = C.l / 2, y = C.y, D = 0x5a5870, W = 0xf3eee4, b = new Build()
@@ -92,7 +123,10 @@ const ships = many(ship, SHIPS.length), shipLamps = many(box(box(box(new Build()
   for (const x of [-27, 15]) flat(x, 0, 1.2, C.l - 8, W)
   for (let i = -6; i <= 6; i++) flat(-6, i * 24, 1, 12, W)
   for (let i = 0; i < 6; i++) flat(-23.5 + i * 7, l - 14, 3.4, 16, W)
-  for (let i = 0; i < 4; i++) flat(-6, l - 60 - i * 22, 40, .9, 0xf0b850)
+  for (const { z } of cables) { // where the arresting cables come out of the deck
+    flat(-6, z, 44, 5, 0x3a3750, .25)
+    for (const x of [-29, 17]) { box(b, x, y, z, 3.4, 1.8, 6, 0xf0b850, 0xb8862c); box(b, x, y + 1.8, z, 1.6, .8, 2.4, INK) }
+  }
   for (const [x, z] of [[27, -90], [27, -55], [28, 95], [28, 125]]) { flat(x, z, 16, 22, 0x6f6b84); b.slab([[x, z - 7], [x + 5, z + 5], [x, z + 3], [x - 5, z + 5]], y + 2, .8, 0xd6d9e2, 0x8a8fa8).loft([[z - 9, .3, y + 2.6, y + 1.6], [z - 2, 1, y + 3.4, y + 1.2], [z + 6, .8, y + 3, y + 1.4]], 0xe6e9f2, 0x8a8fa8, x) } // parked jets
   const [ix, iz, iw, il] = C.tower
   box(b, ix, y, iz, iw, 16, il, 0x8a879e, 0x77748e); box(b, ix, y + 16, iz - 4, iw, 7, il * .5, 0x9a97ae, 0x85829a); box(b, ix, y + 18.5, iz - 4.2, iw + .6, 2.2, il * .5 + .8, INK); box(b, ix, y + 23, iz, 3, 13, 3, 0x6a6782); box(b, ix, y + 31, iz, 9, 1.2, 1.2, 0x6a6782)
