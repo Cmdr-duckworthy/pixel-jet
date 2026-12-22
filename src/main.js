@@ -271,12 +271,32 @@ function flyTo(x, y) {
   for (const s of [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
   // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
   // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
-  const most = clamp(.0068 * v * v / G, 1.2, 6.5), turn = x * Math.abs(x) * most; let lift = Math.sqrt(1 - go.y * go.y) + clamp((climb - go.y) * 12, -most, most)
+  const most = clamp(.0068 * v * v / G, 1.2, 6.5), turn = x * Math.abs(x) * most; let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
   under = lift < 0 && (under || Math.abs(x) > .3 || go.y > .8)
   if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
   if (lift < 0 && !under) { input.load = lift; input.roll = clamp((x * .8 - f.bank) * 2.5, -1, 1); return } // straight down: ease the nose over with the wings level
   const want = way.copy(side).multiplyScalar(turn).addScaledVector(over, lift), right = off.set(1, 0, 0).applyQuaternion(f.q), err = Math.atan2(want.dot(right), want.dot(body))
   input.roll = clamp(err * 2.5, -1, 1); input.load = want.length() * Math.max(0, Math.cos(err))
+}
+// From the pilot's seat the thumb works like the stick in a real jet: sideways rolls for as long as it is held, up pulls and down pushes whichever way up you are.
+// Let go near level and the wings settle; let go further over, or upside down, and it stays there. Low down, or with the wheels out, flyTo takes over
+let saving = 0 // seconds left of flyTo keeping the jet off the ground
+function flySeat(x, y) {
+  const v = Math.max(f.speed, 40), climb = f.vel.y / v, over = Math.abs(f.bank)
+  if (!f.landed && !f.wheels) {
+    // Room it takes to come round from here: roll upright, then pull out of the dive. Rising ground ahead counts as well
+    const c = Math.min(climb, 0) + Math.min(up.set(0, 1, 0).applyQuaternion(f.q).y, 0) * Math.max(y, 0) * .4, drop = v * v / 85 * (1 - Math.sqrt(Math.max(0, 1 - c * c))) - (over / 2.4 + .4) * v * c, at = [0, .6, 1.7].map(s => lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s))
+    if (f.pos.y - Math.max(...at) < drop + (saving > 0 ? 60 : 30) || climb < (at[2] - f.pos.y) / v / 1.7) saving = .6; else saving -= DT
+    if (saving <= 0) {
+      mark = null; under = false
+      if (pad.auto) input.throttle = THREE.MathUtils.clamp((autoThrottle(over < 1 && y < 0 ? y : Math.max(climb, 0), v) - f.throttle) * 6, -1, 1)
+      if (Math.abs(x) < .25 * Math.abs(y)) x = 0 // a thumb is never quite straight: loops stay clean
+      input.roll = x * Math.abs(x) * .65; input.pitch = y * Math.abs(y) ** .4
+      if (!input.roll && over > .9) input.roll = 1e-6 // hands on: stops the jet from levelling itself
+      return
+    }
+  }
+  flyTo(x, saving > 0 ? THREE.MathUtils.clamp(y, climb < -.25 ? .2 : -1, .9) : y)
 }
 const lowest = (x, z) => { // with the wheels down over water: just above the carrier's deck until it is underneath
   const y = surface(x, z); if (!f.wheels) return y + 14
@@ -296,7 +316,7 @@ export function step() {
   if (f.tank) driveTank()
   else {
     input.pitch = on('KeyS', 'KeyW'); input.roll = on('KeyD', 'KeyA'); input.yaw = on('ArrowRight', 'ArrowLeft'); input.throttle = THREE.MathUtils.clamp(on('KeyE', 'KeyQ') + on('ArrowUp', 'ArrowDown'), -1, 1)
-    if (pad.point && !gp.name) { const s = steer(); flyTo(s.x, pad.flip ? -s.lift : s.lift) }
+    if (pad.point && !gp.name) { const s = steer(); (cockpit ? flySeat : flyTo)(s.x, pad.flip ? -s.lift : s.lift) }
     else if (pad.on) { // part way sideways holds a banked turn, all the way keeps rolling; letting go levels out
       const s = steer(); input.pitch += s.lift
       fwd.set(0, 0, -1).applyQuaternion(f.q)

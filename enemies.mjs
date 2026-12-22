@@ -15,8 +15,8 @@ async function player(url, name) {
   await p.goto(url); await p.waitForTimeout(150); p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/e-${n}.png` }) }
   await p.evaluate(() => { if (document.getElementById('t-friends').hidden) document.getElementById('t-together').click() }); await p.fill('#t-name-in', name); return p
 }
-let all = []
-const together = async n => { for (let i = 0; i < n; i += 5) { await Promise.all(all.map(p => p.g(() => run(5)))); await new Promise(r => setTimeout(r, 14)) } await new Promise(r => setTimeout(r, 60)) }
+let all = [] // the server drops anything over 30 messages a second, so not faster than that
+const together = async n => { for (let i = 0; i < n; i += 5) { await Promise.all(all.map(p => p.g(() => run(5)))); await new Promise(r => setTimeout(r, 34)) } await new Promise(r => setTimeout(r, 60)) }
 const A = await player(home, 'Ace'); await A.check('#t-enemies'); await A.uncheck('#t-pvp'); await A.shot('form'); await A.click('#t-create'); await A.waitForSelector('#t-pick:not([hidden])'); const code = await A.g(() => game.net.code)
 ok('the room says what is on', (await A.textContent('#t-legend')).endsWith('enemies on, PvP off'), await A.textContent('#t-legend')); await A.click('#t-play'); all.push(A)
 for (const n of ['Bee', 'Cat']) { const p = await player(home + '#' + code, n); await p.click('#t-join'); await p.waitForSelector('#t-pick:not([hidden])'); await p.click('#t-play'); all.push(p) }
