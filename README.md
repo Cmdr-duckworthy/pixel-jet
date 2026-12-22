@@ -65,6 +65,14 @@ Cars fill the city streets, two trains run on a viaduct around the city and carg
 
 Three warships patrol the open sea further out. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. Their five turrets fire only while enemies are on, can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
 
+Smaller things: flocks of birds that scatter when a jet comes close, a deck crew that waves at whoever flies past the carrier, and whales. There are also three secrets. `node nature.mjs` checks them.
+
+**Photo mode** is in the pause menu. Alone, the world stands still; in a room it carries on and your jet circles by itself. Move with WASD (E and Q for up and down, Shift for faster), the touch stick or the left stick, look round by dragging or with the right stick, zoom with the wheel or a pinch. Save picture keeps it without instruments. `node photo.mjs` checks it.
+
+**Kill cam:** when an endless run ends, its best kill is flown again before the results. Any key or tap skips it. `node killcam.mjs` checks it.
+
+**Signals** to friends in a room: flares, coloured smoke and a wave of the wings, on 4, 5 and 6, the Signal button on a phone, or View/Create on a controller. `node signals.mjs` checks them, with the same setup as `rooms.mjs`.
+
 ### Weapons
 
 Everything but the Comet carries three weapons besides its guns, and the third is special to it.

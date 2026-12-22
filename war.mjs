@@ -54,7 +54,7 @@ ok('guns down an enemy', await g(() => { at(0, 600, 1000); const e = foe(150); f
 
 // A long fight with the switch on
 const fight = await g(() => { at(0, 420, 1000); game.setWar(true); let first = 0, low = 100, waves = 0, was = 0, max = 0, deaths = 0, d0 = false, bad = 0
-  for (let i = 0; i < 60 * 240; i++) { const f = game.f; f.pos.y < 300 ? game.keys.add('KeyS') : game.keys.delete('KeyS'); run(1); const n = game.fx.foes.length; if (n && !first) first = i / 60; if (n && !was) waves++; was = n; max = Math.max(max, n); low = Math.min(low, game.fx.player.hp); if (game.dead && !d0) deaths++; d0 = !!game.dead; for (const e of game.fx.foes) if (![e.p.x, e.p.y, e.p.z, e.v.x].every(Number.isFinite)) bad++; if (n && i % 1500 === 1499) game.fx.foes.forEach(e => { e.hp = 0 }) }
+  for (let i = 0; i < 60 * 240; i++) { const f = game.f; f.pos.y < 300 ? game.keys.add('KeyS') : game.keys.delete('KeyS'); run(1); const n = game.fx.foes.length; if (n && !first) first = i / 60; if (n && !was) waves++; was = n; max = Math.max(max, n); low = Math.min(low, game.fx.player.hp); if (game.dead && !d0) deaths++; d0 = !!game.dead; if (!game.dead && f.landed) at(0, 420, 1000); /* back in the air: nobody attacks a parked jet */ for (const e of game.fx.foes) if (![e.p.x, e.p.y, e.p.z, e.v.x].every(Number.isFinite)) bad++; if (n && i % 1500 === 1499) game.fx.foes.forEach(e => { e.hp = 0 }) }
   game.keys.clear(); return { first: +first.toFixed(1), waves, max, low: low | 0, deaths, bad } })
 ok('they turn up, shoot and stay sane', fight.first > 3 && fight.waves > 1 && fight.low < 100 && !fight.bad, JSON.stringify(fight))
 ok('switching off clears them', await g(() => { game.setWar(false); return game.fx.foes.length === 0 }))

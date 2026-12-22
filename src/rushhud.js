@@ -14,11 +14,12 @@ function stamp(ch, tone) {
   hudParts.swap(live); stamps.set(k, c); return c
 }
 // align: 0 left, .5 middle, 1 right. wave: how much the letters ride up and down
-function shout(s, x, y, k, tone, align = 0, wave = 0, t = 0) {
+export function shout(s, x, y, k, tone, align = 0, wave = 0, t = 0) {
   const g = hudParts.g; s = String(s); x = Math.round(x - s.length * 6 * k * align); g.imageSmoothingEnabled = false
   for (let i = 0; i < s.length; i++) if (s[i] !== ' ') g.drawImage(stamp(s[i], tone), x + i * 6 * k - k, Math.round(y + (wave ? Math.sin(t * 9 - i * .7) * wave : 0)) - k, 8 * k, 10 * k)
 }
-const v = new Vector3(), sparks = Array.from({ length: 26 }, (_, i) => ({ a: i * 1.7, b: i * .37 % 1 })), money = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',')
+const v = new Vector3(), sparks = Array.from({ length: 26 }, (_, i) => ({ a: i * 1.7, b: i * .37 % 1 }))
+export const money = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',')
 
 export function drawRush(view, touch, alive, watching) {
   if (!rush.on || rush.over) return

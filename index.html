@@ -48,6 +48,9 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 #pad #b-swap{background:none;border:0}
 #b-menu{right:calc(var(--r) + 10px);top:calc(var(--t) + 10px);width:48px;height:44px}
 #b-view{right:calc(var(--r) + 64px);top:calc(var(--t) + 10px);width:48px;height:44px}
+#b-signal{right:calc(var(--r) + 10px);top:calc(var(--t) + 62px);width:60px;height:44px}body:not(.room) #b-signal{display:none}
+#signals{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 60px);right:calc(env(safe-area-inset-right) + 78px);gap:6px}body.signals #signals{display:flex}
+#signals button{min-width:72px;min-height:48px;padding:0 10px;color:#f3e4cf;background:#242133d9;border:2px solid #e8b050;border-radius:4px;font:700 13px/1 ui-monospace,Menlo,monospace}#signals i{display:none;margin-left:8px;color:#e8b050;font-style:normal}.gamepad #signals i{display:inline}
 body.tank #throttle,body.tank #m-level{display:none}
 body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(var(--r) + 112px)}
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
@@ -55,7 +58,11 @@ body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
 @media(orientation:portrait){#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
 @media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-hover{right:calc(var(--r) + 132px);bottom:calc(var(--b) + 126px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
 body.title #hud,body.title #pad{visibility:hidden}
-body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
+#photo{display:none;position:fixed;inset:0;pointer-events:none;justify-content:center;align-items:end;gap:10px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
+body.photo #photo{display:flex}body.photo #hud,body.photo #pad>:not(#stick){display:none!important}body.photo.tilt:not(.gamepad) #pad #stick{display:block}
+#photo button{pointer-events:auto;min-height:44px;padding:0 16px 4px;color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;box-shadow:inset 0 -5px #110f1c40;font:700 15px/1 ui-monospace,Menlo,monospace;cursor:pointer}#photo #p-save{background:#e8b050}
+#photo::before{content:'';position:absolute;inset:0;background:#fffdf5;opacity:0}#photo.snap::before{animation:snap .35s}@keyframes snap{from{opacity:.8}}
+body.title #m-photo,body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
 #title[hidden],#title [hidden]{display:none!important}
 #title{position:fixed;left:calc(env(safe-area-inset-left) + clamp(14px,3vw,44px));bottom:calc(env(safe-area-inset-bottom) + clamp(12px,4vh,44px));color:#f3e4cf;font:16px/1.3 ui-monospace,Menlo,monospace}
 #title h1{margin:0 0 18px;line-height:0}#t-name{width:min(324px,62vw);image-rendering:pixelated}
@@ -127,8 +134,10 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
 <p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
-<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-view">View</button><button id="b-menu">Menu</button>
+<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-signal">Signal</button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
+<div id="signals"><button>Flares<i>X</i></button><button>Smoke<i>Y</i></button><button>Wave<i>B</i></button></div>
+<div id="photo"><button id="p-save">Save picture</button><button id="p-done">Done</button></div>
 <main id="title" hidden>
 <h1><canvas id="t-name" role="img" aria-label="Pixel jet"></canvas></h1>
 <div id="t-home"><button id="t-start">Start</button><button id="t-endless">Endless mode</button><button id="t-together" hidden>Play with friends</button><button id="t-settings">Settings</button></div>
@@ -174,7 +183,7 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <p class="phone tips">Put your thumb anywhere on the left and pull: the jet flies that way. Hold it all the way up for a loop, double tap for a barrel roll. Slide the throttle to work it yourself. To land, hold down near the ground.<span id="m-home" hidden> For the whole screen on an iPhone, tap Share, then Add to Home Screen.</span></p>
 <p id="m-gap" hidden></p>
 <p id="note" role="status"></p>
-<div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
+<div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-photo">Photo mode</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
 <p id="legal"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></p>
 </dialog>
 <dialog id="end" aria-labelledby="e-title">

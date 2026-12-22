@@ -6,6 +6,7 @@ import { jetModel } from './jet.js'
 import { JETS } from './flight.js'
 import { tankModel, TANKS } from './armor.js'
 import { lockedBy } from './threat.js'
+import { emote, rock } from './emotes.js'
 import { war, setMode, pack, unpack, wound, enemy } from './foes.js'
 import { paint } from './jet.js'
 import { PAINTS, TRAILS, worn } from './looks.js'
@@ -104,6 +105,7 @@ function event(p, e) {
   else if (e[0] === 'h') { if (e[1] === net.id && net.pvp && !net.safe()) { fx.hurt(Math.max(0, Math.min(100, e[2])), me, p.f.pos); hitBy = p.id; hitAge = 0 } }
   else if (e[0] === 'l') { if (e[2] === net.id) lockedBy(e[1] < 0 ? p.f.pos : enemy(e[1])?.p ?? p.f.pos) }
   else if (e[0] === 'm') { const t = enemy(e[1]), lock = e[2] === net.id ? 'me' : net.players.get(e[2]); if (t && lock) fx.foeMissile(t.p, new THREE.Vector3(e[3], e[4], e[5]).normalize(), lock) }
+  else if (e[0] === 'e') { emote(p.f, e[1]); if (e[1] === 2) fx.say(p.name + (p.ground ? ' SALUTES' : ' WAVES')) }
   else if (e[0] === 's') { if (p.f.vel) fx.decoy(p.f, p) }
   else if (e[0] === 'k') fx.say(e[1] ? `${nameOf(e[1])} GOT ${p.name}` : p.name + ' WENT DOWN')
 }
@@ -132,8 +134,8 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     const m = p.rides[p.ride] ??= p.ground ? tankModel(p.ride - 2) : jetModel(p.ride, PAINT[p.id - 1])
     if (m.look !== p.look) { m.look = p.look; paint(m, PAINTS[p.look & 31] ?? PAINTS[0], PAINT[p.id - 1]) }
     const trail = TRAILS[p.look >> 5] ?? TRAILS[0]; if (p.ground) fx.dust(Object.assign(g, { speed: p.v.length() * .6, v: 1 }), trail); fx.stepTrail(p, trail, g, !p.ground)
-    p.rides.forEach(o => { if (o) o.o.visible = o === m }); m.pose(g, p.input, no, t, 0, 0); if (g.down) fx.trail(g.pos, true); fx.showWear(m, p, p.hull, p.v)
-    if (p.firing) for (p.heat += dt; p.heat > 0; p.heat -= .08) fx.ghostShot(g.mount, p.v); else p.heat = 0
+    p.rides.forEach(o => { if (o) o.o.visible = o === m }); m.pose(g, p.input, no, t, 0, 0); rock(g, m.o); g.smoke = trail.name === 'Vapour' ? [PAINT[p.id - 1]] : trail.c; if (g.down) fx.trail(g.pos, true); fx.showWear(m, p, p.hull, p.v)
+    if (p.firing) for (p.heat += dt; p.heat > 0; p.heat -= .08) fx.showShot(g.mount, p.v); else p.heat = 0
   }
   hostAge += dt // take the enemies over once nobody has sent any for a while
   if (net.enemies && !host && hostAge > 3 && ![...net.players.values()].some(p => p.id < net.id && p.age < 3)) { host = true; setMode('host') }

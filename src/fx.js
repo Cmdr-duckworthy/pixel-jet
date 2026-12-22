@@ -105,6 +105,7 @@ chunksPool.mesh.castShadow = true
 const smoke = (x, y, z, size, life, color, vy = 5) => puffs.add(x, y, z, R(3), vy + R(2), R(3), { size: size * .35, end: size, life, color, drag: .6, spin: 0 })
 export const puff = smoke
 export const fire = (x, y, z, spread, size, life, delay = 0) => puffs.add(x, y, z, R(spread), Math.abs(R(spread)), R(spread), { size: size * .5, end: size, life, fire: true, drag: 2.5, delay, spin: 0 })
+export const spark = (...a) => glow.add(...a)
 export const trail = (p, burning) => { smoke(p.x, p.y, p.z, 7, 2.2, 0x5a5070, 4); if (burning && Math.random() < .5) fire(p.x, p.y, p.z, 3, 4.5, .5) }
 const ember = (x, y, z, spread) => glow.add(x, y, z, R(spread), Math.abs(R(spread)) + 5, R(spread), { size: .7 + Math.random() * 1.3, life: .8 + Math.random() * 1.4, color: Math.random() < .5 ? 0xf08a50 : 0xe08a35, g: 22 })
 function crumble(x, y, z, color) {
@@ -165,10 +166,8 @@ export function dust(f, look = {}) { // thrown up behind the tracks
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
   mine = !byFoe; if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
-  shove(p, r)
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (!e.ship && e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
-  sfx.boom(p, r)
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
     if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
@@ -176,6 +175,10 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
     for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
     smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
   }
+  bang(p, r, damage); hooks.boom?.(p, r, damage)
+}
+export function bang(p, r, damage) { // only what it looks and sounds like
+  shove(p, r); sfx.boom(p, r)
   const y = surface(p.x, p.z), wet = ground(p.x, p.z) < 0 && p.y < 8
   for (let i = 0; i < few(10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
   for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
@@ -220,8 +223,8 @@ export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's
   const e = shots[next = (next + 1) % SHOTS]; e.foe = true; e.ghost = ghost; e.life = 1.6; sfx.foeGun(o.p)
   e.p.copy(o.p).addScaledVector(o.d, 7); e.v.copy(o.d).add(v.set(R(.016), R(.016), R(.016))).multiplyScalar(620)
 }
-export function ghostShot(m, vel) { // another player's round: only for show, their own game decides what it hits
-  const e = shots[next = (next + 1) % SHOTS]; e.foe = e.ghost = true; e.life = 1.7; sfx.foeGun(m.pos)
+export function showShot(m, vel, own = false) { // another player's round: only for show, their own game decides what it hits
+  const e = shots[next = (next + 1) % SHOTS]; e.foe = !own; e.ghost = true; e.life = 1.7; sfx.foeGun(m.pos)
   e.p.set(0, 0, -7).applyQuaternion(m.q).add(m.pos); e.v.set(0, 0, -SPEED).applyQuaternion(m.q).add(vel)
 }
 const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }

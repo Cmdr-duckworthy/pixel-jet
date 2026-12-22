@@ -209,7 +209,7 @@ const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} F
 const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 let sx = 0, sy = 0
-export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going }) {
+export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room }) {
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = f.pos.y * 3, agl = (f.pos.y - floor) * 3
@@ -290,7 +290,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   if (f.wheels && !f.landed && !f.tank && alive) for (let i = 0; i < 3; i++) { px(mid - 13 + i * 9, top + 28, 7, 7, INK); px(mid - 12 + i * 9, top + 29, 5, 5, f.gear > .3 + i * .33 ? GREEN : EDGE) } // one lamp per wheel
   if (alive && mark) { const p = project(mark), n = project(d.set(0, 0, -300).applyQuaternion(f.q).add(f.pos)); if (p.ok && n.ok) { for (const k of [.3, .55, .8]) px(n.x + (p.x - n.x) * k - 1, n.y + (p.y - n.y) * k - 1, 2, 2, CREAM); disc(Math.round(p.x), Math.round(p.y), 4, INK); disc(Math.round(p.x), Math.round(p.y), 3, CREAM) } } // where the thumb is sending the jet
   if (!touch) {
-  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : '') : f.tank ? TANK_KEYS : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS, 4, H - 6, LABEL)
+  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : '') : f.tank ? TANK_KEYS : (f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS).replace('R RESET', room ? '4-6 SIGNAL' : 'R RESET'), 4, H - 6, LABEL)
   text(muted ? 'M MUTED' : 'M SOUND', W - 34, H - 6, muted ? RED : LABEL)
   }
   if (!focused) { const x = W / 2 - 50, y = H / 2 - 12; px(x, y, 100, 21, INK); px(x, y, 100, 1, AMBER); px(x, y + 20, 100, 1, AMBER); big(touch ? 'TAP TO PLAY' : 'CLICK TO PLAY', mid, y + 7, AMBER, 1) }

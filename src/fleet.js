@@ -86,7 +86,7 @@ life.fleet = {
       if (s.on || !s.x) { s.x = cx + Math.sin(a) * rx; s.z = cz - Math.cos(a) * rz; s.a = Math.atan2(Math.cos(a) * rx, -Math.sin(a) * rz) } // a sinking ship stays where it broke
       s.far = Math.hypot(p.x - s.x, p.z - s.z); const d = s.down, bob = Math.sin(t * .5 + s.i * 2) * .5 - .3
       for (let i = 0; i < 5; i++) {
-        const dead = lost(s, i), seen = s.far < 3200 && d < SINK && !(d >= 0 && i === s.cut)
+        const dead = lost(s, i), seen = s.far < 2900 && d < SINK && !(d >= 0 && i === s.cut)
         if (!seen) M.copy(HIDE); else {
           M.makeRotationY(-s.a).setPosition(s.x, bob, s.z)
           if (d >= 0) { // each half hangs from its broken end, which goes under first
@@ -100,8 +100,8 @@ life.fleet = {
         }
       }
     }
-    for (const s of fleet) parts[10].setMatrixAt(s.i, s.on && s.far < 3200 ? M.makeRotationY(-s.a).setPosition(s.x, 0, s.z) : HIDE)
-    const near = fleet.some(s => s.far < 3200); for (const o of parts) { o.visible = near; o.instanceMatrix.needsUpdate = near }
+    for (const s of fleet) parts[10].setMatrixAt(s.i, s.on && s.far < 2900 ? M.makeRotationY(-s.a).setPosition(s.x, 0, s.z) : HIDE)
+    const near = fleet.some(s => s.far < 2900); const close = fleet.some(s => s.far < 800); parts.forEach((o, i) => { o.visible = near && (i < 5 || i > 9 || fleet.some(s => lost(s, i - 5))); o.castShadow = close; o.instanceMatrix.needsUpdate = near })
   },
   burn(dt) { // only for show
     for (const s of fleet) if (s.far < 2400 && s.down < 12) for (let i = 0; i < 5; i++) if (s.dmg[i] > HARD * .45 && (s.down < 0 || i === s.cut) && Math.random() < dt * (lost(s, i) ? 9 : 3)) {

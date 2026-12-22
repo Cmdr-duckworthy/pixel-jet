@@ -95,7 +95,7 @@ function stepArmour(e, dt, f, alive) {
   if (e.burst > 0 && (e.gap -= dt) <= 0) { e.gap = .11; e.burst--; foeShoot({ p: e.p, d: side.set(0, 0, -1).applyQuaternion(t.mount.q) }) }
 }
 // A tank loses its turret, a jet the wing on the side that was hit
-function blowUp(e) { if (e.ground) { wreckage(e.m, e.v); e.m.turret.visible = false } else tear(e.jet, e.side ?? 1, 1.5, e.v) }
+export function blowUp(e) { if (e.ground) { wreckage(e.m, e.v); e.m.turret.visible = false } else tear(e.jet, e.side ?? 1, 1.5, e.v) }
 const clearRoad = (t, a) => { for (let d = 8; d <= 48; d += 8) for (const b of [-3, 3]) { const x = t.pos.x + Math.sin(a) * d + Math.cos(a) * b, z = t.pos.z - Math.cos(a) * d + Math.sin(a) * b, y = ground(x, z); if (y < 2 || blockAt(x, y + 3, z)) return false } return true }
 const open = (a, b) => { const n = Math.ceil(a.distanceTo(b) / 12); for (let i = 1; i < n; i++) { side.lerpVectors(a, b, i / n); side.y += 1.5; if (solid(side.x, side.y, side.z)) return false } return true }
 
@@ -130,6 +130,7 @@ function adopt(e) { // the player who ran the enemies has gone: carry on from th
   Object.assign(e, fight(), { cool: 2 })
 }
 export const wound = (slot, n, side = 1, who = 0) => { const e = all()[slot]; if (e && e.hp > 0 && e.o.visible) { e.hp -= n; e.side = side; e.by = null; e.who = who } } // hit by another player
+export const craft = () => all().filter(e => e.o.visible)
 export const enemy = slot => all()[slot]
 const choose = (p, T) => T.reduce((a, b) => a.alive !== b.alive ? a.alive ? a : b : a.f.pos.distanceToSquared(p) <= b.f.pos.distanceToSquared(p) ? a : b) // the nearest player still in the fight
 

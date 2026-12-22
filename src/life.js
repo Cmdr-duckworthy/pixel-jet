@@ -22,7 +22,7 @@ const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is north
   m[k] = c; m[k + 1] = 0; m[k + 2] = n; m[k + 4] = -n * st; m[k + 5] = s * ct; m[k + 6] = c * st; m[k + 8] = -n * ct; m[k + 9] = -s * st; m[k + 10] = c * ct; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
 }
 const pose = { x: 0, z: 0, a: 0, s: 1 }
-export const life = { t: 0, dead: new Map(), fleet: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js
+export const life = { t: 0, dead: new Map(), fleet: null, odd: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js
 const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
 
 // Cars: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
@@ -144,7 +144,7 @@ const solids = [...SHIPS.map((_, i) => ({ k: 's' + i, kind: 'ship', w: 10, l: 64
 const reach = (e, x, z) => { const dx = x - e.x, dz = z - e.z, c = Math.cos(e.a), s = Math.sin(e.a); return Math.hypot(Math.max(Math.abs(dx * c + dz * s) - e.w, 0), Math.max(Math.abs(dz * c - dx * s) - e.l, 0)) }
 export function lifeAt(x, y, z) {
   if (y > 200) return null
-  if (x > 1500) { const w = y < 62 && life.fleet.at(x, y, z); if (w) return w; if (y < 26) for (let i = 0; i < SHIPS.length; i++) { const e = solids[i]; if (e.on && y < e.y1 && Math.abs(x - e.x) < 70 && Math.abs(z - e.z) < 70 && !reach(e, x, z)) return e } return null }
+  if (x > 1500) { const w = y < 62 && life.fleet.at(x, y, z); if (w) return w; if (z < -6000) return life.odd(x, y, z); if (y < 26) for (let i = 0; i < SHIPS.length; i++) { const e = solids[i]; if (e.on && y < e.y1 && Math.abs(x - e.x) < 70 && Math.abs(z - e.z) < 70 && !reach(e, x, z)) return e } return null }
   const dx = x - CITY.x, dz = z - CITY.z, d = Math.hypot(dx, dz); if (Math.abs(d - TRACK) > 7) return null
   const h = railAt(Math.atan2(dx, -dz)); if (Math.abs(d - TRACK) < 4 && y > h - 3 && y < h + 1) return { kind: 'track' }
   for (let i = SHIPS.length; i < solids.length; i++) { const e = solids[i]; if (e.on && y > e.y && y < e.y + e.y1 && !reach(e, x, z)) return e }

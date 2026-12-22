@@ -86,6 +86,7 @@ function fallen(e) { // called by foes.js and flak.js when an enemy goes down
   if (player.hp < 30) give('LAST GASP', 500)
   last.t = now
   const base = boss ? 5000 : e.k ? 400 : e.ground ? e.full > 20 ? 900 : 600 : 500, head = boss ? 'BOSS DOWN' : e.k ? 'GUN SMASHED' : e.ground ? 'TANK SMASHED' : 'JET SPLASHED', sum = earn(base + lines.reduce((a, l) => a + l[1], 0), boss ? 3 : 1, 1, 1, head, p)
+  hooks.best?.({ sum, head: boss ? e.name + ' DOWN' : lines.length ? lines.at(-1)[0] : head, e, p: p.clone(), v: e.v.clone() })
   rush.feed = { head: boss ? e.name + ' DOWN' : head, tone: lines.length > 1 || boss ? 'fire' : 'gold', lines: lines.slice(0, 4), sum, t: 2.6, max: 2.6 }
   pop(p, '+' + sum, lines.length > 1 ? 'fire' : 'gold'); sfx.combo(rush.mult, Math.min(5, 2 + lines.length)); rush.punch += 4 + lines.length * 2.5
   if (boss) { call(e.name + ' DESTROYED', 'fire', 3, 2.6); slowly(1.1) } else if (own && !mine.size && !queue.length) slowly(.7); else if (lines.length > 2 || combo > 2) slowly(.5)
