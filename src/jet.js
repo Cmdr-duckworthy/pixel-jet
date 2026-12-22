@@ -112,8 +112,8 @@ function delta(mat) {
   surf.push({ m: pivot(new Build().slab([[.2, 4.7], [2, 4.65], [2, 5.2], [.2, 5.4]], 0, .14, MID, MID, fin).mesh(mat), 0, 0, 4.7), yaw: .45 })
   return { body, surf, pylons, flames: [[0, 5.4, 1.45]] }
 }
-export function jetModel(kind, foe) { // foe: painted dark red, without missiles
-  const m = foe ? makeMat(0xb0506a) : mat, { body, surf, pylons, flames: F } = [fighter, delta][kind](m), o = new THREE.Group()
+export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
+  const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : mat, { body, surf, pylons, flames: F } = [fighter, delta][kind](m), o = new THREE.Group()
   const flames = F.map(([x, z, k]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(1, 1, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, -.03, z); return o })
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; scene.add(o)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first

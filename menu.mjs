@@ -44,8 +44,8 @@ async function keys() {
 async function pad() {
   const p = await open(960, 540), T = async (n, f) => ok('controller ' + n, await p.evaluate(f))
   await p.evaluate(() => { window.G = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [G]; window.tap = i => { G.buttons[i] = { pressed: true, value: 1 }; game.poll(); G.buttons[i] = { pressed: false, value: 0 }; game.poll() }; game.poll() })
-  await T('opens settings and closes them', () => { tap(13); tap(0); const o = menu.open; tap(1); return o && !menu.open })
-  await T('opens the picker', () => { tap(12); tap(0); return document.activeElement.name === 'pick' })
+  await T('opens settings and closes them', () => { while (document.activeElement.id !== 't-settings') tap(13); tap(0); const o = menu.open; tap(1); return o && !menu.open })
+  await T('opens the picker', () => { while (document.activeElement.id !== 't-start') tap(12); tap(0); return document.activeElement.name === 'pick' })
   await T('goes back', () => { tap(1); const h = !document.getElementById('t-home').hidden; tap(0); return h })
   await T('stick chooses the delta', () => { G.axes[1] = 1; game.poll(); game.poll(); G.axes[1] = 0; game.poll(); return game.opts.ride === 1 })
   await T('starts without firing', () => { tap(0); return !game.title && !game.gp.fire && game.f.spec.thrust === 1.3 && game.fx.missileCount() === 6 })

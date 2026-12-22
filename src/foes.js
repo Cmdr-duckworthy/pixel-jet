@@ -10,7 +10,8 @@ import * as sfx from './audio.js'
 const V = () => new THREE.Vector3(), UP = V().set(0, 1, 0), O = V()
 const goal = V(), rel = V(), side = V(), look = new THREE.Matrix4(), q = new THREE.Quaternion()
 const pool = Array.from({ length: 3 }, (_, i) => { const { o } = jetModel(i % 2, true); return { o, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
-export const war = { on: false, next: 6 }
+export const war = { on: false, next: 6, room: false } // room: friends only, no computer enemies
+export function setRoom(on) { war.room = on; if (on) for (const e of [...pool, ...armour]) remove(e) }
 export function setWar(on) { war.on = on; war.next = 6; if (!on) for (const e of [...pool, ...armour]) remove(e) }
 const remove = e => { e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 
@@ -77,7 +78,7 @@ const clearRoad = (t, a) => { for (let d = 8; d <= 48; d += 8) for (const b of [
 const open = (a, b) => { const n = Math.ceil(a.distanceTo(b) / 12); for (let i = 1; i < n; i++) { side.lerpVectors(a, b, i / n); side.y += 1.5; if (solid(side.x, side.y, side.z)) return false } return true }
 
 export function stepFoes(dt, f, alive) {
-  if (war.on && alive && !foes.length && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
+  if (war.on && !war.room && alive && !foes.length && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
     war.next = 22 + Math.random() * 22
     const n = Math.random() < .4 ? 2 : 1; let tanks = 0
     for (let i = 0; i < n; i++) if (Math.random() < .5 && spawnTank(f)) tanks++; else spawn(f, 1300 + i * 160)

@@ -161,7 +161,7 @@ function drawReel(inside, touch, tank) { // beside the glass in the cockpit, top
   g.restore()
 }
 const cs = new Vector3(), home = { p: new Vector3() }
-const name = (e, km, x, y, c) => e === home ? big('REPAIR ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
+const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e === home ? big('REPAIR ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
 function drawTargets(f, seeker, inside, t) {
   const T = seeker.target, marks = foes.map(e => [e, RED])
   if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); marks.push([home, GREEN]) }

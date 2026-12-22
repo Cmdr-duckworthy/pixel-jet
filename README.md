@@ -82,3 +82,13 @@ The other scripts drive the built game in headless Chromium and need Playwright:
 The site is the contents of `dist/` on the `gh-pages` branch.
 
 Made with [three.js](https://threejs.org), whose MIT licence is in `public/three-license.txt`.
+
+## Online rooms
+
+Friends join with a five-character code or a link, up to eight in a room, and share the same planes, tanks, shots and ruins. Computer enemies stay out of rooms.
+
+`server/` is a small Cloudflare Worker (one Durable Object per room) that runs on the free plan. To host it, import this repository under Workers & Pages in the Cloudflare dashboard with `pixel-jet-rooms` as the name and `server` as the root directory. The menu shows "Play with friends" once the game is built with the server's address:
+
+    VITE_ROOMS=wss://pixel-jet-rooms.YOUR-NAME.workers.dev
+
+Put that line in `.env.production` (the address is public, not a secret). To allow another site to use the server, add it to `SITES` in `server/worker.js`.

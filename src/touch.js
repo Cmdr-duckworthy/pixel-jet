@@ -50,19 +50,40 @@ async function askPage() { // the artifact page has its own permission; allowing
 }
 
 // Main menu: Start leads to the vehicle picker. The page does the work: radios move with the arrow keys and Enter submits.
-export function setupTitle({ play, preview, name, icons }) {
-  const page = $('title'), home = $('t-home'), pick = $('t-pick'), rides = [...pick.querySelectorAll('[name=pick]')]
-  const step = (picking, quiet) => { home.hidden = picking; pick.hidden = !picking; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
+let room = { on: false }
+export function roomUi() { // the pause menu's room line and buttons
+  document.body.classList.toggle('room', room.on); $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
+  const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. The game does not pause.` : ''
+  $('t-legend').textContent = room.on ? `Room ${room.code}: choose your ride` : 'Choose your ride'
+}
+const link = () => location.href.split('#')[0] + '#' + room.code
+export function setupTitle({ play, preview, name, icons, net, join, leave }) {
+  room = net
+  const page = $('title'), home = $('t-home'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
+  const step = (picking, quiet) => { friends.hidden = true; home.hidden = picking; pick.hidden = !picking; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name')); icons([...pick.querySelectorAll('canvas')])
   rides.forEach((r, i) => { r.onchange = () => { opts.ride = saved.ride = i; save(); preview(i) } })
   $('t-start').onclick = () => step(true)
-  $('t-back').onclick = () => { step(false) }
+  const back = () => { if (net.on) leave(); step(false) }
+  $('t-back').onclick = $('t-home-again').onclick = back
+  // Rooms: make one or type a friend's code, then pick a vehicle
+  const meet = () => { home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; (code.value ? $('t-join') : $('t-create')).focus() }
+  const enter = async c => {
+    saved.name = $('t-name-in').value.trim(); save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
+    try { await join(saved.name, c); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
+  }
+  $('t-together').hidden = !net.available; $('t-together').onclick = meet
+  $('t-create').onclick = () => enter()
+  code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }
+  friends.onsubmit = e => { e.preventDefault(); if (code.value.length === 5) enter(code.value); else say('A room code has 5 letters and numbers.') }
+  const copy = async b => { const was = b.textContent; try { if (navigator.share && pad.on) await navigator.share({ url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied' } } catch (e) { if (e.name !== 'AbortError') b.textContent = 'Code: ' + net.code } setTimeout(() => { b.textContent = was }, 2500) }
+  for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
-  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !pick.hidden) step(false) })
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && home.hidden) back() })
   pick.onsubmit = e => { e.preventDefault(); play() }
   return {
     picking: () => !pick.hidden,
-    show() { page.hidden = false; document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true) },
+    show() { page.hidden = false; document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
     hide() { page.hidden = true; document.body.classList.remove('title'); document.activeElement?.blur(); document.querySelectorAll('[name=ride]').forEach((r, i) => { r.checked = i === opts.ride }) },
   }
 }

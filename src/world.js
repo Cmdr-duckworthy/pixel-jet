@@ -242,6 +242,7 @@ function build(cx, cz) {
     c.blockMesh.computeBoundingSphere(); c.group.add(c.blockMesh)
   }
   shade(c); scene.add(c.group)
+  const due = later.get(k); later.delete(k); due?.forEach(f => f())
 }
 const AIRBASE = [[130, -200, 4, 3, 1, 0x8a9a45], [130, -130, 4, 3, 1, 0x8a9a45], [130, -60, 4, 3, 1, 0x8a9a45], [160, 20, 1, 1, 4, 0xf4f1e4], [130, 60, 3, 2, 2, 0xc9c9c6], [130, 120, 4, 3, 1, 0x7d7b85], [130, 180, 2, 2, 1, 0xd9a090]]
 function lot(lx, lz) {
@@ -299,9 +300,21 @@ export function killBlock({ c, b, n }, onFall, all = false) {
   c.blockMesh.instanceMatrix.needsUpdate = true; c.blockMesh.instanceColor.needsUpdate = true
 }
 
-export function blast(p, r, onFall) {
-  const near = [...chunks.values()].filter(c => p.x > c.x - r * 2 && p.x < c.x + SIZE + r * 2 && p.z > c.z - r * 2 && p.z < c.z + SIZE + r * 2)
-  if (p.y - ground(p.x, p.z) < r * .5) {
+// Damage to ground that is not loaded waits for it
+const later = new Map(), quiet = () => {}
+const wait = (k, f) => { if (!later.has(k)) later.set(k, []); later.get(k).push(f) }
+export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = 0 }
+export function redo(e, onFall) { // a block or tree another player destroyed: ['b', cx, cz, block, whole building] or ['t', cx, cz, tree, direction]
+  const [kind, cx, cz, n, a] = e, k = key(cx, cz), c = chunks.get(k); if (!c) return wait(k, () => redo(e, quiet))
+  if (kind === 't') { if (c.trees[n]) fellTree({ c, i: n }, -Math.cos(a), -Math.sin(a)); return }
+  const b = c.buildings.find(b => n >= b.base && n < b.base + b.nx * b.nz * b.ny); if (b) killBlock({ c, b, n: n - b.base }, onFall, !!a)
+}
+export function blast(p, r, onFall, only) {
+  const near = only ? [only] : []
+  if (!only) for (let x = Math.floor((p.x - r * 2) / SIZE); x <= Math.floor((p.x + r * 2) / SIZE); x++) for (let z = Math.floor((p.z - r * 2) / SIZE); z <= Math.floor((p.z + r * 2) / SIZE); z++) {
+    const c = chunks.get(key(x, z)); if (c) near.push(c); else { const at = { x: p.x, y: p.y, z: p.z }; wait(key(x, z), () => blast(at, r, quiet, chunks.get(key(x, z)))) }
+  }
+  if (p.y - height(p.x, p.z) < r * .5) { // the untouched height, so the order of blasts never matters
     const k = { x: p.x, z: p.z, r: r * .62, depth: r * .26 }
     for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); dent(c, k); refreshGround(c) }
   }

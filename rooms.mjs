@@ -1,0 +1,61 @@
+// Several players in one room against a local server. First: (cd server && npx wrangler dev), then
+// VITE_ROOMS=ws://127.0.0.1:8787 npx vite build --outDir dist-rooms
+import { createRequire } from 'module'
+import { createServer } from 'http'
+import { readFileSync, writeFileSync } from 'fs'
+const { chromium } = createRequire('/opt/node-tools/')('playwright')
+const web = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync('dist-rooms/index.html')) }).listen(0); const home = `http://127.0.0.1:${web.address().port}/`
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, typeof x === 'string' ? x : JSON.stringify(x)); if (!v) fail++ }
+async function player(url = home, size = [960, 540], touch) {
+  const p = await (await b.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: !!touch, isMobile: !!touch })).newPage()
+  p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && !/vibrate/.test(m.text()) && ok('no console error', false, m.text()))
+  await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
+    window.cut = () => [...game.edits].filter(([, e]) => e.blocks.size).map(([k, e]) => k + ':' + [...e.blocks.keys()].sort((a, b) => a - b)).sort().join('|'); window.pit = () => [...game.chunks.values()].reduce((a, c) => a + (c.edit?.craters.length ?? 0), 0) })
+  await p.goto(url); await p.waitForTimeout(200)
+  p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/r-${n}.png` }) }
+  return p
+}
+const all = []
+const together = async (n, ...k) => { for (let i = 0; i < n; i += 5) { await Promise.all(all.map((p, j) => p.g(([k]) => run(5, ...k), [k[j] ?? []]))); await new Promise(r => setTimeout(r, 12)) } await new Promise(r => setTimeout(r, 60)) }
+
+const A = await player(); await A.shot('home'); await A.click('#t-together'); await A.shot('friends')
+await A.fill('#t-code', 'zzzzz'); await A.click('#t-join'); await A.waitForTimeout(500); ok('a wrong code is explained', (await A.textContent('#t-status')).startsWith('No room'), await A.textContent('#t-status'))
+await A.fill('#t-code', 'zz'); await A.click('#t-join'); ok('a short code is explained', (await A.textContent('#t-status')).includes('5 letters'))
+await A.fill('#t-name-in', 'Ace'); await A.click('#t-create'); await A.waitForSelector('#t-pick:not([hidden])')
+const code = await A.g(() => game.net.code); ok('creates a room', /^[A-Z2-9]{5}$/.test(code), code); await A.shot('pick'); await A.click('#t-play'); all.push(A)
+await A.g(() => { run(5); game.f.reset(game.f.pos.clone().set(67, 90, -2300), 0); game.fx.explode(game.f.pos.clone().set(67 + 40, 30, -2700), 60); game.fx.explode(game.f.pos.clone().set(400, 40, 300), 46); run(5) }); await A.waitForTimeout(200)
+const B = await player(home + '#' + code); ok('the link opens the room page with the code filled in', await B.inputValue('#t-code') === code); await B.fill('#t-name-in', 'b<i>!2'); await B.click('#t-join'); await B.waitForSelector('#t-pick:not([hidden])'); await B.locator('#t-pick label').nth(1).click(); await B.click('#t-play'); all.push(B)
+await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 600), 0)); await together(30)
+ok('names are cleaned and shared', await A.g(() => [...game.net.players.values()].map(p => p.name).join()) === 'BI2', await A.g(() => [...game.net.players.values()].map(p => p.name).join()))
+for (const p of all) await p.g(() => game.f.reset(game.f.pos.clone().set(67, 260, -1900), 0)); await together(170)
+const [ca, cb] = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); ok('a late joiner sees the same ruins', ca[0] && ca[0] === cb[0] && ca[1] === cb[1], [ca[0].length, cb[0].length, ca[1], cb[1]])
+// Side by side in the air
+await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 600), 0)); await B.g(() => game.f.reset(game.f.pos.clone().set(25, 300, 540), 0)); await together(60)
+const err = await B.g(() => game.f.pos.toArray()).then(async t => { const s = await A.g(() => game.net.players.values().next().value.f.pos.toArray()); return Math.hypot(...t.map((v, i) => v - s[i])) }); ok('friends appear where they are', err < 8, err.toFixed(1)); await A.shot('wing')
+await B.g(() => game.keys.add('KeyD')); await together(20); await B.g(() => game.keys.delete('KeyD')); await A.shot('bank'); await together(5)
+// Guns: A sits behind B and fires
+await B.g(() => { game.f.reset(game.f.pos.clone().set(0, 300, 300), 0); game.fx.player.hp = 100 }); await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 420), 0)); await together(20); await together(20, ['Space']); await A.shot('guns'); await together(15)
+const hp = await B.g(() => game.fx.player.hp); ok('guns hurt the friend they hit', hp < 100 && hp > 0, hp); ok('and only them', await A.g(() => game.fx.player.hp) === 100)
+// A homing missile, then the kill message
+await B.g(() => { game.f.reset(game.f.pos.clone().set(0, 300, 0), 0); game.fx.player.hp = 30 }); await A.g(() => { game.f.reset(game.f.pos.clone().set(0, 300, 420), 0); game.fx.swapTo(0) }); await together(75)
+ok('seeker locks a friend', await A.g(() => game.seeker.lock === 1 && !!game.seeker.target.name)); await A.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))); await together(10); ok('a missile warning shows', await B.g(() => game.fx.news.text) === 'MISSILE', await B.g(() => game.fx.news.text)); await B.shot('missile')
+let down = false; for (let i = 0; i < 30 && !down; i++) { await together(10); down = await B.g(() => !!game.dead) } await together(15)
+ok('missile shoots them down', down); ok('both are told', await A.g(() => game.fx.news.text) === 'YOU GOT BI2' && await B.g(() => game.fx.news.text) === 'ACE GOT YOU', [await A.g(() => game.fx.news.text), await B.g(() => game.fx.news.text)])
+await together(160); ok('they start again at the airstrip', await B.g(() => game.f.landed && game.fx.player.hp === 100)); ok('and are safe there', await B.g(() => game.net.safe()))
+// Tank with the same city, shells and guns breaking blocks
+const C = await player(home + '#' + code, [874, 402], true); await C.shot('phone-friends'); await C.tap('#t-join'); await C.waitForSelector('#t-pick:not([hidden])'); await C.shot('phone-pick'); await C.locator('#t-pick label').nth(2).tap(); await C.tap('#t-play'); all.push(C)
+await C.g(() => game.f.reset(game.f.pos.clone().set(67, 14, -2200), 0)); for (const p of [A, B]) await p.g(i => game.f.reset(game.f.pos.clone().set(60 + i * 30, 160, -1700), 0), all.indexOf(p)); await together(15)
+await C.g(() => { game.f.aimYaw = .35; game.f.aimPitch = .02 }); await together(60); for (const p of [A, B]) await p.g(i => game.f.reset(game.f.pos.clone().set(60 + i * 30, 110, -1960), 0), all.indexOf(p)); await together(10); await C.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))); await together(5); await A.shot('tank'); await together(60, [], [], ['Space', 'KeyW'])
+for (const p of [A, B]) await p.g(() => { game.f.reset(game.f.pos.clone().set(67, 300, -1700), 0) }); await together(30)
+const cuts = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); ok('everyone has the same broken buildings', cuts.every(c => c[0] === cuts[0][0]) && cuts[0][0] !== ca[0], cuts.map(c => [c[0].length, c[1]]))
+await C.g(() => { game.draw(); game.f.v = 0 }); await C.tap('#b-menu'); await C.waitForTimeout(100); ok('pause menu shows the room', (await C.textContent('#m-room')).includes(code + ', 3 players')); ok('no computer enemies in a room', !await C.locator('#m-war').isVisible()); await C.shot('phone-menu')
+await C.tap('#m-main'); await together(5); ok('leaving takes them out for everyone', await A.g(() => game.net.players.size) === 1 && await C.g(() => game.title && !game.net.on && !game.edits.size), await C.g(() => [game.title, game.net.on, game.edits.size]))
+// The connection drops
+all.length = 0; all.push(A, B); await B.g(() => game.net.drop()); await together(10); ok('a dropped player goes away', await A.g(() => game.net.players.size) === 0); await B.waitForTimeout(4500); await together(20)
+const again = [await A.g(() => game.net.players.size), await B.g(() => game.net.players.size), await B.g(() => [game.net.on, game.net.id, game.fx.news.text].join())]; ok('and comes back by themselves', again[0] === 1 && again[1] === 1, again)
+const same = await Promise.all(all.map(p => p.g(() => { game.f.reset(game.f.pos.clone().set(67, 300, -1700), 0); run(120); return cut() }))); ok('with the same ruins', same[0] === same[1], same.map(s => s.length))
+// A full room
+const more = []; for (let i = 0; i < 6; i++) { const p = await player(home + '#' + code, [400, 300]); await p.click('#t-join'); await p.waitForSelector('#t-pick:not([hidden])'); more.push(p) }
+const X = await player(home + '#' + code, [400, 300]); await X.click('#t-join'); await X.waitForTimeout(500); ok('a ninth player is told it is full', (await X.textContent('#t-status')) === 'That room is full.', await X.textContent('#t-status'))
+console.log('failures', fail); await b.close(); web.close()

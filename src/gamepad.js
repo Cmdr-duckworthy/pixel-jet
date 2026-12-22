@@ -28,7 +28,7 @@ export function pollGamepad({ press, wake, found }) {
 }
 function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu button closes
   const at0 = page()
-  if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : title.classList.contains('picking') && document.getElementById('t-back').click()
+  if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
   const items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent), at = items.indexOf(document.activeElement)
   if (i === 12 || i === 14) items[(at - 1 + items.length) % items.length].focus({ focusVisible: true })
   if (i === 13 || i === 15) items[(at + 1) % items.length].focus({ focusVisible: true })
