@@ -23,6 +23,16 @@ async function open(o = {}) {
   await g(() => game.photo.pos.set(1800, -500, 900)); await p.waitForTimeout(200); ok('never under the ground', (await at()).p[1] >= 1)
   await p.keyboard.press('Escape'); await p.waitForTimeout(400); const e = await at(); ok('Esc goes back to flying', !e.on && e.jet.join() !== a.jet.join() && await p.isVisible('#hud')); await p.close()
 }
+{ // right button: turns the view and never opens the browser's menu, wherever it is let go
+  const { p, g, at } = await open(); await g(() => { window.menus = []; addEventListener('contextmenu', e => menus.push(e.defaultPrevented)) })
+  const drag = async () => { await p.mouse.move(400, 200); await p.mouse.down({ button: 'right' }); await p.mouse.move(700, 240, { steps: 4 }); await p.mouse.up({ button: 'right' }) }
+  const view = () => g(() => game.camera.position.clone().sub(game.f.pos).normalize().toArray())
+  const v = await view(); await drag(); await p.waitForTimeout(200); const w = await view(); ok('right drag turns the outside view', Math.hypot(...w.map((n, i) => n - v[i])) > .3, [v, w])
+  await p.keyboard.press('KeyP'); await p.click('#m-photo'); const a = await at(); await drag(); await p.waitForTimeout(200); ok('right drag looks round in photo mode', (await at()).yaw > a.yaw + .5)
+  const seen = await g(() => menus.slice()); ok('right drag opens no menu', seen.length >= 2 && seen.every(Boolean), seen)
+  const open_ = await g(() => [document.documentElement, ...document.body.querySelectorAll('*')].filter(e => e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))).map(e => e.id || e.tagName))
+  ok('only links and text boxes keep the menu', open_.sort().join() === 'A,A,t-code,t-name-in', open_); await p.close()
+}
 { // phone
   const { p, g, at } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   await g(() => { navigator.canShare = () => true; navigator.share = async x => { window.shared = x.files[0].name } })

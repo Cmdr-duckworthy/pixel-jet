@@ -128,7 +128,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
   // iPhones unlock sound and motion when a tap ends
   let pending = saved.tilt
   addEventListener('click', e => { startSound(); if (pending && !e.target.closest('#menu')) { pending = false; startTilt() } }, true)
-  addEventListener('contextmenu', e => { if (pad.on) e.preventDefault() })
+  addEventListener('contextmenu', e => { if (pad.on || !e.target.closest?.('a, #t-name-in, #t-code')) e.preventDefault() }) // a mouse keeps it for links and for pasting a room code
 
   const hold = (el, down, move, up) => {
     el.addEventListener('pointerdown', e => { if (el.pid !== undefined) return; e.preventDefault(); el.pid = e.pointerId; el.setPointerCapture(e.pointerId); el.classList.add('down'); down?.(e); move?.(e) })
