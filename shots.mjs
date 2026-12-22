@@ -6,7 +6,7 @@ const p = await b.newPage({ viewport: { width: 960, height: 540 } })
 p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text()) && console.log('CONSOLE', m.text().slice(0, 900)))
 p.on('pageerror', e => console.log('PAGEERROR', e.message))
 await p.addInitScript(() => { window.requestAnimationFrame = f => { window.__raf = f; return 1 } })
-await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.evaluate(() => game.play())
+await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.evaluate(() => { game.play(); game.airborne() })
 await p.evaluate(() => { game.auto = false; 
   window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
   window.at = (x, y, z, h = 0) => { game.f.reset(game.f.pos.clone().set(x, y, z), h); game.cockpit = false; game.orbit.x = game.orbit.y = 0; run(150) ; game.f.reset(game.f.pos.clone().set(x, y, z), h); game.f.throttle=.6; run(40) }

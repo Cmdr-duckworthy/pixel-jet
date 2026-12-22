@@ -1,7 +1,8 @@
 import { Vector3 } from 'three'
 import { W, H, camera } from './render.js'
 import { surface, blockAt } from './world.js'
-import { loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news } from './fx.js'
+import { strip } from './height.js'
+import { loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news, LOW } from './fx.js'
 
 const hud = document.getElementById('hud')
 let g = hud.getContext('2d')
@@ -159,18 +160,20 @@ function drawReel(inside, touch, tank) { // beside the glass in the cockpit, top
   for (const X of [x, x + w - 3]) for (let i = 0; i < 6; i++) { const Y = y + ((i * 9 - reel.pos * 26) % 54 + 54) % 54 - 4; px(X, Y, 3, 4, '#a5a3b8') } // sprocket teeth
   g.restore()
 }
-const cs = new Vector3()
+const cs = new Vector3(), home = { p: new Vector3() }
+const name = (e, km, x, y, c) => e === home ? big('REPAIR ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
 function drawTargets(f, seeker, inside, t) {
-  const T = seeker.target
-  for (const e of foes) {
+  const T = seeker.target, marks = foes.map(e => [e, RED])
+  if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); marks.push([home, GREEN]) }
+  for (const [e, RED] of marks) {
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20)) {
       if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
-      text(km, q.x + 1, q.y + 13, RED, 1, true)
+      name(e, km, q.x + 1, q.y + 13, RED)
     } else { // arrow at the edge of the screen
       const a = Math.atan2(-cs.y, cs.x), x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - 70)
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
-      text(km, x - Math.cos(a) * 12, y - Math.sin(a) * 9 - 2, RED, 1, true)
+      name(e, km, x - Math.cos(a) * (e === home ? 34 : 12), y - Math.sin(a) * 9 - 2, RED)
     }
   }
   if (!T) return
@@ -238,7 +241,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     EGT.forEach((c, i) => { hand(...c, -2.3 + (.2 + f.throttle * .7 + i * .03) * 4.6, 9, AMBER) })
     const now = new Date(), mm = now.getMinutes(), hh = now.getHours()
     hand(...CLOCK, (hh % 12 + mm / 60) / 6 * Math.PI, 9, AMBER); hand(...CLOCK, mm / 30 * Math.PI, 14, CREAM); hand(...CLOCK, now.getSeconds() / 30 * Math.PI, 13, RED); text(pad(hh, 2) + ':' + pad(mm, 2), 493, 315, '#ffe9a0')
-    const low = f.vel.y < -10 && agl / 3 / -f.vel.y < 2.5
+    const low = f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5
     text('STALL', 466, 344, f.stalled && blink ? RED : EDGE, 1); text('LOW', 498, 344, low && blink ? RED : EDGE, 1)
     // Side stick
     sx += ((f.barrel > 0 ? f.barrelDir : input.roll) * 9 - sx) * .25; sy += (input.pitch * 5 - sy) * .25
@@ -257,7 +260,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     const p = project(aim), c = inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
     if (p.ok && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
     if (f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
-    else if (f.vel.y < -10 && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
+    else if (f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
   if (alive) { drawReel(inside, touch, f.tank); drawTargets(f, seeker, inside, t) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }

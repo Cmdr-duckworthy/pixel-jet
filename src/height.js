@@ -15,11 +15,20 @@ export function noise(x, z, s) {
 }
 export function fbm(x, z, s, o) { let r = 0, a = .5; for (let i = 0; i < o; i++) { r += a * noise(x, z, s + i); x *= 2.03; z *= 2.03; a *= .5 } return r / (1 - a * 2) }
 export const cityDist = (x, z) => Math.hypot(x - CITY.x, z - CITY.z)
-export const baseDist = (x, z) => Math.hypot(Math.max(Math.abs(x - BASE.x - 40) - 170, 0), Math.max(Math.abs(z - BASE.z) - 540, 0))
+// The home airbase repeats on a wide grid, so an airstrip is never more than about 4000 units away
+export const SPAN = 6000
+const cell = (v, o) => Math.round((v - o) / SPAN)
+export const strip = (x, z) => ({ x: BASE.x + cell(x, BASE.x) * SPAN, z: BASE.z + cell(z, BASE.z) * SPAN })
+export const baseDist = (x, z) => { const s = strip(x, z); return Math.hypot(Math.max(Math.abs(x - s.x - 40) - 170, 0), Math.max(Math.abs(z - s.z) - 540, 0)) }
+const levels = new Map()
+function stripHeight(s) { // away from home a strip sits as high as the land it was put on
+  if (s.x === BASE.x && s.z === BASE.z) return BASE.h
+  const k = s.x + ',' + s.z; if (!levels.has(k)) levels.set(k, clamp(land(s.x, s.z), BASE.h, 90)); return levels.get(k)
+}
 export const forest = (x, z) => fbm(x / 620, z / 620, 50, 3)
 export const leaf = (x, z) => clamp((fbm(x / 330, z / 330, 55, 3) - .5) * 2 + .52, 0, 1) // autumn colour, 0 green to 1 red
 
-export function height(x, z) {
+function land(x, z) {
   const home = 1 - ss(3200, 6200, Math.hypot(x, z + 1500))
   let c = (fbm(x / 2600, z / 2600, 1, 4) - .42) * 4
   if (home > 0) c += (((800 - x + 420 * (noise(z / 620, 7, 9) - .5)) / 1300) - c) * home
@@ -28,6 +37,13 @@ export function height(x, z) {
   const m = ss(.8, 1.7, c + (noise(x / 1300, z / 1300, 30) - .5) * .7)
   if (m > 0) { const r = 1 - Math.abs(fbm(x / 900, z / 900, 40, 4) * 2 - 1); h += m * (r * r * r * 620 + 20) }
   const cw = 1 - ss(CITY.r, CITY.r + 260, cityDist(x, z)); h += (CITY.h - h) * cw
-  const bw = 1 - ss(0, 260, baseDist(x, z)); h += (BASE.h - h) * bw
   return h
+}
+export function height(x, z) {
+  let h = land(x, z); const s = strip(x, z), H = stripHeight(s)
+  if (s.x !== BASE.x || s.z !== BASE.z) { // hills give way around a strip, most of all along the approach
+    const dx = Math.max(Math.abs(x - s.x - 40) - 170, 0), dz = Math.max(Math.abs(z - s.z) - 540, 0)
+    h = Math.min(h, H + dx * .3 + dz * .12 + (dz / 1000) ** 2 * 80)
+  }
+  return h + (H - h) * (1 - ss(0, 260, baseDist(x, z)))
 }

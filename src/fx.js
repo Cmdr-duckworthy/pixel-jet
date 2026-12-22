@@ -109,11 +109,13 @@ const embers = [] // burning ground left by explosions
 export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
 export const foes = [] // live enemies: { p, v, hp }
-export const player = { hp: 100, calm: 0, flash: 0, tough: 1 }
+export const LOW = 50 // hull level that puts the airstrip marker up
+export const player = { hp: 100, flash: 0, tough: 1 }
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function hurt(n) { if (player.hp <= 0) return; player.hp -= n * player.tough; player.calm = 0; player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function hurt(n) { if (player.hp <= 0) return; { const was = player.hp; player.hp -= n * player.tough; if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND AT THE AIRSTRIP') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
 export function dust(f) { // thrown up behind the tracks
   for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, 0xd8c0a0, 1.5) }
 }
@@ -261,7 +263,7 @@ export function clearRibbons() { for (const r of ribbons) for (const p of r.pts)
 
 export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); news.t -= dt
-  player.flash = Math.max(0, player.flash - dt * 2.5); if ((player.calm += dt) > 4) player.hp = Math.min(100, player.hp + 14 * dt)
+  player.flash = Math.max(0, player.flash - dt * 2.5)
   heat -= dt; cool = Math.max(0, cool - dt)
   const on = alive && firing
   if (on) while (heat <= 0) { shoot(gun); heat += f.tank ? .075 : .05 } else heat = Math.max(heat, 0)

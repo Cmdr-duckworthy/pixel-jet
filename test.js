@@ -44,3 +44,29 @@ k = new Tank(spec); go(k, { drive: 1 }, 10, { ...flat, ground: (x, z) => -z * 1.
 k = new Tank(spec); go(k, { drive: 1 }, 20, { ...flat, ground: (x, z) => 10 + z * .1 }); assert(k.pos.y > 1, 'does not drive into the sea')
 k = new Tank(spec); k.aimYaw = 3; go(k, {}, 1); assert(Math.abs(k.tYaw - 1.15) < .1, 'turret takes time to turn'); go(k, {}, 3); assert(Math.abs(k.tYaw - 3) < .01)
 console.log('tanks ok')
+
+// Landing on the wheels, rolling to a stop and leaving again
+const field = { ground: () => 10 }, fly = (j, sec, input, g = field.ground) => { for (let i = 0; i < sec * 60; i++) { const n = { ...idle, ...typeof input === 'function' ? input(j) : input }; if (j.landed) j.taxi(n, g); else { j.step(n); j.touch(g) } } }
+const glide = j => ({ throttle: j.speed > 85 ? -1 : j.throttle < .3 ? 1 : 0, pitch: Math.max(-.5, Math.min(.5, (-12 - j.vel.y) * .05)) })
+for (const spec of [{}, { thrust: 1.3, roll: 1.25, pitch: .8 }]) {
+  const at = (y, throttle, v = 140) => { const j = new Flight(spec); j.pos.y = y; j.throttle = throttle; j.vel.setLength(v); return j }
+  j = at(90, .3); let n = 0; while (!j.landed && n++ < 1500) fly(j, 1 / 60, glide)
+  log('landing', j); assert(j.landed && j.gear === 1, 'lands'); const z = j.pos.z
+  fly(j, 8, { throttle: -1 }); assert(j.v === 0 && Math.abs(j.pos.y - 12.1) < .01 && z - j.pos.z < 450, `stops in ${z - j.pos.z}`)
+  fly(j, 1, { roll: 1 }); assert(heading({ vel: new Vector3(0, 0, -1).applyQuaternion(j.q) }) > 20, 'turns on the ground')
+  const p = j.pos.clone(); fly(j, 6, { throttle: 1, pitch: .5 }); log('takeoff', j); assert(!j.landed && j.pos.y > 40 && !j.wheels, 'takes off and folds the wheels')
+  j = at(90, .3); while (!j.landed) fly(j, 1 / 60, glide); fly(j, 12, { throttle: 1 }); assert(!j.landed && j.pos.y > 25, 'leaves without pulling back')
+  j = at(40, 1, 230); fly(j, 3, {}); assert(!j.wheels, 'no wheels in a fast low pass')
+  j = at(40, .2, 100); fly(j, 3, {}, () => -5); assert(!j.wheels && !j.landed, 'no landing on the sea')
+}
+
+// Every airstrip has a clear way in from both ends, and nothing about home moved
+import { height, strip, baseDist } from './src/height.js'
+assert(height(0, -500) === 16 && Math.abs(height(1800, 900) - height(1800.01, 900)) < 1)
+for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
+  const x = i * 6000, z = -500 + k * 6000, h = height(x, z), s = strip(x + 2900, z - 2900)
+  assert(s.x === x && s.z === z && h > 15.9 && baseDist(x, z) === 0)
+  for (let d = 0; d <= 2000; d += 40) for (const e of [-1, 1]) if (d < 540 || i || k) assert(height(x, z + e * d) <= h + Math.max(0, d - 540) * .3 + 1, `strip ${i},${k} blocked at ${d}`)
+  for (let e = -2900; e <= 2900; e += 200) for (const [a, b, c, d] of [[x + 2999, z + e, x + 3001, z + e], [x + e, z + 2999, x + e, z + 3001]]) assert(Math.abs(height(a, b) - height(c, d)) < 40, `step in the ground at ${a},${b}: ${height(a, b)} ${height(c, d)}`)
+}
+console.log('landing ok')

@@ -32,13 +32,13 @@ async function keys() {
   await p.keyboard.press('Enter'); ok('Enter opens the picker', await p.locator('#t-pick').isVisible())
   await p.keyboard.press('Escape'); ok('Escape goes back', await p.locator('#t-start').isVisible()); await p.keyboard.press('Enter')
   await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); ok('arrows choose and show the vehicle', await g(() => game.f.tank && game.f.spec.max === 40))
-  await p.keyboard.press('Enter'); ok('Enter starts in the heavy tank', await g(() => !game.title && game.f.tank && game.f.pos.z < -2000 && game.opts.ride === 2)); ok('hangar page gone', !await p.locator('#title').isVisible())
+  await p.keyboard.press('Enter'); ok('Enter starts in the heavy tank', await g(() => !game.title && game.f.tank && Math.abs(game.f.pos.x + 60) < 5 && game.opts.ride === 2)); ok('hangar page gone', !await p.locator('#title').isVisible())
   await g(() => { game.auto = false; for (let i = 0; i < 30; i++) game.step(); game.draw() }); await p.keyboard.press('KeyP'); ok('pause menu shows the ride in use', await p.locator('[name=ride]').nth(2).isChecked())
   await p.click('#m-main'); ok('Main menu goes back', await g(() => game.title && !menu.open && game.jet.visible))
   await p.click('#t-settings'); ok('settings open without in-game items', await p.locator('#m-war').isVisible() && !await p.locator('#m-restart').isVisible() && !await p.locator('#m-ride').isVisible()); await p.screenshot({ path: S + 'settings.png' })
   await p.click('#m-war'); await p.click('#m-close'); await p.click('#t-start'); await p.locator('#t-pick label').nth(0).click(); await p.click('#t-play')
-  ok('mouse starts the twin jet with enemies on', await g(() => !game.title && !game.f.tank && game.war.on && game.f.speed === 140))
-  ok('engines lit and wheels up', await g(() => { game.step(); let gear = 0, cold = 0; game.jet.traverse(o => { if (o.userData.gear && o.visible) gear++; if (o.material?.isShaderMaterial && !o.visible) cold++ }); return !gear && !cold }))
+  ok('mouse starts the twin jet with enemies on', await g(() => !game.title && !game.f.tank && game.war.on && game.f.landed && game.f.speed === 0))
+  ok('engines lit, standing on the wheels', await g(() => { game.step(); let gear = 0, cold = 0; game.jet.traverse(o => { if (o.userData.gear && o.visible) gear++; if (o.material?.isShaderMaterial && !o.visible) cold++ }); return gear === 1 && !cold }))
   await p.reload(); ok('last vehicle is picked next time', await p.locator('[name=pick]').nth(0).isChecked())
 }
 async function pad() {

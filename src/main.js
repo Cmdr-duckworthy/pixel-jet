@@ -9,17 +9,18 @@ import * as fx from './fx.js'
 import * as sfx from './audio.js'
 import { drawHud, fitHud, drawName, box, scale, OY } from './hud.js'
 import { seeker, stepFoes, stepSeeker, setWar, war, spawn, spawnTank, terrain } from './foes.js'
+import { baseDist, strip } from './height.js'
 import { showSet, PARK, titleCamera, icon } from './title.js'
 import { gp, pollGamepad } from './gamepad.js'
 import { pad, opts, openMenu, steer, menu, setupTouch, setupTitle, drawPad } from './touch.js'
 
-const aim = new THREE.Vector3(), AIRFIELD = [new THREE.Vector3(1800, 190, 900), -.3], STREET = [new THREE.Vector3(67, 14, -2130), 0]
+const aim = new THREE.Vector3()
 // What you can play as. span: width the camera frames, show: the same for the main menu, tough: how much damage gets through
 const RIDES = [
-  { f: new Flight(), model: jetModel(0), start: AIRFIELD, span: 10.4, show: 11, tough: 1 },
-  { f: new Flight({ thrust: 1.3, roll: 1.25, pitch: .8 }), model: jetModel(1), start: AIRFIELD, span: 10.4, show: 11, tough: 1.2 },
-  { f: new Tank(TANKS[0]), model: tankModel(0), start: STREET, span: 7, show: 12, tough: .5 },
-  { f: new Tank(TANKS[1]), model: tankModel(1), start: STREET, span: 5.8, show: 10.5, tough: .8 },
+  { f: new Flight(), model: jetModel(0), span: 10.4, show: 11, tough: 1 },
+  { f: new Flight({ thrust: 1.3, roll: 1.25, pitch: .8 }), model: jetModel(1), span: 10.4, show: 11, tough: 1.2 },
+  { f: new Tank(TANKS[0]), model: tankModel(0), span: 7, show: 12, tough: .5 },
+  { f: new Tank(TANKS[1]), model: tankModel(1), span: 5.8, show: 10.5, tough: .8 },
 ]
 let ride = RIDES[0], f = ride.f, body = ride.model.o
 for (const r of RIDES) if (r.model.rails) r.f.rails = r.model.rails; else r.f.follow = true
@@ -32,7 +33,7 @@ let ticks = 0, t = 0, dead = 0, cockpit = false, muted = false
 function act(code) {
   if (code === 'KeyM') muted = sfx.toggleMute()
   if (code === 'KeyC') { cockpit = !cockpit; if (opts.action) sfx.whoosh() }
-  if (code === 'KeyR') reset(...ride.start)
+  if (code === 'KeyR') begin()
   if (code === 'KeyF' && !dead && fx.fireMissile(f.mount, aim, seeker.lock === 1 ? seeker.target : null)) { punch(f.tank && fx.sel ? 11 : 7); if (f.tank && fx.sel) ride.model.fire() }
   if (code === 'KeyX') fx.swapAmmo(1)
   if (code === 'KeyZ') fx.swapAmmo(-1)
@@ -77,17 +78,23 @@ for (const n of ['pointerup', 'pointercancel']) screen.addEventListener(n, e => 
 
 const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYaw + x * k); f.aimPitch = THREE.MathUtils.clamp(f.aimPitch + y * k, -.2, .62) } // finer through the sight
 function setRide(i) {
-  body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
+  const from = f.pos.clone(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
   document.body.classList.toggle('tank', !!f.tank); fx.armFor(f); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
-  reset(...ride.start); updateWorld(f.pos, 0, 999); if (f.tank) f.pos.y = ground(f.pos.x, f.pos.z)
+  begin(from)
 }
+// Everyone starts at the nearest airstrip: jets lined up on the runway, tanks on the grass beside it
+function begin(from = f.pos) {
+  const s = strip(from.x, from.z), p = new THREE.Vector3(s.x - (f.tank ? 60 : 0), 0, s.z + (f.tank ? 300 : 430))
+  updateWorld(p, 0, 999); p.y = ground(p.x, p.z) + (f.tank ? 0 : f.spec.stand); reset(p, 0); if (!f.tank) f.settle(0)
+}
+const parked = () => baseDist(f.pos.x, f.pos.z) === 0 && f.speed < 4 && (f.tank || f.landed)
 // Main menu: the world stands still while the chosen vehicle waits outside the hangar
 let title = false
 const wasAt = new THREE.Vector3()
 function parkRide(i) {
   body.visible = false; ride.model.park(false); ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
   wasAt.copy(PARK); wasAt.y = ground(PARK.x, PARK.z) + ride.model.stand; f.reset(wasAt, Math.PI - .38)
-  if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else f.throttle = 0
+  if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1 }
   fx.armFor(f); fx.rearm(); ride.model.park(true); body.visible = true
 }
 function showTitle() {
@@ -102,13 +109,7 @@ document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 function reset(pos, heading) { f.reset(pos, heading); dead = 0; body.visible = true; fx.clearRibbons(); fx.rearm(); snap = true }
 function crash() {
   dead = 2.4; body.visible = false; fx.explode(f.pos.clone(), f.tank ? 30 : 45)
-  f.crashHeading = Math.atan2(f.vel.x, -f.vel.z); f.vel.set(0, 0, 0)
-}
-function respawn() {
-  if (f.tank) return reset(...ride.start)
-  let top = 0 // clear the highest ground ahead
-  for (let d = 0; d < 1500; d += 60) top = Math.max(top, surface(f.pos.x + Math.sin(f.crashHeading) * d, f.pos.z - Math.cos(f.crashHeading) * d))
-  reset(new THREE.Vector3(f.pos.x, top + 230, f.pos.z), f.crashHeading)
+  f.vel.set(0, 0, 0)
 }
 
 // The picture fills whatever shape the screen is
@@ -197,14 +198,16 @@ function findAim() { // first solid thing along the nose or the gun
 const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
 const TIPS = [[0, 0, -6.2], [0, 0, 4.5], [-4.7, 0, 2], [4.7, 0, 2]]
 function collide() {
+  if (f.landed && surface(f.pos.x, f.pos.z) < 1) return crash()
   for (const p of TIPS) {
     o.set(...p).applyQuaternion(f.q).add(f.pos)
-    if (o.y < surface(o.x, o.z)) return crash()
+    if (!f.landed && o.y < surface(o.x, o.z)) return crash()
     const h = blockAt(o.x, o.y, o.z)
-    if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); killBlock(h, () => {}, true); f.vel.multiplyScalar(.8) }
+    if (h && f.landed && f.v < 25) { f.v = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing
+    if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); killBlock(h, () => {}, true); f.vel.multiplyScalar(.8); f.v *= .8 }
   }
   const h = treeAt(f.pos.x, f.pos.y, f.pos.z, 2.5)
-  if (h) { fx.felled(h, f.pos, fwd.copy(f.vel)); f.vel.multiplyScalar(.93) }
+  if (h) { fx.felled(h, f.pos, fwd.copy(f.vel)); f.vel.multiplyScalar(.93); f.v *= .93 }
 }
 
 const small = h => h.b.ny === 1 && h.b.nx * h.b.nz === 1
@@ -226,6 +229,13 @@ function driveTank() {
   }
 }
 const on = (a, b) => keys.has(a) - keys.has(b)
+function fly() {
+  wasAt.copy(f.pos)
+  if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD UP ARROW TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
+  const down = f.wheels; f.step(input)
+  if (f.touch(ground)) { fx.jolt(.5); sfx.clunk(); for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
+  else if (f.wheels !== down) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
+}
 export function step() {
   t += DT
   if (f.tank) driveTank()
@@ -246,14 +256,14 @@ export function step() {
     }
     if (pad.flip) input.pitch = -input.pitch
   }
-  if (dead) { dead -= DT; if (dead <= 0) respawn() }
-  else { if (!f.tank) { f.step(input); collide() } if (!dead && fx.player.hp <= 0) crash() }
+  if (dead) { dead -= DT; if (dead <= 0) begin() }
+  else { if (!f.tank) { fly(); collide() } if (parked()) fx.repair(DT); if (!dead && fx.player.hp <= 0) crash() }
   updateWorld(f.pos, DT)
   if (!dead) findAim()
   stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0, ticks++)
   ride.model.pose(f, input, fx.loaded, t, fx.sel, fx.swapping / .42)
   moveCamera(); body.visible = !dead && view < .8
-  stepFoes(DT, f, !dead)
+  stepFoes(DT, f, !dead && !parked()) // nobody attacks you while you are parked at an airstrip
   sfx.update(f, camera, !dead, cockpit)
   fx.stepFx(DT, f, !dead, keys.has('Space') || gp.fire, camera.position)
 }
@@ -285,5 +295,5 @@ function loop(now) {
   while (acc >= DT - 1e-6) { acc -= DT; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { auto: true, play, showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { auto: true, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

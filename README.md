@@ -24,6 +24,10 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | M | Sound |
 | R | Reset |
 
+You start on the runway: hold the throttle up and the jet takes off. To land, throttle back and fly low; the wheels drop by themselves below about 375 knots, on any open ground. Throttle right down to brake, and up again to leave.
+
+The hull only mends while you are stopped at an airstrip. When it gets low, a green marker leads to the nearest one. Tanks mend there too, and nobody attacks you while you are parked at one.
+
 ### Tanks
 
 | Key | Action |

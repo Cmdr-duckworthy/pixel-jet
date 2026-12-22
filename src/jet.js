@@ -122,7 +122,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, without missiles
     .slab(Array.from({ length: 8 }, (_, i) => [-1.72 + Math.sin(i * Math.PI / 4) * .38, z + Math.cos(i * Math.PI / 4) * .38]), x, .3, 0x242133, 0x303048, ([x, y, z]) => [y, x, z])
   leg(0, -4); leg(-1.5, 1.4); leg(1.5, 1.4)
   const wheels = gear.mesh(m); wheels.userData.gear = true; wheels.visible = false; o.add(wheels)
-  const park = on => { wheels.visible = on; for (const l of flames) l.visible = !on } // parked: wheels down, engines cold
+  const park = on => { for (const l of flames) l.visible = !on } // parked: engines cold
   let a = 0, e = 0, r = 0
   function pose(f, input, loaded, t, sel, swap) {
     o.position.copy(f.pos); o.quaternion.copy(f.q)
@@ -133,6 +133,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, without missiles
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2
     })
+    wheels.visible = f.gear > 0; wheels.position.y = (1 - f.gear) * 1.6 // folds up into the belly
     const ab = Math.max(0, f.throttle - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x))))
   }

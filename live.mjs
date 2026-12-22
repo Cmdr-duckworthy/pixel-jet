@@ -4,7 +4,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const p = await b.newPage({ viewport: { width: 960, height: 540 } }); let bad = 0
 p.on('console', m => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|swiftshader/i.test(m.text()))) { bad++; console.log(m.type(), m.text().slice(0, 300)) } }); p.on('pageerror', e => { bad++; console.log(e.message) })
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(1000)
-await p.click('#t-start'); await p.click('#t-play'); await p.waitForTimeout(500)
+await p.click('#t-start'); await p.click('#t-play'); await p.evaluate(() => game.airborne()); await p.waitForTimeout(500)
 const g = e => p.evaluate(e), k = p.keyboard
 await p.mouse.click(400, 300)
 await k.press('KeyD'); await p.waitForTimeout(60); await k.press('KeyD'); await p.waitForTimeout(100); console.log('barrel', await g('game.f.barrel>0'))

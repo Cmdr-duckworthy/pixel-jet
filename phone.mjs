@@ -8,7 +8,7 @@ async function phone(w, h, init) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage()
   p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && !/navigator.vibrate/.test(m.text()) && ok('no console error', false, m.text()))
   if (init) await p.addInitScript(init)
-  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(500); await p.evaluate(() => game.play()); await p.waitForTimeout(400)
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(500); await p.evaluate(() => { game.play(); game.airborne() }); await p.waitForTimeout(400)
   const cdp = await c.newCDPSession(p), pts = new Map()
   const at = async (sel, dx = 0, dy = 0) => { const r = await p.locator(sel).boundingBox(); return { x: r.x + r.width / 2 + dx, y: r.y + r.height / 2 + dy } }
   const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...pts].map(([id, q]) => ({ id, ...q })) })
@@ -31,6 +31,7 @@ async function touch() {
   await d.down(1, await d.at('#b-missile')); await d.up(1); ok('missile', await d.g('game.fx.missileCount()') === 5)
   await d.down(1, await d.at('#b-swap')); await d.up(1); ok('tap swaps', await d.g('game.fx.sel') === 1)
   await d.down(1, await d.at('#b-swap')); await d.move(1, await d.at('#b-swap', 0, -56)); await d.up(1); ok('flick ratchets twice', await d.g('game.fx.sel') === 0)
+  await d.g("game.setRide(0)"); await run(d, 20); await d.down(1, await d.at('#throttle', 0, -40)); await d.up(1); await run(d, 330); ok('sliding the throttle up takes off', await d.g('!game.f.landed && !game.dead && game.f.pos.y > 40'), await d.g('game.f.throttle.toFixed(2)')); await d.g('game.airborne()')
   await d.p.touchscreen.tap(...Object.values(await d.at('#stick', 20))); await d.p.touchscreen.tap(...Object.values(await d.at('#stick', 20))); ok('double tap rolls', await d.g('game.f.barrel') > 0 && await d.g('game.f.barrelDir') === 1); await run(d, 90)
   // A thumb never pulls perfectly straight, so loop with the stick a little off to each side
   for (const [side, n] of [[0, 'straight'], [14, 'leaning right'], [-14, 'leaning left']]) {

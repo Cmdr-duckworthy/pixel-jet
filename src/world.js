@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scene, NOISE, skyTime } from './render.js'
-import { height, hash, forest, leaf, cityDist, baseDist, CITY, BASE, clamp, ss } from './height.js'
+import { height, hash, forest, leaf, cityDist, baseDist, strip, CITY, BASE, SPAN, clamp, ss } from './height.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
 export const BW = 14, BH = 12 // building block footprint and storey height
@@ -74,7 +74,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     if(rx||rz){c=hex(0x4e4a66)*(1.+g*.2);
       if(rx!=rz){float m=rx?l.x:l.y,n=rx?p.z:p.x;if(abs(m-6.5)<.6&&fract(n/9.)<.5)c=hex(0xf3e4cf);}}
   }
-  vec2 r=p.xz-vec2(${BASE.x}.,${BASE.z}.);
+  vec2 r=mod(p.xz-vec2(${BASE.x}.,${BASE.z}.)+${SPAN / 2}.,${SPAN}.)-${SPAN / 2}.;
   if(abs(r.y)<520.&&r.x>-40.&&r.x<215.&&h>8.){
     float x=abs(r.x);
     if(x<24.&&abs(r.y)<480.){c=hex(0x4e4a66)*(1.+g*.2);
@@ -226,7 +226,8 @@ function build(cx, cz) {
   for (let lx = cx * 8; lx < cx * 8 + 8; lx++) for (let lz = cz * 8; lz < cz * 8 + 8; lz++) { // city lots are 60 units, 8 per chunk side
     const l = lot(lx, lz); if (l) add(lx * 60 + 13 + (47 - l.nx * BW) / 2, lz * 60 + 13 + (47 - l.nz * BW) / 2, l.nx, l.nz, l.ny, l.tone)
   }
-  for (const [x, z, nx, nz, ny, tone] of AIRBASE) if (Math.floor((BASE.x + x) / SIZE) === cx && Math.floor((BASE.z + z) / SIZE) === cz) add(BASE.x + x, BASE.z + z, nx, nz, ny, tone)
+  const s = strip(c.x + SIZE / 2, c.z + SIZE / 2)
+  for (const [x, z, nx, nz, ny, tone] of AIRBASE) if (Math.floor((s.x + x) / SIZE) === cx && Math.floor((s.z + z) / SIZE) === cz) add(s.x + x, s.z + z, nx, nz, ny, tone)
   if (hash(cx, cz, 70) < .3) { // hamlets
     const hx = c.x + 100 + hash(cx, cz, 71) * 200, hz = c.z + 100 + hash(cx, cz, 72) * 200, hh = at(hx, hz)
     if (hh > 9 && hh < 75 && cityDist(hx, hz) > 950 && baseDist(hx, hz) > 300) for (let i = 0; i < 9; i++)
