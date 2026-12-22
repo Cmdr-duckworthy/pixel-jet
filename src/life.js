@@ -17,13 +17,13 @@ paint.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#inc
 const glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), lamps = []
 export const many = (b, n, m = paint) => { const o = new THREE.InstancedMesh(b.mesh().geometry, m, n); o.frustumCulled = false; o.castShadow = m === paint; scene.add(o); if (m === glow) lamps.push(o); return o }
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0)
-const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is north
+export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is north
   const m = o.instanceMatrix.array, k = i * 16, c = Math.cos(a) * s, n = Math.sin(a) * s, ct = Math.cos(tip), st = Math.sin(tip)
   m[k] = c; m[k + 1] = 0; m[k + 2] = n; m[k + 4] = -n * st; m[k + 5] = s * ct; m[k + 6] = c * st; m[k + 8] = -n * ct; m[k + 9] = -s * st; m[k + 10] = c * ct; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
 }
 const pose = { x: 0, z: 0, a: 0, s: 1 }
-export const life = { t: 0, dead: new Map(), fleet: null, odd: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js
-const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
+export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js and roads by traffic.js
+export const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
 
 // Cars: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
 const LANES = [], EACH = 3, R = CITY.r - 50
@@ -38,9 +38,10 @@ const carAt = i => {
   if (l.along) { pose.x = CITY.x + u; pose.z = l.line } else { pose.x = l.line; pose.z = CITY.z + u }
   return pose
 }
-const cars = many(box(box(new Build(), 0, .5, 0, 2.8, 1.2, 6.4, 0xffffff, 0xd0d0d8), 0, 1.7, .4, 2.4, 1.1, 3.2, 0xffffff, INK), CARS)
-const beams = many(box(box(new Build(), 0, .8, -3.3, 2.6, .7, .3, 0xffe9a0), 0, .8, 3.3, 2.6, .7, .3, 0xe0402c), CARS, glow); beams.instanceMatrix = cars.instanceMatrix
-const PAINT = [0xf4f1e4, 0xd9482f, 0x4d7792, 0xe0a85c, 0x7d7b85, 0xf0b850].map(c => new THREE.Color(c))
+export const fill = (body, lights, n) => { const o = many(body, n), l = many(lights, n, glow); l.instanceMatrix = o.instanceMatrix; return [o, l] }
+export const carsOf = n => fill(box(box(new Build(), 0, .5, 0, 2.8, 1.2, 6.4, 0xffffff, 0xd0d0d8), 0, 1.7, .4, 2.4, 1.1, 3.2, 0xffffff, INK), box(box(new Build(), 0, .8, -3.3, 2.6, .7, .3, 0xffe9a0), 0, .8, 3.3, 2.6, .7, .3, 0xe0402c), n)
+const [cars, beams] = carsOf(CARS)
+export const PAINT = [0xf4f1e4, 0xd9482f, 0x4d7792, 0xe0a85c, 0x7d7b85, 0xf0b850].map(c => new THREE.Color(c))
 for (let i = 0; i < CARS; i++) cars.setColorAt(i, PAINT[hash(i, 3, 93) * 6 | 0])
 
 // Two trains on a viaduct around the city. The line runs level with the smoothed ground
@@ -143,6 +144,7 @@ export function stepCables(dt, jets) { // jets: { pos, vel, held } for whoever i
 const solids = [...SHIPS.map((_, i) => ({ k: 's' + i, kind: 'ship', w: 10, l: 64, y0: 0, y1: 20 })), ...Array.from({ length: 2 * WAGONS }, (_, i) => ({ k: 't' + (i / WAGONS | 0), kind: 'train', w: 3.4, l: 12.5, y0: 0, y1: 8 }))].map(e => ({ ...e, x: 0, y: 0, z: 0, a: 0, on: false }))
 const reach = (e, x, z) => { const dx = x - e.x, dz = z - e.z, c = Math.cos(e.a), s = Math.sin(e.a); return Math.hypot(Math.max(Math.abs(dx * c + dz * s) - e.w, 0), Math.max(Math.abs(dz * c - dx * s) - e.l, 0)) }
 export function lifeAt(x, y, z) {
+  const b = life.roads.at(x, y, z); if (b) return b
   if (y > 200) return null
   if (x > 1500) { const w = y < 62 && life.fleet.at(x, y, z); if (w) return w; if (z < -6000) return life.odd(x, y, z); if (y < 26) for (let i = 0; i < SHIPS.length; i++) { const e = solids[i]; if (e.on && y < e.y1 && Math.abs(x - e.x) < 70 && Math.abs(z - e.z) < 70 && !reach(e, x, z)) return e } return null }
   const dx = x - CITY.x, dz = z - CITY.z, d = Math.hypot(dx, dz); if (Math.abs(d - TRACK) > 7) return null
@@ -151,7 +153,7 @@ export function lifeAt(x, y, z) {
   return null
 }
 export const carNear = (p, r) => { // the car closest to a point on the ground
-  if (Math.abs(p.y - CITY.h) > r + 4 || Math.hypot(p.x - CITY.x, p.z - CITY.z) > R + r) return null
+  if (Math.abs(p.y - CITY.h) > r + 4 || Math.hypot(p.x - CITY.x, p.z - CITY.z) > R + r) return life.roads.near(p, r)
   for (let i = 0; i < CARS; i++) { const c = carAt(i); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r && !gone(i)) return { i, x: c.x, y: CITY.h, z: c.z } }
   return null
 }
@@ -167,7 +169,7 @@ export function strikeLife(p, r) {
     life.dead.set(e.k, life.t + (e.kind === 'ship' ? 100 : 75)); let first = e.kind // named once, on its first piece
     for (const o of solids) if (o.k === e.k) { o.on = false; for (const n of o.kind === 'ship' ? [-.7, -.2, .3, .8] : [0]) out.push({ x: o.x - Math.sin(o.a) * o.l * n, y: o.y + 8, z: o.z + Math.cos(o.a) * o.l * n, r: 24, first }), first = '' }
   }
-  life.fleet.strike(p, r, out); return out
+  life.fleet.strike(p, r, out); life.roads.strike(p, r, out); return out
 }
 
 const SINK = 14
@@ -190,6 +192,6 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
     put(shipLamps, i, e.x, 0, e.z, e.a, +e.on)
   }
   for (const o of [engine, wagons, windows, ships, shipLamps]) o.instanceMatrix.needsUpdate = true
-  life.fleet.step(t, p)
+  life.fleet.step(t, p); life.roads.step(t, p, level)
 }
 export const resetLife = () => { life.dead.clear(); life.fleet.reset(); for (const e of solids) e.hurt = 0 }

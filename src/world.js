@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scene, NOISE, skyTime, clock } from './render.js'
 import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, BASE, SPAN, TRACK, FLAK, clamp, ss } from './height.js'
-import { lifeAt } from './life.js'
+import { life, lifeAt } from './life.js'
+import { hamlet, pointsNear, grade, clear, ready } from './roads.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
 export const BW = 14, BH = 12 // building block footprint and storey height
@@ -208,12 +209,12 @@ function placeBlock(c, b, n) {
 
 function build(cx, cz) {
   const k = key(cx, cz), c = { k, cx, cz, x: cx * SIZE, z: cz * SIZE, H: new Float32Array(M * M), extra: new Float32Array(N1 * N1 * 4), trees: [], buildings: [], edit: edits.get(k) }
-  const pos = new Float32Array(N1 * N1 * 3)
+  const pos = new Float32Array(N1 * N1 * 3), roads = pointsNear(cx, cz)
   for (let j = 0, n = 0; j < N1; j++) for (let i = 0; i < N1; i++, n++) {
     const x = c.x + i * CELL, z = c.z + j * CELL
-    pos[n * 3] = i * CELL; pos[n * 3 + 2] = j * CELL; c.extra[n * 4] = forest(x, z) * ss(20, 60, baseDist(x, z)); c.extra[n * 4 + 2] = leaf(x, z)
+    pos[n * 3] = i * CELL; pos[n * 3 + 2] = j * CELL; c.extra[n * 4] = forest(x, z) * ss(20, 60, baseDist(x, z)) * (roads.length ? ss(18, 46, clear(roads, x, z)) : 1); c.extra[n * 4 + 2] = leaf(x, z)
   }
-  for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) c.H[at2(i, j)] = height(c.x + i * CELL, c.z + j * CELL)
+  for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) { const x = c.x + i * CELL, z = c.z + j * CELL, h = height(x, z); c.H[at2(i, j)] = roads.length ? grade(roads, x, z, h) : h }
   const base = c.H.slice()
   c.edit?.craters.forEach(e => dent(c, e))
   const g = new THREE.BufferGeometry()
@@ -231,7 +232,7 @@ function build(cx, cz) {
     let park = false
     if (cd < CITY.r + 60) { const lx = Math.floor(x / 60), lz = Math.floor(z / 60), mx = x - lx * 60, mz = z - lz * 60; if (lot(lx, lz) || mx < 17 || mz < 17) continue; park = r < .8 }
     if (!park && r > (f > .5 ? .74 : f > .46 ? .12 : .02)) continue
-    if (baseDist(x, z) < 30 || Math.abs(cd - TRACK) < 10 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28)) continue
+    if (baseDist(x, z) < 30 || Math.abs(cd - TRACK) < 10 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19) continue
     const y = at(x, z)
     if (y < 8 || y > 270 || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })
@@ -254,7 +255,7 @@ function build(cx, cz) {
   }
   const s = strip(c.x + SIZE / 2, c.z + SIZE / 2)
   for (const [x, z, nx, nz, ny, tone] of AIRBASE) if (Math.floor((s.x + x) / SIZE) === cx && Math.floor((s.z + z) / SIZE) === cz) add(s.x + x, s.z + z, nx, nz, ny, tone)
-  for (const h of hamlet(cx, cz, at)?.houses ?? []) add(h.x, h.z, 1, 1, 1, h.tone)
+  for (const h of hamlet(cx, cz)?.houses ?? []) add(h.x, h.z, 1, 1, 1, h.tone)
   if (n) {
     c.blockMesh = new THREE.InstancedMesh(blockGeo, blockMat, n); c.blockMesh.castShadow = c.blockMesh.receiveShadow = true
     for (const b of c.buildings) for (let i = 0, t = b.nx * b.nz * b.ny; i < t; i++) {
@@ -268,13 +269,6 @@ function build(cx, cz) {
   const due = later.get(k); later.delete(k); due?.forEach(f => f())
 }
 const AIRBASE = [[130, -200, 4, 3, 1, 0x8a9a45], [130, -130, 4, 3, 1, 0x8a9a45], [130, -60, 4, 3, 1, 0x8a9a45], [160, 20, 1, 1, 4, 0xf4f1e4], [130, 60, 3, 2, 2, 0xc9c9c6], [130, 120, 4, 3, 1, 0x7d7b85], [130, 180, 2, 2, 1, 0xd9a090]]
-export function hamlet(cx, cz, at = height) { // the little town of a chunk, if it has one. k: that chunk
-  if (hash(cx, cz, 70) >= .3) return null
-  const x = cx * SIZE + 100 + hash(cx, cz, 71) * 200, z = cz * SIZE + 100 + hash(cx, cz, 72) * 200, y = at(x, z), houses = []
-  if (y <= 9 || y >= 75 || cityDist(x, z) <= 950 || baseDist(x, z) <= 300) return null
-  for (let i = 0; i < 9; i++) if (hash(cx * 9 + i, cz, 73) < .75) houses.push({ x: x + (i % 3) * 38 + hash(cx * 9 + i, cz, 74) * 14, z: z + Math.floor(i / 3) * 38, tone: i % 2 ? 0xf4f1e4 : 0xd9a090 })
-  return { k: key(cx, cz), x, z, houses }
-}
 function lot(lx, lz) {
   const d = cityDist(lx * 60 + 36, lz * 60 + 36), r = hash(lx, lz, 80)
   if (d > CITY.r - 20 || r < .12) return null
@@ -351,18 +345,20 @@ export function smashWindows(p, r, shards) { // every building this close loses 
 // Damage to ground that is not loaded waits for it
 const later = new Map(), quiet = () => {}
 const wait = (k, f) => { if (!later.has(k)) later.set(k, []); later.get(k).push(f) }
-export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = 0 }
+export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = 0; life.roads.reset() }
 export function redo(e, onFall) { // a block or tree another player destroyed: ['b', cx, cz, block, whole building] or ['t', cx, cz, tree, direction]
   const [kind, cx, cz, n, a] = e, k = key(cx, cz), c = chunks.get(k); if (!c) return wait(k, () => redo(e, quiet))
   if (kind === 't') { if (c.trees[n]) fellTree({ c, i: n }, -Math.cos(a), -Math.sin(a)); return }
   const b = c.buildings.find(b => n >= b.base && n < b.base + b.nx * b.nz * b.ny); if (b) killBlock({ c, b, n: n - b.base }, onFall, !!a)
 }
+const shaped = (x, z) => grade(pointsNear(Math.floor(x / SIZE), Math.floor(z / SIZE)), x, z, height(x, z)) // the untouched ground, with its roads
 export function blast(p, r, onFall, only) {
   const near = only ? [only] : []
   if (!only) for (let x = Math.floor((p.x - r * 2) / SIZE); x <= Math.floor((p.x + r * 2) / SIZE); x++) for (let z = Math.floor((p.z - r * 2) / SIZE); z <= Math.floor((p.z + r * 2) / SIZE); z++) {
     const c = chunks.get(key(x, z)); if (c) near.push(c); else { const at = { x: p.x, y: p.y, z: p.z }; wait(key(x, z), () => blast(at, r, quiet, chunks.get(key(x, z)))) }
   }
-  if (p.y - height(p.x, p.z) < r * .5) { // the untouched height, so the order of blasts never matters
+  if (!only) life.roads.hit(p, r)
+  if (p.y - shaped(p.x, p.z) < r * .5) { // the untouched height, so the order of blasts never matters
     const k = { x: p.x, z: p.z, r: r * .62, depth: r * .26 }
     for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); dent(c, k); refreshGround(c) }
   }
@@ -390,7 +386,8 @@ export function updateWorld(p, dt, budget = 1) {
   time.value += dt; blockMat.emissiveIntensity = 1 + clock.dark * 1.6
   const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE)
   const here = key(cx, cz)
-  if (whole !== here) { let n = budget; for (const [x, z] of ring) if (!chunks.has(key(cx + x, cz + z))) { build(cx + x, cz + z); if (--n <= 0) break } if (n > 0) whole = here } // all there until the next chunk border
+  if (whole !== here) { let n = budget; for (const [x, z] of ring) if (!chunks.has(key(cx + x, cz + z))) { if (budget > 1) while (!ready(cx + x, cz + z)); else if (!ready(cx + x, cz + z)) { n = 0; break } build(cx + x, cz + z); if (--n <= 0) break } if (n > 0) whole = here } // all there until the next chunk border
+  life.roads.load(p, budget)
   for (const c of chunks.values()) {
     if (Math.hypot(c.cx - cx, c.cz - cz) > RADIUS + 1.5) drop(c)
     else if (c.treeMesh) { const d = Math.hypot(c.x + SIZE / 2 - p.x, c.z + SIZE / 2 - p.z); c.treeMesh.visible = d < detail.trees; c.treeMesh.geometry = d < detail.near ? treeGeo : farTree }
