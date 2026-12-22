@@ -19,7 +19,7 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | Space | Guns |
 | F | Fire missile |
 | X / Z, or 1 2 3 | Swap weapon |
-| C | Cockpit view |
+| C | Cockpit view, different in every jet |
 | P | Menu |
 | M | Sound |
 | V | Chaff, against homing missiles |

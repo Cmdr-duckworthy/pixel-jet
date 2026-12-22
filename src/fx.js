@@ -314,6 +314,11 @@ function shell(from, q, spec, to, speed, r, foe, ghost = false, A = {}) { // lob
   fire(p.x, p.y, p.z, 3, 3.2, .16)
 }
 export function foeShell(e, to, ghost = false) { if (!ghost) tell('c', e.slot, ...to); sfx.cannon(e.p); shell(e.t.mount.pos, e.t.mount.q, e.t.spec, to, 430, 20, true, ghost) }
+function pick(f, A) { // the enemies a salvo goes for, nearest the nose first
+  nose.set(0, 0, -1).applyQuaternion(f.q); const off = e => meet.subVectors(e.p, f.pos).angleTo(nose)
+  return foes.filter(e => !e.friend && e.p.distanceTo(f.pos) < 1600 && off(e) < .7).sort((a, b) => off(a) - off(b)).slice(0, A.salvo)
+}
+export const salvoTargets = f => AMMO[sel].salvo && !swapping && loaded.includes(true) ? pick(f, AMMO[sel]) : [] // the HUD marks these
 export function fireMissile(f, aim, lock) {
   const i = loaded.indexOf(true), A = AMMO[sel]
   if (cool > 0) return false
@@ -325,8 +330,7 @@ export function fireMissile(f, aim, lock) {
   }
   if (A.bombs || A.rockets) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
   if (A.salvo) {
-    nose.set(0, 0, -1).applyQuaternion(f.q); const off = e => meet.subVectors(e.p, f.pos).angleTo(nose), T = foes.filter(e => !e.friend && e.p.distanceTo(f.pos) < 1600 && off(e) < .7).sort((a, b) => off(a) - off(b)).slice(0, A.salvo)
-    loaded[i] = false; cool = A.cool; sfx.launch(); jolt(.5); buzz(30, 1)
+    const T = pick(f, A); loaded[i] = false; cool = A.cool; sfx.launch(); jolt(.5); buzz(30, 1)
     const locks = Array.from({ length: A.salvo }, (_, n) => T[n % T.length] ?? null); locks.forEach((l, n) => launch(f, f.rails[(i + n) % 6], A, aim, l, false)); return locks
   }
   loaded[i] = false; sfx.launch(); jolt(.35); buzz(18, .8); launch(f, f.rails[i], A, aim, lock, false)

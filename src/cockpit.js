@@ -136,7 +136,7 @@ export const COCKPITS = {
     consoles(keys); keys(527, 3); keys(604, 3); px(143, 294, 354, 66, T.edge); px(144, 295, 352, 65, '#1d1a2c'); px(148, 299, 344, 61, INK)
     px(148, 299, 344, 8, '#24304c'); for (const x of [233, 319, 405]) px(x, 307, 1, 53, T.edge)
     const m = map(235, 300, BLUES, false), e = engine(152, 311, '#7cc7c4'), ball = horizon(448, 333, 42, 26, false), st = lamp(415, 300, 'STALL', s => s.f.stalled && s.blink), lo = lamp(446, 300, 'LOW', s => s.low && s.blink)
-    return [throttle(), s => { text(s.clock, 151, 301, CREAM); text('HDG ' + pad(s.hd, 3), 240, 301, CREAM); text('G ' + s.f.g.toFixed(1), 325, 301, CREAM); st(s); lo(s) }, s => { e(s); lift(s, 190, 338) }, s => clip(235, 307, 83, 53, () => m(s)), stores(321, 312, '#7cc7c4', 84), ball, sideStick()]
+    return [throttle(), s => { text(s.clock, 151, 301, CREAM); text('HDG ' + pad(s.hd, 3), 240, 301, CREAM); text('G ' + s.f.g.toFixed(1), 325, 301, CREAM); st(s); lo(s) }, s => { e(s); lift(s, 190, 336) }, s => clip(235, 307, 83, 53, () => m(s)), stores(321, 312, '#7cc7c4', 84), ball, sideStick()]
   } },
   // Black and full of dials, a windscreen split in two, three red read-outs instead of a glass, and a line of red light across it all that stays level
   6: { T: { panel: '#2c2833', edge: '#6a5560', deep: '#17141d', label: '#b8a598' }, ramp: AMBERS, glass: null, figures: false, draw() {
