@@ -1,6 +1,11 @@
 // Seeded terrain: pure functions of world position, so chunks can be rebuilt at any time.
 const SEED = 1983
 export const CITY = { x: 100, z: -2900, r: 640, h: 14 }, BASE = { x: 0, z: -500, h: 16 }
+// The aircraft carrier, long side north to south. y: deck, tower: middle, width and length of the island on its right side
+export const CARRIER = { x: 1850, z: -700, w: 78, l: 340, y: 22, tower: [29, 20, 13, 44] }, TRACK = 760 // radius of the railway around the city
+export const deck = (x, z) => { const a = x - CARRIER.x, b = z - CARRIER.z, [i, j, w, l] = CARRIER.tower; return Math.abs(a) > CARRIER.w / 2 || Math.abs(b) > CARRIER.l / 2 ? 0 : Math.abs(a - i) < w / 2 && Math.abs(b - j) < l / 2 ? CARRIER.y + 23 : CARRIER.y }
+export const FLAK = [[-395, -3395], [595, -3395], [-395, -2405], [595, -2405], [900, -1650], [-560, -1700]] // anti-air guns
+export const deckNear = (x, z) => Math.abs(x - CARRIER.x) < 500 && Math.abs(z - CARRIER.z) < 900
 export const clamp = (x, a, b) => x < a ? a : x > b ? b : x
 export const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 export function hash(x, z, s = 0) {

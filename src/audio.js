@@ -85,6 +85,7 @@ export const boom = (p, r) => {
   hit({ p, vol: .8 * r / 62, dur: .3, f0: 6000, f1: 700, range: 300 })
 }
 export const cannon = p => { hit({ p, vol: 1.3, dur: 1, f0: 3200, f1: 70, thump: 105, range: 420 }); hit({ p, vol: .8, dur: .12, f0: 7000, f1: 900, range: 300 }) }
+export const flak = p => every('flak', .05) && hit({ p, vol: .7, dur: .28, f0: 1500, f1: 160, thump: 90, range: 260 })
 export const rubble = p => every('rubble', .09) && hit({ p, vol: .7, dur: .7, f0: 650, f1: 90, thump: 65, range: 330 })
 export const snap = p => every('snap', .08) && hit({ p, vol: .5, dur: .22, f0: 1900, f1: 350, type: 'bandpass', q: 2, range: 160 })
 export const notch = () => hit({ vol: .28, dur: .03, f0: 3000, f1: 1500, type: 'bandpass', q: 4 })

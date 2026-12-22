@@ -30,6 +30,9 @@ await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 600), 0)); await tog
 ok('names are cleaned and shared', await A.g(() => [...game.net.players.values()].map(p => p.name).join()) === 'BI2', await A.g(() => [...game.net.players.values()].map(p => p.name).join()))
 for (const p of all) await p.g(() => game.f.reset(game.f.pos.clone().set(67, 260, -1900), 0)); await together(170)
 const [ca, cb] = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); ok('a late joiner sees the same ruins', ca[0] && ca[0] === cb[0] && ca[1] === cb[1], [ca[0].length, cb[0].length, ca[1], cb[1]])
+// A train one player blows up is gone for the other as well
+await A.g(() => { run(3); let r; for (let a = 0; a < 6.28 && !r; a += .02) for (let y = 15; y < 130; y += 2) { const x = 100 + Math.sin(a) * 760, z = -2900 - Math.cos(a) * 760; if (game.lifeAt(x, y, z)?.kind === 'train') { r = game.f.pos.clone().set(x, y, z); break } } game.fx.explode(r, 54, false); run(8) }); await B.waitForTimeout(300); await B.g(() => run(3))
+const lost = [await A.g(() => [...game.life.dead.keys()].join()), await B.g(() => [...game.life.dead.keys()].join())]; ok('both lose the same train', lost[0].includes('t') && lost[0] === lost[1], lost)
 // Side by side in the air
 await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 600), 0)); await B.g(() => game.f.reset(game.f.pos.clone().set(25, 300, 540), 0)); await together(60)
 const err = await B.g(() => game.f.pos.toArray()).then(async t => { const s = await A.g(() => game.net.players.values().next().value.f.pos.toArray()); return Math.hypot(...t.map((v, i) => v - s[i])) }); ok('friends appear where they are', err < 8, err.toFixed(1)); await A.shot('wing')

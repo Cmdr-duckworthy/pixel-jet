@@ -27,7 +27,9 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 
 You start on the runway: hold the throttle up and the jet takes off. To land, throttle back and fly low; the wheels drop by themselves below about 375 knots, on any open ground. Throttle right down to brake, and up again to leave.
 
-The hull only mends while you are stopped at an airstrip. When it gets low, a green marker leads to the nearest one. Tanks mend there too, and nobody attacks you while you are parked at one.
+The hull only mends while you are stopped at an airstrip or on the aircraft carrier off the east coast. When it gets low, a green marker leads to the nearest one. Tanks mend there too, and nobody attacks you while you are parked at one.
+
+The carrier takes jets only. Come in along the deck, low and slow; a wire stops you as soon as the wheels touch. There is plenty of deck left to take off again.
 
 ### Tanks
 
@@ -43,6 +45,10 @@ The hull only mends while you are stopped at an airstrip. When it gets low, a gr
 | C | Gunner's sight |
 
 The heavy tank drives through buildings. The light tank is faster and reloads sooner.
+
+### The world
+
+Cars fill the city streets, two trains run on a viaduct around the city and cargo ships cross the eastern sea. All of them can be destroyed (a ship takes two good hits) and are back after a minute or two. In a room everyone sees them in the same place. With enemies on, six anti-air guns around the city and on the coast fire at jets that come near.
 
 ### Weapons
 

@@ -1,4 +1,5 @@
 import { Vector3, Quaternion, Matrix4 } from 'three'
+import { CARRIER, deck, deckNear } from './height.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
 export const DT = 1 / 60, G = 20
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
@@ -76,19 +77,19 @@ export class Flight {
   // Wheels drop near dry ground when the jet is slow or throttled right back. True once they are taking the weight.
   // ground(x, z) is the bare terrain, below 0 at sea
   touch(ground) {
-    const { pos, vel } = this, y = ground(pos.x, pos.z), up = pos.y - this.spec.stand - y, v = this.speed
-    if (this.wheels ? up > 85 || y < 1 || (v > 140 && this.throttle > .3) : up < 60 && y > 1 && vel.y < 5 && (v < 125 || (this.throttle < .25 && v < 175))) this.wheels = !this.wheels
+    const { pos, vel } = this, y = ground(pos.x, pos.z), up = pos.y - this.spec.stand - y, v = this.speed, sea = y < 1 && deckNear(pos.x, pos.z), high = sea ? up + y - CARRIER.y : up // over water they come down for the carrier
+    if (this.wheels ? high > 85 || (y < 1 && !sea) || (v > 140 && this.throttle > .3) : high < 60 && (y > 1 || sea) && vel.y < 5 && (v < 125 || (this.throttle < .25 && v < 175))) this.wheels = !this.wheels
     this.gear = clamp(this.gear + (this.wheels ? 2 : -2) * DT, 0, 1)
     if (this.gear < 1) return false
     const climb = (ground(pos.x + vel.x * .1, pos.z + vel.z * .1) - y) * 10, sink = climb - vel.y // how fast the ground is coming up
     if (up < 22 && sink > 6) vel.y += (sink - 6) * 5 * DT // ground effect softens the last few metres
     f.set(0, 0, -1).applyQuaternion(this.q)
     if (up > 0 || sink > 26 || Math.abs(this.bank) > .6 || f.y < -.3 || Math.abs(climb) > v * .35) return false
-    this.settle(Math.atan2(f.x, -f.z), Math.hypot(vel.x, vel.z))
+    this.settle(Math.atan2(f.x, -f.z), Math.hypot(vel.x, vel.z)); if (deck(pos.x, pos.z)) { this.wire = true; this.throttle = 0 }
     return true
   }
   settle(heading, v = 0) { // on the wheels, at rest unless told otherwise
-    Object.assign(this, { landed: true, wheels: true, gear: 1, barrel: 0, heading, v })
+    Object.assign(this, { landed: true, wheels: true, gear: 1, barrel: 0, heading, v, wire: false })
     if (!v) { this.throttle = this.speed = 0; this.vel.set(0, 0, 0) }
   }
   // Rolling on the wheels: throttle up to go, right down to brake, pull back to lift off
@@ -98,7 +99,8 @@ export class Flight {
     const a = this.heading += clamp(roll + yaw, -1, 1) * Math.min(Math.abs(this.v) / 9, .9 / (1 + Math.abs(this.v) / 40)) * DT // the nose wheel only steers while it rolls
     const sin = Math.sin(a), cos = Math.cos(a)
     const at = (r, n) => ground(pos.x + cos * r + sin * n, pos.z + sin * r - cos * n)
-    if (this.v < 0) this.v = Math.min(0, this.v + 4 * DT) // rolling back from a wall
+    if (this.wire) { this.v = Math.max(0, this.v - 75 * DT); this.wire = this.v > 0 } // caught by a wire on the carrier
+    else if (this.v < 0) this.v = Math.min(0, this.v + 4 * DT) // rolling back from a wall
     else this.v = Math.max(0, this.v + (45 * spec.thrust * this.throttle ** 1.4 - 0.00078 * this.v * this.v - (this.throttle < .1 ? 28 : 1)) * DT)
     const lift = clamp((this.v - 40) / 40, 0, 1) * Math.max(pitch, 0) * (this.throttle > .4 ? .2 : .1)
     f.set(sin, (at(0, 5) - at(0, -5)) / 10 + lift, -cos).normalize(); r.set(cos, (at(3, 0) - at(-3, 0)) / 6, sin).normalize()

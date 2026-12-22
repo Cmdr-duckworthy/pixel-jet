@@ -27,4 +27,9 @@ for (const ride of [0, 1]) for (const [from, bank] of [['level', 0], ['banked ri
 }
 for (const h of [40, 80, 120, 150, 200, 300]) for (const [n, [x, y]] of Object.entries(WAYS)) if (y < 0 || !y) { const r = await p.evaluate(a => fly(...a), [0, x, y, 0, 8, h]); if (r.dead || r.low < 4) ok(`from ${h} up, ${n} stays off the sea`, false, JSON.stringify(r)) }
 ok('ground protection checked', true)
+// The carrier: hold the thumb down towards it, then let go or keep holding
+for (const [y, z, h] of [[.5, 400, 110], [.8, 300, 120], [1, 300, 120], [.35, 500, 100], [.6, 700, 200]]) {
+  const r = await p.evaluate(([y, z, h]) => { const f = game.f; game.airborne(); f.reset(f.pos.clone().set(1844, h, z), 0); game.updateWorld(f.pos, 0, 999); game.fx.player.hp = 40; game.pad.auto = true; game.pad.x = 0; game.pad.y = y; let n = 0; while (!f.landed && !game.dead && n++ < 1500) game.step(); const at = [Math.round(f.pos.z), +f.pos.y.toFixed(1), Math.round(f.speed)]; game.pad.y = 0; for (let i = 0; i < 260; i++) game.step(); const stood = [f.landed, f.v, Math.round(game.fx.player.hp)]; game.pad.y = -.8; for (let i = 0; i < 300; i++) game.step(); game.pad.y = 0; return { at, stood, dead: !!game.dead, up: !f.landed && f.pos.y > 60 } }, [y, z, h])
+  ok(`carrier with the thumb at ${y} from ${h} up`, r.stood[0] && !r.stood[1] && r.stood[2] > 90 && r.up && !r.dead, JSON.stringify(r))
+}
 console.log('failures', fail); await b.close()

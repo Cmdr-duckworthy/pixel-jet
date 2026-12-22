@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scene, NOISE, skyTime, clock } from './render.js'
-import { height, hash, forest, leaf, cityDist, baseDist, strip, CITY, BASE, SPAN, clamp, ss } from './height.js'
+import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, BASE, SPAN, TRACK, FLAK, clamp, ss } from './height.js'
+import { lifeAt } from './life.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
 export const BW = 14, BH = 12 // building block footprint and storey height
@@ -217,7 +218,7 @@ function build(cx, cz) {
     let park = false
     if (cd < CITY.r + 60) { const lx = Math.floor(x / 60), lz = Math.floor(z / 60), mx = x - lx * 60, mz = z - lz * 60; if (lot(lx, lz) || mx < 17 || mz < 17) continue; park = r < .8 }
     if (!park && r > (f > .5 ? .74 : f > .46 ? .12 : .02)) continue
-    if (baseDist(x, z) < 30) continue
+    if (baseDist(x, z) < 30 || Math.abs(cd - TRACK) < 10 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28)) continue
     const y = at(x, z)
     if (y < 8 || y > 270 || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })
@@ -273,7 +274,7 @@ function sample(H, lx, lz) { // same triangle split as the mesh
     : H[n + M + 1] + (H[n + M] - H[n + M + 1]) * (1 - u) + (H[n + 1] - H[n + M + 1]) * (1 - v)
 }
 const sample2 = (E, lx, lz, k = 0) => E[(clamp(Math.round(lz / CELL), 0, N) * N1 + clamp(Math.round(lx / CELL), 0, N)) * 4 + k]
-export function ground(x, z) { const c = chunkAt(x, z); return c ? sample(c.H, x - c.x, z - c.z) : height(x, z) }
+export function ground(x, z) { const d = deck(x, z); if (d) return d; const c = chunkAt(x, z); return c ? sample(c.H, x - c.x, z - c.z) : height(x, z) }
 export const surface = (x, z) => Math.max(0, ground(x, z))
 
 export function blockAt(x, y, z) {
@@ -289,7 +290,7 @@ export function treeAt(x, y, z, pad = 0) {
   for (let i = 0; i < c.trees.length; i++) { const t = c.trees[i], r = 4.6 * t.s + pad; if (Math.abs(x - t.x) < r && Math.abs(z - t.z) < r && y < t.y + 11 * t.s + pad && !c.edit?.trees.has(i)) return { c, i, t } }
   return null
 }
-export const solid = (x, y, z) => y < surface(x, z) || !!blockAt(x, y, z)
+export const solid = (x, y, z) => y < surface(x, z) || !!blockAt(x, y, z) || !!lifeAt(x, y, z)
 
 const falling = []
 export function fellTree({ c, i }, dx, dz, wait = 0) { const dir = Math.atan2(-dz, -dx); const e = c.edit = editOf(c.k); if (e.trees.has(i)) return; e.trees.set(i, dir); falling.push({ c, i, a: 0, w: wait ? 1.6 : .4, wait }) }

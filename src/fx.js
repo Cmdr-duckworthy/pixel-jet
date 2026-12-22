@@ -5,6 +5,8 @@ import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast, de
 import { topple, stepRubble } from './rubble.js'
 import { wear, stepWear } from './wear.js'
 import { FALL, COUNT, GAP } from './bombs.js'
+import { life, lifeAt, carNear, strikeLife } from './life.js'
+import { guns } from './flak.js'
 import * as sfx from './audio.js'
 import { rumble } from './gamepad.js'
 
@@ -144,7 +146,7 @@ export const showWear = (model, o, hull, vel) => wear(model, hull, o.side ?? 1, 
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough; if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND AT THE AIRSTRIP') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough; if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
 export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
 export function dust(f) { // thrown up behind the tracks
   for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, 0xd8c0a0, 1.5) }
@@ -155,6 +157,12 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   sfx.boom(p, r)
+  for (const g of guns) if (g.p.distanceTo(p) < r * .75 && !life.dead.has(g.k)) { g.hp = 0; if (byFoe === 'net') life.dead.set(g.k, life.t + 120) }
+  for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
+    sfx.boom(d, d.r); for (let i = 0; i < few(4); i++) fire(d.x + R(d.r * .3), d.y + R(2), d.z + R(d.r * .3), d.r * .5, d.r * (.4 + Math.random() * .4), 1 + Math.random(), i * .08)
+    for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
+    smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
+  }
   const y = surface(p.x, p.z), wet = ground(p.x, p.z) < 0 && p.y < 8
   for (let i = 0; i < few(10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
   for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
@@ -217,10 +225,11 @@ function hitShot(p, foe, f, alive) {
     for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: h.b.tone, g: 34 })
     ember(p.x, p.y, p.z, 14); return true
   }
+  if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); if (h.kind === 'train' && !foe) explode(p.clone(), 14, false); return true }
   if (h = treeAt(p.x, p.y, p.z)) { felled(h, p, v.set(R(), 0, R())); return true }
   const y = surface(p.x, p.z)
   if (p.y < y) {
-    const wet = y <= 0; sfx.impact(p)
+    const wet = y <= 0, car = !foe && carNear(p, 6); sfx.impact(p); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false)
     for (let i = 0; i < 3; i++) chunksPool.add(p.x, y, p.z, R(5), 12 + Math.random() * 10, R(5), { size: .8 + Math.random(), life: 1.1, color: wet ? 0xdfeceb : 0xb09468, g: 30 })
     smoke(p.x, y + 1, p.z, 4.5, .8, wet ? 0xdfeceb : 0xc4aa80); return true
   }
@@ -307,6 +316,10 @@ export function foeMissile(from, dir, lock) { // an enemy's homing missile. lock
   sfx.cannon(from); for (let i = 0; i < 5; i++) smoke(from.x, from.y, from.z, 8, 1, 0xf3e4cf, 1)
 }
 // Chaff from a jet, a smoke screen from a tank. For a moment every missile homing on that vehicle goes for the cloud instead
+export function flakShell(from, to, t) { // a tracer on its way up, or with no start the burst itself
+  if (from) { v.subVectors(to, from).divideScalar(t); glow.add(from.x, from.y, from.z, v.x, v.y, v.z, { size: 1.5, life: t, color: 0xff6040, spin: 0 }); return smoke(from.x, from.y + 2, from.z, 3, .5, 0xf3e4cf, 2) }
+  sfx.flak(to); fire(to.x, to.y, to.z, 3, 6, .22); for (let i = 0; i < few(5); i++) smoke(to.x + R(4), to.y + R(4), to.z + R(4), 7 + Math.random() * 5, 2.2 + Math.random(), 0x3a3042, 0)
+}
 const RELOAD = 6, clouds = []
 export const chaff = { t: 0, get ready() { return 1 - Math.max(0, chaff.t) / RELOAD } }
 export function fireChaff(f) {
@@ -356,6 +369,7 @@ function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight block
   if (foe && foe !== e.last) { e.last = foe; mark(foe, p); wreck(foe, e.A.hit); explode(p.clone(), 18, false, true); if (++e.cut > 8) return foe }
   const h = e.ghost ? null : blockAt(p.x, p.y, p.z)
   if (h) { breakBlock(h); sfx.impact(p); if (++e.cut > 8) return h }
+  if (lifeAt(p.x, p.y, p.z)) { if (!e.ghost) explode(p.clone(), 50, false); return { ground: true } }
   return p.y < surface(p.x, p.z) ? { ground: true } : null
 }
 export const missileCount = () => loaded.filter(Boolean).length

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { W, H, camera } from './render.js'
 import { surface, blockAt } from './world.js'
-import { strip } from './height.js'
+import { strip, CARRIER } from './height.js'
 import { threat } from './threat.js'
 import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news, helped, LOW } from './fx.js'
 
@@ -166,7 +166,7 @@ const cs = new Vector3(), home = { p: new Vector3() }
 const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e === home ? big('REPAIR ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
 function drawTargets(f, seeker, inside, t) {
   const T = seeker.target, marks = foes.map(e => [e, e.friend ? CREAM : RED])
-  if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); marks.push([home, GREEN]) }
+  if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   for (const [e, RED] of marks) {
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20)) {
