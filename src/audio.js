@@ -28,7 +28,7 @@ export function start(c) {
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 10; limit.attack.value = .002; limit.release.value = .2
   const soft = ctx.createWaveShaper(); soft.curve = Float32Array.from({ length: 1025 }, (_, i) => .95 * Math.tanh(i / 256 - 2)) // cannot clip, however much explodes
   chain(out, limit, gain(.5), soft, ctx.destination)
-  loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('bandpass', 700, .6), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
+  loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
 }
 export const pause = () => { if (ctx?.state === 'running') ctx.suspend() }
 export const resume = () => { if (ctx?.state === 'suspended') ctx.resume() }
@@ -45,12 +45,12 @@ export function update(f, camera, alive, cockpit) {
     set(loops.buffet.f, 90 + f.speed * 2); set(loops.buffet.g, on * clamp(f.speed / 70, 0, 1) * .45); return
   }
   const on = alive ? 1 : 0, t = f.throttle, ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
-  set(loops.roar.f, (220 + t * 900) * hull); set(loops.roar.g, on * (.1 + t * .2) * hull)
+  set(loops.roar.f, (220 + t * 480) * hull); set(loops.roar.g, on * (.12 + t * .24) * hull)
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)
   set(loops.rumble.f, 42 + t * 34); set(loops.rumble.g, on * (.025 + t * .035))
-  set(loops.whine.f, 700 + t * 1500 + v * 200); set(loops.whine.g, on * (.012 + t * .012) * (cockpit ? 1.5 : 1))
-  set(loops.wind.f, 350 + v * 1500); set(loops.wind.g, on * v * v * (cockpit ? .2 : .13))
-  const strain = clamp((Math.abs(f.g) - 3) / 6, 0, 1) + (f.stalled ? .7 : 0)
+  set(loops.whine.f, 260 + t * 240 + v * 40); set(loops.whine.g, on * (.012 + t * .008) * (cockpit ? 1.5 : 1)) // a hum: anything higher is tiring on a phone's speaker
+  set(loops.wind.f, 260 + v * 420); set(loops.wind.g, on * v * v * (cockpit ? .24 : .16))
+  const strain = clamp((Math.abs(f.g) - 4) / 11, 0, 1) + (f.stalled ? .7 : 0)
   set(loops.buffet.f, 130 + strain * 160); set(loops.buffet.g, on * clamp(strain, 0, 1) * .9)
 }
 
@@ -103,7 +103,7 @@ export function beep(freq, dur, vol, from) { // from: where in the world it come
   chain(o, filter('lowpass', 2600), g, side, out); o.start(t); o.stop(t + dur + .03)
 }
 const SCALE = [0, 2, 4, 7, 9]
-export const combo = (n, notes) => { for (let i = 0; i < notes; i++) { const k = n + i; setTimeout(beep, i * 65, 330 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5) / 1.6) / 12), .07, .1) } } // climbs with the multiplier
+export const combo = (n, notes) => { for (let i = 0; i < notes; i++) { const k = n + i; setTimeout(beep, i * 65, 294 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5) / 3) / 12), .07, .1) } } // climbs with the multiplier
 export const drain = () => { beep(300, .06, .06); setTimeout(beep, 70, 220, .09, .06) }
 export const fanfare = boss => (boss ? [[0, 196], [160, 185], [320, 175], [480, 131]] : [[0, 392], [110, 523], [220, 659], [330, 784]]).forEach(([t, f]) => setTimeout(beep, t, f, boss ? .14 : .09, .12))
 export const alarm = () => { for (const [i, f] of [[0, 620], [1, 880], [2, 620], [3, 880]]) setTimeout(beep, i * 130, f, .09, .1) }

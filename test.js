@@ -72,3 +72,11 @@ for (let i = -6; i <= 6; i++) for (let k = -6; k <= 6; k++) {
   for (let e = -2900; e <= 2900; e += 200) for (const [a, b, c, d] of [[x + 2999, z + e, x + 3001, z + e], [x + e, z + 2999, x + e, z + 3001]]) assert(Math.abs(height(a, b) - height(c, d)) < 40, `step in the ground at ${a},${b}: ${height(a, b)} ${height(c, d)}`)
 }
 console.log('landing ok')
+
+// Turning: tightest at a medium speed, wider when fast, mushy near a stall, and the delta always a little wider than the twin
+{
+  const turn = (spec, v) => { const f = new Flight(spec); f.pos.y = 900; f.vel.set(0, 0, -v); let a = 0; const was = f.vel.clone(); for (let i = 0; i < 90; i++) { was.copy(f.vel); f.step({ pitch: i > 30 ? 1 : 0, roll: Math.max(-1, Math.min(1, (1.4 - f.bank) * 3)), yaw: 0, throttle: 0 }); if (i > 45) a += was.angleTo(f.vel) } return a / 44 * 60 }
+  const [slow, best, fast] = [80, 145, 240].map(v => turn({}, v)), wide = turn({ thrust: 1.3, roll: 1.25, pitch: .8 }, 145)
+  if (!(best > fast * 1.6 && best > slow * 1.6 && wide < best * .95)) throw Error(`turning ${[slow, best, fast, wide].map(x => x.toFixed(2))}`)
+  console.log('turning ok')
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
-import { Flight, DT, TICK, G, setStep } from './flight.js'
+import { Flight, DT, TICK, G, setStep, sweet } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
@@ -275,7 +275,7 @@ let mark = null
 function flyTo(x, y) {
   const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 40)
   fwd.set(0, 0, -1).applyQuaternion(f.q); mark = null
-  if (pad.auto) input.throttle = clamp((autoThrottle(y, v) - f.throttle) * 6, -1, 1)
+  if (pad.auto) input.throttle = clamp((autoThrottle(y, v, x) - f.throttle) * 6, -1, 1)
   if (f.landed) { input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
   // Level axes around the way it is flying: side to the right, over straight up from the path
   const go = way.copy(f.vel).divideScalar(v), side = off.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(f.q); side.normalize()
@@ -286,10 +286,10 @@ function flyTo(x, y) {
   if (!y && f.away > 0) climb = .22
   // Never flown into the ground: level off just above it, or settle gently once the wheels are down. Rolled past the vertical it needs longer to come round
   const slow = f.wheels ? 1.2 : 1.6 + clamp(Math.abs(f.bank) - .9, 0, 1.6) * .5
-  for (const s of [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
+  for (const s of [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + 1.5 * !f.wheels - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
   // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
   // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
-  const most = clamp(.0068 * v * v / G, 1.2, 6.5), turn = x * Math.abs(x) * most; let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
+  const most = clamp(.0068 * v * v / G * (1 + .7 * sweet(v)), 1.2, 6.5 + 3 * sweet(v)), turn = x * Math.abs(x) * most; let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
   under = lift < 0 && (under || Math.abs(x) > .3 || go.y > .8)
   if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
   if (lift < 0 && !under) { input.load = lift; input.roll = clamp((x * .8 - f.bank) * 2.5, -1, 1); return } // straight down: ease the nose over with the wings level
@@ -307,7 +307,7 @@ function flySeat(x, y) {
     if (f.pos.y - Math.max(...at) < drop + (saving > 0 ? 60 : 30) || climb < (at[2] - f.pos.y) / v / 1.7) saving = .6; else saving -= DT
     if (saving <= 0) {
       mark = null; under = false
-      if (pad.auto) input.throttle = THREE.MathUtils.clamp((autoThrottle(over < 1 && y < 0 ? y : Math.max(climb, 0), v) - f.throttle) * 6, -1, 1)
+      if (pad.auto) input.throttle = THREE.MathUtils.clamp((autoThrottle(over < 1 && y < 0 ? y : Math.max(climb, 0), v, over > .8 ? y : 0) - f.throttle) * 6, -1, 1)
       if (Math.abs(x) < .25 * Math.abs(y)) x = 0 // a thumb is never quite straight: loops stay clean
       input.roll = x * Math.abs(x) * .65; input.pitch = y * Math.abs(y) ** .4
       if (!input.roll && over > .9) input.roll = 1e-6 // hands on: stops the jet from levelling itself
@@ -320,11 +320,11 @@ const lowest = (x, z) => { // with the wheels down over water: just above the ca
   const y = surface(x, z); if (!f.wheels) return y + 14
   return (deck(x, z) || y <= 0) && !deck(f.pos.x, f.pos.z) ? CARRIER.y + 8 : y + f.spec.stand - 3.5
 }
-function autoThrottle(y, v) {
+function autoThrottle(y, v, turn = 0) { // turn: how hard, to slow down for a tight one
   if (f.landed) return y > .5 ? 1 : y > .15 ? .3 : 0 // push to roll, let go to brake
   if (f.away > 0) return 1
   const landing = y < -.2 && f.pos.y - surface(f.pos.x, f.pos.z) < 70 || f.wheels && y < .2 // holding down near the ground means land
-  return clampT(.45 + ((landing ? 105 : 155) - v) * .02 + Math.max(y, 0) * .3)
+  return clampT(.45 + ((landing ? 105 : 155 - 27 * turn * turn) - v) * .02 + Math.max(y, 0) * .3)
 }
 const way = new THREE.Vector3(); let under = false
 const clampT = v => THREE.MathUtils.clamp(v, .05, 1), aimed = new THREE.Vector3()

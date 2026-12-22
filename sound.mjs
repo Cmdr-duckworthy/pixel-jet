@@ -22,10 +22,10 @@ await Promise.all(Object.entries(S).map(async ([n, fn]) => {
     game.auto = false; game.f.reset(game.f.pos.clone().set(100, 260, -2050), 0); for (let i = 0; i < 60; i++) game.step()
     const SEC = 5, c = new OfflineAudioContext(2, 44100 * SEC, 44100); game.sfx.start(c); (${fn})()
     for (let i = 0; i < SEC * 60 - 1; i++) c.suspend(i / 60).then(() => { game.step(); c.resume() })
-    const a = await c.startRendering(), L = a.getChannelData(0), R = a.getChannelData(1)
+    const a = await c.startRendering(), c2 = new OfflineAudioContext(1, 44100 * SEC, 44100), s2 = c2.createBufferSource(), hp = c2.createBiquadFilter(); s2.buffer = a; hp.type = 'highpass'; hp.frequency.value = 1500; s2.connect(hp); hp.connect(c2.destination); s2.start(); const hiss = (await c2.startRendering()).getChannelData(0).reduce((s, x) => s + x * x, 0) / 44100 / SEC, L = a.getChannelData(0), R = a.getChannelData(1)
     let peak = 0, zc = 0, el = 0, er = 0; const secs = []
     for (let s = 0; s < SEC; s++) { let e = 0; for (let i = s * 44100; i < (s + 1) * 44100; i++) { e += L[i] ** 2 + R[i] ** 2; el += L[i] ** 2; er += R[i] ** 2; peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i])); if (i && L[i] * L[i - 1] < 0) zc++ } secs.push(+(10 * Math.log10(e / 88200 + 1e-9)).toFixed(1)) }
-    return JSON.stringify({ dBperSec: secs, peak: +peak.toFixed(2), brightHz: Math.round(zc / SEC / 2), rightMinusLeftDb: +(10 * Math.log10((er + 1e-9) / (el + 1e-9))).toFixed(1), dead: game.dead > 0 }) })()`)
+    return JSON.stringify({ above1500: +(10 * Math.log10(hiss + 1e-9)).toFixed(1), dBperSec: secs, peak: +peak.toFixed(2), brightHz: Math.round(zc / SEC / 2), rightMinusLeftDb: +(10 * Math.log10((er + 1e-9) / (el + 1e-9))).toFixed(1), dead: game.dead > 0 }) })()`)
   console.log(n.padEnd(12), r)
 }))
 await b.close()

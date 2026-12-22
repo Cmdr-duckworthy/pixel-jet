@@ -6,6 +6,9 @@ export let DT = TICK // shorter in slow motion, so it stays smooth
 export const setStep = d => { DT = d }
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) }
+// Best turning speed: 0 to 1, full between about 105 and 145. Slower is mushy, faster swings wide
+export const sweet = v => ease((v - 88) / 20) * ease((185 - v) / 40)
 const f = new Vector3(), u = new Vector3(), r = new Vector3(), lv = new Vector3(), acc = new Vector3()
 const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look = new Matrix4()
 
@@ -17,7 +20,7 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140, gear: 0, wheels: false, landed: false, away: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140, gear: 0, wheels: false, landed: false, away: 0 })
   }
   startBarrel(dir) { if (this.barrel <= 0 && !this.landed) { this.barrel = ROLL_T; this.barrelDir = dir } }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
@@ -30,8 +33,8 @@ export class Flight {
     const air = clamp(1.6 - this.pos.y / 2000, 0.15, 1)
     const x = (aoa + A0) / A_STALL
     const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -0.6)
-    const k = LIFT * v * v * air
-    let lift = clamp(k * cl, -5 * G, 9 * G)
+    const edge = this.edge = sweet(v), k = LIFT * v * v * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
+    let lift = clamp(k * cl, -5 * G, (9 + 3 * edge - 2.6 * ease((v - 175) / 60)) * G)
     this.bank = Math.atan2(-r.y, u.y)
     this.stalled = v < V_STALL || x > 1.15
     const auth = clamp(v / 95, 0.2, 1), handsOff = !pitch && !roll && !yaw
@@ -39,7 +42,7 @@ export class Flight {
     const path = (lift - G * u.y) / v // how fast the flight path itself is pitching
     let pr
     if (pitch) {
-      pr = pitch * (pitch > 0 ? 1.5 : 1.1) * auth * this.spec.pitch
+      pr = pitch * (pitch > 0 ? 1.5 + edge * .7 : 1.1) * auth * this.spec.pitch
       pr = clamp(pr, path - 6 * (aoa + 0.14), path + 6 * (0.27 * this.spec.pitch - aoa))
     } else {
       // Hold altitude through a bank, then ease the flight path level.
@@ -54,9 +57,9 @@ export class Flight {
     const s = 1 - Math.exp(-8 * DT)
     this.pr += (pr - this.pr) * s; this.rr += (rr - this.rr) * s; this.yr += (yr - this.yr) * s
 
-    // A hard pull with power on lights the burner and halves the climb's cost, so loops carry their speed over the top
-    const pull = pitch > .6 && this.throttle > .3
-    let grav = pull && f.y > 0 ? G * .5 : G
+    // Pulling up hard with power on lights the burner and halves the climb's cost, so loops carry their speed over the top
+    const pull = pitch > .6 && this.throttle > .3 && f.y > .15 && u.y > -.95 && Math.abs(r.y) < .6 // not in a flat turn: there the throttle decides
+    let grav = pull ? G * .5 : G
     if (this.barrel > 0) { // constant body-up pull while rolling traces a corkscrew and returns to the original path
       this.rr = this.barrelDir * 2 * Math.PI / ROLL_T; this.pr = 0
       lift = 9 * G; grav = 0
@@ -66,10 +69,10 @@ export class Flight {
     this.away -= DT
     this.g = lift / G; this.aoa = aoa; this.speed = v
 
-    const load = this.barrel > 0 ? 2 : this.g
-    const drag = (0.00078 + 0.0006 * this.gear) * v * v * air + 0.42 * load * load + (x > 1 ? (x - 1) * 25 : 0)
+    const load = this.barrel > 0 ? 2 : this.g, hold = ease((v - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
+    const drag = (0.00078 + 0.0006 * this.gear) * v * v * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? (x - 1) * 25 : 0)
     acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * Math.pow(pull ? 1 : this.throttle, 1.4) * Math.min(1, air + 0.2))
-      .addScaledVector(u, lift).addScaledVector(this.vel, -drag / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
+      .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
     this.pos.addScaledVector(this.vel, DT)
     axis.set(this.pr, -this.yr, -this.rr)

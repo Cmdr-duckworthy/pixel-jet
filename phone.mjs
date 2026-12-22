@@ -25,7 +25,7 @@ async function touch() {
   await d.g('game.auto=false; game.orbit.x=game.orbit.y=0')
   ok('starts pointing', await d.g('game.pad.point && game.pad.auto'))
   await pull(d, 45, 0); await d.down(2, await d.at('#b-guns')); await run(d, 90)
-  const bank = await d.g('game.f.bank'), y0 = await d.g('game.f.pos.y'), h0 = await d.g('Math.atan2(game.f.vel.x,-game.f.vel.z)'); ok('stick banks while guns fire', bank > .6 && bank < 1.45 && await d.g("game.keys.has('Space')"), bank.toFixed(2))
+  const bank = await d.g('game.f.bank'), y0 = await d.g('game.f.pos.y'), h0 = await d.g('Math.atan2(game.f.vel.x,-game.f.vel.z)'); ok('stick banks while guns fire', bank > .6 && bank < 1.52 && await d.g("game.keys.has('Space')"), bank.toFixed(2))
   await run(d, 90); const h1 = await d.g('Math.atan2(game.f.vel.x,-game.f.vel.z)'); ok('turns right without sinking', Math.sin(h1 - h0) > .4 && Math.abs(await d.g('game.f.pos.y') - y0) < 25, [(h1 - h0).toFixed(2), (await d.g('game.f.pos.y') - y0).toFixed(0)])
   await d.p.screenshot({ path: S + 'p-play.png' })
   await d.up(1); await d.up(2); await d.p.waitForTimeout(100); ok('guns stop', !await d.g("game.keys.has('Space')")); await run(d, 120); ok('levels on release', Math.abs(await d.g('game.f.bank')) < .15 && Math.abs(await d.g('game.f.vel.y')) < 8, (await d.g('game.f.bank')).toFixed(2))
