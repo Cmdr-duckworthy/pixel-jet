@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
-import { Flight, DT, G } from './flight.js'
+import { Flight, DT, TICK, G, setStep } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
@@ -19,7 +19,9 @@ import { life, lifeAt, carNear, stepLife, stepCables, cables, resetLife } from '
 import { stepFlak } from './flak.js'
 import { showSet, PARK, titleCamera, icon } from './title.js'
 import { gp, pollGamepad } from './gamepad.js'
-import { pad, opts, openMenu, roomUi, steer, menu, setupTouch, setupTitle, drawPad } from './touch.js'
+import { rush, startRush, stopRush, endRush, stepRush, favourite } from './rush.js'
+import { drawRush } from './rushhud.js'
+import { end, showEnd, pad, opts, openMenu, roomUi, steer, menu, setupTouch, setupTitle, drawPad } from './touch.js'
 
 const aim = new THREE.Vector3()
 // What you can play as. span: width the camera frames, show: the same for the main menu, tough: how much damage gets through
@@ -40,7 +42,8 @@ let ticks = 0, t = 0, dead = 0, cockpit = false, muted = false
 function act(code) {
   if (code === 'KeyM') muted = sfx.toggleMute()
   if (code === 'KeyC') { cockpit = !cockpit; if (opts.action) sfx.whoosh() }
-  if (code === 'KeyR') begin()
+  if (code === 'KeyR') rush.on ? fx.say('ONE LIFE - RESTART FROM THE MENU') : begin() // too close to the throttle to end a run by accident
+  if (code === 'Again') rush.on ? endless() : begin()
   if (code === 'KeyF' && !dead && fx.fireMissile(f.mount, aim, seeker.lock === 1 ? seeker.target : null)) { fired(f, aim, seeker.lock === 1 && fx.sel === 0 ? seeker.target : null); punch(f.tank && fx.sel ? 11 : 7); if (f.tank && fx.sel) ride.model.fire() }
   if (code === 'KeyV' && !dead) fx.fireChaff(f)
   if (code === 'KeyX') fx.swapAmmo(1)
@@ -62,7 +65,7 @@ const padButtons = { // standard layout: bottom, right, left and top buttons, th
 const padHooks = { press: i => { if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }
 const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyV', 'KeyR', 'KeyM', 'KeyX', 'KeyZ', 'KeyP', 'Digit1', 'Digit2', 'Digit3']
 addEventListener('keydown', e => {
-  if (title || menu.open || !USED.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
+  if (title || menu.open || end.open || !USED.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault(); if (e.repeat) return
   pad.hands = true; keys.add(e.code); active = true; sfx.start(); act(e.code)
   if (!f.tank && (e.code === 'KeyA' || e.code === 'KeyD')) {
@@ -106,14 +109,15 @@ function parkRide(i) {
   if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1 }
   fx.armFor(RIDES.indexOf(ride)); fx.rearm(); aimBombs(f, 0); ride.model.park(true); body.visible = true
 }
+function endless() { resetWorld(); resetLife(); rush.on || setRide(opts.ride); startRush(); begin(PARK); cockpit = false; for (const m of fx.flying) { m.life = 0; m.o.visible = false } }
 function showTitle() {
-  leave(); title = true; dead = 0; cockpit = false; view = 0; keys.clear(); setClock(0); setWar(war.on); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
+  leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; cockpit = false; view = 0; keys.clear(); setClock(0); setWar(war.on); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
-function play(i = opts.ride) {
-  title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true
+function play(i = opts.ride, run = false) {
+  title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true; document.body.classList.toggle('rush', run); if (run) endless()
   if (net.on) fx.say('ROOM ' + net.code); else if (pad.on && !pad.point && !f.tank) fx.say('DOUBLE TAP STICK TO ROLL')
 }
-const titleUi = setupTitle({ play, net, join, leave, preview: parkRide, name: c => drawName(c, 'PIXEL JET'), icons: list => list.forEach((c, i) => icon(c, RIDES[i % 4].model.o)) })
+const titleUi = setupTitle({ play, net, join, leave, preview: parkRide, name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach((c, i) => icon(c, RIDES[i % 4].model.o)) })
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 net.changed = () => { resetLife(); updateWorld(title ? PARK : f.pos, 0, 999); roomUi() }
 net.safe = () => !!dead || !!title || parked()
@@ -331,11 +335,12 @@ export function step() {
     }
     if (pad.flip && !(pad.point && !gp.name)) input.pitch = -input.pitch
   }
-  if (dead) { dead -= DT; if (dead <= 0) begin() }
+  if (dead) { dead -= DT; if (dead <= 0) { if (!rush.on) begin(); else { dead = 1e9; endRush(); showEnd(rush, favourite(), { again: endless, home: showTitle }) } } }
   else { if (!f.tank) { fly(); collide()
     if (!f.landed && !f.wheels && f.speed < 75) pad.auto = true // a throttle left shut in the air would only stall
     const n = Math.floor(f.throttle * 4 + .001); if (n !== notch) { if (pad.sliding || input.throttle && !(pad.point && pad.auto && !gp.name)) n === 3 && notch < 3 ? (sfx.clunk(), fx.buzz(22)) : tick(); notch = n } } // detents, with a heavier one into the burner
-    if (parked()) fx.repair(DT); if (!dead && fx.player.hp <= 0) crash() }
+    if (parked()) { if (rush.on && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
+    if (!dead && fx.player.hp <= 0) crash() }
   setClock(net.on ? Date.now() / 1000 : clock.t + DT) // shortcut: friends share the time of day through their own clocks; send it with the room if a wrong clock ever matters
   stepLife(net.on ? Date.now() / 1000 : t, f.pos, detail.level); updateWorld(f.pos, DT)
   stepCables(DT, [{ id: 'me', pos: f.pos, vel: f.vel, held: !dead && !!f.landed && !!f.wire }, ...net.others().map(o => ({ id: o.id, pos: o.pos, vel: o.vel, held: !o.tank && o.throttle < .1 && o.vel.length() > 1 && deck(o.pos.x, o.pos.z) > 0 && o.pos.y < CARRIER.y + 3.5 }))]) // a friend braking on the deck has the wire
@@ -346,6 +351,7 @@ export function step() {
   fx.player.safe = parked(); stepThreat(DT, f, !dead)
   if (net.on && net.pvp && seeker.target?.net && fx.sel === 0 && seeker.lock > .3 && ticks % 45 === 0) fx.tell('l', -1, seeker.target.id) // warn a friend who is being locked on to
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
+  if (rush.on) { stepRush(TICK, f, !dead); if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 } setStep(TICK * rush.rate) }
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
   stepFoes(DT, [{ f, alive: !dead && !parked() }, ...net.others().map(f => ({ f, alive: !parked(f) }))]) // nobody attacks you while you are parked at an airstrip
@@ -360,6 +366,7 @@ export function draw() {
   aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
   drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: surface(f.pos.x, f.pos.z), mark })
+  drawRush(view, pad.on, !dead)
   drawPad(f, box, scale, fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0))
 }
 
@@ -371,7 +378,7 @@ function loop(now) {
   if (!game.auto) return
   pollGamepad(padHooks)
   let dt = Math.min(.1, (now - last) / 1000); last = now
-  if (Math.abs(dt - DT) < .003) dt = DT // lock to 60 Hz displays so frames never double or skip
+  if (Math.abs(dt - TICK) < .003) dt = TICK // lock to 60 Hz displays so frames never double or skip
   if (title) { t += dt; updateWorld(PARK, dt); draw(); return }
   if (!net.on && (!active || menu.open)) { draw(); acc = 0; slow = 0; return } // a room does not wait for anyone
   // Frames that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
@@ -379,8 +386,8 @@ function loop(now) {
   if (slow > 90 && before >= 0) { const each = late / slow; if (before && each > before * .95) { setDetail(detail.level - 1); before = -1 } else if (detail.level < 3) { before = each; setDetail(detail.level + 1) } slow = late = 0 }
   acc += dt
   let moved = false
-  while (acc >= DT - 1e-6) { acc -= DT; step(); moved = true }
+  while (acc >= TICK - 1e-6) { acc -= TICK; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { auto: true, cables, life, lifeAt, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { auto: true, rush, stepRush, endless, cables, life, lifeAt, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

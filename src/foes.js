@@ -4,20 +4,23 @@ import { tankModel, TANKS } from './armor.js'
 import { Tank, wrap } from './tank.js'
 import { surface, ground, solid, blockAt, chunks, BH } from './world.js'
 import { lockedBy } from './threat.js'
-import { foes, foeMissile, tell as send, foeShoot, foeShell, explode, trail, dust, say, tell, showWear } from './fx.js'
+import { foes, hooks, foeMissile, tell as send, foeShoot, foeShell, explode, trail, dust, say, tell, showWear } from './fx.js'
 import { wreckage, tear, mend } from './wear.js'
 import * as sfx from './audio.js'
 
 // Enemy jets and tanks: a few at a time, only while the switch is on.
 const V = () => new THREE.Vector3(), UP = V().set(0, 1, 0), O = V()
 const goal = V(), rel = V(), side = V(), look = new THREE.Matrix4(), q = new THREE.Quaternion()
-const pool = Array.from({ length: 3 }, (_, i) => { const jet = jetModel(i % 2, true); return { jet, o: jet.o, full: 10, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
+const pool = Array.from({ length: 5 }, (_, i) => { const jet = jetModel(i % 2, true); return { jet, o: jet.o, full: 10, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 // mode: solo, or in a room host (this game runs the enemies), guest (another player's does) or off
-export const war = { me: 0, on: false, next: 6, mode: 'solo' }
+export const war = { rush: false, fierce: 1, me: 0, on: false, next: 6, mode: 'solo' }
 export function setMode(m) { const share = ['host', 'guest'], was = war.mode; if (m === was) return; war.mode = m; war.next = 6; if (!share.includes(m) || !share.includes(was)) clearFoes(); else if (m === 'host') all().forEach(adopt) }
-const all = () => [...pool, ...armour], clearFoes = () => all().forEach(remove)
+const all = () => [...pool.slice(0, 3), ...armour.slice(0, 3), ...pool.slice(3), ...armour.slice(3)], // the spares are only for endless mode
+  clearFoes = () => all().forEach(remove)
 export function setWar(on) { war.on = on; war.next = 6; if (!on) clearFoes() }
-const remove = e => { e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
+const plain = e => { if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null }
+const down = e => { foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
+const remove = e => { plain(e); e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 
 export function spawn(f, ahead = 1300) {
   const e = pool.find(e => !e.o.visible); if (!e) return
@@ -25,20 +28,21 @@ export function spawn(f, ahead = 1300) {
   e.p.set(f.pos.x + Math.sin(a) * ahead, 0, f.pos.z - Math.cos(a) * ahead)
   e.p.y = Math.max(surface(e.p.x, e.p.z) + 260, f.pos.y + 60 + Math.random() * 80)
   e.d.subVectors(f.pos, e.p).setY(0).normalize(); e.up.copy(UP); e.v.copy(e.d).multiplyScalar(150)
-  Object.assign(e, ready(), { hp: 10, side: 1, z: 1, down: 0, away: 0, cool: 2, burst: 0, t: Math.random() * 9 }); e.o.visible = true; mend(e.jet); foes.push(e)
+  plain(e); Object.assign(e, ready(), { hp: 10, side: 1, z: 1, down: 0, away: 0, cool: 2, burst: 0, t: Math.random() * 9 }); e.o.visible = true; mend(e.jet); foes.push(e)
   return e
 }
 
 // Enemy tanks drive with the same model as the player's, steered by the computer
-const armour = [0, 1, 1].map(kind => { const m = tankModel(kind); m.material.color.set(0xc8606c); return { m, o: m.o, t: new Tank(TANKS[kind]), p: V(), v: V(), hp: 0, foe: true, ground: true, full: kind ? 14 : 26 } })
+const armour = [0, 1, 1, 0].map(kind => { const m = tankModel(kind); m.material.color.set(0xc8606c); return { m, o: m.o, t: new Tank(TANKS[kind]), p: V(), v: V(), hp: 0, foe: true, ground: true, full: kind ? 14 : 26 } })
 // Now and then an enemy with a clear view locks on for a moment, then lets a homing missile go
 function menace(e, dt, f, alive, dist, sees, dir) {
   if (!alive || !sees || dist < 200 || dist > 1050) { e.aims = 0; return }
   if ((e.next -= dt) > 0) return
   if (e.aims % .7 < dt) f.id ? send('l', e.slot, f.id) : lockedBy(e.p)
   if ((e.aims += dt) < 1.6) return
-  e.aims = 0; e.next = 12 + Math.random() * 8; send('m', e.slot, f.id ?? war.me, ...dir); foeMissile(e.p, dir, f.id ? f.owner : 'me')
+  e.aims = 0; e.next = (12 + Math.random() * 8) / pace(e); send('m', e.slot, f.id ?? war.me, ...dir); foeMissile(e.p, dir, f.id ? f.owner : 'me')
 }
+const pace = e => war.fierce * (e.boss ? 1.6 : 1)
 const ready = () => ({ next: 3 + Math.random() * 4, aims: 0 })
 const fight = () => ({ ...ready(), cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 })
 all().forEach((e, slot) => Object.assign(e, { slot, to: V(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(), age: 0, sent: 0 }))
@@ -51,14 +55,14 @@ export function spawnTank(f, near = f.tank ? 420 : 1000) {
     if (y < 4 || y > 130 || [[14, 0], [-14, 0], [0, 14], [0, -14]].some(([a, b]) => Math.abs(ground(x + a, z + b) - y) > 5 || blockAt(x + a * .5, y + 4, z + b * .5))) continue
     if (i < 25 && !open(goal.set(x, y + 3, z), f.mount.pos)) continue // in plain sight if possible
     e.t.reset(goal.set(x, y, z), a + Math.PI); e.p.copy(e.t.mount.pos); e.m.material.color.set(0xc8606c)
-    Object.assign(e, { hp: e.full, down: 0 }, fight()); e.o.visible = true; mend(e.m); e.m.material.color.set(0xc8606c); foes.push(e)
+    plain(e); Object.assign(e, { hp: e.full, down: 0 }, fight()); e.o.visible = true; mend(e.m); e.m.material.color.set(0xc8606c); foes.push(e)
     return e
   }
 }
 function stepArmour(e, dt, f, alive) {
   const t = e.t
   if (e.hp <= 0) { // burnt-out hulk, left standing for a while
-    if (!e.down) { blowUp(e); foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); e.m.material.color.set(0x4a4252); t.aimPitch = -.14; explode(e.p.clone(), 24, false, war.mode !== 'solo') }
+    if (!e.down) { blowUp(e); down(e); e.m.material.color.set(0x4a4252); t.aimPitch = -.14; explode(e.p.clone(), 24, false, war.mode !== 'solo') }
     e.down += dt; t.step({ drive: 0, steer: 0 }, terrain); e.m.pose(t); if (Math.random() < .5) trail(e.p, true); if (e.down > 12) remove(e); return
   }
   rel.subVectors(f.pos, e.p); const dist = rel.length(), flat = Math.hypot(rel.x, rel.z); if (flat > 2600) return remove(e)
@@ -84,8 +88,8 @@ function stepArmour(e, dt, f, alive) {
   const on = Math.abs(wrap(t.aimYaw - t.tYaw)) < .05 && Math.abs(t.aimPitch - t.gPitch) < .05
   e.cool -= dt; menace(e, dt, f, alive, dist, e.sees && dist > 300, side.subVectors(f.pos, e.p).normalize().setY(Math.max(side.y, .3)).normalize())
   if (alive && on && e.sees && e.cool <= 0 && dist < 700) {
-    if (f.tank) { e.cool = 3 + Math.random() * 1.4; e.m.fire(); foeShell(e, goal.add(side.set(Math.random() - .5, Math.random() * .3, Math.random() - .5).multiplyScalar(dist * .045))) }
-    else { e.cool = 2.8; e.burst = 6 }
+    if (f.tank) { e.cool = (3 + Math.random() * 1.4) / pace(e); e.m.fire(); foeShell(e, goal.add(side.set(Math.random() - .5, Math.random() * .3, Math.random() - .5).multiplyScalar(dist * .045))) }
+    else { e.cool = 2.8 / pace(e); e.burst = 6 }
   }
   if (e.burst > 0 && (e.gap -= dt) <= 0) { e.gap = .11; e.burst--; foeShoot({ p: e.p, d: side.set(0, 0, -1).applyQuaternion(t.mount.q) }) }
 }
@@ -130,7 +134,7 @@ const choose = (p, T) => T.reduce((a, b) => a.alive !== b.alive ? a.alive ? a : 
 export function stepFoes(dt, T) { // T: the players, this one first
   if (war.mode === 'guest') { for (const e of all()) if (e.o.visible) follow(e, dt); return }
   const up = T.filter(t => t.alive), f = up[Math.floor(Math.random() * up.length)]?.f
-  if ((war.mode === 'solo' ? war.on : war.mode === 'host') && f && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
+  if ((war.mode === 'solo' ? war.on && !war.rush : war.mode === 'host') && f && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
     war.next = 22 + Math.random() * 22
     const n = Math.random() < .4 ? 2 : 1; let tanks = 0
     for (let i = 0; i < n; i++) if (Math.random() < .5 && f.pos.distanceTo(T[0].f.pos) < 1500 && spawnTank(f)) tanks++; else spawn(f, 1300 + i * 160)
@@ -141,7 +145,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
     if (!e.o.visible) continue
     const { f, alive } = choose(e.p, T); e.t += dt
     if (e.hp <= 0) { // shot down: burn, spin and hit the ground
-      if (!e.down) { e.down = .01; blowUp(e); foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
+      if (!e.down) { e.down = .01; blowUp(e); down(e); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
       e.down += dt; e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(-7 * (e.side ?? 1) * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
       if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > 9) { explode(e.p.clone(), 38, true, war.mode !== 'solo'); remove(e) }
       continue
@@ -166,7 +170,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
     e.o.position.copy(e.p); e.o.quaternion.slerp(q.setFromRotationMatrix(look.lookAt(O, e.d, e.up)), .2)
     if (solid(e.p.x, e.p.y, e.p.z)) { e.hp = 0; continue }
     e.cool -= dt; menace(e, dt, f, alive, dist, angle < .35, e.d)
-    if (alive && !e.away && dist < 620 && angle < .09 && e.cool <= 0) { e.burst = 7; e.cool = 2.6 }
+    if (alive && !e.away && dist < 620 && angle < .09 && e.cool <= 0) { e.burst = e.boss ? 14 : 7; e.cool = 2.6 / pace(e) }
     if (e.burst > 0 && (e.gap = (e.gap ?? 0) - dt) <= 0) { e.gap = .1; e.burst--; foeShoot(e) }
   }
 }

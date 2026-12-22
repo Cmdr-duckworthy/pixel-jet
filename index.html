@@ -60,9 +60,9 @@ body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!importa
 #title.picking h1{display:none}
 #t-home{display:grid;gap:10px;width:230px}#menu #m-room{min-height:0;font-weight:700}
 #title button{min-height:48px;padding:0 18px}
-#title button,#menu button{color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;cursor:pointer;font:700 17px/1 ui-monospace,Menlo,monospace}#menu button{min-height:44px;padding-left:14px;padding-right:14px;font-size:15px}
+#title button,:is(#menu,#end) button{color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;cursor:pointer;font:700 17px/1 ui-monospace,Menlo,monospace}:is(#menu,#end) button{min-height:44px;padding-left:14px;padding-right:14px;font-size:15px}
 #title #t-start,#title #t-play{background:#e8b050}
-#title button:hover,#menu button:hover{background:#fffdf5}
+#title button:hover,:is(#menu,#end) button:hover{background:#fffdf5}
 #t-pick fieldset{display:grid;gap:6px;margin:0 0 10px;padding:0;border:0}
 #t-pick legend{padding:0 0 8px;font-weight:700;text-shadow:2px 2px #110f1c}
 #t-pick label{position:relative;display:flex;align-items:center;gap:12px;width:300px;box-sizing:border-box;padding:6px 10px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}
@@ -82,31 +82,34 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 @media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
 @media(max-height:350px){#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
 /* The pause menu is one more cockpit panel: the ammo panel's frame, the picker's cards, and levers for switches */
-#menu{width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 12px);box-sizing:border-box;overflow:auto;padding:16px 20px;color:#f3e4cf;background:#39395a;border:4px solid #110f1c;border-radius:4px;box-shadow:inset 0 0 0 2px #55597a,inset 0 0 0 4px #242133;font:15px/1.35 ui-monospace,Menlo,monospace}
-#menu[open]{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
-#menu::backdrop{background:#110f1c99}
-#menu>*{grid-column:1/-1;margin:0}
-#menu h1{line-height:0}#m-title{height:24px;image-rendering:pixelated}
-#menu fieldset{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0;border:0}#menu fieldset.phone{grid-template-columns:repeat(3,1fr)}
-#menu legend{padding:0 0 4px;font-weight:700;text-shadow:2px 2px #110f1c}
-#menu label{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:4px 10px;font-weight:700;line-height:1.15;background:#242133;border:2px solid #55597a;border-radius:4px;cursor:pointer}#menu label[hidden]{display:none}
-#menu>label{grid-column:span 4}
-#menu label:hover{border-color:#dbd2d0}#menu label:has([type=radio]:checked){background:#4c495d;border-color:#e8b050}
-#menu label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}
-#menu [type=radio]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-#menu canvas:not(#m-title){width:44px;height:44px;flex:none;image-rendering:pixelated}
-#menu p{font-size:13px}#menu p:empty{display:none}#menu #m-room{font-size:15px;font-weight:700}
-#menu div{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:-12px;padding:6px 0;background:#39395a;z-index:1}
-#menu #legal a{display:inline-block;margin-right:20px;padding:6px 0;color:inherit}
+:is(#menu,#end){width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 12px);box-sizing:border-box;overflow:auto;padding:16px 20px;color:#f3e4cf;background:#39395a;border:4px solid #110f1c;border-radius:4px;box-shadow:inset 0 0 0 2px #55597a,inset 0 0 0 4px #242133;font:15px/1.35 ui-monospace,Menlo,monospace}
+:is(#menu,#end)[open]{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
+:is(#menu,#end)::backdrop{background:#110f1c99}
+:is(#menu,#end)>*{grid-column:1/-1;margin:0}
+:is(#menu,#end) h1{line-height:0}:is(#m-title,#e-title){height:24px;image-rendering:pixelated}
+:is(#menu,#end) fieldset{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0;border:0}:is(#menu,#end) fieldset.phone{grid-template-columns:repeat(3,1fr)}
+:is(#menu,#end) legend{padding:0 0 4px;font-weight:700;text-shadow:2px 2px #110f1c}
+:is(#menu,#end) label{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:4px 10px;font-weight:700;line-height:1.15;background:#242133;border:2px solid #55597a;border-radius:4px;cursor:pointer}:is(#menu,#end) label[hidden]{display:none}
+:is(#menu,#end)>label{grid-column:span 4}
+:is(#menu,#end) label:hover{border-color:#dbd2d0}:is(#menu,#end) label:has([type=radio]:checked){background:#4c495d;border-color:#e8b050}
+:is(#menu,#end) label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}
+:is(#menu,#end) [type=radio]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+:is(#menu,#end) canvas:not(#m-title,#e-title,#e-score){width:44px;height:44px;flex:none;image-rendering:pixelated}
+:is(#menu,#end) p{font-size:13px}:is(#menu,#end) p:empty{display:none}#menu #m-room{font-size:15px;font-weight:700}
+:is(#menu,#end) div{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:-12px;padding:6px 0;background:#39395a;z-index:1}
+:is(#menu,#end) #legal a{display:inline-block;margin-right:20px;padding:6px 0;color:inherit}
 #menu #m-close{background:#e8b050}
 /* Switches: a lever that sits left for off and right for on */
 [type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;margin:0;cursor:pointer;background:linear-gradient(#a5a3b8 5px,#6f6e84 5px) 2px 2px/16px 14px no-repeat #110f1c;border:2px solid #6f6e84;border-radius:2px}
 [type=checkbox]:checked{background-image:linear-gradient(#ffe9a0 5px,#e8b050 5px);background-position:18px 2px;border-color:#e8b050}
-#title button,#menu button{box-shadow:inset 0 -5px #110f1c40;padding-bottom:4px}
-#title button:active,#menu button:active{box-shadow:inset 0 3px #110f1c40;padding:4px 14px 0}
-@media(max-width:600px){#menu{padding:14px 14px}#menu fieldset{grid-template-columns:1fr 1fr}#menu fieldset.phone{grid-template-columns:repeat(3,1fr)}#menu>label{grid-column:span 6}#menu label{padding:4px 8px;font-size:14px}#menu fieldset.phone label{font-size:12px}#menu button{padding-left:10px;padding-right:10px}}
-@media(max-height:460px){#menu{width:min(700px,calc(100vw - 20px));padding:10px 14px}#menu[open],#menu fieldset{gap:5px}#menu legend{display:none}#menu label{min-height:38px;font-size:14px;padding:1px 8px}#menu canvas:not(#m-title){width:36px;height:36px}#m-title{height:16px}#menu p{font-size:12px}#menu button{min-height:40px}#menu>div{grid-column:1/-1}#menu div{bottom:-10px}}
+#title button,:is(#menu,#end) button{box-shadow:inset 0 -5px #110f1c40;padding-bottom:4px}
+#title button:active,:is(#menu,#end) button:active{box-shadow:inset 0 3px #110f1c40;padding:4px 14px 0}
+@media(max-width:600px){:is(#menu,#end){padding:14px 14px}:is(#menu,#end) fieldset{grid-template-columns:1fr 1fr}:is(#menu,#end) fieldset.phone{grid-template-columns:repeat(3,1fr)}:is(#menu,#end)>label{grid-column:span 6}:is(#menu,#end) label{padding:4px 8px;font-size:14px}:is(#menu,#end) fieldset.phone label{font-size:12px}:is(#menu,#end) button{padding-left:10px;padding-right:10px}}
+@media(max-height:460px){:is(#menu,#end){width:min(700px,calc(100vw - 20px));padding:10px 14px}:is(#menu,#end)[open],:is(#menu,#end) fieldset{gap:5px}:is(#menu,#end) legend{display:none}:is(#menu,#end) label{min-height:38px;font-size:14px;padding:1px 8px}:is(#menu,#end) canvas:not(#m-title,#e-title,#e-score){width:36px;height:36px}:is(#m-title,#e-title){height:16px}:is(#menu,#end) p{font-size:12px}:is(#menu,#end) button{min-height:40px}:is(#menu,#end)>div{grid-column:1/-1}:is(#menu,#end) div{bottom:-10px}}
 :focus-visible{outline:3px solid #ffe9a0;outline-offset:2px}
+#end{text-align:center;width:min(440px,calc(100vw - 20px))}#end #e-title,#end #e-score{image-rendering:pixelated;max-width:100%}#end #e-score{height:40px}#end #e-again{background:#e8b050}#end div{justify-content:center}
+#end p{font-size:15px}#end #e-best{font-weight:700;color:#e8b050}#end dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#end dl span{background:#242133;border:2px solid #55597a;border-radius:4px;padding:6px 4px}#end dt{font-size:12px;color:#dbd2d0}#end dd{margin:0;font-weight:700;font-size:18px}
+body.rush label:has(#m-war),body.rush #m-ride{display:none!important}
 </style>
 </head>
 <body>
@@ -119,7 +122,7 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 </div>
 <main id="title" hidden>
 <h1><canvas id="t-name" role="img" aria-label="Pixel jet"></canvas></h1>
-<div id="t-home"><button id="t-start">Start</button><button id="t-together" hidden>Play with friends</button><button id="t-settings">Settings</button></div>
+<div id="t-home"><button id="t-start">Start</button><button id="t-endless">Endless mode</button><button id="t-together" hidden>Play with friends</button><button id="t-settings">Settings</button></div>
 <form id="t-pick" hidden><fieldset><legend id="t-legend">Choose your ride</legend>
 <label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Twin jet</b><small>Tightest turns</small><small>Special: carpet bombs</small></span></label>
 <label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Delta jet</b><small>Fastest: 820 knots</small><small>Special: missile swarm</small></span></label>
@@ -153,6 +156,14 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 <p id="note" role="status"></p>
 <div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
 <p id="legal"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></p>
+</dialog>
+<dialog id="end" aria-labelledby="e-title">
+<h1><canvas id="e-title" role="img" aria-label="Run over"></canvas></h1>
+<h1><canvas id="e-score" role="img"></canvas></h1>
+<p id="e-best" role="status"></p>
+<dl><span><dt>Wave</dt><dd id="e-wave"></dd></span><span><dt>Kills</dt><dd id="e-kills"></dd></span><span><dt>Top multiplier</dt><dd id="e-mult"></dd></span></dl>
+<p id="e-fact"></p>
+<div><button id="e-again">Try again</button><button id="e-main">Main menu</button></div>
 </dialog>
 <script type="module" src="/src/main.js"></script>
 </body>

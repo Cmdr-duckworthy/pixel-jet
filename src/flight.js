@@ -1,7 +1,9 @@
 import { Vector3, Quaternion, Matrix4 } from 'three'
 import { CARRIER, deck, deckNear } from './height.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
-export const DT = 1 / 60, G = 20
+export const TICK = 1 / 60, G = 20
+export let DT = TICK // shorter in slow motion, so it stays smooth
+export const setStep = d => { DT = d }
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const f = new Vector3(), u = new Vector3(), r = new Vector3(), lv = new Vector3(), acc = new Vector3()

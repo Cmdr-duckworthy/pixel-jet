@@ -117,6 +117,7 @@ const land = (p, color, speed) => { // a falling block breaks up; the faster it 
   for (let i = 0; i < few(4); i++) lump(p.x + R(5), p.y, p.z + R(5), R(20 * k), 5 + Math.random() * 14 * k, R(20 * k), color, i ? 2 + Math.random() * 2.5 : 5.5)
 }
 const fell = (d, own, gen) => {
+  if (own && mine) hooks.score?.('BLOCKS', d.hit.length + d.fall.length, d.fall[0] ?? d.hit[0])
   d.hit.forEach((h, i) => {
     if (d.from) v.subVectors(h, d.from).normalize(); else v.set(R(.5), .1, R(.5))
     for (let k = 0; k < (d.hit.length > 12 ? 1 : 3); k++) lump(h.x + R(5), h.y + R(4), h.z + R(5), v.x * 34 + R(12), v.y * 22 + 12 + R(10), v.z * 34 + R(12), d.b.tone, k ? 1.8 + Math.random() * 2.4 : 5)
@@ -127,7 +128,7 @@ const fell = (d, own, gen) => {
   let left = own && gen < 3 ? 8 : 0 // knocks holes in the neighbours, which may bring them down too. Only on the game that fired; it tells the others
   topple(d, (p, color, speed) => { if (own) crush(p); land(p, color, speed) }, (p, h) => { if (left > 0) { left--; breakBlock(h, false, d => fell(d, true, gen + 1)) } return true })
 }
-const crush = p => { for (const e of foes) if (!e.friend && e.p.distanceToSquared(p) < 150) { mark(e, p); wreck(e, 50) } }
+const crush = p => { for (const e of foes) if (!e.friend && e.p.distanceToSquared(p) < 150) { mark(e, p); blame('RUBBLE', () => wreck(e, 50)) } }
 export const onFall = d => fell(d, true, 0), ghostFall = d => fell(d, false, 0)
 
 const few = n => Math.ceil(n * (1 - detail.level * .2)) // less of everything on a slow device
@@ -136,7 +137,10 @@ export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
 export const foes = [] // live enemies: { p, v, hp }
 export const share = { to: null }, tell = (...e) => share.to?.(e) // in an online room, what this player destroys is passed on
-const wreck = (o, n, light) => { o.hp = o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
+export const hooks = { score: null, fallen: null } // endless mode listens in: score(what, how much, where) and fallen(enemy)
+let cause = 'CHAIN', mine = true // which weapon is doing the damage, and whether it is the player's
+const blame = (what, f) => { cause = what; f(); cause = 'CHAIN' }
+const wreck = (o, n, light) => { if (o.hp > 0) o.by = cause; o.hp = o.boss ? o.hp - (light ? 12 : n * .25) : o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
 export const LOW = 50 // hull level that puts the airstrip marker up
 export const player = { hp: 100, flash: 0, tough: 1, side: 1, z: 1 }
 // Which side of a jet or tank was hit, and how far along, so the damage shows there
@@ -146,19 +150,20 @@ export const showWear = (model, o, hull, vel) => wear(model, hull, o.side ?? 1, 
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough; if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough * (player.guard ?? 1); if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
 export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
 export function dust(f) { // thrown up behind the tracks
   for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, 0xd8c0a0, 1.5) }
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
-  if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall)
+  mine = !byFoe; if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
   shove(p, r)
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   sfx.boom(p, r)
   for (const g of guns) if (g.p.distanceTo(p) < r * .75 && !life.dead.has(g.k)) { g.hp = 0; if (byFoe === 'net') life.dead.set(g.k, life.t + 120) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
+    if (!byFoe) hooks.score?.('TRAFFIC', d.r > 9 ? 200 : 100, d)
     sfx.boom(d, d.r); for (let i = 0; i < few(4); i++) fire(d.x + R(d.r * .3), d.y + R(2), d.z + R(d.r * .3), d.r * .5, d.r * (.4 + Math.random() * .4), 1 + Math.random(), i * .08)
     for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
     smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
@@ -215,7 +220,7 @@ const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81
 function hitShot(p, foe, f, alive) {
   if (foe) {
     if (struck(p, f, alive)) return true
-  } else for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90) { mark(o, p); o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
+  } else for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
     sfx.impact(p)
@@ -334,7 +339,7 @@ export function decoy(f, owner) { // owner: 'me' or another player
 }
 function lured(e, p) { // true once a cloud has taken this missile
   const c = clouds.find(c => c.owner === e.lock && p.distanceTo(c.p) < 800); if (!c) return
-  if (c.owner === 'me' && !news.text.startsWith('MISSILE FOOLED')) { say('MISSILE FOOLED'); sfx.fooled(); buzz(20) }
+  if (c.owner === 'me' && !news.text.startsWith('MISSILE FOOLED')) { say('MISSILE FOOLED'); sfx.fooled(); buzz(20); hooks.score?.('FOOLED') }
   e.to.copy(c.p); e.lock = e.soft = null; e.fooled = true; e.r = Math.min(e.r, 16)
 }
 export function ghostFire(f, id, aim, lock) { // another player's missile or shell: flies the same way but only for show. lock: 'me' or a player
@@ -423,13 +428,13 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   stepSticks(dt, alive); chaff.t -= dt; for (let i = clouds.length; i--;) if ((clouds[i].t -= dt) <= 0) clouds.splice(i, 1)
   for (const e of flying) {
     if (e.life <= 0) continue
-    e.life -= dt; e.age += dt
+    e.life -= dt; e.age += dt; cause = e.foe ? 'CHAIN' : e.A.name
     const p = e.o.position, sp = e.v.length()
     if (e.shell) {
       e.v.y -= e.g * dt; let hit = null
       for (let i = 0; i < 6 && !hit; i++) {
         p.addScaledVector(e.v, dt / 6)
-        if (e.ghost === true) {} else if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => !o.friend && p.distanceTo(o.p) < (o.ground ? 8 : 10))
+        if (e.ghost === true) {} else if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => !o.friend && p.distanceTo(o.p) < (o.ground ? 8 : 10) * (o.size ?? 1))
         if (e.A.rail) { hit = pierce(e, p, hit); if (i % 2) puffs.add(p.x, p.y, p.z, R(1), R(1), R(1), { size: 1.6, end: .5, life: .5, color: 0xcbe8ff, spin: 0 }) }
         else hit ||= solid(p.x, p.y, p.z)
       }
@@ -468,6 +473,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (hit || e.life <= 0) { e.life = 0; e.o.visible = false; if (!e.ghost) explode(p.clone(), e.r); else if (e.fooled || e.bite) explode(p.clone(), 16, false, 'net') }
   }
 
+  cause = 'CHAIN'
   for (let i = embers.length; i--;) {
     const e = embers[i]; e.t -= dt; if (e.t <= 0) { embers.splice(i, 1); continue }
     if (Math.random() < .22) fire(e.p.x + R(12), e.p.y + 2, e.p.z + R(12), 3, 3.5, .7)

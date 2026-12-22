@@ -102,6 +102,10 @@ export function beep(freq, dur, vol, from) { // from: where in the world it come
   const side = ctx.createStereoPanner(); if (from) { d.subVectors(from, ear); side.pan.value = clamp(d.dot(right) / (d.length() + 1), -.9, .9) }
   chain(o, filter('lowpass', 2600), g, side, out); o.start(t); o.stop(t + dur + .03)
 }
+const SCALE = [0, 2, 4, 7, 9]
+export const combo = (n, notes) => { for (let i = 0; i < notes; i++) { const k = n + i; setTimeout(beep, i * 65, 330 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5) / 1.6) / 12), .07, .1) } } // climbs with the multiplier
+export const drain = () => { beep(300, .06, .06); setTimeout(beep, 70, 220, .09, .06) }
+export const fanfare = boss => (boss ? [[0, 196], [160, 185], [320, 175], [480, 131]] : [[0, 392], [110, 523], [220, 659], [330, 784]]).forEach(([t, f]) => setTimeout(beep, t, f, boss ? .14 : .09, .12))
 export const alarm = () => { for (const [i, f] of [[0, 620], [1, 880], [2, 620], [3, 880]]) setTimeout(beep, i * 130, f, .09, .1) }
 export const pops = p => { for (let i = 0; i < 5; i++) setTimeout(() => hit({ p, vol: .7, dur: .09, f0: 3800, f1: 700, thump: 190 }), i * 55) }
 export const fooled = () => { beep(660, .08, .1); setTimeout(beep, 90, 990, .16, .1) }

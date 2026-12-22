@@ -1,6 +1,6 @@
 // Xbox and PlayStation controllers, read once per frame through the browser's standard button layout.
-import { menu } from './touch.js'
-const title = document.getElementById('title'), page = () => menu.open ? menu : title.hidden ? null : title // whichever menu is showing
+import { menu, end } from './touch.js'
+const title = document.getElementById('title'), page = () => end.open ? end : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
 export const gp = { name: '', x: 0, y: 0, yaw: 0, throttle: 0, lookX: 0, lookY: 0, fire: false }
 const AXES = ['x', 'y', 'yaw', 'throttle', 'lookX', 'lookY']
 const dead = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86
@@ -28,6 +28,7 @@ export function pollGamepad({ press, wake, found }) {
 }
 function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu button closes
   const at0 = page()
+  if (end.open && (i === 1 || i === 9)) return document.getElementById('e-main').click()
   if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
   const items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent), at = items.indexOf(document.activeElement)
   if (i === 12 || i === 14) items[(at - 1 + items.length) % items.length].focus({ focusVisible: true })

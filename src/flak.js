@@ -5,7 +5,7 @@ import { Build, makeMat } from './jet.js'
 import { scene } from './render.js'
 import { solid } from './world.js'
 import { height, FLAK } from './height.js'
-import { foes, explode, flakShell, hurt, say } from './fx.js'
+import { foes, hooks, explode, flakShell, hurt, say } from './fx.js'
 import { life } from './life.js'
 import * as sfx from './audio.js'
 
@@ -23,9 +23,9 @@ export function stepFlak(dt, on, f, target) { // target: this player is in the a
   for (const g of guns) {
     let dead = life.dead.get(g.k)
     if (dead && dead <= life.t) { life.dead.delete(g.k); dead = 0 }
-    if (g.out && g.hp <= 0 && !dead) { life.dead.set(g.k, dead = life.t + BACK); explode(g.p.clone(), 30); say('GUN DESTROYED') } // the blast tells everyone else
+    if (g.out && g.hp <= 0 && !dead) { life.dead.set(g.k, dead = life.t + BACK); explode(g.p.clone(), 30); if (hooks.fallen) hooks.fallen(g); else say('GUN DESTROYED') } // the blast tells everyone else
     g.o.visible = !dead; const d = g.p.distanceTo(f.pos), near = on && !dead && d < RANGE + 300
-    if (near !== g.out) if (near) { g.hp = 10; g.out = true; foes.push(g) } else leave(g)
+    if (near !== g.out) if (near) { g.hp = 10; g.by = null; g.out = true; foes.push(g) } else leave(g)
     if (!near || !target || d > RANGE || f.pos.y < g.p.y + 25) { g.left = 0; continue }
     const time = d / SPEED; to.copy(f.pos).addScaledVector(f.vel, time)
     look.subVectors(to, g.p).normalize(); g.top.quaternion.slerp(face.setFromUnitVectors(NORTH, look), .12)

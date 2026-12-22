@@ -57,21 +57,34 @@ let room = { on: false }
 export function roomUi() { // the pause menu's room line and buttons
   document.body.classList.toggle('room', room.on); $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
   const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
-  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}` : 'Choose your ride'
+  const best = saved.best?.[opts.ride]
+  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : 'Choose your ride'
 }
 const rules = () => `Enemies ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
 const link = () => location.href.split('#')[0] + '#' + room.code
+let endless = false, pixelName // what Play starts
+export const end = $('end')
+// The results of an endless run. Returns through again() or home()
+export function showEnd(r, stunt, { again, home }) {
+  const best = (saved.best ??= [0, 0, 0, 0])[opts.ride] ?? 0, up = r.score > best; if (up) { saved.best[opts.ride] = r.score; save() }
+  const n = v => v.toLocaleString('en'); pixelName($('e-title'), 'RUN OVER'); pixelName($('e-score'), n(r.score)); $('e-score').ariaLabel = n(r.score) + ' points'
+  $('e-best').textContent = up ? best ? 'New best! It was ' + n(best) : 'Your first score with this ride' : 'Best with this ride: ' + n(best)
+  $('e-wave').textContent = r.wave; $('e-kills').textContent = r.kills; $('e-mult').textContent = 'x' + r.best
+  $('e-fact').textContent = [r.biggest && `Biggest single score: ${n(r.biggest)}.`, stunt && `Favourite move: ${stunt[0].toLowerCase()}, ${stunt[1]} time${stunt[1] > 1 ? 's' : ''}.`].filter(Boolean).join(' ')
+  $('e-again').onclick = () => { end.close(); again() }; $('e-main').onclick = () => { end.close(); home() }; end.oncancel = e => { e.preventDefault(); $('e-main').click() }
+  end.showModal(); $('e-again').focus({ focusVisible: false })
+}
 export function setupTitle({ play, preview, name, icons, net, join, leave }) {
-  room = net
+  room = net; pixelName = name
   const page = $('title'), home = $('t-home'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
   const step = (picking, quiet) => { friends.hidden = true; home.hidden = picking; pick.hidden = !picking; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name')); icons(document.querySelectorAll('#t-pick canvas,#m-ride canvas'))
-  rides.forEach((r, i) => { r.onchange = () => { opts.ride = saved.ride = i; save(); preview(i) } })
-  $('t-start').onclick = () => step(true)
+  rides.forEach((r, i) => { r.onchange = () => { opts.ride = saved.ride = i; save(); preview(i); roomUi() } })
+  $('t-start').onclick = () => { endless = false; roomUi(); step(true) }; $('t-endless').onclick = () => { endless = true; roomUi(); step(true) }
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-enemies').checked = !!saved.enemies; $('t-pvp').checked = saved.pvp ?? true; (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { endless = false; home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-enemies').checked = !!saved.enemies; $('t-pvp').checked = saved.pvp ?? true; (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
     saved.name = $('t-name-in').value.trim(); saved.enemies = $('t-enemies').checked; saved.pvp = $('t-pvp').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
@@ -84,7 +97,7 @@ export function setupTitle({ play, preview, name, icons, net, join, leave }) {
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
   addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && home.hidden) back() })
-  pick.onsubmit = e => { e.preventDefault(); play() }
+  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, endless && !net.on) }
   return {
     picking: () => !pick.hidden,
     show() { page.hidden = false; document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
@@ -127,9 +140,9 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
   hold($('b-view'), () => act('KeyC'))
   openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu)
-  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button')) tick(12) }, true) // every lever and button clicks
+  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,#end button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
-  $('m-restart').onclick = () => { act('KeyR'); menu.close() }
+  $('m-restart').onclick = () => { act('Again'); menu.close() }
   $('m-level').onclick = () => { level = lean; note('Level set.') }
   $('m-sound').onchange = () => act('KeyM')
   // Swap: flick up or down and it ratchets once per 24 px, or just tap for the next one

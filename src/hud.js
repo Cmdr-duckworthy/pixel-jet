@@ -9,7 +9,8 @@ const hud = document.getElementById('hud')
 let g = hud.getContext('2d')
 // OX, OY: where the 640x360 cockpit art sits. safe: the area clear of the notch and home bar. box: the ammo reel, which touch.js makes tappable
 export let OX = 0, OY = 0, scale = 1
-const safe = { l: 0, t: 0, r: 640, b: 360 }
+export const hudParts = { get g() { return g }, swap(c) { const was = g; g = c; return was } } // lets rushhud.js draw with the same pens
+export const safe = { l: 0, t: 0, r: 640, b: 360 }
 export const box = { x: 0, y: 0, w: 0, h: 0 }
 export function fitHud(width) {
   hud.width = W; hud.height = H; scale = width / W
@@ -25,17 +26,17 @@ const TINY = { // 3x5, one octal digit per row
 const BIG = { // 5x7, one hex byte per column, low bit on top
   0: '3E5149453E', 1: '00427F4000', 2: '4261514946', 3: '2141454B31', 4: '1814127F10', 5: '2745454539', 6: '3C4A494930', 7: '0171090503', 8: '3649494936', 9: '064949291E',
   A: '7E1111117E', B: '7F49494936', C: '3E41414122', D: '7F4141221C', E: '7F49494941', F: '7F09090901', G: '3E4149497A', H: '7F0808087F', I: '00417F4100', J: '2040413F01', K: '7F08142241', L: '7F40404040', M: '7F020C027F',
-  N: '7F0408107F', O: '3E4141413E', P: '7F09090906', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0708700807', '.': '0060600000', ':': '0036360000', '-': '0808080808',
+  N: '7F0408107F', O: '3E4141413E', P: '7F09090906', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0708700807', '.': '0060600000', ':': '0036360000', '-': '0808080808', '+': '08083E0808', ',': '0050300000',
 }
 const GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', RED = '#d9542f', INK = '#110f1c', PANEL = '#39395a', EDGE = '#55597a', DEEP = '#242133', LABEL = '#a5a3b8'
-const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h) }
+export const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h) }
 function text(s, x, y, c = GREEN, align = 0, shadow = false) {
   s = String(s); x = Math.round(x - s.length * 4 * align / 2); y = Math.round(y)
   if (shadow) text(s, x + 1, y + 1, INK)
   g.fillStyle = c
   for (const ch of s) { const d = TINY[ch]; if (d) [...String(d)].forEach((r, j) => { for (let i = 0; i < 3; i++) if (r >> (2 - i) & 1) g.fillRect(x + i, y + j, 1, 1) }); x += 4 }
 }
-function big(s, x, y, c = GREEN, align = 0, shadow = true) {
+export function big(s, x, y, c = GREEN, align = 0, shadow = true) {
   s = String(s); x = Math.round(x - s.length * 6 * align / 2); y = Math.round(y)
   if (shadow) big(s, x + 1, y + 1, 'rgba(17,15,28,.6)', 0, false)
   g.fillStyle = c
