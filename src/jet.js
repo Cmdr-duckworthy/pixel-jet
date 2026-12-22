@@ -192,25 +192,28 @@ function lightning(mat) {
   surf.push({ m: pivot(new Build().loft([[4.4, .7, .5, -.56], [5.5, .5, .4, -.46]], LINE, 0x303048).mesh(mat), 0, 0, 4.5), fan: 1.5 })
   return { body, surf, pylons: inside(), flames: [[0, 5.4, 1.4]], swing: 4.5 }
 }
-// Comet: our own hypersonic jet. A flat wedge that rides its own shock wave, drooped tips, copper edges, one big engine underneath
+// Comet: our own hypersonic jet. A flat wedge that rides its own shock wave, drooped tips, copper edges, a scramjet under each wing
 function comet(mat) {
   const LIT = 0xf0e4d2, MID = 0xc9b7a4, LOW = 0x4a3d4c, COPPER = 0xc8743c, LINE = 0x6a5560, surf = []
   const body = new Build()
     .loft([[-8.6, .06, .02, -.06], [-5, .75, .34, -.2], [-1, 1.4, .72, -.34], [3, 1.5, .7, -.4], [5.4, 1.2, .3, -.34]], LIT, LOW)
     .loft([[-4.3, .2, .42, .2], [-3.5, .36, .74, .3], [-2.3, .3, .8, .4]], 0x4d7792, 0x2f3f5c)
-    .loft([[-1.8, .95, -.3, -.95], [1.4, 1.05, -.3, -1.25], [4.6, .95, -.3, -1.05], [6, .8, -.28, -.78]], MID, LINE)
-    .loft([[-1.86, .82, -.38, -.87], [-1.6, .82, -.38, -.87]], 0x1d1a2c)
     .slab([[-.16, -1.6], [.16, -1.6], [.16, 5], [-.16, 5]], .74, .16, COPPER)
   for (const s of [-1, 1]) {
     body.slab(flip([[.05, -8.4], [1.2, -3.6], [2.9, 1.8], [2.9, 4.4], [1, 5]], s), 0, .2, LIT, LOW)
       .slab(flip([[.05, -8.5], [1.24, -3.6], [2.95, 1.8], [2.95, 2.5], [1.05, -2.8]], s), .02, .22, COPPER, LINE)
+    // Scramjet: a long square duct under each wing, a ramp ahead of the intake and a flared nozzle
+    body.loft([[-2.6, .3, -.06, -.14], [-.9, .56, -.06, -.34]], COPPER, LINE, s * 1.75)
+      .loft([[-1, .6, -.08, -.98], [1.2, .66, -.08, -1.12], [3.6, .58, -.08, -.94], [5.3, .7, -.04, -1.04]], MID, LINE, s * 1.75)
+      .loft([[-1.06, .48, -.36, -.9], [-.8, .48, -.36, -.9]], 0x1d1a2c, 0x1d1a2c, s * 1.75)
+      .loft([[5.22, .56, -.14, -.92], [5.36, .56, -.14, -.92]], 0x1d1a2c, 0x1d1a2c, s * 1.75)
     const tip = ([x, y, z]) => [s * (2.9 + x * .72), y - x * .62, z]
     body.slab([[0, 1.8], [1.7, 4], [1.7, 5], [0, 4.4]], 0, .18, MID, LOW, tip)
     const fin = ([a, y, z]) => [s * (1.35 - a * .22) + y, .3 + a, z] // leaning inwards
     body.slab([[0, 2.6], [1.5, 4.4], [1.5, 5.2], [0, 5]], 0, .16, LIT, MID, fin).slab([[1.1, 3.9], [1.55, 4.42], [1.55, 5.2], [1.1, 5.15]], 0, .2, COPPER, COPPER, fin)
     surf.push({ m: pivot(new Build().slab(flip([[1.1, 4.7], [2.8, 4.4], [2.8, 5], [1.1, 5.5]], s), 0, .15, MID, LOW).mesh(mat), 0, 0, 4.7), pitch: -.35, roll: s * .4 })
   }
-  return { body, surf, pylons: inside(), flames: [[0, 5.9, 1.7]], low: -.55 }
+  return { body, surf, pylons: inside(), flames: [[-1.75, 5.2, .95], [1.75, 5.2, .95]], low: -.54 }
 }
 const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],

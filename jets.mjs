@@ -16,6 +16,7 @@ await g(() => { game.play(4); game.auto = false; game.setWar(false)
   window.air = (ride, x, y, z, h = 0) => { game.setRide(ride); game.f.reset(game.f.pos.clone().set(x, y, z), h); game.fx.rearm(); run(30) }
   window.view = (a, e, z = -.7) => { game.orbit.x = a; game.orbit.y = e; game.orbit.zoom = z; game.orbit.idle = 0; run(1); game.orbit.idle = 0 } })
 for (const i of [4, 5, 6]) { await g(i => { air(i, 1800, 260, 900, -.3); game.orbit.zoom = -.9; run(40) }, i); await shot('fly' + i); await g(() => view(2.4, .1, -.9)); await shot('front' + i); await g(() => view(1, .9, -.9)); await shot('top' + i) }
+await g(() => { air(6, 1800, 260, 900, -.3); game.f.throttle = 1; game.orbit.zoom = -1; run(20); view(2.5, -.75, -1) }); await shot('belly6'); await g(() => view(.5, .1, -1)); await shot('back6')
 // Raptor: four missiles, four enemies
 ok('salvo picks different enemies', ...await g(() => { air(4, 1800, 400, 900); for (let i = 0; i < 3; i++) { const e = game.spawn(game.f, 700); e.p.copy(game.f.pos).add({ x: (i - 1) * 90, y: 0, z: -600 }) } game.fx.swapTo(2); run(40); game.fx.foes.forEach((e, i) => e.p.copy(game.f.pos).add({ x: (i - 1) * 90, y: 0, z: -600 })); key('KeyF'); const l = game.fx.flying.filter(m => m.life > 0 && m.lock); return [l.length === 4 && new Set(l.map(m => m.lock)).size === 3, l.length] }))
 await g(() => run(35)); await shot('salvo'); ok('salvo brings enemies down', ...await g(() => { run(300); return [game.fx.foes.length < 3, game.fx.foes.length] })); await g(() => { game.setWar(false) })
