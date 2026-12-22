@@ -254,11 +254,7 @@ function build(cx, cz) {
   }
   const s = strip(c.x + SIZE / 2, c.z + SIZE / 2)
   for (const [x, z, nx, nz, ny, tone] of AIRBASE) if (Math.floor((s.x + x) / SIZE) === cx && Math.floor((s.z + z) / SIZE) === cz) add(s.x + x, s.z + z, nx, nz, ny, tone)
-  if (hash(cx, cz, 70) < .3) { // hamlets
-    const hx = c.x + 100 + hash(cx, cz, 71) * 200, hz = c.z + 100 + hash(cx, cz, 72) * 200, hh = at(hx, hz)
-    if (hh > 9 && hh < 75 && cityDist(hx, hz) > 950 && baseDist(hx, hz) > 300) for (let i = 0; i < 9; i++)
-      if (hash(cx * 9 + i, cz, 73) < .75) add(hx + (i % 3) * 38 + hash(cx * 9 + i, cz, 74) * 14, hz + Math.floor(i / 3) * 38, 1, 1, 1, i % 2 ? 0xf4f1e4 : 0xd9a090)
-  }
+  for (const h of hamlet(cx, cz, at)?.houses ?? []) add(h.x, h.z, 1, 1, 1, h.tone)
   if (n) {
     c.blockMesh = new THREE.InstancedMesh(blockGeo, blockMat, n); c.blockMesh.castShadow = c.blockMesh.receiveShadow = true
     for (const b of c.buildings) for (let i = 0, t = b.nx * b.nz * b.ny; i < t; i++) {
@@ -272,6 +268,13 @@ function build(cx, cz) {
   const due = later.get(k); later.delete(k); due?.forEach(f => f())
 }
 const AIRBASE = [[130, -200, 4, 3, 1, 0x8a9a45], [130, -130, 4, 3, 1, 0x8a9a45], [130, -60, 4, 3, 1, 0x8a9a45], [160, 20, 1, 1, 4, 0xf4f1e4], [130, 60, 3, 2, 2, 0xc9c9c6], [130, 120, 4, 3, 1, 0x7d7b85], [130, 180, 2, 2, 1, 0xd9a090]]
+export function hamlet(cx, cz, at = height) { // the little town of a chunk, if it has one. k: that chunk
+  if (hash(cx, cz, 70) >= .3) return null
+  const x = cx * SIZE + 100 + hash(cx, cz, 71) * 200, z = cz * SIZE + 100 + hash(cx, cz, 72) * 200, y = at(x, z), houses = []
+  if (y <= 9 || y >= 75 || cityDist(x, z) <= 950 || baseDist(x, z) <= 300) return null
+  for (let i = 0; i < 9; i++) if (hash(cx * 9 + i, cz, 73) < .75) houses.push({ x: x + (i % 3) * 38 + hash(cx * 9 + i, cz, 74) * 14, z: z + Math.floor(i / 3) * 38, tone: i % 2 ? 0xf4f1e4 : 0xd9a090 })
+  return { k: key(cx, cz), x, z, houses }
+}
 function lot(lx, lz) {
   const d = cityDist(lx * 60 + 36, lz * 60 + 36), r = hash(lx, lz, 80)
   if (d > CITY.r - 20 || r < .12) return null

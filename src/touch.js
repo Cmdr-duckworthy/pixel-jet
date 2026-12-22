@@ -151,7 +151,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
   hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => act('KeyH'))
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
-  hold($('b-view'), () => act('KeyC'))
+  hold($('b-view'), () => act('KeyC')); hold($('b-comms'), () => act('KeyT')); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
   openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal'))
   for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,#end button')) tick(12) }, true) // every lever and button clicks
