@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, W, H } from './render.js'
+import { scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
 import { Flight, DT } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
@@ -309,4 +309,4 @@ function loop(now) {
   if (moved) { draw(); game.frames++ }
 }
 const game = window.game = { auto: true, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
-showTitle(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)
+showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

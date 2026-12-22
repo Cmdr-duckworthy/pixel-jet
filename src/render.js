@@ -158,6 +158,7 @@ export function resize(w, h) {
 }
 
 export const stats = { calls: 0, triangles: 0 }
+export const warm = () => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null) } // build every shader up front, so the first explosion does not stutter
 export function render() {
   sky.position.copy(camera.position)
   renderer.setRenderTarget(target)
