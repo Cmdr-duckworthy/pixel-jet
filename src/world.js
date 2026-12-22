@@ -149,7 +149,8 @@ const groundIdx = new THREE.BufferAttribute(new Uint16Array(groundIndex), 1)
 export const chunks = new Map(), edits = new Map() // edits outlive chunks, so damage persists for the session
 const key = (cx, cz) => cx + ',' + cz
 const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), qt = new THREE.Quaternion(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0)
-const chunkAt = (x, z) => chunks.get(key(Math.floor(x / SIZE), Math.floor(z / SIZE)))
+let lastX, lastZ, lastC // most lookups in a row land in the same chunk
+const chunkAt = (x, z) => { x = Math.floor(x / SIZE); z = Math.floor(z / SIZE); if (x !== lastX || z !== lastZ || !lastC) { lastX = x; lastZ = z; lastC = chunks.get(key(x, z)) } return lastC }
 const editOf = k => { let e = edits.get(k); if (!e) edits.set(k, e = { craters: [], blocks: new Map(), trees: new Map() }); return e }
 
 function dent(c, k) { // apply one crater to a chunk's height grid
@@ -252,7 +253,7 @@ function build(cx, cz) {
     }
     c.blockMesh.computeBoundingSphere(); c.group.add(c.blockMesh)
   }
-  shade(c); scene.add(c.group)
+  shade(c); scene.add(c.group); c.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }) // the land never moves
   const due = later.get(k); later.delete(k); due?.forEach(f => f())
 }
 const AIRBASE = [[130, -200, 4, 3, 1, 0x8a9a45], [130, -130, 4, 3, 1, 0x8a9a45], [130, -60, 4, 3, 1, 0x8a9a45], [160, 20, 1, 1, 4, 0xf4f1e4], [130, 60, 3, 2, 2, 0xc9c9c6], [130, 120, 4, 3, 1, 0x7d7b85], [130, 180, 2, 2, 1, 0xd9a090]]
@@ -263,7 +264,7 @@ function lot(lx, lz) {
   return { nx: 2 + (hash(lx, lz, 81) > .5), nz: 2 + (hash(lx, lz, 82) > .5), ny: 1 + Math.floor(hash(lx, lz, 83) * 3 + core * (2 + hash(lx, lz, 84) * 9)), tone: TINTS[Math.floor(hash(lx, lz, 85) * TINTS.length)] }
 }
 function drop(c) {
-  scene.remove(c.group); c.ground.geometry.dispose(); c.treeMesh?.dispose(); c.blockMesh?.dispose(); chunks.delete(c.k)
+  scene.remove(c.group); c.ground.geometry.dispose(); c.treeMesh?.dispose(); c.blockMesh?.dispose(); chunks.delete(c.k); lastC = whole = null
 }
 
 function sample(H, lx, lz) { // same triangle split as the mesh
@@ -359,14 +360,15 @@ const puffs = Array.from({ length: PUFFS }, (_, i) => {
 })
 const wrap = (x, c) => c + ((x - c) % cloudSpan + cloudSpan * 1.5) % cloudSpan - cloudSpan / 2
 
-let ring = [] // chunk offsets, nearest first
+let whole = null, ring = [] // chunk offsets, nearest first
 for (let z = -RADIUS; z <= RADIUS; z++) for (let x = -RADIUS; x <= RADIUS; x++) if (Math.hypot(x, z) <= RADIUS + .3) ring.push([x, z])
 ring.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
 
 export function updateWorld(p, dt, budget = 1) {
   time.value += dt; blockMat.emissiveIntensity = 1 + clock.dark * 1.6; clouds.material.emissiveIntensity = .5 * clock.dim ** 2
   const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE)
-  for (const [x, z] of ring) if (!chunks.has(key(cx + x, cz + z))) { build(cx + x, cz + z); if (--budget <= 0) break }
+  const here = key(cx, cz)
+  if (whole !== here) { let n = budget; for (const [x, z] of ring) if (!chunks.has(key(cx + x, cz + z))) { build(cx + x, cz + z); if (--n <= 0) break } if (n > 0) whole = here } // all there until the next chunk border
   for (const c of chunks.values()) {
     if (Math.hypot(c.cx - cx, c.cz - cz) > RADIUS + 1.5) drop(c)
     else if (c.treeMesh) { const d = Math.hypot(c.x + SIZE / 2 - p.x, c.z + SIZE / 2 - p.z); c.treeMesh.visible = d < detail.trees; c.treeMesh.geometry = d < detail.near ? treeGeo : farTree }

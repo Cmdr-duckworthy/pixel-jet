@@ -19,7 +19,7 @@ export const cityDist = (x, z) => Math.hypot(x - CITY.x, z - CITY.z)
 export const SPAN = 6000
 const cell = (v, o) => Math.round((v - o) / SPAN)
 export const strip = (x, z) => ({ x: BASE.x + cell(x, BASE.x) * SPAN, z: BASE.z + cell(z, BASE.z) * SPAN })
-export const baseDist = (x, z) => { const s = strip(x, z); return Math.hypot(Math.max(Math.abs(x - s.x - 40) - 170, 0), Math.max(Math.abs(z - s.z) - 540, 0)) }
+export const baseDist = (x, z) => Math.hypot(Math.max(Math.abs(x - BASE.x - cell(x, BASE.x) * SPAN - 40) - 170, 0), Math.max(Math.abs(z - BASE.z - cell(z, BASE.z) * SPAN) - 540, 0))
 const levels = new Map()
 function stripHeight(s) { // away from home a strip sits as high as the land it was put on
   if (s.x === BASE.x && s.z === BASE.z) return BASE.h

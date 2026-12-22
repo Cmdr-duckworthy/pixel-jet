@@ -13,6 +13,7 @@ const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3
 const Z = new THREE.Vector3(0, 0, 1)
 
 // Fixed-size voxel pool; the oldest voxel is reused when it is full.
+const upload = (n, ...list) => { for (const a of list) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = n > 0 } } // send only the part in use to the graphics chip
 class Pool {
   i = 0
   constructor(n, mat) {
@@ -59,7 +60,7 @@ class Pool {
     m.compose(e.p, q.setFromAxisAngle(e.a, e.ang), s.set(z, z, z)).toArray(this.mesh.instanceMatrix.array, n * 16)
     e.c.toArray(this.mesh.instanceColor.array, n * 3)
   }
-  flush(n) { this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true }
+  flush(n) { this.mesh.count = n; upload(n, this.mesh.instanceMatrix, this.mesh.instanceColor) }
 }
 // Smoke and fire are flat discs facing the camera: hard colour bands, ordered dithering, no blending.
 class Puffs extends Pool {
@@ -93,7 +94,7 @@ class Puffs extends Pool {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh)
   }
   write(n, e, t, z) { this.iPos.setXYZW(n, e.p.x, e.p.y, e.p.z, z); this.iInfo.setXYZ(n, t, e.ang * 9, e.fire ? 1 : 0); this.iCol.setXYZ(n, e.c.r, e.c.g, e.c.b) }
-  flush(n) { this.mesh.geometry.instanceCount = n; this.iPos.needsUpdate = this.iInfo.needsUpdate = this.iCol.needsUpdate = true }
+  flush(n) { this.mesh.geometry.instanceCount = n; upload(n, this.iPos, this.iInfo, this.iCol) }
 }
 export const chunksPool = new Pool(1500, new THREE.MeshLambertMaterial())
 const glow = new Pool(300, new THREE.MeshBasicMaterial()), puffs = new Puffs(3000)
@@ -379,7 +380,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     for (let i = 0; i < 3 && e.life > 0; i++) { e.p.addScaledVector(e.v, dt / 3); if (e.ghost ? (e.ghost === 'ai' && struck(e.p, f, alive)) || solid(e.p.x, e.p.y, e.p.z) : hitShot(e.p, e.foe, f, alive)) e.life = 0 }
     if (e.life > 0) tracers.setColorAt(n, c.set(e.foe ? 0xff6040 : 0xffe9a0)), tracers.setMatrixAt(n++, m.compose(e.p, q.setFromUnitVectors(Z, v.copy(e.v).normalize()), s.set(1, 1, 1)))
   }
-  tracers.count = n; tracers.instanceMatrix.needsUpdate = tracers.instanceColor.needsUpdate = true
+  tracers.count = n; upload(n, tracers.instanceMatrix, tracers.instanceColor)
 
   stepSticks(dt, alive)
   for (const e of flying) {

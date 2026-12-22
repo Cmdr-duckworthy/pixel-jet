@@ -159,7 +159,11 @@ export function resize(w, h) {
 
 export const stats = { calls: 0, triangles: 0 }
 export const warm = () => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null) } // build every shader up front, so the first explosion does not stutter
-export function render() {
+let odd = false
+renderer.shadowMap.autoUpdate = false
+export function render(level = 0) { // level: detail, 0 is full
+  odd = !odd; renderer.shadowMap.needsUpdate = level < 1 || odd // redrawing the shadows is about half of all the drawing, so phones do it every other frame
+  if (level > 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true }
   sky.position.copy(camera.position)
   renderer.setRenderTarget(target)
   renderer.render(scene, camera)

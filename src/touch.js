@@ -160,6 +160,14 @@ function coach(f) {
   }
   if (el.textContent !== s) el.textContent = s
 }
+// An iPhone Home Screen app can open one status bar shorter than the screen, and only lets go of the strip once the page is as tall as the screen really is.
+// So go by the screen itself, on opening and whenever anything changes, never by the height the page is told it has
+if (navigator.standalone) {
+  const real = () => { const { width: a, height: b } = window.screen; return innerWidth > innerHeight ? Math.min(a, b) : Math.max(a, b) }
+  const stretch = () => { document.documentElement.style.minHeight = real() + 'px'; scrollTo(0, 0) }
+  const soon = () => { stretch(); for (const t of [100, 400, 1200, 2500]) setTimeout(stretch, t); setTimeout(() => { const gap = real() - innerHeight; $('m-gap').hidden = gap < 20; $('m-gap').textContent = `The iPhone is keeping a strip ${gap} high for its status bar. Delete the Pixel jet icon from the Home Screen, open the game in Safari and add it again. (${innerWidth}x${innerHeight} of ${window.screen.width}x${window.screen.height})` }, 3000) }
+  soon(); for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, n === 'resize' ? stretch : soon); document.addEventListener('visibilitychange', soon)
+}
 let placed = ''
 export function drawPad(f, box, scale, ammo) {
   if (!pad.on) return

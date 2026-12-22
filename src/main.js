@@ -243,7 +243,7 @@ function fly() {
   wasAt.copy(f.pos)
   if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
   const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input)
-  if (f.touch(ground)) { fx.jolt(.5); sfx.clunk(); for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
+  if (f.touch(ground)) { if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
 }
@@ -254,17 +254,24 @@ function flyTo(x, y) {
   fwd.set(0, 0, -1).applyQuaternion(f.q); mark = null
   if (pad.auto) input.throttle = clamp((autoThrottle(y, v) - f.throttle) * 6, -1, 1)
   if (f.landed) { input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
-  mark = aimed.copy(f.pos)
-  if (y > .92) { input.pitch = 1; mark.addScaledVector(fwd, 300).addScaledVector(up.set(0, 1, 0).applyQuaternion(f.q), 110); return } // all the way up keeps pulling, right over into a loop
-  // As steep a turn as the wings can hold without sinking
-  const bank = Math.sign(x) * Math.acos(1 / (1 + (clamp(.0068 * v * v / G, 1.15, 5.5) - 1) * x * x))
-  let climb = y > 0 ? y * .95 : y * .75
+  // Level axes around the way it is flying: side to the right, over straight up from the path
+  const go = way.copy(f.vel).divideScalar(v), side = off.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(f.q); side.normalize()
+  const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
+  if (x || y) mark = aimed.copy(f.pos).addScaledVector(go, 300).addScaledVector(side, x * 110).addScaledVector(over, y * 80)
+  if (y > .92) { input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop
+  let climb = y > 0 ? y * .95 : y * .85
   if (!y && f.away > 0) climb = .22
-  // Never flown into the ground: level off just above it, or settle gently once the wheels are down
-  for (const s of [.5, 1.2, 2.4]) { const need = (surface(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + (f.wheels ? f.spec.stand - 3.5 : 14) - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
-  input.climb = climb; if (Math.abs(fwd.y) < .92) input.roll = clamp((bank - f.bank) * 2.5, -1, 1)
-  const h = Math.atan2(fwd.x, -fwd.z) + x * .5, now = Math.asin(clamp(f.vel.y / v, -1, 1)), a = clamp(Math.asin(climb), now - .3, now + .3)
-  if (x || y) mark.add(fwd.set(Math.sin(h) * Math.cos(a), Math.sin(a), -Math.cos(h) * Math.cos(a)).multiplyScalar(300)); else mark = null
+  // Never flown into the ground: level off just above it, or settle gently once the wheels are down. Rolled past the vertical it needs longer to come round
+  const slow = f.wheels ? 1.2 : 1.6 + clamp(Math.abs(f.bank) - .9, 0, 1.6) * .5
+  for (const s of [.5, slow, 2.4]) { const need = (surface(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + (f.wheels ? f.spec.stand - 3.5 : 14) - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
+  // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
+  // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
+  const most = clamp(.0068 * v * v / G, 1.2, 6.5), turn = x * Math.abs(x) * most; let lift = Math.sqrt(1 - go.y * go.y) + clamp((climb - go.y) * 12, -most, most)
+  under = lift < 0 && (under || Math.abs(x) > .3 || go.y > .8)
+  if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
+  if (lift < 0 && !under) { input.load = lift; input.roll = clamp((x * .8 - f.bank) * 2.5, -1, 1); return } // straight down: ease the nose over with the wings level
+  const want = way.copy(side).multiplyScalar(turn).addScaledVector(over, lift), right = off.set(1, 0, 0).applyQuaternion(f.q), err = Math.atan2(want.dot(right), want.dot(body))
+  input.roll = clamp(err * 2.5, -1, 1); input.load = want.length() * Math.max(0, Math.cos(err))
 }
 function autoThrottle(y, v) {
   if (f.landed) return y > .5 ? 1 : y > .15 ? .3 : 0 // push to roll, let go to brake
@@ -272,10 +279,11 @@ function autoThrottle(y, v) {
   const landing = y < -.2 && f.pos.y - surface(f.pos.x, f.pos.z) < 70 || f.wheels && y < .2 // holding down near the ground means land
   return clampT(.45 + ((landing ? 105 : 155) - v) * .02 + Math.max(y, 0) * .3)
 }
+const way = new THREE.Vector3(); let under = false
 const clampT = v => THREE.MathUtils.clamp(v, .05, 1), aimed = new THREE.Vector3()
 let notch = 0
 export function step() {
-  t += DT; mark = null; input.climb = undefined
+  t += DT; mark = null; input.load = undefined
   if (f.tank) driveTank()
   else {
     input.pitch = on('KeyS', 'KeyW'); input.roll = on('KeyD', 'KeyA'); input.yaw = on('ArrowRight', 'ArrowLeft'); input.throttle = THREE.MathUtils.clamp(on('KeyE', 'KeyQ') + on('ArrowUp', 'ArrowDown'), -1, 1)
@@ -315,16 +323,16 @@ export function step() {
 }
 export function draw() {
   if (title) { // no sky ahead to light, so the shadows can be fine
-    ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); titleCamera(ride.show, t, titleUi.picking()); aimSun(PARK, 70); render(); return
+    ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); titleCamera(ride.show, t, titleUi.picking()); aimSun(PARK, 70); render(detail.level); return
   }
   aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
-  render()
+  render(detail.level)
   drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: surface(f.pos.x, f.pos.z), mark })
   drawPad(f, box, scale, fx.AMMO[fx.sel].name)
 }
 
 // Fixed 60 Hz steps; a frame is drawn only when the simulation moved.
-let last = 0, acc = 0, slow = 0
+let last = 0, acc = 0, slow = 0, late = 0, before = 0
 if (pad.on) setDetail(1)
 function loop(now) {
   requestAnimationFrame(loop)
@@ -334,8 +342,9 @@ function loop(now) {
   if (Math.abs(dt - DT) < .003) dt = DT // lock to 60 Hz displays so frames never double or skip
   if (title) { t += dt; updateWorld(PARK, dt); draw(); return }
   if (!net.on && (!active || menu.open)) { draw(); acc = 0; slow = 0; return } // a room does not wait for anyone
-  // Frames that stay late step the detail down, never back up, so it cannot flicker
-  slow = dt > .021 ? slow + 1 : Math.max(0, slow - 1); if (slow > 90) { slow = 0; setDetail(detail.level + 1) }
+  // Frames that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
+  if (dt > .021) { slow++; late += dt } else if (slow) { late -= late / slow; slow-- }
+  if (slow > 90 && before >= 0) { const each = late / slow; if (before && each > before * .95) { setDetail(detail.level - 1); before = -1 } else if (detail.level < 3) { before = each; setDetail(detail.level + 1) } slow = late = 0 }
   acc += dt
   let moved = false
   while (acc >= DT - 1e-6) { acc -= DT; step(); moved = true }
