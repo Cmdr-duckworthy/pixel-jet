@@ -88,7 +88,7 @@ With friends: create a room with Endless on. Everyone shares one combo and one s
 
 ### Paint jobs and trails
 
-Pick them with Paint in the vehicle picker; any of them can be tried on there. Three paints and three trails are yours from the start, the rest are earned by flying (landings, barrel rolls, the carrier, ships, trains, enemies, demolition) or in endless mode. They are looks only, they stay on your device, and friends in a room see them. In a tank the trail colours the dust.
+Pick them with Paint in the vehicle picker; any of them can be tried on there. Three paints and three trails are yours from the start, the rest are earned by flying (landings, barrel rolls, the carrier, ships, trains, enemies, demolition) or in endless mode. They are looks only, they stay on your device, and friends in a room see them. A trail colours the wingtip vortices, so it shows only in hard turns and pulls. In a tank it colours the dust.
 
 To add a paint job or trail, add a line to `src/looks.js`. A new vehicle gets all of them by wrapping its model in `primed(model, bodyColours, accentColours)`; see `jetModel`.
 
@@ -103,6 +103,10 @@ A building stands as long as every storey can hold up the middle. Knock out one 
 ### Time of day
 
 A day lasts 12 minutes, from sunset through night, dawn and day. The runway, streets and windows light up after dark. Everyone in a room sees the same time.
+
+### Clouds and storms
+
+The clouds are real volumes: fly over, under or through them. `src/clouds.js` marches rays through a small block of repeating noise at half the game's resolution or less, and steps down with the level of detail on slow phones. About every seven minutes a storm builds for two minutes, with rain, lightning and rough air (`src/storm.js`). It is only weather: lightning never hits anyone. Everything follows the shared time, so everyone in a room has the same sky.
 
 ### Controllers
 
@@ -140,7 +144,7 @@ Open the game in Safari, tap Share, then Add to Home Screen. Opened from there i
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

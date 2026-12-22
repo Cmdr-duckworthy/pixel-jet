@@ -22,7 +22,7 @@ const TIMES = [ // when, look, height of the sun and of the moon
   [0, 'sunset', .15, -.4], [150, 'sunset', .1, -.4], [200, 'dusk', -.06, -.05], [250, 'night', -.4, .13], [450, 'night', -.4, .2],
   [500, 'dawn', .05, .05], [560, 'day', .42, -.4], [680, 'day', .42, -.4], [DAY, 'sunset', .15, -.4],
 ]
-const skyNow = new Float32Array(39) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, 0]
+const skyNow = new Float32Array(39) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, storm]
 for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.sky = { value: skyNow } // every fogged material shares this one array
 export const skyUniform = { value: skyNow }
 // Sky colour doubles as fog colour, so terrain melts into the sky behind it.
@@ -77,17 +77,18 @@ sun.shadow.bias = -0.002
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 2600 })
 const air = new THREE.HemisphereLight()
 scene.add(sun, sun.target, air)
-export const clock = { t: 0, dark: 0, dim: 1 } // seconds since sunset; dark: how lit up lamps are; dim: how much light smoke catches
+export const clock = { t: 0, dark: 0, dim: 1, storm: 0 } // storm: 0 to 1, set by storm.js; seconds since sunset; dark: how lit up lamps are; dim: how much light smoke catches
 const mixed = new THREE.Color()
 export function setClock(t) {
   t = clock.t = (t % DAY + DAY) % DAY
   let i = 0; while (t >= TIMES[i + 1][0]) i++
   const [t0, a, sun0, moon0] = TIMES[i], [t1, b, sun1, moon1] = TIMES[i + 1], A = LOOKS[a], B = LOOKS[b], k = (t - t0) / (t1 - t0), mix = (x, y) => x + (y - x) * k
   for (let j = 0; j < 30; j++) skyNow[j] = mix(A.sky[j], B.sky[j])
+  const w = clock.storm; if (w) for (let j = 0; j < 30; j += 3) { const g = (skyNow[j] + skyNow[j + 1] + skyNow[j + 2]) / 3 * .62; for (let c = 0; c < 3; c++) skyNow[j + c] += (g * (.9 + c * .1) - skyNow[j + c]) * w * .8 }
   for (const [at, y] of [[30, mix(sun0, sun1)], [33, mix(moon0, moon1)]]) { const l = Math.hypot(1, y); skyNow[at] = LOW.x / l; skyNow[at + 1] = y / l; skyNow[at + 2] = LOW.y / l }
-  skyNow[36] = clock.dark = mix(A.dark, B.dark); skyNow[37] = clock.dim = mix(A.dim, B.dim)
+  skyNow[38] = w; skyNow[36] = clock.dark = mix(A.dark, B.dark); skyNow[37] = clock.dim = mix(A.dim, B.dim)
   const [s0, si, h0, g0, hi] = A.light, [s1, sj, h1, g1, hj] = B.light
-  sun.color.set(s0).lerp(mixed.set(s1), k); sun.intensity = mix(si, sj); air.color.set(h0).lerp(mixed.set(h1), k); air.groundColor.set(g0).lerp(mixed.set(g1), k); air.intensity = mix(hi, hj)
+  sun.color.set(s0).lerp(mixed.set(s1), k); sun.intensity = mix(si, sj) * (1 - w * .7); air.color.set(h0).lerp(mixed.set(h1), k); air.groundColor.set(g0).lerp(mixed.set(g1), k); air.intensity = mix(hi, hj) * (1 - w * .15)
 }
 setClock(0)
 export function aimSun(c, half = 420) { // half: how far the shadow map reaches, small for close-ups
@@ -122,7 +123,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
     if(mo>.9986&&n.y>0.)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
     if(s>.9938&&n.y>0.)c=n.y>.128?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
-    gl_FragColor=vec4(c,1.);}`,
+    gl_FragColor=vec4(mix(c,skyCol(n),sky[12].z*.95),1.);}`, // a storm hides the sun and everything else up there
 }))
 sky.renderOrder = -10
 sky.frustumCulled = false
@@ -157,6 +158,7 @@ export function resize(w, h) {
   renderer.setSize(W, H, false); target.setSize(W, H); camera.aspect = W / H
 }
 
+export const passes = [] // drawn before the picture itself, each given the level of detail
 export const stats = { calls: 0, triangles: 0 }
 export const warm = () => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null) } // build every shader up front, so the first explosion does not stutter
 let odd = false
@@ -165,6 +167,7 @@ export function render(level = 0) { // level: detail, 0 is full
   odd = !odd; renderer.shadowMap.needsUpdate = level < 1 || odd // redrawing the shadows is about half of all the drawing, so phones do it every other frame
   if (level > 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true }
   sky.position.copy(camera.position)
+  for (const p of passes) p(level)
   renderer.setRenderTarget(target)
   renderer.render(scene, camera)
   stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles

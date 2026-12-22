@@ -61,7 +61,7 @@ function welcome(m, code) {
 function clear() { for (const p of net.players.values()) hide(p, true); net.players.clear(); out = []; hitAge = 99 }
 function add({ id, name }) {
   const p = { id, name, net: true, foe: true, hp: FULL, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 99, rides: [], heat: 0, to: new THREE.Vector3(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(),
-    f: { id, pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: null, mount: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, barrel: 0, throttle: 0, gear: 0, left: 0, right: 0 }, input: { roll: 0, pitch: 0, yaw: 0 } }
+    f: { id, pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: null, mount: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, barrel: 0, g: 1, aoa: 0, throttle: 0, gear: 0, left: 0, right: 0 }, input: { roll: 0, pitch: 0, yaw: 0 } }
   p.f.owner = p; net.players.set(id, p)
 }
 function hide(p, gone) {
@@ -108,7 +108,7 @@ function event(p, e) {
 export function died() { if (!net.on) return; const by = hitAge < 8 ? hitBy : 0; out.push(['k', by]); if (by) fx.say(nameOf(by) + ' GOT YOU'); hitAge = 99 }
 export const fired = (f, aim, lock) => { if (net.on) fx.tell('f', fx.AMMO[fx.sel].id, ...f.mount.pos, ...f.mount.q.toArray(), ...aim, lock?.id ?? (lock?.slot >= 0 ? lock.slot + 10 : 0)) }
 
-const no = [false, false, false, false, false, false]
+const was = new THREE.Vector3(), nose = new THREE.Vector3(), no = [false, false, false, false, false, false]
 let me = null
 export function stepNet(dt, t, f, ride, input, alive, firing) {
   me = f
@@ -120,7 +120,9 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     if (!p.shown) { p.shown = true; p.hp = FULL; fx.foes.push(p) }
     if (p.hp < FULL) { if (net.pvp) out.push(['h', p.id, Math.round((FULL - p.hp) * HIT)]); p.hp = FULL }
     // Carry on along the last known course and ease towards where they should be by now
-    const g = p.f, k = Math.min(p.age, .4); g.pos.addScaledVector(p.v, p.age < .4 ? dt : 0); g.pos.lerp(at.copy(p.to).addScaledVector(p.v, k), .14); g.q.slerp(p.tq, .2); g.mount.q.slerp(p.tm, .2)
+    const g = p.f, k = Math.min(p.age, .4); g.pos.addScaledVector(p.v, p.age < .4 ? dt : 0); g.pos.lerp(at.copy(p.to).addScaledVector(p.v, k), .14); was.set(0, 0, -1).applyQuaternion(g.q); g.q.slerp(p.tq, .2);
+    g.g += (nose.set(0, 0, -1).applyQuaternion(g.q).angleTo(was) / dt * p.v.length() / 20 - g.g) * .12 // how hard they turn, judged by the nose: their trail shows only then
+    g.mount.q.slerp(p.tm, .2)
     if (p.ground) g.mount.pos.set(0, g.spec.high, 0).applyQuaternion(g.q).add(g.pos); else { g.mount.pos.copy(g.pos); g.mount.q.copy(g.q) }
     p.p.copy(g.mount.pos)
     const m = p.rides[p.ride] ??= p.ground ? tankModel(p.ride - 2) : jetModel(p.ride, PAINT[p.id - 1])

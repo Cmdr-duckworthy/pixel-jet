@@ -10,7 +10,7 @@ await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
 const shot = async n => writeFileSync(`${process.env.HOME}/shots/j-${n}.png`, Buffer.from((await g(() => { game.draw(); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; for (const i of ['gl', 'hud']) x.drawImage(document.getElementById(i), 0, 0, 1280, 720); return c.toDataURL().split(',')[1] })), 'base64'))
 for (const i of [4, 5, 6]) { await p.click(i === 4 ? '#t-start' : 'body', { force: true }).catch(() => {}); await p.locator(`[name=pick][value="${i}"]`).check({ force: true }); await shot('park' + i) }
-await g(() => { game.play(4); game.auto = false; game.setWar(false)
+await g(() => { game.weather.hold = 0; game.play(4); game.auto = false; game.setWar(false)
   window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
   window.key = c => { dispatchEvent(new KeyboardEvent('keydown', { code: c, cancelable: true })); dispatchEvent(new KeyboardEvent('keyup', { code: c })) }
   window.air = (ride, x, y, z, h = 0) => { game.setRide(ride); game.f.reset(game.f.pos.clone().set(x, y, z), h); game.fx.rearm(); run(30) }
@@ -25,6 +25,7 @@ await g(() => { air(5, 67, 150, -1500); key('KeyH'); run(420) }); ok('hovers', .
 await g(() => { game.orbit.x = game.orbit.y = 0; game.fx.swapTo(2); run(60, 'KeyW'); key('KeyF'); run(24, 'KeyW') }); await shot('rockets'); const cut = await g(() => { run(200); return [...game.edits.values()].reduce((a, e) => a + e.blocks.size, 0) }); ok('rockets break things', cut > 0, cut)
 await g(() => { game.f.pos.set(1800, 120, 900); game.f.vel.set(0, 0, 0); run(700, 'KeyQ') }); ok('sets down on open ground', ...await g(() => [game.f.landed && !game.dead, [game.f.pos.y, game.floor()]])); await g(() => { key('KeyH'); run(100); view(.8, -.1, -.9) }); await shot('liftoff'); ok('lifts straight up', ...await g(() => [!game.f.landed && game.f.pos.y - game.floor() > 12, game.f.pos.y - game.floor()]))
 await g(() => { game.orbit.x = game.orbit.y = 0; key('KeyH'); run(400) }); ok('flies off again', ...await g(() => [!game.dead && !game.f.hovering && game.f.speed > 110, game.f.speed]))
+ok('holds a hover in a full storm', ...await g(() => { game.weather.hold = 1; air(5, 1800, 500, 900); key('KeyH'); run(500); const y = game.f.pos.y; let off = 0; for (let i = 0; i < 600; i++) { run(1); off = Math.max(off, Math.abs(game.f.pos.y - y)) } const v = game.f.speed; game.weather.hold = 0; return [!game.dead && game.f.hover && off < 15 && v < 15, [off, v]] }))
 // Comet flat out
 ok('one weapon, and it stays put', await g(() => { air(6, 1800, 700, 900); key('KeyX'); key('Digit3'); run(30); return game.fx.sel === 0 && game.fx.AMMO.length === 1 }))
 const T = await g(() => { const s = performance.now(); let worst = 0; for (let i = 0; i < 1500; i++) { const a = performance.now(); run(1, 'KeyE'); worst = Math.max(worst, performance.now() - a) } return { kt: game.f.speed * 3, dead: game.dead, ms: (performance.now() - s) / 1500, worst, ground: game.chunks.size } }); ok('Comet passes 2,300 knots with the world keeping up', T.kt > 2250 && !T.dead && T.ground > 90, T); await shot('fast')
