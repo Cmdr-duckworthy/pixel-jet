@@ -39,12 +39,13 @@ const err = await B.g(() => game.f.pos.toArray()).then(async t => { const s = aw
 await B.g(() => game.keys.add('KeyD')); await together(20); await B.g(() => game.keys.delete('KeyD')); await A.shot('bank'); await together(5)
 // Special weapons and the time of day look the same to both
 const hours = await Promise.all(all.map(p => p.g(() => game.clock.t))); ok('both see the same time of day', Math.abs(hours[0] - hours[1]) < .5, hours)
-for (const [ride, name, wait] of [[0, 'CARPET', 45], [1, 'SWARM', 20], [2, 'MORTAR', 30], [3, 'RAIL', 5]]) {
-  await A.g(i => { game.setRide(i); if (i < 2) game.f.reset(game.f.pos.clone().set(i ? 330 : 67, i ? 70 : 200, -2000), 0); else { game.f.reset(game.f.pos.clone().set(67, 0, -2200), 0); run(20); game.f.aimYaw = i === 2 ? .35 : -.35; game.f.aimPitch = .05 } game.fx.swapTo(2) }, ride); await B.g(() => game.f.reset(game.f.pos.clone().set(160, 260, -1900), 0)); await together(40)
+for (const [ride, name, wait] of [[0, 'CARPET', 45], [1, 'SWARM', 20], [2, 'MORTAR', 30], [3, 'RAIL', 5], [4, 'SALVO', 20], [5, 'ROCKET', 40]]) {
+  await A.g(i => { game.setRide(i); if (i < 2 || i > 3) game.f.reset(game.f.pos.clone().set(i ? 330 : 67, i ? 70 : 200, -2000), 0); else { game.f.reset(game.f.pos.clone().set(67, 0, -2200), 0); run(20); game.f.aimYaw = i === 2 ? .35 : -.35; game.f.aimPitch = .05 } game.fx.swapTo(2) }, ride); await B.g(() => game.f.reset(game.f.pos.clone().set(160, 260, -1900), 0)); await together(40)
   const was = await B.g(() => [cut(), pit()]); await A.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))); await together(wait)
   const seen = await B.g(() => game.fx.flying.filter(e => e.life > 0 && e.ghost).map(e => e.A.name)); ok('a friend sees ' + name, name === 'RAIL' || seen.length && seen.every(n => n === name), seen.length); if (!ride) await B.shot('carpet')
   for (const p of all) await p.g(() => game.f.tank || game.f.reset(game.f.pos.clone().set(67, 300, -1700), 0)); await together(220); const now = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); ok('and the same damage', now[0][0] === now[1][0] && now[0][1] === now[1][1] && now[1].join() !== was.join(), now.map(n => [n[0].length, n[1]]))
 }
+await A.g(() => { game.setRide(5); game.f.reset(game.f.pos.clone().set(0, 300, 600), 0); game.f.toggleHover() }); await B.g(() => game.f.reset(game.f.pos.clone().set(25, 300, 640), 0)); await together(420); const lid = await B.g(() => { const p = game.net.players.values().next().value; return [p.ride, p.f.fan] }); ok('a friend sees the F-35B hovering', lid[0] === 5 && lid[1] > .9, lid)
 await A.g(() => game.setRide(0))
 // Guns: A sits behind B and fires
 await B.g(() => { game.f.reset(game.f.pos.clone().set(0, 300, 300), 0); game.fx.player.hp = 100 }); await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 420), 0)); await together(20); await together(20, ['Space']); await A.shot('guns'); await together(15)

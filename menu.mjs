@@ -24,16 +24,16 @@ async function layout([w, h, touch, i = none]) {
   const p = await open(w, h, touch, i !== none && i), n = `${w}x${h}`
   await clear(p, '#t-name,#t-home button', `start clear of the jet ${n}`, i); await p.screenshot({ path: `${S}${w}.png` })
   await p.click('#t-start')
-  for (let k = 0; k < 4; k++) { await p.locator('#t-pick label').nth(k).click(); await clear(p, '#t-pick label,#t-pick button', `picker clear of ride ${k} ${n}`, i); await p.screenshot({ path: `${S}${w}-${k}.png` }) }
+  for (let k = 0; k < 7; k++) { await p.locator(`#t-pick label:has([value="${k}"])`).click(); await clear(p, '#t-pick fieldset,#t-pick button', `picker clear of ride ${k} ${n}`, i); await p.screenshot({ path: `${S}${w}-${k}.png` }) }
 }
 async function keys() {
   const p = await open(1280, 720), g = f => p.evaluate(f)
   ok('nothing flies behind the menu', await g(() => { const z = game.f.pos.z; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' })); return game.title && game.f.pos.z === z && game.fx.missileCount() === 6 }))
   await p.keyboard.press('Enter'); ok('Enter opens the picker', await p.locator('#t-pick').isVisible())
   await p.keyboard.press('Escape'); ok('Escape goes back', await p.locator('#t-start').isVisible()); await p.keyboard.press('Enter')
-  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown'); ok('arrows choose and show the vehicle', await g(() => game.f.tank && game.f.spec.max === 40))
+  for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowDown'); ok('arrows choose and show the vehicle', await g(() => game.f.tank && game.f.spec.max === 40))
   await p.keyboard.press('Enter'); ok('Enter starts in the heavy tank', await g(() => !game.title && game.f.tank && Math.abs(game.f.pos.x + 60) < 5 && game.opts.ride === 2)); ok('hangar page gone', !await p.locator('#title').isVisible())
-  await g(() => { game.auto = false; for (let i = 0; i < 30; i++) game.step(); game.draw() }); await p.keyboard.press('KeyP'); ok('pause menu shows the ride in use', await p.locator('[name=ride]').nth(2).isChecked())
+  await g(() => { game.auto = false; for (let i = 0; i < 30; i++) game.step(); game.draw() }); await p.keyboard.press('KeyP'); ok('pause menu shows the ride in use', await p.locator('[name=ride][value="2"]').isChecked())
   await p.click('#m-main'); ok('Main menu goes back', await g(() => game.title && !menu.open && game.jet.visible))
   await p.click('#t-settings'); ok('settings open without in-game items', await p.locator('#m-war').isVisible() && !await p.locator('#m-restart').isVisible() && !await p.locator('#m-ride').isVisible()); await p.screenshot({ path: S + 'settings.png' })
   await p.click('#m-war'); await p.click('#m-close'); await p.click('#t-start'); await p.locator('#t-pick label').nth(0).click(); await p.click('#t-play')
@@ -51,7 +51,7 @@ async function pad() {
   await T('starts without firing', () => { tap(0); return !game.title && !game.gp.fire && game.f.spec.thrust === 1.3 && game.fx.missileCount() === 6 })
 }
 async function finger() {
-  const p = await open(874, 402, true); await p.tap('#t-start'); await p.locator('#t-pick label').nth(3).tap(); await p.tap('#t-play')
+  const p = await open(874, 402, true); await p.tap('#t-start'); await p.locator('#t-pick label:has([value="3"])').tap(); await p.tap('#t-play')
   ok('taps start the light tank with the pad showing', await p.evaluate(() => !game.title && game.f.spec.max === 66) && await p.locator('#stick').isVisible())
 }
 await Promise.all([keys(), pad(), finger(), ...[[1280, 720], [1024, 768], [874, 402, true, { top: 0, left: 62, right: 62, bottom: 21 }], [402, 874, true, { top: 62, left: 0, right: 0, bottom: 34 }], [667, 320, true], [360, 640, true]].map(layout)])

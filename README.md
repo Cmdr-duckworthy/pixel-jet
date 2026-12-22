@@ -1,6 +1,6 @@
 # Pixel jet
 
-A small pixel-art game for the browser. Fly one of two jets or drive one of two tanks through an endless sunset world, break things, and switch on enemy jets and tanks if you want company. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of five jets or drive one of two tanks through an endless sunset world, break things, and switch on enemy jets and tanks if you want company. Works with a keyboard or on a phone.
 
 Play it at https://s1xinch.github.io/pixel-jet/
 
@@ -31,6 +31,18 @@ The hull only mends while you are stopped at an airstrip or on the aircraft carr
 
 The carrier takes jets only. Come in along the deck, low and slow; a wire stops you as soon as the wheels touch. There is plenty of deck left to take off again.
 
+### The jets
+
+| Jet | What it is good at |
+| --- | --- |
+| Twin jet | Tightest turns at medium speed |
+| Delta jet | Quickest roll |
+| F-22 Raptor | Enemies have to come close to lock on, and it keeps turning hard when slow |
+| F-35B Lightning II | Hovers, lands and lifts off on the spot |
+| Comet | Hypersonic, about 2,400 knots low down and more up high. An original design in the spirit of the SR-72 idea |
+
+In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
+
 ### Tanks
 
 | Key | Action |
@@ -52,12 +64,15 @@ Cars fill the city streets, two trains run on a viaduct around the city and carg
 
 ### Weapons
 
-Everything carries three weapons besides its guns, and the third is special to it.
+Everything but the Comet carries three weapons besides its guns, and the third is special to it.
 
 | Vehicle | 1 | 2 | 3 |
 | --- | --- | --- | --- |
 | Twin jet | Homing missile | Strike missile | Carpet bomb: a stick of eight |
 | Delta jet | Homing missile | Strike missile | Swarm: six small missiles |
+| F-22 Raptor | Homing missile | Strike missile | Salvo: four homing missiles, one each for up to four enemies ahead |
+| F-35B Lightning II | Homing missile | Strike missile | Rockets: twelve in a ripple |
+| Comet | Homing missile | | |
 | Heavy tank | Guided missile | Shell | Mortar: over the rooftops with a big blast |
 | Light tank | Guided missile | Shell | Rail shot: straight through walls and armour |
 
@@ -129,7 +144,7 @@ Open the game in Safari, tap Share, then Add to Home Screen. Opened from there i
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

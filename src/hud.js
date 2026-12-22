@@ -113,6 +113,8 @@ const ICON = [
   ['                ', '########==####  ', '########==##### ', '########==######', '########==##### ', '########==####  ', '                '],
   ['##  ########    ', '############+   ', '==##########+++ ', '==##########++++', '==##########+++ ', '############+   ', '##  ########    '], // mortar bomb
   ['                ', '##    ===       ', '####  ===       ', '###########+++++', '####  ===       ', '##    ===       ', '                '], // rail dart
+  ['   ####+    ####', '                ', ' ####+          ', '######+++ ===== ', ' ####+          ', '                ', '   ####+    ####'], // salvo
+  [' ###+ ###+ ###+ ', '                ', '###+ ###+ ###+  ', '                ', ' ###+ ###+ ###+ ', '                ', '###+ ###+ ###+  '], // rockets
 ]
 const TIP = [AMBER, RED, '#9eb6bc', '#a8c078']
 // Little plan of the hull with the turret on it, so you can tell which way you are facing
@@ -154,7 +156,7 @@ function drawReel(inside, touch) { // beside the glass in the cockpit, top right
   g.beginPath(); g.rect(x, y, w, h); g.clip()
   for (let k = Math.floor(reel.pos) - 1; k <= reel.pos + 2; k++) { // slots curve away like a drum
     const a = (k - reel.pos) * .95; if (Math.abs(a) > 1.5) continue
-    const n = ((k % 3) + 3) % 3, Y = y + h / 2 + Math.sin(a) * 25, s = Math.cos(a), hh = 11 * s
+    const L = AMMO.length, n = ((k % L) + L) % L, Y = y + h / 2 + Math.sin(a) * 25, s = Math.cos(a), hh = 11 * s
     px(x, Y - hh, w, hh * 2, s > .9 ? '#4e4e6a' : s > .6 ? PANEL : DEEP); px(x, Y - hh, w, 1, s > .6 ? '#8b8396' : EDGE); px(x, Y + hh - 1, w, 1, INK)
     if (s < .45) continue
     ICON[AMMO[n].icon].forEach((row, r) => { for (let i = 0; i < 16; i++) if (row[i] !== ' ' && row[i]) px(x + 6 + i, Y + (r - 3) * s, 1, 1, row[i] === '+' ? TIP[AMMO[n].tip] : row[i] === '=' ? AMBER : s > .9 ? CREAM : LABEL) })
@@ -287,7 +289,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   if (f.wheels && !f.landed && !f.tank && alive) for (let i = 0; i < 3; i++) { px(mid - 13 + i * 9, top + 28, 7, 7, INK); px(mid - 12 + i * 9, top + 29, 5, 5, f.gear > .3 + i * .33 ? GREEN : EDGE) } // one lamp per wheel
   if (alive && mark) { const p = project(mark), n = project(d.set(0, 0, -300).applyQuaternion(f.q).add(f.pos)); if (p.ok && n.ok) { for (const k of [.3, .55, .8]) px(n.x + (p.x - n.x) * k - 1, n.y + (p.y - n.y) * k - 1, 2, 2, CREAM); disc(Math.round(p.x), Math.round(p.y), 4, INK); disc(Math.round(p.x), Math.round(p.y), 3, CREAM) } } // where the thumb is sending the jet
   if (!touch) {
-  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P') : f.tank ? TANK_KEYS : KEYS, 4, H - 6, LABEL)
+  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : '') : f.tank ? TANK_KEYS : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS, 4, H - 6, LABEL)
   text(muted ? 'M MUTED' : 'M SOUND', W - 34, H - 6, muted ? RED : LABEL)
   }
   if (!focused) { const x = W / 2 - 50, y = H / 2 - 12; px(x, y, 100, 21, INK); px(x, y, 100, 1, AMBER); px(x, y + 20, 100, 1, AMBER); big(touch ? 'TAP TO PLAY' : 'CLICK TO PLAY', mid, y + 7, AMBER, 1) }

@@ -13,7 +13,7 @@ async function open(w, h, touch, insets) {
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(200); p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/x-${n}.png` }) }
   return p
 }
-const go = async (p, ride = 0) => { await p.click('#t-endless'); await p.locator('#t-pick label').nth(ride).click(); await p.click('#t-play'); await p.g(() => { game.auto = false }) }
+const go = async (p, ride = 0) => { await p.click('#t-endless'); await p.locator(`#t-pick label:has([value="${ride}"])`).click(); await p.click('#t-play'); await p.g(() => { game.auto = false }) }
 const p = await open(1280, 720), g = p.g
 await go(p); let s = await g(() => [game.rush.on, game.f.landed, game.fx.foes.length]); ok('starts on the runway', s[0] && s[1] && !s[2], s)
 await g(() => run(300)); ok('waits for take-off', await g(() => game.rush.wave) === 0)
@@ -33,7 +33,7 @@ const score = await g(() => game.rush.score); ok('the best score is kept', await
 await p.click('#e-again'); s = await g(() => [game.rush.on, game.rush.score, game.rush.wave, game.f.landed, game.fx.player.hp, game.dead]); ok('try again starts fresh', s[0] && !s[1] && !s[2] && s[3] && s[4] === 100 && !s[5], s)
 await g(() => run(20)); await p.keyboard.press('KeyP'); ok('no enemy switch or vehicle change during a run', !await p.locator('#m-war').isVisible() && !await p.locator('#m-ride').isVisible()); await p.click('#m-main')
 ok('leaving ends it', await g(() => game.title && !game.rush.on && !game.war.on && !game.war.rush)); await p.click('#t-start'); await p.click('#t-play'); ok('free flight is as before', await g(() => !game.rush.on && game.f.landed))
-for (const ride of [1, 2, 3]) { const q = await open(960, 540); await go(q, ride); await q.g(() => { if (!game.f.tank) air(); run(500) }); ok('ride ' + ride + ' gets enemies', await q.g(() => game.rush.wave === 1 && game.fx.foes.length > 0)); await q.close() }
+for (const ride of [1, 2, 3, 4, 5, 6]) { const q = await open(960, 540); await go(q, ride); await q.g(() => { if (!game.f.tank) air(); run(500) }); ok('ride ' + ride + ' gets enemies', await q.g(() => game.rush.wave === 1 && game.fx.foes.length > 0)); await q.close() }
 for (const [n, ...a] of [['phone', 874, 402, true, { top: 0, left: 62, right: 62, bottom: 21 }], ['upright', 402, 874, true, { top: 62, left: 0, right: 0, bottom: 34 }]]) {
   const q = await open(...a); await q.screenshot({ path: `${process.env.HOME}/shots/x-${n}-home.png` }); await go(q); await q.g(() => { air(); game.keys.clear(); run(150); foe(); game.rush.mult = 9; game.rush.score = 184250; kill('SWARM', () => { game.f.bank = 3 }); run(24) }); await q.shot(n); await q.g(() => { game.cockpit = true; game.f.reset(game.f.pos, 0); run(60); foe(); kill('GUNS'); run(20) }); await q.shot(n + '-in'); await q.g(() => { game.fx.player.hp = 0; run(200) }); await q.screenshot({ path: `${process.env.HOME}/shots/x-${n}-end.png` }); await q.close()
 }

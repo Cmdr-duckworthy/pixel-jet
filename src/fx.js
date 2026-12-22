@@ -257,17 +257,20 @@ const ARMS = [
   { name: 'SHELL', r: 54, tip: 1, icon: 4, hit: 60, help: .045, shell: 620 },
   { name: 'MORTAR', r: 88, tip: 3, icon: 5, hit: 95, help: .06, shell: 1, lob: true, cool: 2.2 }, // over the rooftops and down on top
   { name: 'RAIL', r: 15, tip: 2, icon: 6, hit: 70, help: .03, shell: 2400, rail: true, cool: 1.3 }, // straight through walls and armour
+  { name: 'SALVO', r: 30, tip: 0, icon: 7, hit: 40, light: true, salvo: 4, cool: 1.5 }, // one each for up to four enemies ahead
+  { name: 'ROCKET', r: 22, tip: 1, icon: 8, hit: 24, rockets: 12, cool: 1.2 },
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light, F-22, F-35B, Comet
 export let AMMO = LOADS[0]
-export function armFor(i) { AMMO = LOADS[i]; swapTo(i > 1 ? 1 : 0); swapping = 0; reel.pos = reel.to; reel.v = 0 }
+export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
 export let sel = 0, loaded = racks[0], swapping = 0
 export const reel = { pos: 0, v: 0, to: 0 }
 export function swapAmmo(dir) {
+  if (AMMO.length < 2) return sfx.dry()
   sel = (sel + dir + 3) % 3; loaded = racks[sel]; reel.to += dir; reel.v += dir * 9; swapping = SWAP; sfx.ratchet(); jolt(.12); buzz(12)
 }
-export const swapTo = i => { const d = (i - sel + 4) % 3 - 1; if (i !== sel) swapAmmo(d || 1) }
+export const swapTo = i => { const d = (i - sel + 4) % 3 - 1; if (i !== sel && AMMO[i]) swapAmmo(d || 1) }
 export const buzz = (p, s = .35) => { rumble(p * 4, s); try { navigator.vibrate?.(p) } catch {} } // Android only; iPhones ignore it
 function stepReel(dt) {
   for (let i = 0; i < 2; i++) { reel.v += ((reel.to - reel.pos) * 420 - reel.v * 21) * dt / 2; reel.pos += reel.v * dt / 2 }
@@ -309,7 +312,12 @@ export function fireMissile(f, aim, lock) {
     const e = onto(f, aim, A), to = e ? ahead(e, f.pos, flight(A, e.p.distanceTo(f.pos)), meet) : aim
     shell(f.pos, f.q, f.spec, to, A.shell, A.lob ? A.r : A.r * f.spec.blast, false, false, A); return true
   }
-  if (A.bombs) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
+  if (A.bombs || A.rockets) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
+  if (A.salvo) {
+    nose.set(0, 0, -1).applyQuaternion(f.q); const off = e => meet.subVectors(e.p, f.pos).angleTo(nose), T = foes.filter(e => !e.friend && e.p.distanceTo(f.pos) < 1600 && off(e) < .7).sort((a, b) => off(a) - off(b)).slice(0, A.salvo)
+    loaded[i] = false; cool = A.cool; sfx.launch(); jolt(.5); buzz(30, 1)
+    const locks = Array.from({ length: A.salvo }, (_, n) => T[n % T.length] ?? null); locks.forEach((l, n) => launch(f, f.rails[(i + n) % 6], A, aim, l, false)); return locks
+  }
   loaded[i] = false; sfx.launch(); jolt(.35); buzz(18, .8); launch(f, f.rails[i], A, aim, lock, false)
   return true
 }
@@ -344,18 +352,18 @@ function lured(e, p) { // true once a cloud has taken this missile
 }
 export function ghostFire(f, id, aim, lock) { // another player's missile or shell: flies the same way but only for show. lock: 'me' or a player
   const A = ARMS[id]; if (!A || (A.shell && !f.spec.gun)) return
-  if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }
+  if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs || A.rockets) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }
 }
 // A stick of bombs leaves one by one along the way the jet is flying
 const sticks = []
-const stick = (f, A, ghost) => { sticks.push({ f, A, ghost, left: COUNT, t: 0 }); sfx.clunk() }
+const stick = (f, A, ghost) => { sticks.push({ f, A, ghost, left: A.rockets ?? COUNT, t: 0 }); A.rockets && !ghost ? sfx.launch() : sfx.clunk() }
 function stepSticks(dt, alive) {
   for (let i = sticks.length; i--;) {
     const s = sticks[i]; if (!s.ghost && !alive) s.left = 0
-    for (s.t += dt; s.left && s.t > 0; s.t -= GAP) {
+    for (s.t += dt; s.left && s.t > 0; s.t -= s.A.rockets ? .07 : GAP) {
       const e = flying.find(e => e.life <= 0); if (!e) break
-      s.left--; e.o.position.set(s.left % 2 ? 2 : -2, -2, 0).applyQuaternion(s.f.q).add(s.f.pos); e.v.copy(s.f.vel); e.o.material = TIPS[s.A.tip]; e.o.scale.setScalar(1.6); e.o.visible = true
-      Object.assign(e, { life: 9, age: 0, shell: true, foe: false, ghost: s.ghost, r: s.A.r, lock: null, g: FALL, A: s.A, cut: 0 }); if (!s.ghost) sfx.ratchet()
+      s.left--; e.o.position.set(s.left % 2 ? 2 : -2, -2, 0).applyQuaternion(s.f.q).add(s.f.pos); e.v.copy(s.f.vel); if (s.A.rockets) e.v.add(v.set(R(9), 6 + R(7), -430).applyQuaternion(s.f.q)); e.o.material = TIPS[s.A.tip]; e.o.scale.setScalar(s.A.rockets ? .9 : 1.6); e.o.visible = true
+      Object.assign(e, { life: 9, age: 0, shell: true, foe: false, ghost: s.ghost, r: s.A.r, lock: null, g: s.A.rockets ? 6 : FALL, A: s.A, cut: 0 }); if (!s.ghost) sfx.ratchet()
     }
     if (!s.left) sticks.splice(i, 1)
   }
@@ -366,8 +374,8 @@ function launch(f, rail, A, aim, lock, ghost) {
     const e = flying.find(e => e.life <= 0); if (!e) break
     e.o.position.copy(rail).applyQuaternion(f.q).add(f.pos); e.o.quaternion.copy(f.q); e.o.material = TIPS[A.tip]; e.o.scale.setScalar(swarm ? .8 : 1.5)
     e.v.set(swarm ? R(30) : 0, f.spec.gun ? 10 : -14 + (swarm ? R(26) : 0), f.spec.gun ? -90 : -25).applyQuaternion(f.q).add(f.vel); e.to.copy(aim)
-    if (swarm) e.to.add(v.set(R(38), R(10), R(38)))
-    Object.assign(e, { life: 9, age: 0, shell: false, foe: false, ghost, bite: false, fooled: false, A, soft, lock: A.light ? lock : null, r: A.r, spin: R(3) }); e.o.visible = true
+    if (swarm || A.salvo) e.to.add(v.set(R(38), R(10), R(38)))
+    Object.assign(e, { life: 9, age: 0, shell: false, foe: false, ghost, top: Math.max(520, f.vel.length() + 120), bite: false, fooled: false, A, soft, lock: A.light ? lock : null, r: A.r, spin: R(3) }); e.o.visible = true
   }
 }
 function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight blocks and does not stop for armour
@@ -471,7 +479,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     v.subVectors(e.to, p); const dist = v.length(); v.divideScalar(dist)
     if (e.age > .22) { // drop clear of the wing, then burn towards the target
       if (e.A.swarm) v.add(w.set(Math.sin(e.age * 9 + e.spin), Math.cos(e.age * 9 + e.spin), Math.sin(e.age * 7)).multiplyScalar(Math.min(.35, dist / 900)))
-      e.v.normalize().lerp(v, Math.min(1, dt * (e.bite ? 2.3 : e.lock ? 5 + e.age * 3 : e.soft ? 2.5 : 2.5 + e.age * 6))).normalize().multiplyScalar(Math.min(e.bite ? 330 : 520, sp + (e.bite ? 170 : 420) * dt))
+      e.v.normalize().lerp(v, Math.min(1, dt * (e.bite ? 2.3 : e.lock ? 5 + e.age * 3 : e.soft ? 2.5 : 2.5 + e.age * 6))).normalize().multiplyScalar(Math.min(e.bite ? 330 : e.top, sp + (e.bite ? 170 : 420) * dt))
       const thin = e.A.swarm ? .55 : 1, b = w.copy(e.v).normalize().multiplyScalar(-3 * thin).add(p)
       for (const k of [0, .5]) puffs.add(p.x - e.v.x * dt * k, p.y - e.v.y * dt * k, p.z - e.v.z * dt * k, R(1.2), R(1.2), R(1.2), { size: .9 * thin, end: 2.5 * thin, life: e.A.swarm ? 1.3 : 2.4, color: 0xfffaf5, spin: 0 })
       glow.add(b.x, b.y, b.z, 0, 0, 0, { size: 1.6, life: .1, color: 0xffe9a0 })

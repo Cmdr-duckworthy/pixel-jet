@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pixel jet</title>
-<meta name="description" content="A browser flight game with a miniature pixel-art fighter jet over an endless sunset world of autumn forests, islands and violet mountains. Play as one of two jets or two tanks. Fly or drive with the keyboard, or on a phone with a touch stick, buttons or tilt steering; orbit the camera with the mouse, switch to a cockpit with a HUD, and use guns, homing missiles, strikes and swarms to break buildings, trees and terrain. Arcade flight simulator, sandbox, retro 3D.">
+<meta name="description" content="A browser flight game with a miniature pixel-art fighter jet over an endless sunset world of autumn forests, islands and violet mountains. Play as one of five jets or two tanks. Fly or drive with the keyboard, or on a phone with a touch stick, buttons or tilt steering; orbit the camera with the mouse, switch to a cockpit with a HUD, and use guns, homing missiles, strikes and swarms to break buildings, trees and terrain. Arcade flight simulator, sandbox, retro 3D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Pixel jet">
@@ -43,6 +43,7 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 #b-missile{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 10px);width:72px;height:72px}
 /* Only there while something is locked on or on its way */
 #pad #b-chaff{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 108px);width:88px;height:60px;color:#110f1c;background:linear-gradient(90deg,#e8b050 calc(var(--ready)*100%),#6f6e84 0);border-color:#110f1c}#pad #b-chaff.ready{border-color:#fffdf5;box-shadow:0 0 0 3px #d9542f}#pad #b-chaff[hidden]{display:none}body.tank #pad #b-chaff{right:calc(var(--r) + 14px)}
+#pad #b-hover{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 92px);width:72px;height:48px}#pad #b-hover[hidden]{display:none}
 #pad #b-swap{background:none;border:0}
 #b-menu{right:calc(var(--r) + 10px);top:calc(var(--t) + 10px);width:48px;height:44px}
 #b-view{right:calc(var(--r) + 64px);top:calc(var(--t) + 10px);width:48px;height:44px}
@@ -51,7 +52,7 @@ body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(va
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
 body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
 @media(orientation:portrait){#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
-@media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
+@media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-hover{right:calc(var(--r) + 132px);bottom:calc(var(--b) + 126px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
 body.title #hud,body.title #pad{visibility:hidden}
 body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
 #title[hidden],#title [hidden]{display:none!important}
@@ -63,7 +64,7 @@ body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!importa
 #title button,:is(#menu,#end) button{color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;cursor:pointer;font:700 17px/1 ui-monospace,Menlo,monospace}:is(#menu,#end) button{min-height:44px;padding-left:14px;padding-right:14px;font-size:15px}
 #title #t-start,#title #t-play{background:#e8b050}
 #title button:hover,:is(#menu,#end) button:hover{background:#fffdf5}
-#t-pick fieldset{display:grid;gap:6px;margin:0 0 10px;padding:0;border:0}
+#t-pick fieldset{display:grid;gap:6px;margin:0 0 10px;padding:0;border:0;max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#e8b050 #242133}
 #t-pick legend{padding:0 0 8px;font-weight:700;text-shadow:2px 2px #110f1c}
 #t-pick label{position:relative;display:flex;align-items:center;gap:12px;width:300px;box-sizing:border-box;padding:6px 10px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}
 #t-pick label:hover{border-color:#dbd2d0}
@@ -78,9 +79,10 @@ body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!importa
 #t-friends fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends label:has(:disabled){opacity:.45}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
 #t-friends input:not([type=checkbox]){width:100%;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;color:#f3e4cf;background:#242133;border:2px solid #a5a3b8;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;text-transform:uppercase;-webkit-user-select:text;user-select:text}
 body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){display:none!important}
-@media(min-height:640px) and (min-width:900px){#t-pick label{width:380px;padding:10px 14px}#t-pick canvas{width:88px;height:88px}#t-pick b{font-size:19px}#t-pick small{font-size:14px;margin-top:3px}}
-@media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}#t-pick label{width:290px;padding:2px 10px}#t-pick legend{padding-bottom:4px}#t-pick fieldset{gap:4px;margin-bottom:6px}#title #t-pick button{min-height:44px}}
+@media(min-height:640px) and (min-width:900px){#t-pick label{width:340px;padding:5px 14px}#t-pick canvas{width:66px;height:66px}#t-pick b{font-size:17px}#t-pick small{font-size:13px}}
+@media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}#t-pick label{width:290px;padding:2px 10px}#t-pick legend{padding-bottom:4px}#t-pick fieldset{gap:4px;margin-bottom:6px;max-height:calc(100dvh - 150px)}#title #t-pick button{min-height:44px}}
 @media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
+@media(orientation:portrait){#t-pick fieldset{max-height:56dvh}}
 @media(max-height:460px){#t-shop label{height:34px}#t-shop legend{padding-bottom:3px}#t-shop fieldset{margin-bottom:5px}#t-shop p{font-size:13px;margin-bottom:4px}}
 @media(max-height:350px){#title #t-pick div{gap:4px}#title #t-pick button{padding:0 7px;font-size:14px}#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
 /* The pause menu is one more cockpit panel: the ammo panel's frame, the picker's cards, and levers for switches */
@@ -120,16 +122,19 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
 <p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
-<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-view">View</button><button id="b-menu">Menu</button>
+<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
 <main id="title" hidden>
 <h1><canvas id="t-name" role="img" aria-label="Pixel jet"></canvas></h1>
 <div id="t-home"><button id="t-start">Start</button><button id="t-endless">Endless mode</button><button id="t-together" hidden>Play with friends</button><button id="t-settings">Settings</button></div>
 <form id="t-pick" hidden><fieldset><legend id="t-legend">Choose your ride</legend>
-<label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Twin jet</b><small>Tightest turns</small><small>Special: carpet bombs</small></span></label>
-<label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Delta jet</b><small>Fastest: 820 knots</small><small>Special: missile swarm</small></span></label>
-<label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Heavy tank</b><small>Drives through buildings</small><small>Special: rooftop mortar</small></span></label>
-<label><input type="radio" name="pick"><canvas aria-hidden="true"></canvas><span><b>Light tank</b><small>Fastest on the ground</small><small>Special: wall-piercing rail</small></span></label>
+<label><input type="radio" name="pick" value="0"><canvas aria-hidden="true"></canvas><span><b>Twin jet</b><small>Tightest turns</small><small>Special: carpet bombs</small></span></label>
+<label><input type="radio" name="pick" value="1"><canvas aria-hidden="true"></canvas><span><b>Delta jet</b><small>Quickest roll</small><small>Special: missile swarm</small></span></label>
+<label><input type="radio" name="pick" value="4"><canvas aria-hidden="true"></canvas><span><b>F-22 Raptor</b><small>Stealthy, turns when slow</small><small>Special: four-target salvo</small></span></label>
+<label><input type="radio" name="pick" value="5"><canvas aria-hidden="true"></canvas><span><b>F-35B Lightning II</b><small>Hovers, lands anywhere</small><small>Special: rocket ripple</small></span></label>
+<label><input type="radio" name="pick" value="6"><canvas aria-hidden="true"></canvas><span><b>Comet</b><small>Hypersonic: 2,400 knots</small><small>Guns and homing only</small></span></label>
+<label><input type="radio" name="pick" value="2"><canvas aria-hidden="true"></canvas><span><b>Heavy tank</b><small>Drives through buildings</small><small>Special: rooftop mortar</small></span></label>
+<label><input type="radio" name="pick" value="3"><canvas aria-hidden="true"></canvas><span><b>Light tank</b><small>Fastest on the ground</small><small>Special: wall-piercing rail</small></span></label>
 </fieldset><div><button id="t-play">Play</button><button id="t-share" type="button" hidden>Share</button><button id="t-paint" type="button">Paint</button><button id="t-back" type="button">Back</button></div></form>
 <form id="t-shop" hidden><fieldset id="t-paints"><legend>Paint</legend></fieldset><fieldset id="t-trails"><legend>Trail</legend></fieldset><p id="t-look" role="status"></p><button id="t-done">Done</button></form>
 <form id="t-friends" hidden autocomplete="off">
@@ -143,8 +148,13 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <h1><canvas id="m-title" role="img" aria-label="Paused"></canvas></h1>
 <p id="m-room"></p>
 <fieldset id="m-ride"><legend>Play as</legend>
-<label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Twin jet</label><label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Delta jet</label>
-<label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Heavy tank</label><label><input type="radio" name="ride"><canvas aria-hidden="true"></canvas>Light tank</label></fieldset>
+<label><input type="radio" name="ride" value="0"><canvas aria-hidden="true"></canvas>Twin jet</label>
+<label><input type="radio" name="ride" value="1"><canvas aria-hidden="true"></canvas>Delta jet</label>
+<label><input type="radio" name="ride" value="4"><canvas aria-hidden="true"></canvas>F-22</label>
+<label><input type="radio" name="ride" value="5"><canvas aria-hidden="true"></canvas>F-35B</label>
+<label><input type="radio" name="ride" value="6"><canvas aria-hidden="true"></canvas>Comet</label>
+<label><input type="radio" name="ride" value="2"><canvas aria-hidden="true"></canvas>Heavy tank</label>
+<label><input type="radio" name="ride" value="3"><canvas aria-hidden="true"></canvas>Light tank</label></fieldset>
 <label><input type="checkbox" id="m-war">Enemies</label>
 <label><input type="checkbox" id="m-action">Action camera</label>
 <label><input type="checkbox" id="m-flip">Flip up and down</label>

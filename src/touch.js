@@ -54,11 +54,12 @@ async function askPage() { // the artifact page has its own permission; allowing
 }
 
 // Main menu: Start leads to the vehicle picker. The page does the work: radios move with the arrow keys and Enter submits.
+const slot = () => opts.ride > 3 ? opts.ride + 1 : opts.ride // where a ride keeps its best score: 4 is the one with friends
 let room = { on: false }
 export function roomUi() { // the pause menu's room line and buttons
   document.body.classList.toggle('room', room.on); $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
   const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
-  const best = saved.best?.[opts.ride]
+  const best = saved.best?.[slot()]
   $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : 'Choose your ride'
 }
 const rules = () => room.endless ? 'Endless waves, one team' : `Enemies ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
@@ -67,7 +68,7 @@ let endless = false, pixelName // what Play starts
 export const end = $('end')
 // The results of an endless run. Returns through again() or home()
 export function showEnd(r, stunt, { again, home }) {
-  const k = r.coop ? 4 : opts.ride, best = (saved.best ??= [0, 0, 0, 0])[k] ?? 0, up = r.score > best, which = r.coop ? 'together' : 'with this ride'; if (up) { saved.best[k] = r.score; save() } // 4: with friends
+  const k = r.coop ? 4 : slot(), best = (saved.best ??= [0, 0, 0, 0])[k] ?? 0, up = r.score > best, which = r.coop ? 'together' : 'with this ride'; if (up) { saved.best[k] = r.score; save() } // 4: with friends
   const n = v => v.toLocaleString('en'); pixelName($('e-title'), 'RUN OVER'); pixelName($('e-score'), n(r.score)); $('e-score').ariaLabel = n(r.score) + ' points'
   $('e-best').textContent = up ? best ? 'New best! It was ' + n(best) : 'Your first score ' + which : `Best ${which}: ` + n(best)
   $('e-wave').textContent = r.wave; $('e-kills').textContent = r.kills; $('e-mult').textContent = 'x' + r.best
@@ -80,7 +81,7 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
   const page = $('title'), home = $('t-home'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
   const step = (picking, quiet) => { friends.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name')); icons(document.querySelectorAll('#t-pick canvas,#m-ride canvas'))
-  rides.forEach((r, i) => { r.onchange = () => { opts.ride = saved.ride = i; save(); preview(i); roomUi() } })
+  for (const r of rides) r.onchange = () => { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
   const shop = $('t-shop'), chosen = () => [PAINTS, TRAILS].map((_, k) => +shop.querySelector(`[name=${['paint', 'trail'][k]}]:checked`).value)
   const tell = (list, i) => { const l = list[i]; $('t-look').textContent = `${l.name}. ${l.how ? got(l) ? 'Earned: ' + l.how.replace('Endless: ', '').toLowerCase() : l.how + progress(l) : 'Yours from the start'}` }
@@ -112,8 +113,8 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
   pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless) }
   return {
     picking: () => !pick.hidden || !shop.hidden,
-    show() { page.hidden = false; dress(...worn()); document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
-    hide() { page.hidden = true; dress(...worn()); document.body.classList.remove('title'); document.activeElement?.blur(); document.querySelectorAll('[name=ride]').forEach((r, i) => { r.checked = i === opts.ride }) },
+    show() { page.hidden = false; dress(...worn()); document.body.classList.add('title'); for (const r of rides) r.checked = +r.value === opts.ride; step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
+    hide() { page.hidden = true; dress(...worn()); document.body.classList.remove('title'); document.activeElement?.blur(); for (const r of document.querySelectorAll('[name=ride]')) r.checked = +r.value === opts.ride },
   }
 }
 
@@ -146,7 +147,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
     put('--x', ox - r.left + 'px'); put('--y', oy - r.top + 'px'); put('--dx', x * REACH + 'px'); put('--dy', y * REACH + 'px')
   }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; stick.removeAttribute('style') })
   hold($('b-guns'), () => keys.add('Space'), null, () => keys.delete('Space'))
-  hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV'))
+  hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => act('KeyH'))
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC'))
@@ -162,7 +163,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
   hold($('b-swap'), e => { sy = e.clientY; moved = false }, e => { while (Math.abs(e.clientY - sy) > 24) { const d = Math.sign(e.clientY - sy); sy += d * 24; moved = true; swap(-d) } }, () => { if (!moved) swap(1) })
   $('m-war').checked = !!saved.war; setWar(!!saved.war)
   $('m-war').onchange = e => { saved.war = e.target.checked; save(); setWar(saved.war); note(saved.war ? 'Enemy jets and tanks will turn up now and then.' : '') }
-  document.querySelectorAll('[name=ride]').forEach((el, i) => { el.checked = i === opts.ride; el.onchange = () => { opts.ride = saved.ride = i; save(); setRide(i) } })
+  for (const el of document.querySelectorAll('[name=ride]')) { el.checked = +el.value === opts.ride; el.onchange = () => { opts.ride = saved.ride = +el.value; save(); setRide(opts.ride) } }
   // iPhones only give a web page the whole screen from the Home Screen icon
   const full = $('m-full'); if (document.fullscreenEnabled) full.parentElement.hidden = false; else if (!matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches && !navigator.standalone) $('m-home').hidden = false
   full.onchange = () => (full.checked ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen()).catch(() => { full.checked = !!document.fullscreenElement })
@@ -178,7 +179,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
 let done = 0, shown = 0
 function coach(f) {
   const el = $('hint'), k = f.tank ? 'drove' : 'flew', busy = pad.x || pad.y; let s = ''
-  if (!saved[k] && (f.tank || pad.point && !f.landed)) {
+  if (!saved[k] && (f.tank || pad.point && !f.landed && !f.hovering)) {
     if (busy) done++
     if (f.tank) { s = 'Push the dot to drive. Drag the other side to aim.'; if (done > 150) { saved[k] = true; save(); done = 0 } }
     else if (done < 100) s = 'Pull the dot where you want to fly. Let go to fly level.'
@@ -198,6 +199,7 @@ let placed = ''
 export function drawPad(f, box, scale, ammo, danger) {
   if (!pad.on) return
   const c = $('b-chaff'); c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
+  const h = $('b-hover'); h.hidden = !f.spec.stovl; if (!h.hidden) { const s = f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
   coach(f); $('fill').style.transform = `scaleY(${f.throttle})`; $('throttle').classList.toggle('auto', pad.point && pad.auto)
   if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo
   const at = [box.x, box.y, box.w, box.h].map(v => Math.round(v * scale) + 'px'), s = $('b-swap').style // the button lies over the drawn ammo reel
