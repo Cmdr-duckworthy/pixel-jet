@@ -4,7 +4,7 @@ import { surface, blockAt } from './world.js'
 import { strip, CARRIER } from './height.js'
 import { threat } from './threat.js'
 import { quest } from './quests.js'
-import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news, helped, LOW } from './fx.js'
+import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW } from './fx.js'
 
 const hud = document.getElementById('hud')
 let g = hud.getContext('2d')
@@ -169,26 +169,31 @@ function drawReel(inside, touch) { // beside the glass in the cockpit, top right
 }
 const cs = new Vector3(), home = { p: new Vector3(), tag: 'REPAIR' }
 const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
+function bracket(q, r, a, k, c) { // four corners round a target
+  const C = [0, 1, 2, 3].map(i => [q.x + Math.cos(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4, q.y + Math.sin(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4])
+  C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
+}
 function drawTargets(f, seeker, inside, t) {
-  const T = seeker.target, marks = foes.map(e => [e, e.friend ? CREAM : RED])
+  const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.friend ? CREAM : RED])
   if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   for (const [e, RED] of marks) {
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20)) {
-      if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
+      if (S.includes(e)) bracket(q, 9, Math.PI / 4, .5, RED)
+      else if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
       name(e, km, q.x + 1, q.y + 13, RED)
     } else { // arrow at the edge of the screen
       const a = Math.atan2(-cs.y, cs.x), x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - 70)
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
+      if (S.includes(e)) bracket({ x: x + Math.cos(a) * 3, y: y + Math.sin(a) * 3 }, 9, Math.PI / 4, .5, RED)
       name(e, km, x - Math.cos(a) * (e.tag ? e.tag.length * 3 + 16 : 12), y - Math.sin(a) * 9 - 2, RED)
     }
   }
   if (!T) return
   cs.copy(T.p).applyMatrix4(camera.matrixWorldInverse); const q = project(T.p); if (cs.z > 0 || (inside && q.y > OY + 268)) return
   const done = seeker.lock === 1, r = done ? 9 : 26 - 17 * seeker.lock, a = done ? Math.PI / 4 : seeker.lock * Math.PI * 1.25, c = done ? RED : GREEN
-  const C = [0, 1, 2, 3].map(i => [q.x + Math.cos(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4, q.y + Math.sin(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4])
-  C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { const k = done ? .5 : .3; line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
+  bracket(q, r, a, done ? .5 : .3, c)
   if (done && t % .3 < .2) big('LOCK', q.x + 1, q.y - r - 18, RED, 1)
 }
 
