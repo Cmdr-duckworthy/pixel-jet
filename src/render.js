@@ -58,8 +58,9 @@ sun.shadow.mapSize.set(2048, 2048)
 sun.shadow.bias = -0.002
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 2600 })
 scene.add(sun, sun.target, new THREE.HemisphereLight(0xb9b0dc, 0x8a7080, 2.1))
-export function aimSun(c) {
-  const s = 840 / 2048 * 16 // move in coarse steps so shadow edges do not crawl
+export function aimSun(c, half = 420) { // half: how far the shadow map reaches, small for close-ups
+  const k = sun.shadow.camera; if (k.right !== half) { k.left = k.bottom = -half; k.right = k.top = half; k.updateProjectionMatrix() }
+  const s = half / 1024 * 16 // move in coarse steps so shadow edges do not crawl
   sun.target.position.set(Math.round(c.x / s) * s, Math.round(c.y / s) * s, Math.round(c.z / s) * s)
   sun.position.copy(sun.target.position).addScaledVector(SUN, 1300)
 }

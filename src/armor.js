@@ -55,7 +55,7 @@ export function tankModel(kind, m = makeMat(0xffffff)) {
     }
     lugs.instanceMatrix.needsUpdate = true
   }
-  return { o, pose, fire: () => { recoil = 1.5 }, material: m }
+  return { o, pose, park() {}, stand: 0, fire: () => { recoil = 1.5 }, material: m }
 }
 export const TANKS = [ // heavy: slow, thick, big gun. light: quick, thin, fast reload
   { max: 40, accel: 20, turn: .95, slew: 1.15, len: 4.4, wide: 2.6, high: 3.1, gun: 9, cool: 1.1, blast: 1, rams: true },

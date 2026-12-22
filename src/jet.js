@@ -118,6 +118,11 @@ export function jetModel(kind, foe) { // foe: painted dark red, without missiles
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; scene.add(o)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
   rails.forEach(m => { m.home = m.position.clone() })
+  const gear = new Build(), leg = (x, z) => gear.slab([[x - .1, z - .1], [x + .1, z - .1], [x + .1, z + .1], [x - .1, z + .1]], -1.1, 1.5, LIT, MID)
+    .slab(Array.from({ length: 8 }, (_, i) => [-1.72 + Math.sin(i * Math.PI / 4) * .38, z + Math.cos(i * Math.PI / 4) * .38]), x, .3, 0x242133, 0x303048, ([x, y, z]) => [y, x, z])
+  leg(0, -4); leg(-1.5, 1.4); leg(1.5, 1.4)
+  const wheels = gear.mesh(m); wheels.userData.gear = true; wheels.visible = false; o.add(wheels)
+  const park = on => { wheels.visible = on; for (const l of flames) l.visible = !on } // parked: wheels down, engines cold
   let a = 0, e = 0, r = 0
   function pose(f, input, loaded, t, sel, swap) {
     o.position.copy(f.pos); o.quaternion.copy(f.q)
@@ -131,5 +136,5 @@ export function jetModel(kind, foe) { // foe: painted dark red, without missiles
     const ab = Math.max(0, f.throttle - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x))))
   }
-  return { o, pose, rails: rails.map(m => m.home), material: m }
+  return { o, pose, park, stand: 2.1, rails: rails.map(m => m.home), material: m }
 }

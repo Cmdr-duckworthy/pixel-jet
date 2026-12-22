@@ -8,7 +8,7 @@ async function phone(w, h, init) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage()
   p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && !/navigator.vibrate/.test(m.text()) && ok('no console error', false, m.text()))
   if (init) await p.addInitScript(init)
-  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(900)
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(500); await p.evaluate(() => game.play()); await p.waitForTimeout(400)
   const cdp = await c.newCDPSession(p), pts = new Map()
   const at = async (sel, dx = 0, dy = 0) => { const r = await p.locator(sel).boundingBox(); return { x: r.x + r.width / 2 + dx, y: r.y + r.height / 2 + dy } }
   const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...pts].map(([id, q]) => ({ id, ...q })) })
@@ -18,9 +18,8 @@ const run = (d, n) => d.g(`game.auto=false; for(let i=0;i<${n};i++) game.step();
 
 async function touch() {
   const d = await phone(844, 390)
-  ok('waits for a tap', await d.g('game.f.pos.z') > 890, await d.g('game.f.pos.z'))
   await d.p.screenshot({ path: S + 'p-start.png' })
-  await d.p.touchscreen.tap(400, 150); await d.p.waitForTimeout(500); const z = await d.g('game.f.pos.z'); await d.p.waitForTimeout(500); ok('tap starts it', await d.g('game.f.pos.z') < z)
+  await d.p.touchscreen.tap(400, 150); await d.p.waitForTimeout(500); const z = await d.g('game.f.pos.z'); await d.p.waitForTimeout(500); ok('flies on', await d.g('game.f.pos.z') < z)
   await d.g('game.auto=false; game.orbit.x=game.orbit.y=0')
   await d.down(1, await d.at('#stick')); await d.move(1, await d.at('#stick', 45, 0)); await d.down(2, await d.at('#b-guns')); await run(d, 90)
   const bank = await d.g('game.f.bank'), h0 = await d.g('Math.atan2(game.f.vel.x,-game.f.vel.z)'); ok('stick banks while guns fire', bank > .6 && bank < 1.4 && await d.g("game.keys.has('Space')"), bank.toFixed(2))
@@ -57,7 +56,7 @@ async function tank() {
   await d.down(1, await d.at('#stick', 45, 0)); await run(d, 60); ok('stick right turns right', (await pos())[2] > c[2] + .3, [c[2], (await pos())[2]]); await d.up(1); await run(d, 120); ok('stops when released', await d.g('game.f.speed') < 1)
   await d.down(1, await d.at('#b-swap')); await d.up(1); await run(d, 40); await d.down(1, await d.at('#b-missile')); await d.up(1); await run(d, 2); ok('swaps and fires a shell', await d.g('game.fx.sel') === 2 && await d.g('game.fx.missileCount()') < 6, await d.g('game.fx.missileCount()'))
   await d.p.locator('#b-view').tap(); await run(d, 60); await d.p.screenshot({ path: S + 'p-tank-sight.png' }); ok('sight opens', await d.g('game.inCockpit'))
-  await d.p.reload(); await d.p.waitForTimeout(700); ok('tank remembered after reload', await d.g('game.f.tank === true') && await d.p.locator('[name=ride]').nth(3).isChecked())
+  await d.p.reload(); await d.p.waitForTimeout(700); await d.g('game.play()'); ok('tank remembered after reload', await d.g('game.f.tank === true') && await d.p.locator('[name=ride]').nth(3).isChecked())
 }
 async function tilt() { // landscape, top of phone to the left: beta 0, gamma -60 is a comfortable hold
   const d = await phone(844, 390, () => { window.ori = { beta: 0, gamma: -60 }; Object.defineProperty(screen.orientation, 'angle', { get: () => 90 }); setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', window.ori)), 30)
@@ -69,7 +68,7 @@ async function tilt() { // landscape, top of phone to the left: beta 0, gamma -6
   await hold({ beta: 25, gamma: -60 }, 90); const r = await d.g('game.f.bank'); await hold({ beta: -25, gamma: -60 }, 90); const l = await d.g('game.f.bank'); ok('tilts bank opposite ways', r * l < -.1, `${r.toFixed(2)} ${l.toFixed(2)}`)
   ok('right edge down banks right', r > 0)
   await hold({ beta: 0, gamma: -80 }, 40); ok('top towards you lifts nose', await d.g('game.f.vel.y') > 10, (await d.g('game.f.vel.y')).toFixed(0)); await hold({ beta: 0, gamma: -40 }, 40); ok('top away drops nose', await d.g('game.f.vel.y') < -10, await d.g('[game.f.vel.y, window.ori.gamma, game.input.pitch]'))
-  await d.p.reload(); await d.p.waitForTimeout(900); await d.p.touchscreen.tap(400, 150); await d.p.waitForTimeout(700); ok('tilt remembered after reload', await d.g('game.pad.tilting'))
+  await d.p.reload(); await d.p.waitForTimeout(900); await d.p.tap('#t-start'); await d.p.tap('#t-play'); await d.p.waitForTimeout(700); ok('tilt remembered after reload', await d.g('game.pad.tilting'))
 }
 async function notch() { // the safe areas of an iPhone 16 Pro, on its side and upright
   for (const [w, h, i] of [[874, 402, [0, 62, 21, 62]], [402, 874, [62, 0, 34, 0]], [750, 330, [0, 59, 21, 59]]]) { const d = await phone(w, h), cdp = await d.p.context().newCDPSession(d.p)

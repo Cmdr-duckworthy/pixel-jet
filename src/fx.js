@@ -284,7 +284,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       e.v.y -= DROP * dt; let hit = null
       for (let i = 0; i < 6 && !hit; i++) {
         p.addScaledVector(e.v, dt / 6)
-        if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => p.distanceTo(o.p) < (o.ground ? 6 : 10))
+        if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => p.distanceTo(o.p) < (o.ground ? 8 : 10))
         hit ||= solid(p.x, p.y, p.z)
       }
       if (Math.random() < .8) smoke(p.x, p.y, p.z, .8, .5, 0xf3e4cf)

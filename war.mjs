@@ -7,7 +7,7 @@ const p = await b.newPage({ viewport: { width: 960, height: 540 } })
 let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) fail++ }
 p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && ok('no console error', false, m.text()))
 await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
-await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
+await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.evaluate(() => game.play())
 const shot = async n => writeFileSync(`${process.env.HOME}/shots/${n}.png`, Buffer.from((await p.evaluate(() => { game.draw(); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; for (const i of ['gl', 'hud']) g.drawImage(document.getElementById(i), 0, 0, 1280, 720); return c.toDataURL() })).split(',')[1], 'base64'))
 const key = k => p.keyboard.press(k)
 await p.evaluate(() => {

@@ -17,7 +17,7 @@ const S = {
 await Promise.all(Object.entries(S).map(async ([n, fn]) => {
   const p = await b.newPage(); p.on('pageerror', e => console.log(n, 'ERROR', e.message))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
-  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.evaluate(() => game.play())
   const r = await p.evaluate(`(async () => {
     game.auto = false; game.f.reset(game.f.pos.clone().set(100, 260, -2050), 0); for (let i = 0; i < 60; i++) game.step()
     const SEC = 5, c = new OfflineAudioContext(2, 44100 * SEC, 44100); game.sfx.start(c); (${fn})()

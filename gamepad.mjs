@@ -14,7 +14,7 @@ async function check(id, label) {
     window.run = n => { for (let i = 0; i < n; i++) { game.poll(); game.step() } game.draw() }
     window.tap = i => { hold(i); run(1); hold(i, 0); run(1) }
   }, id)
-  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.evaluate(() => game.play())
   const g = f => p.evaluate(f), T = async (n, f) => { const r = await g(f); ok(`${label} ${n}`, r === true || r?.[0] === true, Array.isArray(r) ? r.slice(1).join(' ') : '') }
   await T('ignored until plugged in', () => { game.auto = false; run(5); return game.gp.name === '' })
   const name = await g(() => { plugged = true; run(2); return [game.gp.name, game.fx.news.text] }); ok(`${label} recognised`, name[0] === label, name.join(' / '))

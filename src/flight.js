@@ -37,7 +37,7 @@ export class Flight {
     let pr
     if (pitch) {
       pr = pitch * (pitch > 0 ? 1.5 : 1.1) * auth * this.spec.pitch
-      pr = clamp(pr, path - 6 * (aoa + 0.14), path + 6 * (0.27 - aoa))
+      pr = clamp(pr, path - 6 * (aoa + 0.14), path + 6 * (0.27 * this.spec.pitch - aoa))
     } else {
       // Hold altitude through a bank, then ease the flight path level.
       let n = u.y > 0.3 ? 1 / u.y : u.y

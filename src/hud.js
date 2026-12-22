@@ -22,7 +22,7 @@ const TINY = { // 3x5, one octal digit per row
 }
 const BIG = { // 5x7, one hex byte per column, low bit on top
   0: '3E5149453E', 1: '00427F4000', 2: '4261514946', 3: '2141454B31', 4: '1814127F10', 5: '2745454539', 6: '3C4A494930', 7: '0171090503', 8: '3649494936', 9: '064949291E',
-  A: '7E1111117E', B: '7F49494936', C: '3E41414122', D: '7F4141221C', E: '7F49494941', F: '7F09090901', G: '3E4149497A', H: '7F0808087F', I: '00417F4100', K: '7F08142241', L: '7F40404040', M: '7F020C027F',
+  A: '7E1111117E', B: '7F49494936', C: '3E41414122', D: '7F4141221C', E: '7F49494941', F: '7F09090901', G: '3E4149497A', H: '7F0808087F', I: '00417F4100', J: '2040413F01', K: '7F08142241', L: '7F40404040', M: '7F020C027F',
   N: '7F0408107F', O: '3E4141413E', P: '7F09090906', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0708700807', '.': '0060600000', ':': '0036360000', '-': '0808080808',
 }
 const GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', RED = '#d9542f', INK = '#110f1c', PANEL = '#39395a', EDGE = '#55597a', DEEP = '#242133', LABEL = '#a5a3b8'
@@ -38,6 +38,10 @@ function big(s, x, y, c = GREEN, align = 0, shadow = true) {
   if (shadow) big(s, x + 1, y + 1, 'rgba(17,15,28,.6)', 0, false)
   g.fillStyle = c
   for (const ch of s) { const d = BIG[ch]; if (d) for (let i = 0; i < 5; i++) { const b = parseInt(d.substr(i * 2, 2), 16); for (let j = 0; j < 7; j++) if (b >> j & 1) g.fillRect(x + i, y + j, 1, 1) } x += 6 }
+}
+export function drawName(canvas, name) { // the game's name in the same pixel letters
+  const live = g; canvas.width = name.length * 6; canvas.height = 8; g = canvas.getContext('2d')
+  big(name, 1, 1, INK, 0, false); big(name, 0, 0, CREAM, 0, false); g = live
 }
 function line(x0, y0, x1, y1, c, dash = 0) {
   x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1)

@@ -35,7 +35,7 @@ export function spawnTank(f, near = f.tank ? 420 : 1000) {
     if (y < 4 || y > 130 || [[14, 0], [-14, 0], [0, 14], [0, -14]].some(([a, b]) => Math.abs(ground(x + a, z + b) - y) > 5 || blockAt(x + a * .5, y + 4, z + b * .5))) continue
     if (i < 25 && !open(goal.set(x, y + 3, z), f.mount.pos)) continue // in plain sight if possible
     e.t.reset(goal.set(x, y, z), a + Math.PI); e.p.copy(e.t.mount.pos); e.m.material.color.set(0xc8606c)
-    Object.assign(e, { hp: e.full, down: 0, cool: 3, burst: 0, gap: 0, back: 0, stall: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 }); e.o.visible = true; foes.push(e)
+    Object.assign(e, { hp: e.full, down: 0, cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 }); e.o.visible = true; foes.push(e)
     return e
   }
 }
@@ -47,7 +47,8 @@ function stepArmour(e, dt, f, alive) {
   }
   rel.subVectors(f.pos, e.p); const dist = rel.length(), flat = Math.hypot(rel.x, rel.z); if (flat > 2600) return remove(e)
   // Close in, then circle; back off and turn when something is in the way
-  let want = Math.atan2(rel.x, -rel.z); if (flat < (e.sees ? 330 : 90)) want += e.side * (flat < 200 ? 2.2 : 1.35) // no line of sight: come closer
+  let want = Math.atan2(rel.x, -rel.z); e.blind = e.sees ? 0 : e.blind + dt
+  if (flat < (e.sees ? 330 : e.blind > 4 ? 30 : 90)) want += e.side * (flat < 200 ? 2.2 : 1.35) // no line of sight: come closer
   if (e.t0 % 10 === 0) { // look along a fan of headings and take the clear one nearest to where it wants to go
     e.way = 0
     for (const k of [0, .4, -.4, .8, -.8, 1.3, -1.3, 1.9, -1.9]) if (clearRoad(t, want + k * e.side)) { e.way = k * e.side; break }
@@ -57,6 +58,8 @@ function stepArmour(e, dt, f, alive) {
   e.stall = t.stuck || t.speed < 2 && drive > .5 ? e.stall + dt : 0
   if (e.stall > .5) { e.back = 1.5; e.stall = 0; e.side = -e.side }
   if (e.back > 0) { e.back -= dt; drive = -1; steer = e.side }
+  else if (e.sees && flat < 420 && e.cool < .6) drive *= .15 // hold the clear line until the shot is away
+  e.jam = t.speed < 2 && Math.abs(drive) > .5 ? e.jam + dt : Math.max(0, e.jam - dt * 2); if (e.jam > 12 && flat > 200) return remove(e) // wedged somewhere out of the fight: let a new one come
   // Aim ahead of the target; needs a clear line before it fires
   const speed = f.tank ? 430 : 620; goal.copy(f.pos).addScaledVector(f.vel, dist / speed); if (f.tank) goal.y += 2
   rel.subVectors(goal, t.mount.pos); t.aimYaw = Math.atan2(rel.x, -rel.z); t.aimPitch = THREE.MathUtils.clamp(Math.atan2(rel.y, Math.hypot(rel.x, rel.z)), -.2, 1.2)

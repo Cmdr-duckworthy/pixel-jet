@@ -6,7 +6,7 @@ Play it at https://s1xinch.github.io/pixel-jet/
 
 ## Controls
 
-Pick your jet or tank in the menu (P).
+Press Start on the main menu and choose a jet or tank. You can switch later in the pause menu (P), which also leads back to the main menu.
 
 ### Jets
 
@@ -73,7 +73,7 @@ Open the game in Safari, tap Share, then Add to Home Screen. Opened from there i
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

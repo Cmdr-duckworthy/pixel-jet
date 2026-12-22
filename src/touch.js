@@ -49,6 +49,24 @@ async function askPage() { // the artifact page has its own permission; allowing
   note('Tilt is not available here, so the stick is on. If you opened this inside another app, open the link in Safari or Chrome instead, and allow motion.')
 }
 
+// Main menu: Start leads to the vehicle picker. The page does the work: radios move with the arrow keys and Enter submits.
+export function setupTitle({ play, preview, name, icons }) {
+  const page = $('title'), home = $('t-home'), pick = $('t-pick'), rides = [...pick.querySelectorAll('[name=pick]')]
+  const step = (picking, quiet) => { home.hidden = picking; pick.hidden = !picking; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
+  name($('t-name')); icons([...pick.querySelectorAll('canvas')])
+  rides.forEach((r, i) => { r.onchange = () => { opts.ride = saved.ride = i; save(); preview(i) } })
+  $('t-start').onclick = () => step(true)
+  $('t-back').onclick = () => { step(false) }
+  $('t-settings').onclick = () => openMenu()
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !pick.hidden) step(false) })
+  pick.onsubmit = e => { e.preventDefault(); play() }
+  return {
+    picking: () => !pick.hidden,
+    show() { page.hidden = false; document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true) },
+    hide() { page.hidden = true; document.body.classList.remove('title'); document.activeElement?.blur(); document.querySelectorAll('[name=ride]').forEach((r, i) => { r.checked = i === opts.ride }) },
+  }
+}
+
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
 export function setupTouch({ act, setWar, setRide, swap, keys, ride, startSound, isMuted }) {
@@ -79,7 +97,7 @@ export function setupTouch({ act, setWar, setRide, swap, keys, ride, startSound,
   hold($('throttle'), null, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC'))
-  openMenu = () => { if (menu.open) return; keys.clear(); note(''); $('m-sound').checked = !isMuted(); menu.showModal() }
+  openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; $('m-title').textContent = playing ? 'Paused' : 'Settings'; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); menu.showModal() }
   hold($('b-menu'), null, null, openMenu)
   $('m-close').onclick = () => menu.close()
   $('m-restart').onclick = () => { act('KeyR'); menu.close() }
