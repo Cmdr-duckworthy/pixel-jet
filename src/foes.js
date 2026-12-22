@@ -3,16 +3,18 @@ import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
 import { Tank, wrap } from './tank.js'
 import { surface, ground, solid, blockAt, chunks, BH } from './world.js'
-import { foes, foeShoot, foeShell, explode, trail, dust, say } from './fx.js'
+import { foes, foeShoot, foeShell, explode, trail, dust, say, tell } from './fx.js'
 import * as sfx from './audio.js'
 
 // Enemy jets and tanks: a few at a time, only while the switch is on.
 const V = () => new THREE.Vector3(), UP = V().set(0, 1, 0), O = V()
 const goal = V(), rel = V(), side = V(), look = new THREE.Matrix4(), q = new THREE.Quaternion()
 const pool = Array.from({ length: 3 }, (_, i) => { const { o } = jetModel(i % 2, true); return { o, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
-export const war = { on: false, next: 6, room: false } // room: friends only, no computer enemies
-export function setRoom(on) { war.room = on; if (on) for (const e of [...pool, ...armour]) remove(e) }
-export function setWar(on) { war.on = on; war.next = 6; if (!on) for (const e of [...pool, ...armour]) remove(e) }
+// mode: solo, or in a room host (this game runs the enemies), guest (another player's does) or off
+export const war = { on: false, next: 6, mode: 'solo' }
+export function setMode(m) { const share = ['host', 'guest'], was = war.mode; if (m === was) return; war.mode = m; war.next = 6; if (!share.includes(m) || !share.includes(was)) clearFoes(); else if (m === 'host') all().forEach(adopt) }
+const all = () => [...pool, ...armour], clearFoes = () => all().forEach(remove)
+export function setWar(on) { war.on = on; war.next = 6; if (!on) clearFoes() }
 const remove = e => { e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 
 export function spawn(f, ahead = 1300) {
@@ -27,6 +29,8 @@ export function spawn(f, ahead = 1300) {
 
 // Enemy tanks drive with the same model as the player's, steered by the computer
 const armour = [0, 1, 1].map(kind => { const m = tankModel(kind); m.material.color.set(0xc8606c); return { m, o: m.o, t: new Tank(TANKS[kind]), p: V(), v: V(), hp: 0, foe: true, ground: true, full: kind ? 14 : 26 } })
+const fight = () => ({ cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 })
+all().forEach((e, slot) => Object.assign(e, { slot, to: V(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(), age: 0, sent: 0 }))
 export const terrain = { ground, blocked: (x, y, z) => !!blockAt(x, y, z) }
 export function spawnTank(f, near = f.tank ? 420 : 1000) {
   const e = armour.find(e => !e.o.visible); if (!e) return
@@ -36,14 +40,14 @@ export function spawnTank(f, near = f.tank ? 420 : 1000) {
     if (y < 4 || y > 130 || [[14, 0], [-14, 0], [0, 14], [0, -14]].some(([a, b]) => Math.abs(ground(x + a, z + b) - y) > 5 || blockAt(x + a * .5, y + 4, z + b * .5))) continue
     if (i < 25 && !open(goal.set(x, y + 3, z), f.mount.pos)) continue // in plain sight if possible
     e.t.reset(goal.set(x, y, z), a + Math.PI); e.p.copy(e.t.mount.pos); e.m.material.color.set(0xc8606c)
-    Object.assign(e, { hp: e.full, down: 0, cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 }); e.o.visible = true; foes.push(e)
+    Object.assign(e, { hp: e.full, down: 0 }, fight()); e.o.visible = true; foes.push(e)
     return e
   }
 }
 function stepArmour(e, dt, f, alive) {
   const t = e.t
   if (e.hp <= 0) { // burnt-out hulk, left standing for a while
-    if (!e.down) { foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); e.m.material.color.set(0x4a4252); t.aimPitch = -.14; explode(e.p.clone(), 24, false) }
+    if (!e.down) { foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); e.m.material.color.set(0x4a4252); t.aimPitch = -.14; explode(e.p.clone(), 24, false, war.mode !== 'solo') }
     e.down += dt; t.step({ drive: 0, steer: 0 }, terrain); e.m.pose(t); if (Math.random() < .5) trail(e.p, true); if (e.down > 12) remove(e); return
   }
   rel.subVectors(f.pos, e.p); const dist = rel.length(), flat = Math.hypot(rel.x, rel.z); if (flat > 2600) return remove(e)
@@ -77,21 +81,56 @@ function stepArmour(e, dt, f, alive) {
 const clearRoad = (t, a) => { for (let d = 8; d <= 48; d += 8) for (const b of [-3, 3]) { const x = t.pos.x + Math.sin(a) * d + Math.cos(a) * b, z = t.pos.z - Math.cos(a) * d + Math.sin(a) * b, y = ground(x, z); if (y < 2 || blockAt(x, y + 3, z)) return false } return true }
 const open = (a, b) => { const n = Math.ceil(a.distanceTo(b) / 12); for (let i = 1; i < n; i++) { side.lerpVectors(a, b, i / n); side.y += 1.5; if (solid(side.x, side.y, side.z)) return false } return true }
 
-export function stepFoes(dt, f, alive) {
-  if (war.on && !war.room && alive && !foes.length && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
+// Everything a room needs to show the enemies, 16 numbers each. An enemy with no hull left is still burning.
+export const pack = () => all().filter(e => e.o.visible).flatMap(e => [e.slot, Math.max(0, Math.round(e.hp)), ...e.p, ...e.v, ...e.o.quaternion.toArray(), ...(e.ground ? e.t.mount.q : e.o.quaternion).toArray()].map(n => +n.toFixed(3)))
+export function unpack(n) {
+  const seen = new Set()
+  for (let i = 0; i + 16 <= n.length; i += 16) {
+    const e = all()[n[i]]; if (!e) continue; const [, hp, x, y, z, vx, vy, vz, a, b, c, d, g, h, j, k] = n.slice(i, i + 16), fresh = !e.o.visible; seen.add(e)
+    e.to.set(x, y, z); e.v.set(vx, vy, vz); e.tq.set(a, b, c, d).normalize(); e.tm.set(g, h, j, k).normalize(); e.age = 0
+    if (fresh) { e.p.copy(e.to); e.o.quaternion.copy(e.tq); if (e.ground) { e.t.reset(goal.copy(e.to), 0); e.t.q.copy(e.tq); e.t.mount.q.copy(e.tm); e.m.material.color.set(0xc8606c) } e.o.visible = true; e.down = 0; if (hp > 0) { foes.push(e); say(e.ground ? 'ENEMY TANK' : 'ENEMY JET'); sfx.alarm() } }
+    if (hp <= 0 && foes.includes(e)) { foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); e.m?.material.color.set(0x4a4252) }
+    e.hp = e.sent = hp
+  }
+  for (const e of all()) if (e.o.visible && !seen.has(e)) remove(e)
+}
+const back = new THREE.Vector3()
+function follow(e, dt) { // a copy of an enemy that another player's game is flying
+  if (e.hp < e.sent) { tell('d', e.slot, e.sent - e.hp); e.hp = e.sent }
+  e.age += dt; if (e.age < .4) e.p.addScaledVector(e.v, dt)
+  e.p.lerp(back.copy(e.to).addScaledVector(e.v, Math.min(e.age, .4)), .14); if (e.sent <= 0 && Math.random() < .5) trail(e.p, true)
+  if (!e.ground) { e.o.position.copy(e.p); e.o.quaternion.slerp(e.tq, .2); return }
+  const t = e.t; t.q.slerp(e.tq, .2); t.mount.q.slerp(e.tm, .2); t.mount.pos.copy(e.p); t.pos.copy(back.set(0, -t.spec.high, 0).applyQuaternion(t.q).add(e.p))
+  t.v = t.speed = e.v.length(); t.left += t.v * dt; t.right += t.v * dt; if (e.sent > 0) dust(t); e.m.pose(t)
+}
+function adopt(e) { // the player who ran the enemies has gone: carry on from the copy
+  if (!e.o.visible) return
+  if (e.sent <= 0) e.down = .01
+  if (!e.ground) { e.d.copy(e.v).normalize(); if (!e.d.lengthSq()) e.d.set(0, 0, -1); e.up.set(0, 1, 0).applyQuaternion(e.o.quaternion); Object.assign(e, { away: 0, cool: 2, burst: 0, t: 0 }); return }
+  const t = e.t, nose = back.set(0, 0, -1).applyQuaternion(t.q); t.yaw = Math.atan2(nose.x, -nose.z); nose.set(0, 0, -1).applyQuaternion(t.mount.q); t.tYaw = t.aimYaw = Math.atan2(nose.x, -nose.z); t.gPitch = t.aimPitch = Math.asin(nose.y)
+  Object.assign(e, fight(), { cool: 2 })
+}
+export const wound = (slot, n) => { const e = all()[slot]; if (e && e.hp > 0 && e.o.visible) e.hp -= n } // hit by another player
+export const enemy = slot => all()[slot]
+const choose = (p, T) => T.reduce((a, b) => a.alive !== b.alive ? a.alive ? a : b : a.f.pos.distanceToSquared(p) <= b.f.pos.distanceToSquared(p) ? a : b) // the nearest player still in the fight
+
+export function stepFoes(dt, T) { // T: the players, this one first
+  if (war.mode === 'guest') { for (const e of all()) if (e.o.visible) follow(e, dt); return }
+  const up = T.filter(t => t.alive), f = up[Math.floor(Math.random() * up.length)]?.f
+  if ((war.mode === 'solo' ? war.on : war.mode === 'host') && f && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
     war.next = 22 + Math.random() * 22
     const n = Math.random() < .4 ? 2 : 1; let tanks = 0
-    for (let i = 0; i < n; i++) if (Math.random() < .5 && spawnTank(f)) tanks++; else spawn(f, 1300 + i * 160)
+    for (let i = 0; i < n; i++) if (Math.random() < .5 && f.pos.distanceTo(T[0].f.pos) < 1500 && spawnTank(f)) tanks++; else spawn(f, 1300 + i * 160)
     say(tanks === 2 ? 'TWO ENEMY TANKS' : tanks && n > 1 ? 'ENEMY JET AND TANK' : tanks ? 'ENEMY TANK' : n > 1 ? 'TWO ENEMY JETS' : 'ENEMY JET'); sfx.alarm()
   }
-  for (const e of armour) if (e.o.visible) stepArmour(e, dt, f, alive)
+  for (const e of armour) if (e.o.visible) { const { f, alive } = choose(e.p, T); stepArmour(e, dt, f, alive) }
   for (const e of pool) {
     if (!e.o.visible) continue
-    e.t += dt
+    const { f, alive } = choose(e.p, T); e.t += dt
     if (e.hp <= 0) { // shot down: burn, spin and hit the ground
-      if (!e.down) { e.down = .01; foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); explode(e.p.clone(), 26, false) }
+      if (!e.down) { e.down = .01; foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
       e.down += dt; e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(7 * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
-      if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > 9) { explode(e.p.clone(), 38); remove(e) }
+      if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > 9) { explode(e.p.clone(), 38, true, war.mode !== 'solo'); remove(e) }
       continue
     }
     rel.subVectors(f.pos, e.p); const dist = rel.length()
@@ -138,7 +177,7 @@ export function stepSeeker(dt, f, nose, on, tick) {
   if (s.target && (!alive(s.target) || cone(s.target, f, nose) > (s.target.foe ? .62 : .42))) { s.target = null; s.lock = 0 }
   if (tick % 8 === 0 && !(s.target?.foe)) {
     let best = null, score = .5
-    for (const e of foes) { const a = cone(e, f, nose); if (a < score) { score = a; best = e } }
+    for (const e of foes) { if (e.friend) continue; const a = cone(e, f, nose); if (a < score) { score = a; best = e } }
     if (!best && !s.target) {
       score = .24; let hit = null
       for (const c of chunks.values()) for (const b of c.buildings) {

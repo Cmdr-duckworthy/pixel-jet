@@ -9,7 +9,7 @@ import * as fx from './fx.js'
 import * as sfx from './audio.js'
 import { drawHud, fitHud, drawName, box, scale, OY } from './hud.js'
 import { net, join, leave, died, fired, stepNet } from './net.js'
-import { seeker, stepFoes, stepSeeker, setWar, setRoom, war, spawn, spawnTank, terrain } from './foes.js'
+import { seeker, stepFoes, stepSeeker, setWar, war, spawn, spawnTank, terrain } from './foes.js'
 import { baseDist, strip } from './height.js'
 import { showSet, PARK, titleCamera, icon } from './title.js'
 import { gp, pollGamepad } from './gamepad.js'
@@ -88,7 +88,7 @@ function begin(from = f.pos) {
   const s = strip(from.x, from.z), n = Math.max(0, net.id - 1), p = f.tank ? new THREE.Vector3(s.x - 60 - n * 12, 0, s.z + 300) : new THREE.Vector3(s.x + (net.on ? n % 2 * 24 - 12 : 0), 0, s.z + 430 - (n >> 1) * 40) // friends line up side by side
   updateWorld(p, 0, 999); p.y = ground(p.x, p.z) + (f.tank ? 0 : f.spec.stand); reset(p, 0); if (!f.tank) f.settle(0)
 }
-const parked = () => baseDist(f.pos.x, f.pos.z) === 0 && f.speed < 4 && (f.tank || f.landed)
+const parked = (o = f) => baseDist(o.pos.x, o.pos.z) === 0 && o.vel.length() < 4 && (o.tank || o.landed !== false)
 // Main menu: the world stands still while the chosen vehicle waits outside the hangar
 let title = false
 const wasAt = new THREE.Vector3()
@@ -107,7 +107,7 @@ function play(i = opts.ride) {
 }
 const titleUi = setupTitle({ play, net, join, leave, preview: parkRide, name: c => drawName(c, 'PIXEL JET'), icons: list => list.forEach((c, i) => icon(c, RIDES[i].model.o)) })
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
-net.changed = () => { updateWorld(title ? PARK : f.pos, 0, 999); setRoom(net.on); roomUi() }
+net.changed = () => { updateWorld(title ? PARK : f.pos, 0, 999); roomUi() }
 net.safe = () => !!dead || !!title || parked()
 function reset(pos, heading) { f.reset(pos, heading); dead = 0; body.visible = true; fx.clearRibbons(); fx.rearm(); snap = true }
 function crash() {
@@ -234,7 +234,7 @@ function driveTank() {
 const on = (a, b) => keys.has(a) - keys.has(b)
 function fly() {
   wasAt.copy(f.pos)
-  if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD UP ARROW TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
+  if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
   const down = f.wheels; f.step(input)
   if (f.touch(ground)) { fx.jolt(.5); sfx.clunk(); for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
@@ -243,7 +243,7 @@ export function step() {
   t += DT
   if (f.tank) driveTank()
   else {
-    input.pitch = on('KeyS', 'KeyW'); input.roll = on('KeyD', 'KeyA'); input.yaw = on('KeyE', 'KeyQ'); input.throttle = on('ArrowUp', 'ArrowDown')
+    input.pitch = on('KeyS', 'KeyW'); input.roll = on('KeyD', 'KeyA'); input.yaw = on('ArrowRight', 'ArrowLeft'); input.throttle = THREE.MathUtils.clamp(on('KeyE', 'KeyQ') + on('ArrowUp', 'ArrowDown'), -1, 1)
     if (pad.on) { // part way sideways holds a banked turn, all the way keeps rolling; letting go levels out
       const s = steer(); input.pitch += s.y
       fwd.set(0, 0, -1).applyQuaternion(f.q)
@@ -267,7 +267,7 @@ export function step() {
   ride.model.pose(f, input, fx.loaded, t, fx.sel, fx.swapping / .42)
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
-  stepFoes(DT, f, !dead && !parked()) // nobody attacks you while you are parked at an airstrip
+  stepFoes(DT, [{ f, alive: !dead && !parked() }, ...net.others().map(f => ({ f, alive: !parked(f) }))]) // nobody attacks you while you are parked at an airstrip
   sfx.update(f, camera, !dead, cockpit)
   fx.stepFx(DT, f, !dead, keys.has('Space') || gp.fire, camera.position)
 }

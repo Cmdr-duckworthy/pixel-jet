@@ -14,8 +14,8 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | --- | --- |
 | W / S | Pitch |
 | A / D | Roll (double tap for a barrel roll) |
-| Q / E | Yaw |
-| Up / Down | Throttle |
+| E / Q | Throttle up / down (or the up and down arrows) |
+| Left / Right | Yaw |
 | Space | Guns |
 | F | Fire missile |
 | X / Z, or 1 2 3 | Swap ammo |
@@ -85,7 +85,7 @@ Made with [three.js](https://threejs.org), whose MIT licence is in `public/three
 
 ## Online rooms
 
-Friends join with a five-character code or a link, up to eight in a room, and share the same planes, tanks, shots and ruins. Computer enemies stay out of rooms.
+Friends join with a five-character code or a link, up to eight in a room, and share the same planes, tanks, shots and ruins. Whoever creates the room chooses whether computer enemies turn up and whether players can hurt each other (PvP).
 
 `server/` is a small Cloudflare Worker (one Durable Object per room) that runs on the free plan. To host it, import this repository under Workers & Pages in the Cloudflare dashboard with `pixel-jet-rooms` as the name and `server` as the root directory. The menu shows "Play with friends" once the game is built with the server's address:
 

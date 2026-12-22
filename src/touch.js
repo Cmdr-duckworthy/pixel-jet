@@ -53,9 +53,10 @@ async function askPage() { // the artifact page has its own permission; allowing
 let room = { on: false }
 export function roomUi() { // the pause menu's room line and buttons
   document.body.classList.toggle('room', room.on); $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
-  const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. The game does not pause.` : ''
-  $('t-legend').textContent = room.on ? `Room ${room.code}: choose your ride` : 'Choose your ride'
+  const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
+  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}` : 'Choose your ride'
 }
+const rules = () => `Enemies ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
 const link = () => location.href.split('#')[0] + '#' + room.code
 export function setupTitle({ play, preview, name, icons, net, join, leave }) {
   room = net
@@ -67,10 +68,10 @@ export function setupTitle({ play, preview, name, icons, net, join, leave }) {
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-enemies').checked = !!saved.enemies; $('t-pvp').checked = saved.pvp ?? true; (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
-    saved.name = $('t-name-in').value.trim(); save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
-    try { await join(saved.name, c); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
+    saved.name = $('t-name-in').value.trim(); saved.enemies = $('t-enemies').checked; saved.pvp = $('t-pvp').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
+    try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
   }
   $('t-together').hidden = !net.available; $('t-together').onclick = meet
   $('t-create').onclick = () => enter()

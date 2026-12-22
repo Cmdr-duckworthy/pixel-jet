@@ -63,11 +63,12 @@ body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!importa
 #t-pick b,#t-pick small{display:block}#t-pick small{font-size:12px;color:#dbd2d0}
 #t-pick div{display:flex;gap:8px}#t-play{flex:1}
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
-#t-friends input{width:100%;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;color:#f3e4cf;background:#242133;border:2px solid #a5a3b8;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;text-transform:uppercase;-webkit-user-select:text;user-select:text}
+#t-friends fieldset{display:flex;gap:22px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}#t-friends [type=checkbox]{width:22px;height:22px;margin:0;accent-color:#e8b050}
+#t-friends input:not([type=checkbox]){width:100%;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;color:#f3e4cf;background:#242133;border:2px solid #a5a3b8;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;text-transform:uppercase;-webkit-user-select:text;user-select:text}
 body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){display:none!important}
 @media(min-height:640px) and (min-width:900px){#t-pick label{width:380px;padding:10px 14px}#t-pick canvas{width:88px;height:88px}#t-pick b{font-size:19px}#t-pick small{font-size:14px;margin-top:3px}}
 @media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}#t-pick label{width:290px;padding:2px 10px}#t-pick legend{padding-bottom:4px}#t-pick fieldset{gap:4px;margin-bottom:6px}#title #t-pick button{min-height:44px}}
-@media(max-height:460px){#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
+@media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
 @media(max-height:350px){#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
 #menu{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 16px);box-sizing:border-box;overflow:auto;padding:14px 18px;color:#f3e4cf;background:#39395a;border:2px solid #a5a3b8;border-radius:4px;font:16px/1.4 ui-monospace,Menlo,monospace}
 #menu::backdrop{background:#110f1c99}
@@ -88,7 +89,7 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 </style>
 </head>
 <body>
-<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, Q and E yaw, up and down arrows throttle. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
+<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
 <div id="pad">
 <div id="stick" role="application" aria-label="Steering stick"><i id="knob"></i></div>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
@@ -105,6 +106,7 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 </fieldset><div><button id="t-play">Play</button><button id="t-share" type="button" hidden>Share link</button><button id="t-back" type="button">Back</button></div></form>
 <form id="t-friends" hidden autocomplete="off">
 <label>Your name (optional)<input id="t-name-in" maxlength="10" autocapitalize="characters" spellcheck="false"></label>
+<fieldset><legend>New room</legend><label><input id="t-enemies" type="checkbox">Enemies</label><label><input id="t-pvp" type="checkbox">PvP</label></fieldset>
 <button id="t-create" type="button">Create a room</button>
 <label>Or enter a room code<span><input id="t-code" maxlength="5" autocapitalize="characters" spellcheck="false"><button id="t-join">Join</button></span></label>
 <p id="t-status" role="status"></p><button id="t-home-again" type="button">Back</button></form>

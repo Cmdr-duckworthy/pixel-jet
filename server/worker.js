@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers'
 
 const MAX = 8, KEEP = 10 * 60e3, LOG = 4000, FAST = 30, SAVE = 6e3 // players, how long an empty room stays open, damage remembered, messages a second, how often damage is saved
 const SITES = /^(https:\/\/s1xinch\.github\.io|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/
-const KINDS = { x: 1, b: 1, t: 1, f: 0, h: 0, k: 0 } // events, and whether they change the world for good
+const KINDS = { x: 1, b: 1, t: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0 } // events, and whether they change the world for good
 
 export default {
   async fetch(request, env) {
@@ -17,7 +17,7 @@ export default {
 
 export class Room extends DurableObject {
   log = []; rate = new Map()
-  constructor(ctx, env) { super(ctx, env); ctx.blockConcurrencyWhile(async () => { this.log = await ctx.storage.get('log') ?? []; this.open = await ctx.storage.get('open') ?? false }) }
+  constructor(ctx, env) { super(ctx, env); ctx.blockConcurrencyWhile(async () => { this.log = await ctx.storage.get('log') ?? []; this.open = await ctx.storage.get('open') ?? false; this.rules = await ctx.storage.get('rules') ?? 2 }) }
 
   async fetch(request) {
     const url = new URL(request.url), make = url.searchParams.has('make'), [client, ws] = Object.values(new WebSocketPair())
@@ -26,11 +26,11 @@ export class Room extends DurableObject {
     const no = make && this.open ? 4009 : !make && !this.open ? 4004 : others.length >= MAX ? 4008 : 0 // taken, no such room, full
     if (no) { ws.send(JSON.stringify({ no })); ws.close(no) }
     else {
-      if (make) { this.open = true; await this.ctx.storage.put('open', true) }
+      if (make) { this.open = true; this.rules = url.searchParams.has('rules') ? url.searchParams.get('rules') & 3 : 2; await this.ctx.storage.put({ open: true, rules: this.rules }) } // 1 enemies, 2 PvP
       const used = others.map(o => o.id), id = [1, 2, 3, 4, 5, 6, 7, 8].find(i => !used.includes(i))
       const name = (url.searchParams.get('name') ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 10) || 'PILOT ' + id
       ws.serializeAttachment({ id, name })
-      ws.send(JSON.stringify({ you: id, name, players: others.map(({ id, name }) => ({ id, name })), log: this.log }))
+      ws.send(JSON.stringify({ you: id, name, rules: this.rules, players: others.map(({ id, name }) => ({ id, name })), log: this.log }))
       this.tell(ws, { join: id, name })
       if (!others.length) await this.ctx.storage.deleteAlarm()
     }
@@ -49,8 +49,9 @@ export class Room extends DurableObject {
     const nums = (a, n) => Array.isArray(a) && a.length <= n && a.every(Number.isFinite)
     const s = nums(m?.s, 24) ? m.s : undefined
     const e = Array.isArray(m?.e) ? m.e.slice(0, 60).filter(v => Array.isArray(v) && Object.hasOwn(KINDS, v[0]) && nums(v.slice(1), 14)) : undefined
-    if (!s && !e?.length) return
-    this.tell(ws, { i: me.id, s, e })
+    const n = nums(m?.n, 110) ? m.n : undefined // computer enemies, sent by the player whose game runs them
+    if (!s && !e?.length && !n) return
+    this.tell(ws, { i: me.id, s, e, n })
     const lasting = e?.filter(v => KINDS[v[0]] && !(v[0] === 'x' && !v[5])) ?? []
     if (lasting.length) { this.log.push(...lasting); if (this.log.length > LOG) this.log.splice(0, this.log.length - LOG); if (!this.dirty) { this.dirty = true; await this.ctx.storage.setAlarm(now + SAVE) } }
   }

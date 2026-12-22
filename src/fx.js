@@ -121,9 +121,9 @@ export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(
 export function dust(f) { // thrown up behind the tracks
   for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, 0xd8c0a0, 1.5) }
 }
-export function explode(p, r, damage = true, byFoe = false) {
+export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
   if (damage) blast(p, r, onFall)
-  if (!byFoe) tell('x', p.x, p.y, p.z, r, +damage)
+  if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (e.p.distanceTo(p) < r * .75) wreck(e, r)
   sfx.boom(p, r)
   const y = surface(p.x, p.z), wet = ground(p.x, p.z) < 0 && p.y < 8
@@ -150,18 +150,20 @@ function shoot(f) {
   e.p.set(side * .9, .1, -5).applyQuaternion(f.q).add(f.pos)
   e.v.set(R(.004), R(.004), -1).applyQuaternion(f.q).multiplyScalar(SPEED).add(f.vel); e.life = 1.7
 }
-export function foeShoot(o) {
-  const e = shots[next = (next + 1) % SHOTS]; e.foe = true; e.ghost = false; e.life = 1.6; sfx.foeGun(o.p)
+export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's round, which can only hurt this player
+  if (!ghost) tell('g', ...o.p, ...o.d)
+  const e = shots[next = (next + 1) % SHOTS]; e.foe = true; e.ghost = ghost; e.life = 1.6; sfx.foeGun(o.p)
   e.p.copy(o.p).addScaledVector(o.d, 7); e.v.copy(o.d).add(v.set(R(.016), R(.016), R(.016))).multiplyScalar(620)
 }
 export function ghostShot(m, vel) { // another player's round: only for show, their own game decides what it hits
   const e = shots[next = (next + 1) % SHOTS]; e.foe = e.ghost = true; e.life = 1.7; sfx.foeGun(m.pos)
   e.p.set(0, 0, -7).applyQuaternion(m.q).add(m.pos); e.v.set(0, 0, -SPEED).applyQuaternion(m.q).add(vel)
 }
+const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81) return false; hurt(9); ember(p.x, p.y, p.z, 14); return true }
 function hitShot(p, foe, f, alive) {
   if (foe) {
-    if (alive && p.distanceToSquared(f.pos) < 81) { hurt(9); ember(p.x, p.y, p.z, 14); return true }
-  } else for (const o of foes) if (p.distanceToSquared(o.p) < 90) { o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
+    if (struck(p, f, alive)) return true
+  } else for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90) { o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
     sfx.impact(p)
@@ -217,7 +219,7 @@ function shell(from, q, spec, to, speed, r, foe, ghost = false) { // lobbed so t
   for (let i = 0; i < 4; i++) smoke(p.x, p.y, p.z, 7, .7, 0xf3e4cf, 1)
   fire(p.x, p.y, p.z, 3, 3.2, .16)
 }
-export function foeShell(e, to) { sfx.cannon(e.p); shell(e.t.mount.pos, e.t.mount.q, e.t.spec, to, 430, 20, true) }
+export function foeShell(e, to, ghost = false) { if (!ghost) tell('c', e.slot, ...to); sfx.cannon(e.p); shell(e.t.mount.pos, e.t.mount.q, e.t.spec, to, 430, 20, true, ghost) }
 export function fireMissile(f, aim, lock) {
   const i = loaded.indexOf(true), A = AMMO[sel]
   if (cool > 0) return false
@@ -287,7 +289,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   for (const e of shots) {
     if (e.life <= 0) continue
     e.life -= dt
-    for (let i = 0; i < 3 && e.life > 0; i++) { e.p.addScaledVector(e.v, dt / 3); if (e.ghost ? solid(e.p.x, e.p.y, e.p.z) : hitShot(e.p, e.foe, f, alive)) e.life = 0 }
+    for (let i = 0; i < 3 && e.life > 0; i++) { e.p.addScaledVector(e.v, dt / 3); if (e.ghost ? (e.ghost === 'ai' && struck(e.p, f, alive)) || solid(e.p.x, e.p.y, e.p.z) : hitShot(e.p, e.foe, f, alive)) e.life = 0 }
     if (e.life > 0) tracers.setColorAt(n, c.set(e.foe ? 0xff6040 : 0xffe9a0)), tracers.setMatrixAt(n++, m.compose(e.p, q.setFromUnitVectors(Z, v.copy(e.v).normalize()), s.set(1, 1, 1)))
   }
   tracers.count = n; tracers.instanceMatrix.needsUpdate = tracers.instanceColor.needsUpdate = true
@@ -300,15 +302,15 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       e.v.y -= DROP * dt; let hit = null
       for (let i = 0; i < 6 && !hit; i++) {
         p.addScaledVector(e.v, dt / 6)
-        if (e.ghost) {} else if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => p.distanceTo(o.p) < (o.ground ? 8 : 10))
+        if (e.ghost === true) {} else if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => !o.friend && p.distanceTo(o.p) < (o.ground ? 8 : 10))
         hit ||= solid(p.x, p.y, p.z)
       }
       if (Math.random() < .8) smoke(p.x, p.y, p.z, .8, .5, 0xf3e4cf)
       e.o.quaternion.setFromUnitVectors(Z, v.copy(e.v).normalize().negate())
       if (hit || e.life <= 0) {
-        e.life = 0; e.o.visible = false; if (e.ghost) continue; if (hit.foe) wreck(hit, 46)
+        e.life = 0; e.o.visible = false; if (e.ghost === true) continue; if (hit.foe) wreck(hit, 46)
         if (e.foe && alive) { const d = p.distanceTo(f.pos); if (d < 24) hurt(36 * (1 - d / 30)) }
-        explode(p.clone(), e.r, true, e.foe)
+        if (!e.ghost) explode(p.clone(), e.r, true, e.foe); else if (hit === f) explode(p.clone(), e.r, false, 'net')
       }
       continue
     }

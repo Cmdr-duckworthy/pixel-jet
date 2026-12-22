@@ -163,7 +163,7 @@ function drawReel(inside, touch, tank) { // beside the glass in the cockpit, top
 const cs = new Vector3(), home = { p: new Vector3() }
 const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e === home ? big('REPAIR ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
 function drawTargets(f, seeker, inside, t) {
-  const T = seeker.target, marks = foes.map(e => [e, RED])
+  const T = seeker.target, marks = foes.map(e => [e, e.friend ? CREAM : RED])
   if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); marks.push([home, GREEN]) }
   for (const [e, RED] of marks) {
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
@@ -187,7 +187,7 @@ function drawTargets(f, seeker, inside, t) {
 const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F FIRE   X SWAP AMMO   C SIGHT   P MENU   R RESET'
 const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
-const KEYS = 'W/S PITCH   A/D ROLL   Q/E YAW   ARROWS THROTTLE   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   C VIEW   P MENU   R RESET'
+const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   C VIEW   P MENU   R RESET'
 let sx = 0, sy = 0
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor }) {
   g.clearRect(0, 0, W, H)
@@ -235,7 +235,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     g.drawImage(radar, 279, 311)
     for (let i = -17; i <= 17; i++) for (const r of [23, 43]) { const [x, y] = polar(...MAP, i * .05, r); px(x, y, 1, 1, i % 2 ? AMBER : '#6b4018') }
     line(319, 352, ...polar(...MAP, fan[beam].a, 42), '#a86a24'); line(319, 352, 319, 311, AMBER, 2); px(318, 350, 3, 2, CREAM)
-    for (const e of foes) { const dx = e.p.x - f.pos.x, dz = e.p.z - f.pos.z, r = Math.hypot(dx, dz) / 42, b = Math.atan2(dx, -dz) - az, k = Math.atan2(Math.sin(b), Math.cos(b)); if (r < 42 && Math.abs(k) < .85) { const [x, y] = polar(...MAP, k, r); px(x - 1, y - 1, 3, 3, RED) } }
+    for (const e of foes) { const dx = e.p.x - f.pos.x, dz = e.p.z - f.pos.z, r = Math.hypot(dx, dz) / 42, b = Math.atan2(dx, -dz) - az, k = Math.atan2(Math.sin(b), Math.cos(b)); if (r < 42 && Math.abs(k) < .85) { const [x, y] = polar(...MAP, k, r); px(x - 1, y - 1, 3, 3, e.friend ? CREAM : RED) } }
     const rev = .3 + f.throttle * .65
     RPM.forEach((c, i) => { hand(...c, -2.3 + (rev + i * .02) * 4.6, 9, CREAM); disc(...c, 1, LABEL); text(pad(rev * 100 + i * 2, 2), c[0] + 1, c[1] + 6, '#ffe9a0', 1) })
     EGT.forEach((c, i) => { hand(...c, -2.3 + (.2 + f.throttle * .7 + i * .03) * 4.6, 9, AMBER) })

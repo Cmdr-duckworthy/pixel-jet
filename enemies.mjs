@@ -1,0 +1,48 @@
+// A room with enemies on and PvP off. Same set-up as rooms.mjs.
+import { createRequire } from 'module'
+import { createServer } from 'http'
+import { readFileSync } from 'fs'
+const { chromium } = createRequire('/opt/node-tools/')('playwright')
+const web = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(readFileSync('dist-rooms/index.html')) }).listen(0); const home = `http://127.0.0.1:${web.address().port}/`
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, typeof x === 'string' ? x : JSON.stringify(x)); if (!v) fail++ }
+async function player(url, name) {
+  const p = await (await b.newContext({ viewport: { width: 960, height: 540 } })).newPage()
+  p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && ok('no console error', false, m.text()))
+  await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; window.run = n => { for (let i = 0; i < n; i++) game.step() }
+    window.put = (x, y, z) => { game.f.reset(game.f.pos.clone().set(x, y, z), 0); game.fx.player.hp = 100 }
+    window.bots = () => game.fx.foes.filter(e => !e.net).map(e => ({ slot: e.slot, hp: e.hp, p: e.p.toArray().map(Math.round), seen: e.o.visible })) })
+  await p.goto(url); await p.waitForTimeout(150); p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/e-${n}.png` }) }
+  await p.evaluate(() => { if (document.getElementById('t-friends').hidden) document.getElementById('t-together').click() }); await p.fill('#t-name-in', name); return p
+}
+let all = []
+const together = async n => { for (let i = 0; i < n; i += 5) { await Promise.all(all.map(p => p.g(() => run(5)))); await new Promise(r => setTimeout(r, 14)) } await new Promise(r => setTimeout(r, 60)) }
+const A = await player(home, 'Ace'); await A.check('#t-enemies'); await A.uncheck('#t-pvp'); await A.shot('form'); await A.click('#t-create'); await A.waitForSelector('#t-pick:not([hidden])'); const code = await A.g(() => game.net.code)
+ok('the room says what is on', (await A.textContent('#t-legend')).endsWith('enemies on, PvP off'), await A.textContent('#t-legend')); await A.click('#t-play'); all.push(A)
+for (const n of ['Bee', 'Cat']) { const p = await player(home + '#' + code, n); await p.click('#t-join'); await p.waitForSelector('#t-pick:not([hidden])'); await p.click('#t-play'); all.push(p) }
+const [, B, C] = all; const modes = () => Promise.all(all.map(p => p.g(() => game.war.mode)))
+await together(200); ok('everyone got the same settings and one runs the enemies', (await modes()).join() === 'host,guest,guest' && await B.g(() => game.net.enemies && !game.net.pvp), await modes())
+ok('nobody turns up while all are parked', (await A.g(() => bots())).length === 0 && await A.g(() => game.war.next === 6))
+// Friends cannot hurt each other
+await B.g(() => put(0, 300, 300)); await A.g(() => put(0, 300, 420)); await C.g(() => put(300, 300, 300)); await together(20); await A.g(() => game.keys.add('Space')); await together(30); await A.g(() => game.keys.delete('Space')); await together(20)
+ok('PvP off: guns pass through friends', await B.g(() => game.fx.player.hp) === 100 && await A.g(() => game.fx.foes.length === 2)); ok('and the seeker leaves them alone', await A.g(() => !game.seeker.target?.net)); await A.shot('friends')
+// A jet and a tank turn up for everyone
+for (const p of all) await p.g(i => put(i * 60, 300, 1500), all.indexOf(p)); await together(10); await A.g(() => { game.war.next = 1e9; game.spawn(game.f, 700); game.spawnTank(game.f, 700) }); await together(60)
+const see = await Promise.all(all.map(p => p.g(() => bots()))); const near = see.every(s => s.length === 2 && s.every((e, i) => e.slot === see[0][i].slot && e.seen && Math.hypot(...e.p.map((v, k) => v - see[0][i].p[k])) < 25)); ok('everyone sees the same enemies in the same place', near, see)
+for (const p of all) await p.shot('see' + all.indexOf(p))
+// A guest shoots the jet down
+const kill = await B.g(() => { const e = game.fx.foes.find(e => !e.net && !e.ground); e.hp -= 4; return e.slot }); await together(15); ok('a hit by one counts for all', (await Promise.all(all.map(p => p.g(s => game.fx.foes.find(e => e.slot === s)?.hp, kill)))).join() === '6,6,6')
+await C.g(s => { game.fx.foes.find(e => e.slot === s).hp = 0 }, kill); await together(20); ok('and it goes down for all', (await Promise.all(all.map(p => p.g(s => !game.fx.foes.some(e => e.slot === s), kill)))).every(Boolean)); await A.shot('down')
+await together(300); ok('the wreck is cleared for all', (await Promise.all(all.map(p => p.g(() => bots().length)))).join() === '1,1,1', await Promise.all(all.map(p => p.g(() => bots().length))))
+// Enemies go for guests too
+await A.g(() => put(-1500, 500, 3000)); await C.g(() => put(-1500, 500, 3100)); await B.g(() => put(0, 300, 1500)); await together(10); await A.g(() => { const o = [...game.net.players.values()].find(p => p.name === 'BEE').f; game.spawn(o, 500) }); let hurt = 100, heard = false
+for (let i = 0; i < 60 && hurt === 100; i++) { await together(15); hurt = await B.g(() => game.fx.player.hp) } ok('an enemy attacks a guest', hurt < 100, String(hurt)); await B.shot('attack')
+// The one running them leaves
+for (const p of [B, C]) await p.g(i => put(i * 60, 400, 1500), all.indexOf(p)); await A.g(() => put(0, 400, 1500)); await A.g(() => { for (const e of [...game.fx.foes]) if (!e.net) e.hp = 0 }); await together(700); await A.g(() => put(0, 400, 1500)); await B.g(() => put(60, 400, 1500)); await C.g(() => put(120, 400, 1500)); await together(10); await A.g(() => { game.spawn(game.f, 900); game.spawnTank(game.f, 900) }); await together(40)
+const before = await B.g(() => bots()); await A.g(() => game.showTitle()); all = [B, C]; await together(230); const after = await Promise.all(all.map(p => p.g(() => [game.war.mode, bots().map(e => e.slot).join()])))
+ok('someone else takes over when they leave', before.length === 2 && after[0][0] === 'host' && after[1][0] === 'guest' && after[0][1] === after[1][1] && after[0][1] !== '', { before, after })
+const m0 = await B.g(() => bots()); await together(60); const m1 = await C.g(() => bots()); ok('and the enemies keep moving', m1.length > 0 && m1.some((e, i) => m0[i] && Math.hypot(...e.p.map((v, k) => v - m0[i].p[k])) > 20), [m0, m1])
+// The one running them switches to another tab, then comes back
+all = [C]; await together(230); ok('someone takes over from a hidden tab', await C.g(() => game.war.mode) === 'host'); all = [B, C]; await together(60); const back = await modes(); ok('and only one runs them afterwards', back.filter(m => m === 'host').length === 1, back)
+ok('no page is left with a stuck enemy', await B.g(() => bots().length) === await C.g(() => bots().length))
+console.log('failures', fail); await b.close(); web.close()
