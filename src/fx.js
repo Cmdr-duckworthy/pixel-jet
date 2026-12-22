@@ -167,11 +167,11 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   mine = !byFoe; if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
   shove(p, r)
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
-  if (!byFoe) for (const e of foes) if (e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
+  if (!byFoe) for (const e of foes) if (!e.ship && e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   sfx.boom(p, r)
-  for (const g of guns) if (g.p.distanceTo(p) < r * .75 && !life.dead.has(g.k)) { g.hp = 0; if (byFoe === 'net') life.dead.set(g.k, life.t + 120) }
+  for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
-    if (!byFoe) { hooks.score?.('TRAFFIC', d.r > 9 ? 200 : 100, d); if (d.first) hooks.feat(d.first) }
+    if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
     sfx.boom(d, d.r); for (let i = 0; i < few(4); i++) fire(d.x + R(d.r * .3), d.y + R(2), d.z + R(d.r * .3), d.r * .5, d.r * (.4 + Math.random() * .4), 1 + Math.random(), i * .08)
     for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
     smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
@@ -337,9 +337,9 @@ export function foeMissile(from, dir, lock) { // an enemy's homing missile. lock
   sfx.cannon(from); for (let i = 0; i < 5; i++) smoke(from.x, from.y, from.z, 8, 1, 0xf3e4cf, 1)
 }
 // Chaff from a jet, a smoke screen from a tank. For a moment every missile homing on that vehicle goes for the cloud instead
-export function flakShell(from, to, t) { // a tracer on its way up, or with no start the burst itself
-  if (from) { v.subVectors(to, from).divideScalar(t); glow.add(from.x, from.y, from.z, v.x, v.y, v.z, { size: 1.5, life: t, color: 0xff6040, spin: 0 }); return smoke(from.x, from.y + 2, from.z, 3, .5, 0xf3e4cf, 2) }
-  sfx.flak(to); fire(to.x, to.y, to.z, 3, 6, .22); for (let i = 0; i < few(5); i++) smoke(to.x + R(4), to.y + R(4), to.z + R(4), 7 + Math.random() * 5, 2.2 + Math.random(), 0x3a3042, 0)
+export function flakShell(from, to, t, big = 1) { // a tracer on its way up, or with no start the burst itself
+  if (from) { v.subVectors(to, from).divideScalar(t); glow.add(from.x, from.y, from.z, v.x, v.y, v.z, { size: 1.5 * big, life: t, color: 0xff6040, spin: 0 }); return smoke(from.x, from.y + 2, from.z, 3 * big ** 2, .5 * big, 0xf3e4cf, 2) }
+  sfx.flak(to); fire(to.x, to.y, to.z, 3, 6 * big ** 2, .22 * big); for (let i = 0; i < few(5); i++) smoke(to.x + R(4 * big ** 2), to.y + R(4 * big), to.z + R(4 * big ** 2), (7 + Math.random() * 5) * big, 2.2 + Math.random(), 0x3a3042, 0)
 }
 const RELOAD = 6, clouds = []
 export const chaff = { t: 0, get ready() { return 1 - Math.max(0, chaff.t) / RELOAD } }

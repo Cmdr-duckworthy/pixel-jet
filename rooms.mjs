@@ -33,6 +33,9 @@ const [ca, cb] = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); ok(
 // A train one player blows up is gone for the other as well
 await A.g(() => { run(3); let r; for (let a = 0; a < 6.28 && !r; a += .02) for (let y = 15; y < 130; y += 2) { const x = 100 + Math.sin(a) * 760, z = -2900 - Math.cos(a) * 760; if (game.lifeAt(x, y, z)?.kind === 'train') { r = game.f.pos.clone().set(x, y, z); break } } game.fx.explode(r, 54, false); run(8) }); await B.waitForTimeout(300); await B.g(() => run(3))
 const lost = [await A.g(() => [...game.life.dead.keys()].join()), await B.g(() => [...game.life.dead.keys()].join())]; ok('both lose the same train', lost[0].includes('t') && lost[0] === lost[1], lost)
+// So is a warship, section by section
+await A.g(() => { const s = game.fleet[0]; for (let i = 0; i < 3; i++) game.fx.explode(game.f.pos.clone().set(s.x + 92 * -Math.sin(s.a), 12, s.z + 92 * Math.cos(s.a)), 54, false); run(8) }); await B.waitForTimeout(300); await B.g(() => run(3))
+const hulls = [await A.g(() => game.fleet[0].dmg.join()), await B.g(() => game.fleet[0].dmg.join())]; ok('both see the same warship wrecked', hulls[0] === '0,0,0,0,162' && hulls[0] === hulls[1], hulls)
 // Side by side in the air
 await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 600), 0)); await B.g(() => game.f.reset(game.f.pos.clone().set(25, 300, 540), 0)); await together(60)
 const err = await B.g(() => game.f.pos.toArray()).then(async t => { const s = await A.g(() => game.net.players.values().next().value.f.pos.toArray()); return Math.hypot(...t.map((v, i) => v - s[i])) }); ok('friends appear where they are', err < 8, err.toFixed(1)); await A.shot('wing')
@@ -44,7 +47,8 @@ for (const [ride, name, wait] of [[0, 'CARPET', 45], [1, 'SWARM', 20], [2, 'MORT
   const was = await B.g(() => [cut(), pit()]); await A.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))); await together(wait)
   const seen = await B.g(() => game.fx.flying.filter(e => e.life > 0 && e.ghost).map(e => e.A.name)); ok('a friend sees ' + name, name === 'RAIL' || seen.length && seen.every(n => n === name), seen.length); if (!ride) await B.shot('carpet')
   for (let i = 0; i < 60 && (await Promise.all(all.map(p => p.g(() => !!game.dead)))).some(Boolean); i++) await together(10) // a falling jet still has damage to do
-  for (const p of all) await p.g(() => game.f.tank || game.f.reset(game.f.pos.clone().set(67, 300, -1700), 0)); await together(220); const now = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); ok('and the same damage', now[0][0] === now[1][0] && now[0][1] === now[1][1] && now[1].join() !== was.join(), now.map(n => [n[0].length, n[1]]))
+  for (const p of all) await p.g(() => game.f.tank || game.f.reset(game.f.pos.clone().set(67, 300, -1700), 0)); await together(220); let now; for (let i = 0; i < 6; i++) { now = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); if (now[0].join() === now[1].join()) break; await together(20) } // the last rubble may still be on its way over
+  ok('and the same damage', now[0][0] === now[1][0] && now[0][1] === now[1][1] && now[1].join() !== was.join(), now.map(n => [n[0].length, n[1]]))
 }
 await A.g(() => { game.setRide(5); game.f.reset(game.f.pos.clone().set(0, 300, 600), 0); game.f.toggleHover() }); await B.g(() => game.f.reset(game.f.pos.clone().set(25, 300, 640), 0)); await together(420); const lid = await B.g(() => { const p = game.net.players.values().next().value; return [p.ride, p.f.fan] }); ok('a friend sees the F-35B hovering', lid[0] === 5 && lid[1] > .9, lid)
 await A.g(() => game.setRide(0))

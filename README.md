@@ -63,6 +63,8 @@ The heavy tank drives through buildings. The light tank is faster and reloads so
 
 Cars fill the city streets, two trains run on a viaduct around the city and cargo ships cross the eastern sea. All of them can be destroyed (a ship takes two good hits) and are back after a minute or two. In a room everyone sees them in the same place. With enemies on, six anti-air guns around the city and on the coast fire at jets that come near.
 
+Three warships patrol the open sea further out. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. Their five turrets fire only while enemies are on, can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
+
 ### Weapons
 
 Everything but the Comet carries three weapons besides its guns, and the third is special to it.

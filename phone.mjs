@@ -66,7 +66,7 @@ async function tank() {
 async function tilt() { // landscape, top of phone to the left: beta 0, gamma -60 is a comfortable hold
   const d = await phone(844, 390, () => { window.ori = { beta: 0, gamma: -60 }; Object.defineProperty(screen.orientation, 'angle', { get: () => 90 }); setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', window.ori)), 30)
     DeviceMotionEvent.requestPermission = async () => { window.asked = (window.asked || 0) + 1; return 'granted' } })
-  await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.locator('#s-tilt').tap(); await d.p.waitForTimeout(700)
+  await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.locator('#s-tilt').tap(); await d.p.waitForFunction('game.pad.tilting', null, { timeout: 15000 }).catch(() => {})
   ok('tilt turns on', await d.g('game.pad.tilting && window.asked === 1')); await d.p.screenshot({ path: S + 'p-tilt.png' }); await d.p.locator('#m-close').tap()
   const hold = async (o, n) => { await d.g(`window.ori=${JSON.stringify(o)}; game.auto=false; game.f.reset(game.f.pos.clone().set(1800,400,900),0)`); await d.p.waitForTimeout(400); await run(d, n) }
   await hold({ beta: 0, gamma: -60 }, 60); ok('neutral flies level', Math.abs(await d.g('game.f.bank')) < .05 && Math.abs(await d.g('game.f.vel.y')) < 15)
