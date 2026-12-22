@@ -45,7 +45,8 @@ for (const [ride, name, wait] of [[0, 'CARPET', 45], [1, 'SWARM', 20], [2, 'MORT
 await A.g(() => game.setRide(0))
 // Guns: A sits behind B and fires
 await B.g(() => { game.f.reset(game.f.pos.clone().set(0, 300, 300), 0); game.fx.player.hp = 100 }); await A.g(() => game.f.reset(game.f.pos.clone().set(0, 300, 420), 0)); await together(20); await together(20, ['Space']); await A.shot('guns'); await together(15)
-const hp = await B.g(() => game.fx.player.hp); ok('guns hurt the friend they hit', hp < 100 && hp > 0, hp); ok('and only them', await A.g(() => game.fx.player.hp) === 100)
+const hp = await B.g(() => game.fx.player.hp); ok('guns hurt the friend they hit', hp < 100 && hp > 0, hp); await B.g(() => game.fx.hurt(55, game.f, game.f.pos.clone().add({ x: -9, y: 0, z: 0 }))); await together(15); ok('friends see the damage', await A.g(() => { const p = [...game.net.players.values()][0]; return p.hull < .5 && p.side === -1 && p.rides[p.ride].torn === 3.5 })); await A.shot('worn'); await B.g(() => { game.fx.player.hp = 90 })
+ok('and only them', await A.g(() => game.fx.player.hp) === 100)
 // A homing missile, then the kill message
 await B.g(() => { game.f.reset(game.f.pos.clone().set(0, 300, 0), 0); game.fx.player.hp = 30 }); await A.g(() => { game.f.reset(game.f.pos.clone().set(0, 300, 420), 0); game.fx.swapTo(0) }); await together(75)
 ok('seeker locks a friend', await A.g(() => game.seeker.lock === 1 && !!game.seeker.target.name)); await A.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))); await together(10); ok('a missile warning shows', await B.g(() => game.fx.news.text) === 'MISSILE', await B.g(() => game.fx.news.text)); await B.shot('missile')

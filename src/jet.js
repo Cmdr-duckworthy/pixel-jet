@@ -115,7 +115,7 @@ function delta(mat) {
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
   const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : mat, { body, surf, pylons, flames: F } = [fighter, delta][kind](m), o = new THREE.Group()
   const flames = F.map(([x, z, k]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(1, 1, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, -.03, z); return o })
-  o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; scene.add(o)
+  o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
   rails.forEach(m => { m.home = m.position.clone() })
   const gear = new Build(), leg = (x, z) => gear.slab([[x - .1, z - .1], [x + .1, z - .1], [x + .1, z + .1], [x - .1, z + .1]], -1.1, 1.5, LIT, MID)
@@ -137,5 +137,6 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     const ab = Math.max(0, f.throttle - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x))))
   }
+  for (const m of pylons) m.userData.arm = true
   return { o, pose, park, stand: 2.1, rails: rails.map(m => m.home), material: m }
 }

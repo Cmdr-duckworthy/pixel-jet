@@ -123,7 +123,7 @@ const treeMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `#i
   float leafy=vn(vW.xz/1.5+vW.y/1.3)*.6+vn(vW.xz/.6-vW.y/.7)*.4;
   diffuseColor.rgb*=.72+.6*smoothstep(.35,.62,leafy);`)
 
-const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)
+export const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)
 { // top and bottom faces sample a plain texel instead of windows
   const uv = blockGeo.attributes.uv; for (let i = 8; i < 16; i++) uv.setXY(i, .01, .01)
 }
@@ -139,7 +139,7 @@ function windows(lit) {
   }
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t
 }
-const blockMat = new THREE.MeshLambertMaterial({ map: windows(false), emissiveMap: windows(true), emissive: 0xffffff })
+export const blockMat = new THREE.MeshLambertMaterial({ map: windows(false), emissiveMap: windows(true), emissive: 0xffffff })
 const TINTS = [0xe9c49b, 0xdbd2d0, 0xb39ca5, 0xcf8f78, 0x9eb6bc, 0xceb084, 0xf3e4cf]
 
 const groundIndex = []
@@ -291,23 +291,27 @@ export function treeAt(x, y, z, pad = 0) {
 export const solid = (x, y, z) => y < surface(x, z) || !!blockAt(x, y, z)
 
 const falling = []
-export function fellTree({ c, i }, dx, dz) { const dir = Math.atan2(-dz, -dx); const e = c.edit = editOf(c.k); if (e.trees.has(i)) return; e.trees.set(i, dir); falling.push({ c, i, a: 0, w: .4 }) }
+export function fellTree({ c, i }, dx, dz, wait = 0) { const dir = Math.atan2(-dz, -dx); const e = c.edit = editOf(c.k); if (e.trees.has(i)) return; e.trees.set(i, dir); falling.push({ c, i, a: 0, w: wait ? 1.6 : .4, wait }) }
 
-// Kill a block, then bring down every storey that lost most of its support.
-export function killBlock({ c, b, n }, onFall, all = false) {
-  const e = c.edit = editOf(c.k), per = b.nx * b.nz
-  const kill = (m, delay) => {
+// Kill blocks (n: one or a list), then bring down everything above a storey that is mostly gone or no longer holds up the middle.
+// Which blocks end up gone never depends on the order of the hits, so rooms stay the same for everyone.
+export function killBlock({ c, b, n }, onFall, all = false, from = null) {
+  const e = c.edit = editOf(c.k), per = b.nx * b.nz, hit = [], fall = [], cx = (b.x + b.x1) / 2, cz = (b.z + b.z1) / 2
+  const kill = (m, list) => {
     if (e.blocks.has(b.base + m)) return
     e.blocks.set(b.base + m, Math.random()); b.alive--; placeBlock(c, b, m)
-    const k = Math.floor(m / per)
-    onFall(b.x + (m % b.nx + .5) * BW, b.y + (k + .5) * BH, b.z + (Math.floor(m / b.nx) % b.nz + .5) * BW, b.tone, delay, k)
+    list.push({ x: b.x + (m % b.nx + .5) * BW, y: b.y + (Math.floor(m / per) + .5) * BH, z: b.z + (Math.floor(m / b.nx) % b.nz + .5) * BW })
   }
-  if (!all) kill(n, 0)
-  let down = all
+  if (!all) for (const m of [n].flat()) kill(m, hit)
+  let down = all, sway = null, y = b.y
   for (let k = 0; k < b.ny; k++) {
-    if (down) for (let m = 0; m < per; m++) kill(k * per + m, k * .05)
-    else { let alive = 0; for (let m = 0; m < per; m++) alive += !e.blocks.has(b.base + k * per + m); down = alive / per < .4 }
+    if (down) { for (let m = 0; m < per; m++) kill(k * per + m, fall); continue }
+    let alive = 0, sx = 0, sz = 0, x0 = 9, x1 = 0, z0 = 9, z1 = 0
+    for (let m = 0; m < per; m++) if (!e.blocks.has(b.base + k * per + m)) { const i = m % b.nx, j = Math.floor(m / b.nx); alive++; sx += i + .5 - b.nx / 2; sz += j + .5 - b.nz / 2; x0 = Math.min(x0, i); x1 = Math.max(x1, i + 1); z0 = Math.min(z0, j); z1 = Math.max(z1, j + 1) }
+    down = alive / per < .4 || x0 >= b.nx / 2 || x1 <= b.nx / 2 || z0 >= b.nz / 2 || z1 <= b.nz / 2
+    if (down) { y = b.y + (k + .6) * BH; sway = alive ? { x: -sx, z: -sz } : from && { x: from.x - cx, z: from.z - cz }; if (sway && Math.hypot(sway.x, sway.z) < (alive ? .1 : 5)) sway = null } // it goes over the side that is missing
   }
+  onFall({ b, hit, fall, sway, y, from })
   c.blockMesh.instanceMatrix.needsUpdate = true; c.blockMesh.instanceColor.needsUpdate = true
 }
 
@@ -333,13 +337,15 @@ export function blast(p, r, onFall, only) {
     for (const b of c.buildings) {
       if (!b.alive) continue
       const dx = p.x - clamp(p.x, b.x, b.x1), dy = p.y - clamp(p.y, b.y, b.y + b.ny * BH), dz = p.z - clamp(p.z, b.z, b.z1), d = Math.hypot(dx, dy, dz)
-      if (d < r * .35) killBlock({ c, b, n: 0 }, onFall, true)
-      else if (d < r) for (let n = 0; n < b.nx * b.nz * b.ny; n++) { // neighbours lose the blocks facing the blast
+      if (d >= r) continue
+      const lost = [], small = b.nx * b.nz * b.ny === 1 // the blast takes the blocks it reaches; what they carried follows
+      for (let n = 0; n < b.nx * b.nz * b.ny; n++) { // neighbours lose the blocks facing the blast
         const x = b.x + (n % b.nx + .5) * BW, y = b.y + (Math.floor(n / b.nx / b.nz) + .5) * BH, z = b.z + (Math.floor(n / b.nx) % b.nz + .5) * BW
-        if (Math.hypot(x - p.x, y - p.y, z - p.z) < r * .8 && !c.edit?.blocks.has(b.base + n)) killBlock({ c, b, n }, onFall)
+        if ((small || Math.hypot(x - p.x, y - p.y, z - p.z) < r * .8) && !c.edit?.blocks.has(b.base + n)) lost.push(n)
       }
+      if (lost.length) killBlock({ c, b, n: lost }, onFall, false, { x: p.x, y: p.y, z: p.z })
     }
-    c.trees.forEach((t, i) => { if (Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z) < r * 1.5) fellTree({ c, i }, t.x - p.x, t.z - p.z) })
+    c.trees.forEach((t, i) => { const d = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z); if (d < r * 1.9) fellTree({ c, i }, t.x - p.x, t.z - p.z, .02 + d / 260) }) // flattened as the shockwave gets there
   }
 }
 
@@ -366,7 +372,7 @@ export function updateWorld(p, dt, budget = 1) {
     else if (c.treeMesh) { const d = Math.hypot(c.x + SIZE / 2 - p.x, c.z + SIZE / 2 - p.z); c.treeMesh.visible = d < detail.trees; c.treeMesh.geometry = d < detail.near ? treeGeo : farTree }
   }
   for (let i = falling.length; i--;) {
-    const f = falling[i]; f.w += f.w * 3.2 * dt + dt; f.a = Math.min(1.5, f.a + f.w * dt)
+    const f = falling[i]; if ((f.wait -= dt) > 0) continue; f.w += f.w * 3.2 * dt + dt; f.a = Math.min(1.5, f.a + f.w * dt)
     placeTree(f.c, f.i, f.a); if (f.a >= 1.5) falling.splice(i, 1)
   }
   const a = clouds.instanceMatrix.array, drift = time.value * 7

@@ -40,7 +40,7 @@ export function tankModel(kind, m = makeMat(0xffffff)) {
   turret.position.set(0, k.ty, k.tz); turret.add(T.mesh(m), gun)
   const N = 22, lugs = new THREE.InstancedMesh(new THREE.BoxGeometry(k.tw * 1.02, .16, .34), m.clone(), N * 2) // moving track links
   lugs.material.vertexColors = false; lugs.material.color.set(0x57506a); lugs.frustumCulled = false; lugs.material.onBeforeCompile = m.onBeforeCompile
-  o.add(hull.mesh(m), lugs, turret); o.visible = false; scene.add(o)
+  o.add(hull.mesh(m), lugs, turret); o.visible = false; o.renderOrder = 2; scene.add(o)
   const flat = L * .78, R = .82, half = 2 * flat + Math.PI * R, d = new THREE.Object3D(), v = new THREE.Vector3(), iq = new THREE.Quaternion()
   let recoil = 0
   function pose(f) {
@@ -55,7 +55,7 @@ export function tankModel(kind, m = makeMat(0xffffff)) {
     }
     lugs.instanceMatrix.needsUpdate = true
   }
-  return { o, pose, park() {}, stand: 0, fire: () => { recoil = 1.5 }, material: m }
+  return { o, turret, pose, park() {}, stand: 0, fire: () => { recoil = 1.5 }, material: m }
 }
 export const TANKS = [ // heavy: slow, thick, big gun. light: quick, thin, fast reload
   { max: 40, accel: 20, turn: .95, slew: 1.15, len: 4.4, wide: 2.6, high: 3.1, gun: 9, cool: 1.1, blast: 1, rams: true },

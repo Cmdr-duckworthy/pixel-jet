@@ -3,13 +3,14 @@ import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
 import { Tank, wrap } from './tank.js'
 import { surface, ground, solid, blockAt, chunks, BH } from './world.js'
-import { foes, foeShoot, foeShell, explode, trail, dust, say, tell } from './fx.js'
+import { foes, foeShoot, foeShell, explode, trail, dust, say, tell, showWear } from './fx.js'
+import { wreckage, tear, mend } from './wear.js'
 import * as sfx from './audio.js'
 
 // Enemy jets and tanks: a few at a time, only while the switch is on.
 const V = () => new THREE.Vector3(), UP = V().set(0, 1, 0), O = V()
 const goal = V(), rel = V(), side = V(), look = new THREE.Matrix4(), q = new THREE.Quaternion()
-const pool = Array.from({ length: 3 }, (_, i) => { const { o } = jetModel(i % 2, true); return { o, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
+const pool = Array.from({ length: 3 }, (_, i) => { const jet = jetModel(i % 2, true); return { jet, o: jet.o, full: 10, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 // mode: solo, or in a room host (this game runs the enemies), guest (another player's does) or off
 export const war = { on: false, next: 6, mode: 'solo' }
 export function setMode(m) { const share = ['host', 'guest'], was = war.mode; if (m === was) return; war.mode = m; war.next = 6; if (!share.includes(m) || !share.includes(was)) clearFoes(); else if (m === 'host') all().forEach(adopt) }
@@ -23,7 +24,7 @@ export function spawn(f, ahead = 1300) {
   e.p.set(f.pos.x + Math.sin(a) * ahead, 0, f.pos.z - Math.cos(a) * ahead)
   e.p.y = Math.max(surface(e.p.x, e.p.z) + 260, f.pos.y + 60 + Math.random() * 80)
   e.d.subVectors(f.pos, e.p).setY(0).normalize(); e.up.copy(UP); e.v.copy(e.d).multiplyScalar(150)
-  Object.assign(e, { hp: 10, down: 0, away: 0, cool: 2, burst: 0, t: Math.random() * 9 }); e.o.visible = true; foes.push(e)
+  Object.assign(e, { hp: 10, side: 1, z: 1, down: 0, away: 0, cool: 2, burst: 0, t: Math.random() * 9 }); e.o.visible = true; mend(e.jet); foes.push(e)
   return e
 }
 
@@ -40,14 +41,14 @@ export function spawnTank(f, near = f.tank ? 420 : 1000) {
     if (y < 4 || y > 130 || [[14, 0], [-14, 0], [0, 14], [0, -14]].some(([a, b]) => Math.abs(ground(x + a, z + b) - y) > 5 || blockAt(x + a * .5, y + 4, z + b * .5))) continue
     if (i < 25 && !open(goal.set(x, y + 3, z), f.mount.pos)) continue // in plain sight if possible
     e.t.reset(goal.set(x, y, z), a + Math.PI); e.p.copy(e.t.mount.pos); e.m.material.color.set(0xc8606c)
-    Object.assign(e, { hp: e.full, down: 0 }, fight()); e.o.visible = true; foes.push(e)
+    Object.assign(e, { hp: e.full, down: 0 }, fight()); e.o.visible = true; mend(e.m); e.m.material.color.set(0xc8606c); foes.push(e)
     return e
   }
 }
 function stepArmour(e, dt, f, alive) {
   const t = e.t
   if (e.hp <= 0) { // burnt-out hulk, left standing for a while
-    if (!e.down) { foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); e.m.material.color.set(0x4a4252); t.aimPitch = -.14; explode(e.p.clone(), 24, false, war.mode !== 'solo') }
+    if (!e.down) { blowUp(e); foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); e.m.material.color.set(0x4a4252); t.aimPitch = -.14; explode(e.p.clone(), 24, false, war.mode !== 'solo') }
     e.down += dt; t.step({ drive: 0, steer: 0 }, terrain); e.m.pose(t); if (Math.random() < .5) trail(e.p, true); if (e.down > 12) remove(e); return
   }
   rel.subVectors(f.pos, e.p); const dist = rel.length(), flat = Math.hypot(rel.x, rel.z); if (flat > 2600) return remove(e)
@@ -68,7 +69,7 @@ function stepArmour(e, dt, f, alive) {
   // Aim ahead of the target; needs a clear line before it fires
   const speed = f.tank ? 430 : 620; goal.copy(f.pos).addScaledVector(f.vel, dist / speed); if (f.tank) goal.y += 2
   rel.subVectors(goal, t.mount.pos); t.aimYaw = Math.atan2(rel.x, -rel.z); t.aimPitch = THREE.MathUtils.clamp(Math.atan2(rel.y, Math.hypot(rel.x, rel.z)), -.2, 1.2)
-  t.step({ drive, steer }, terrain); dust(t); e.m.pose(t); e.p.copy(t.mount.pos); e.v.copy(t.vel)
+  t.step({ drive, steer }, terrain); dust(t); e.m.pose(t); showWear(e.m, e, e.hp / e.full, e.v); e.p.copy(t.mount.pos); e.v.copy(t.vel)
   if (++e.t0 % 20 === 0) e.sees = open(e.p, f.mount.pos)
   const on = Math.abs(wrap(t.aimYaw - t.tYaw)) < .05 && Math.abs(t.aimPitch - t.gPitch) < .05
   e.cool -= dt
@@ -78,27 +79,29 @@ function stepArmour(e, dt, f, alive) {
   }
   if (e.burst > 0 && (e.gap -= dt) <= 0) { e.gap = .11; e.burst--; foeShoot({ p: e.p, d: side.set(0, 0, -1).applyQuaternion(t.mount.q) }) }
 }
+// A tank loses its turret, a jet the wing on the side that was hit
+function blowUp(e) { if (e.ground) { wreckage(e.m, e.v); e.m.turret.visible = false } else tear(e.jet, e.side ?? 1, 1.5, e.v) }
 const clearRoad = (t, a) => { for (let d = 8; d <= 48; d += 8) for (const b of [-3, 3]) { const x = t.pos.x + Math.sin(a) * d + Math.cos(a) * b, z = t.pos.z - Math.cos(a) * d + Math.sin(a) * b, y = ground(x, z); if (y < 2 || blockAt(x, y + 3, z)) return false } return true }
 const open = (a, b) => { const n = Math.ceil(a.distanceTo(b) / 12); for (let i = 1; i < n; i++) { side.lerpVectors(a, b, i / n); side.y += 1.5; if (solid(side.x, side.y, side.z)) return false } return true }
 
 // Everything a room needs to show the enemies, 16 numbers each. An enemy with no hull left is still burning.
-export const pack = () => all().filter(e => e.o.visible).flatMap(e => [e.slot, Math.max(0, Math.round(e.hp)), ...e.p, ...e.v, ...e.o.quaternion.toArray(), ...(e.ground ? e.t.mount.q : e.o.quaternion).toArray()].map(n => +n.toFixed(3)))
+export const pack = () => all().filter(e => e.o.visible).flatMap(e => [e.slot, Math.max(0, Math.round(e.hp)) + (e.side < 0 ? .25 : 0), ...e.p, ...e.v, ...e.o.quaternion.toArray(), ...(e.ground ? e.t.mount.q : e.o.quaternion).toArray()].map(n => +n.toFixed(3)))
 export function unpack(n) {
   const seen = new Set()
   for (let i = 0; i + 16 <= n.length; i += 16) {
-    const e = all()[n[i]]; if (!e) continue; const [, hp, x, y, z, vx, vy, vz, a, b, c, d, g, h, j, k] = n.slice(i, i + 16), fresh = !e.o.visible; seen.add(e)
+    const e = all()[n[i]]; if (!e) continue; const [, left, x, y, z, vx, vy, vz, a, b, c, d, g, h, j, k] = n.slice(i, i + 16), fresh = !e.o.visible, hp = Math.floor(left); seen.add(e); e.side = left % 1 ? -1 : 1
     e.to.set(x, y, z); e.v.set(vx, vy, vz); e.tq.set(a, b, c, d).normalize(); e.tm.set(g, h, j, k).normalize(); e.age = 0
-    if (fresh) { e.p.copy(e.to); e.o.quaternion.copy(e.tq); if (e.ground) { e.t.reset(goal.copy(e.to), 0); e.t.q.copy(e.tq); e.t.mount.q.copy(e.tm); e.m.material.color.set(0xc8606c) } e.o.visible = true; e.down = 0; if (hp > 0) { foes.push(e); say(e.ground ? 'ENEMY TANK' : 'ENEMY JET'); sfx.alarm() } }
-    if (hp <= 0 && foes.includes(e)) { foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); e.m?.material.color.set(0x4a4252) }
+    if (fresh) { mend(e.jet ?? e.m); e.p.copy(e.to); e.o.quaternion.copy(e.tq); if (e.ground) { e.t.reset(goal.copy(e.to), 0); e.t.q.copy(e.tq); e.t.mount.q.copy(e.tm); e.m.material.color.set(0xc8606c) } e.o.visible = true; e.down = 0; if (hp > 0) { foes.push(e); say(e.ground ? 'ENEMY TANK' : 'ENEMY JET'); sfx.alarm() } }
+    if (hp <= 0 && foes.includes(e)) { foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); blowUp(e); e.m?.material.color.set(0x4a4252) }
     e.hp = e.sent = hp
   }
   for (const e of all()) if (e.o.visible && !seen.has(e)) remove(e)
 }
 const back = new THREE.Vector3()
 function follow(e, dt) { // a copy of an enemy that another player's game is flying
-  if (e.hp < e.sent) { tell('d', e.slot, e.sent - e.hp); e.hp = e.sent }
+  if (e.hp < e.sent) { tell('d', e.slot, e.sent - e.hp, e.side ?? 1); e.hp = e.sent }
   e.age += dt; if (e.age < .4) e.p.addScaledVector(e.v, dt)
-  e.p.lerp(back.copy(e.to).addScaledVector(e.v, Math.min(e.age, .4)), .14); if (e.sent <= 0 && Math.random() < .5) trail(e.p, true)
+  e.p.lerp(back.copy(e.to).addScaledVector(e.v, Math.min(e.age, .4)), .14); if (e.sent <= 0) { if (Math.random() < .5) trail(e.p, true) } else showWear(e.jet ?? e.m, e, e.hp / e.full, e.v)
   if (!e.ground) { e.o.position.copy(e.p); e.o.quaternion.slerp(e.tq, .2); return }
   const t = e.t; t.q.slerp(e.tq, .2); t.mount.q.slerp(e.tm, .2); t.mount.pos.copy(e.p); t.pos.copy(back.set(0, -t.spec.high, 0).applyQuaternion(t.q).add(e.p))
   t.v = t.speed = e.v.length(); t.left += t.v * dt; t.right += t.v * dt; if (e.sent > 0) dust(t); e.m.pose(t)
@@ -110,7 +113,7 @@ function adopt(e) { // the player who ran the enemies has gone: carry on from th
   const t = e.t, nose = back.set(0, 0, -1).applyQuaternion(t.q); t.yaw = Math.atan2(nose.x, -nose.z); nose.set(0, 0, -1).applyQuaternion(t.mount.q); t.tYaw = t.aimYaw = Math.atan2(nose.x, -nose.z); t.gPitch = t.aimPitch = Math.asin(nose.y)
   Object.assign(e, fight(), { cool: 2 })
 }
-export const wound = (slot, n) => { const e = all()[slot]; if (e && e.hp > 0 && e.o.visible) e.hp -= n } // hit by another player
+export const wound = (slot, n, side = 1) => { const e = all()[slot]; if (e && e.hp > 0 && e.o.visible) { e.hp -= n; e.side = side } } // hit by another player
 export const enemy = slot => all()[slot]
 const choose = (p, T) => T.reduce((a, b) => a.alive !== b.alive ? a.alive ? a : b : a.f.pos.distanceToSquared(p) <= b.f.pos.distanceToSquared(p) ? a : b) // the nearest player still in the fight
 
@@ -128,11 +131,12 @@ export function stepFoes(dt, T) { // T: the players, this one first
     if (!e.o.visible) continue
     const { f, alive } = choose(e.p, T); e.t += dt
     if (e.hp <= 0) { // shot down: burn, spin and hit the ground
-      if (!e.down) { e.down = .01; foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
-      e.down += dt; e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(7 * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
+      if (!e.down) { e.down = .01; blowUp(e); foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
+      e.down += dt; e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(-7 * (e.side ?? 1) * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
       if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > 9) { explode(e.p.clone(), 38, true, war.mode !== 'solo'); remove(e) }
       continue
     }
+    showWear(e.jet, e, e.hp / e.full, e.v)
     rel.subVectors(f.pos, e.p); const dist = rel.length()
     if (dist > 3400) { remove(e); continue }
     if (e.away > 0) { e.away -= dt; goal.copy(e.out) }

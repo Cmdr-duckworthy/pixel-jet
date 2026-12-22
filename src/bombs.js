@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { scene, camera, NOISE } from './render.js'
+import { scene, NOISE } from './render.js'
 import { surface, solid } from './world.js'
 // Where a stick of bombs dropped right now would land, drawn on the ground as wide as the blasts reach.
 export const FALL = 45, COUNT = 8, GAP = .11 // pull on a bomb, bombs in a stick, seconds between them
@@ -8,12 +8,10 @@ function land(f, late, out) { // straight on for `late` seconds, then falling
   p.copy(f.pos).addScaledVector(f.vel, late); v.copy(f.vel)
   for (let i = 0; i < 480; i++) { v.y -= FALL / 60; p.addScaledVector(v, 1 / 60); if (solid(p.x, p.y, p.z)) { out.copy(p); return true } }
 }
-const NU = 30, NV = 8, g = new THREE.PlaneGeometry(1, 1, NU, NV), size = { value: new THREE.Vector2() }, near = { value: 60 }
+const NU = 30, NV = 8, g = new THREE.PlaneGeometry(1, 1, NU, NV), size = { value: new THREE.Vector2() }
 const mark = new THREE.Mesh(g, new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, uniforms: { size, near },
-  vertexShader: `attribute vec2 at;uniform float near;varying vec2 a;
-  void main(){a=at;vec4 m=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;
-  float l=length(m.xyz);vec4 n=projectionMatrix*vec4(m.xyz*min(1.,near/l),1.);gl_Position.z=n.z/n.w*gl_Position.w;}`, // drawn as if just behind the jet, so towers in the way do not hide it
+  side: THREE.DoubleSide, depthTest: false, depthWrite: false, uniforms: { size }, // painted over the ground and buildings, under everything with a higher renderOrder: vehicles, smoke, rubble
+  vertexShader: 'attribute vec2 at;varying vec2 a;void main(){a=at;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
   fragmentShader: `uniform vec2 size;varying vec2 a;${NOISE}
   void main(){
     float R=size.y,h=size.x*.5,x=a.x-h,w=max(2.6,1.6*length(fwidth(a)));
@@ -27,11 +25,10 @@ const mark = new THREE.Mesh(g, new THREE.ShaderMaterial({
     else k=hex(0xe08a35);
     gl_FragColor=vec4(k,1.);}`,
 }))
-g.setAttribute('at', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); mark.frustumCulled = false; mark.visible = false; scene.add(mark)
+g.setAttribute('at', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); mark.frustumCulled = false; mark.visible = false; mark.renderOrder = 1; scene.add(mark)
 export const sight = { on: false, p: new THREE.Vector3(), r: 0, first, last }
 export function aimBombs(f, r) { // r 0: put away
   sight.on = r > 0 && !!land(f, 0, first) && !!land(f, GAP * (COUNT - 1), last); mark.visible = sight.on; if (!sight.on) return
-  near.value = camera.position.distanceTo(f.pos) + 14
   way.subVectors(last, first).setY(0); const l = way.length(); if (l > .01) way.divideScalar(l); else way.set(Math.sin(f.yaw ?? 0), 0, -1)
   size.value.set(l + r * 2, r); sight.r = r; sight.p.lerpVectors(first, last, .5)
   const pos = g.attributes.position, at = g.attributes.at

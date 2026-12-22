@@ -39,7 +39,7 @@ await g(() => { game.setClock(30); at(-700, 220, 900); press('Digit1'); run(150)
 // Aim assist: an enemy flying straight on, the nose a little or far off it
 const miss = (ride, slot, off) => g(([ride, slot, off]) => {
   game.setRide(ride); game.setWar(false); game.fx.foes.length = 0; game.fx.rearm(); at(1800, 300, 1500); game.fx.swapTo(slot); run(40)
-  const e = { p: game.f.pos.clone(), v: game.f.vel.clone().multiplyScalar(.7), hp: 10, foe: true }; const d = game.f.pos.clone().set(Math.sin(off), 0, -Math.cos(off)).applyQuaternion(game.f.q); e.p.addScaledVector(d, 600); game.fx.foes.push(e)
+  const e = { p: game.f.pos.clone(), v: game.f.vel.clone().multiplyScalar(.7), hp: 10, foe: true, f: { q: game.f.q } }; const d = game.f.pos.clone().set(Math.sin(off), 0, -Math.cos(off)).applyQuaternion(game.f.q); e.p.addScaledVector(d, 600); game.fx.foes.push(e)
   press('KeyF'); let n = 0; while (e.hp > 0 && n++ < 300) { e.p.addScaledVector(e.v, 1 / 60); run(1) } const left = e.hp; game.fx.foes.length = 0; return left <= 0
 }, [ride, slot, off])
 ok('a strike missile bends a little to hit', await miss(0, 1, .05)); ok('but not when aimed well off', !await miss(0, 1, .25)); ok('swarm too', await miss(1, 2, .07)); ok('and not well off', !await miss(1, 2, .3))

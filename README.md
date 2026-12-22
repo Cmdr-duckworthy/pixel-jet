@@ -57,6 +57,10 @@ With the carpet bomb chosen the camera tilts down and a target on the ground sho
 
 Homing and guided missiles steer themselves, but do less damage: a heavy tank takes two. The others bend a little towards an enemy close to the sight, which turns red when they will.
 
+### Damage
+
+A building stands as long as every storey can hold up the middle. Knock out one side low down and the rest topples that way, breaking up where it lands and sometimes taking the neighbours along. Jets and tanks smoke, burn and lose parts on the side that was hit. On your own vehicle that is only for show until the hull runs out, and repairs put it right.
+
 ### Time of day
 
 A day lasts 12 minutes, from sunset through night, dawn and day. The runway, streets and windows light up after dark. Everyone in a room sees the same time.

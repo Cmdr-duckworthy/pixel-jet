@@ -4,9 +4,11 @@ import { Flight, DT } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
-import { updateWorld, surface, ground, blockAt, treeAt, solid, chunks, edits, detail, setDetail } from './world.js'
+import { updateWorld, surface, ground, blockAt, treeAt, solid, chunks, edits, detail, setDetail, killBlock, resetWorld } from './world.js'
 import * as fx from './fx.js'
 import { aimBombs, sight } from './bombs.js'
+import { wreckage, mend } from './wear.js'
+import { falling } from './rubble.js'
 import * as sfx from './audio.js'
 import { drawHud, fitHud, drawName, box, scale, OY } from './hud.js'
 import { net, join, leave, died, fired, stepNet } from './net.js'
@@ -110,9 +112,9 @@ const titleUi = setupTitle({ play, net, join, leave, preview: parkRide, name: c 
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 net.changed = () => { updateWorld(title ? PARK : f.pos, 0, 999); roomUi() }
 net.safe = () => !!dead || !!title || parked()
-function reset(pos, heading) { f.reset(pos, heading); dead = 0; body.visible = true; fx.clearRibbons(); fx.rearm(); snap = true }
+function reset(pos, heading) { f.reset(pos, heading); dead = 0; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(); snap = true }
 function crash() {
-  dead = 2.4; body.visible = false; died(); fx.explode(f.pos.clone(), f.tank ? 30 : 45)
+  dead = 2.4; died(); wreckage(ride.model, f.vel); body.visible = false; fx.explode(f.pos.clone(), f.tank ? 40 : 60)
   f.vel.set(0, 0, 0)
 }
 
@@ -211,7 +213,7 @@ function collide() {
     if (!f.landed && o.y < surface(o.x, o.z)) return crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.landed && f.v < 25) { f.v = f.v < 0 ? 0 : -8; f.throttle = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing: roll back so there is room to turn
-    if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); fx.breakBlock(h, true, () => {}); f.vel.multiplyScalar(.8); f.v *= .8 }
+    if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); fx.breakBlock(h, true); f.vel.multiplyScalar(.8); f.v *= .8 }
   }
   const h = treeAt(f.pos.x, f.pos.y, f.pos.z, 2.5)
   if (h) { fx.felled(h, f.pos, fwd.copy(f.vel)); f.vel.multiplyScalar(.93); f.v *= .93 }
@@ -270,6 +272,7 @@ export function step() {
   if (!dead) findAim()
   stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0, ticks++)
   ride.model.pose(f, input, fx.loaded, t, fx.AMMO[fx.sel].tip, fx.swapping / .42)
+  if (!dead) fx.showWear(ride.model, fx.player, fx.player.hp / 100, f.vel)
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
@@ -305,5 +308,5 @@ function loop(now) {
   while (acc >= DT - 1e-6) { acc -= DT; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { auto: true, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { auto: true, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

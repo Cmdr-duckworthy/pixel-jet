@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
 import { missileMesh, TIPS } from './jet.js'
-import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast } from './world.js'
+import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast, detail } from './world.js'
+import { topple, stepRubble } from './rubble.js'
+import { wear, stepWear } from './wear.js'
 import { FALL, COUNT, GAP } from './bombs.js'
 import * as sfx from './audio.js'
 import { rumble } from './gamepad.js'
@@ -16,14 +18,14 @@ class Pool {
   constructor(n, mat) {
     if (mat) {
       this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, n)
-      this.mesh.setColorAt(0, c.set(0)); this.mesh.frustumCulled = false; scene.add(this.mesh)
+      this.mesh.setColorAt(0, c.set(0)); this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh)
     }
     this.v = Array.from({ length: n }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), a: new THREE.Vector3(), c: new THREE.Color(), life: 0 }))
   }
-  add(x, y, z, vx, vy, vz, o) { // o: size, end, life, color, g, drag, delay, spin, burst
+  add(x, y, z, vx, vy, vz, o) { // o: size, end, life, color, g, drag, delay, spin, trail
     const e = this.v[this.i = (this.i + 1) % this.v.length]
     e.p.set(x, y, z); e.v.set(vx, vy, vz); e.a.set(R(), R(), R()).normalize(); e.c.set(o.color ?? 0xffffff)
-    e.life = e.max = o.life; e.size = o.size; e.end = o.end ?? 0; e.g = o.g ?? 0; e.drag = o.drag ?? 0; e.delay = o.delay ?? 0; e.spin = o.spin ?? 2; e.burst = o.burst; e.fire = o.fire; e.ang = R(3)
+    e.life = e.max = o.life; e.size = o.size; e.end = o.end ?? 0; e.g = o.g ?? 0; e.drag = o.drag ?? 0; e.delay = o.delay ?? 0; e.spin = o.spin ?? 2; e.trail = o.trail; e.rest = false; e.fire = o.fire; e.ang = R(3)
   }
   step(dt, cam) {
     let n = 0
@@ -32,13 +34,17 @@ class Pool {
       if (e.delay > 0) e.delay -= dt
       else {
         e.life -= dt; if (e.life <= 0) continue
+        if (!e.rest) {
         e.v.y -= e.g * dt; e.v.multiplyScalar(1 - e.drag * dt); e.p.addScaledVector(e.v, dt); e.ang += e.spin * dt
         if (e.g) {
           const y = surface(e.p.x, e.p.z)
           if (e.p.y < y) {
-            if (e.burst) { e.burst = false; crumble(e.p.x, y, e.p.z, e.c); e.life = Math.min(e.life, 1.6); e.max = e.life; e.size *= .45 }
-            e.p.y = y; e.v.y *= -.3; e.v.x *= .5; e.v.z *= .5; e.spin *= .4
+            if (y <= 0) { e.life = 0; continue } // gone under
+            e.p.y = y; e.v.y *= -.38; e.v.x *= .62; e.v.z *= .62; e.spin *= .5; e.trail = false
+            if (e.v.lengthSq() < 6) { e.rest = true; e.p.y = y + e.size * .2 }
           }
+        }
+        if (e.trail && Math.random() < .3) smoke(e.p.x, e.p.y, e.p.z, 2.6, 1.1, 0x5a5070, 2)
         }
       }
       const t = 1 - e.life / e.max, k = e.end ? e.size + (e.end - e.size) * Math.sqrt(t) : e.size
@@ -84,13 +90,13 @@ class Puffs extends Pool {
         float d=length(vP);gl_FragColor=vec4(mix(c,skyCol(vP/d),smoothstep(500.,2750.,d)),1.);
       }`,
     }))
-    this.mesh.frustumCulled = false; scene.add(this.mesh)
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh)
   }
   write(n, e, t, z) { this.iPos.setXYZW(n, e.p.x, e.p.y, e.p.z, z); this.iInfo.setXYZ(n, t, e.ang * 9, e.fire ? 1 : 0); this.iCol.setXYZ(n, e.c.r, e.c.g, e.c.b) }
   flush(n) { this.mesh.geometry.instanceCount = n; this.iPos.needsUpdate = this.iInfo.needsUpdate = this.iCol.needsUpdate = true }
 }
 export const chunksPool = new Pool(1500, new THREE.MeshLambertMaterial())
-const glow = new Pool(300, new THREE.MeshBasicMaterial()), puffs = new Puffs(1800)
+const glow = new Pool(300, new THREE.MeshBasicMaterial()), puffs = new Puffs(3000)
 chunksPool.mesh.castShadow = true
 
 const smoke = (x, y, z, size, life, color, vy = 5) => puffs.add(x, y, z, R(3), vy + R(2), R(3), { size: size * .35, end: size, life, color, drag: .6, spin: 0 })
@@ -99,14 +105,29 @@ export const trail = (p, burning) => { smoke(p.x, p.y, p.z, 7, 2.2, 0x5a5070, 4)
 const ember = (x, y, z, spread) => glow.add(x, y, z, R(spread), Math.abs(R(spread)) + 5, R(spread), { size: .7 + Math.random() * 1.3, life: .8 + Math.random() * 1.4, color: Math.random() < .5 ? 0xf08a50 : 0xe08a35, g: 22 })
 function crumble(x, y, z, color) {
   sfx.rubble(v.set(x, y, z))
-  for (let i = 0; i < 2; i++) smoke(x + R(9), y + 2 + R(2), z + R(9), 7, 2.4 + Math.random(), 0xd8c4bc, 4)
-  for (let i = 0; i < 2; i++) chunksPool.add(x, y + 2, z, R(16), 10 + R(8), R(16), { size: 1.5 + Math.random() * 2, life: 3.5, color, g: 32 })
+  for (let i = 0; i < 2; i++) smoke(x + R(9), y + 2 + R(2), z + R(9), 9, 2.6 + Math.random(), 0xd8c4bc, 5)
 }
-export const onFall = (x, y, z, color, delay) => {
-  chunksPool.add(x, y, z, R(5), R(2), R(5), { size: 9, life: 7, color: c.set(color).multiplyScalar(.75), g: 42, delay, spin: R(1.4), burst: true })
-  if (Math.random() < .5) smoke(x + R(5), y, z + R(5), 7, 2.2, 0xb8a8b4, 1)
+// A building was hit. What the blast reached is thrown out as lumps, what stood on it topples in one piece.
+const tone = new THREE.Color(), lump = (x, y, z, vx, vy, vz, color, size) => chunksPool.add(x, y, z, vx, vy, vz, { size, life: 9 + Math.random() * 5, color: tone.set(color).multiplyScalar(.6 + Math.random() * .3), g: 40, spin: R(4) })
+const land = (p, color, speed) => { // a falling block breaks up; the faster it came down the further the pieces go
+  const k = Math.min(1.4, .4 + speed / 60); crumble(p.x, Math.max(surface(p.x, p.z), p.y - 5), p.z, color); jolt(.5 * k / (1 + p.distanceTo(ear) / 160))
+  for (let i = 0; i < few(4); i++) lump(p.x + R(5), p.y, p.z + R(5), R(20 * k), 5 + Math.random() * 14 * k, R(20 * k), color, i ? 2 + Math.random() * 2.5 : 5.5)
 }
+const fell = (d, own, gen) => {
+  d.hit.forEach((h, i) => {
+    if (d.from) v.subVectors(h, d.from).normalize(); else v.set(R(.5), .1, R(.5))
+    for (let k = 0; k < (d.hit.length > 12 ? 1 : 3); k++) lump(h.x + R(5), h.y + R(4), h.z + R(5), v.x * 34 + R(12), v.y * 22 + 12 + R(10), v.z * 34 + R(12), d.b.tone, k ? 1.8 + Math.random() * 2.4 : 5)
+    if (i % 2) smoke(h.x, h.y, h.z, 9, 2.4, 0xb8a8b4, 1)
+  })
+  if (!d.fall.length) return
+  sfx.rubble(v.copy(d.fall[0])); for (let i = 0; i < 5; i++) smoke(d.fall[0].x + R(16), d.y + R(4), d.fall[0].z + R(16), 10, 2.4, 0xd8c4bc, 2)
+  let left = own && gen < 3 ? 8 : 0 // knocks holes in the neighbours, which may bring them down too. Only on the game that fired; it tells the others
+  topple(d, (p, color, speed) => { if (own) crush(p); land(p, color, speed) }, (p, h) => { if (left > 0) { left--; breakBlock(h, false, d => fell(d, true, gen + 1)) } return true })
+}
+const crush = p => { for (const e of foes) if (!e.friend && e.p.distanceToSquared(p) < 150) { mark(e, p); wreck(e, 50) } }
+export const onFall = d => fell(d, true, 0), ghostFall = d => fell(d, false, 0)
 
+const few = n => Math.ceil(n * (1 - detail.level * .2)) // less of everything on a slow device
 const embers = [] // burning ground left by explosions
 export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
@@ -114,29 +135,49 @@ export const foes = [] // live enemies: { p, v, hp }
 export const share = { to: null }, tell = (...e) => share.to?.(e) // in an online room, what this player destroys is passed on
 const wreck = (o, n, light) => { o.hp = o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
 export const LOW = 50 // hull level that puts the airstrip marker up
-export const player = { hp: 100, flash: 0, tough: 1 }
+export const player = { hp: 100, flash: 0, tough: 1, side: 1, z: 1 }
+// Which side of a jet or tank was hit, and how far along, so the damage shows there
+const spot = new THREE.Vector3(), turn = new THREE.Quaternion()
+const mark = (o, p, at = o.p, q = o.o?.quaternion ?? o.f.q) => { spot.subVectors(p, at).applyQuaternion(turn.copy(q).invert()); o.side = spot.x < 0 ? -1 : 1; o.z = Math.max(-3, Math.min(3.5, spot.z)) }
+export const showWear = (model, o, hull, vel) => wear(model, hull, o.side ?? 1, o.z ?? 1.5, vel, smoke, fire)
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function hurt(n) { if (player.hp <= 0) return; { const was = player.hp; player.hp -= n * player.tough; if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND AT THE AIRSTRIP') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough; if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND AT THE AIRSTRIP') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
 export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
 export function dust(f) { // thrown up behind the tracks
   for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, 0xd8c0a0, 1.5) }
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
-  if (damage) blast(p, r, onFall)
+  if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall)
+  shove(p, r)
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
-  if (!byFoe) for (const e of foes) if (e.p.distanceTo(p) < r * .75) wreck(e, r * 1.3)
+  if (!byFoe) for (const e of foes) if (e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   sfx.boom(p, r)
   const y = surface(p.x, p.z), wet = ground(p.x, p.z) < 0 && p.y < 8
-  for (let i = 0; i < 9; i++) fire(p.x + R(r * .4), p.y + r * .1 + Math.random() * r * .35, p.z + R(r * .4), r * .35, r * (.22 + Math.random() * .34), .9 + Math.random() * .9, i * .045)
-  for (let i = 0; i < 40; i++) ember(p.x + R(r * .2), p.y + 4, p.z + R(r * .2), r * 1.2)
-  for (let i = 0; i < 26; i++) smoke(p.x + R(r * .42), p.y + 6 + Math.random() * r * .6, p.z + R(r * .42), r * (.1 + Math.random() * .16), 2.5 + Math.random() * 3, wet ? 0xf3f0f6 : [0x5a5070, 0x6f6488, 0x8b8396][i % 3], 10)
-  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28; puffs.add(p.x, y + 2, p.z, Math.cos(a) * r * 1.5, 3, Math.sin(a) * r * 1.5, { size: r * .03, end: r * .1, life: 1.5, color: wet ? 0xf3f8f8 : 0xcfada1, drag: 2.2, spin: 0 }) }
-  for (let i = 0; i < 24; i++) chunksPool.add(p.x, p.y + 2, p.z, R(r), r * (.5 + Math.random()), R(r), { size: 1 + Math.random() * 2.4, life: 4, color: wet ? 0x97b6c2 : i % 2 ? 0x6f4c38 : 0x4a3230, g: 38 })
+  for (let i = 0; i < few(10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
+  for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
+  for (let i = 0; i < few(40); i++) ember(p.x + R(r * .2), p.y + 4, p.z + R(r * .2), r * 1.4)
+  if (damage) for (let i = 0; i < few(r / 13); i++) { const a = Math.random() * 6.28; chunksPool.add(p.x, p.y + 4, p.z, Math.cos(a) * r * (.5 + Math.random() * .6), r * (.7 + Math.random() * .7), Math.sin(a) * r * (.5 + Math.random() * .6), { size: 2 + Math.random() * 2, life: 9, color: 0x3a3042, g: 38, trail: true }) } // burning pieces, each with its own trail
+  for (let i = 0; i < few(28); i++) smoke(p.x + R(r * .42), p.y + 6 + Math.random() * r * .8, p.z + R(r * .42), r * (.12 + Math.random() * .2), 3 + Math.random() * 4, wet ? 0xf3f0f6 : [0x5a5070, 0x6f6488, 0x8b8396][i % 3], 10)
+  for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28; puffs.add(p.x, y + 2, p.z, Math.cos(a) * r * 3.2, 3, Math.sin(a) * r * 3.2, { size: r * .04, end: r * .13, life: 1.6, color: wet ? 0xf3f8f8 : 0xcfada1, drag: 2.2, spin: 0 }) } // dust driven out along the ground
+  for (let i = 0; i < few(24); i++) chunksPool.add(p.x, p.y + 2, p.z, R(r), r * (.5 + Math.random()), R(r), { size: 1 + Math.random() * 2.4, life: 7, color: wet ? 0x97b6c2 : i % 2 ? 0x6f4c38 : 0x4a3230, g: 38 })
   if (!wet) { embers.push({ p: p.clone().setY(ground(p.x, p.z)), t: 16 }); if (embers.length > 8) embers.shift() }
-  jolt(1.3 / (1 + p.distanceTo(ear) / 260))
+  jolt(1.6 / (1 + p.distanceTo(ear) / 300))
 }
+// Shockwave: a thin shell that races out, throwing loose rubble with it
+const shells = Array.from({ length: 6 }, () => {
+  const o = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { t: { value: 1 } },
+    vertexShader: 'varying float e;void main(){vec4 m=modelViewMatrix*vec4(position,1.);e=1.-abs(dot(normalize(normalMatrix*normal),normalize(m.xyz)));gl_Position=projectionMatrix*m;}',
+    fragmentShader: `uniform float t;varying float e;${NOISE}\nvoid main(){if(bayer(gl_FragCoord.xy)>pow(e,3.)*(1.-t)*1.1)discard;gl_FragColor=vec4(hex(0xfffdf5),1.);}` }))
+  o.visible = false; o.renderOrder = 2; scene.add(o); return { o, r: 1 }
+})
+let wave = 0
+function shove(p, r) {
+  const e = shells[wave = (wave + 1) % shells.length]; e.o.position.copy(p); e.o.material.uniforms.t.value = 0; e.r = r * 2.1; e.o.visible = true
+  for (const k of chunksPool.v) if (k.life > 0 && !k.delay) { v.subVectors(k.p, p); const d = v.length(); if (d < r * 2 && d > .1) { const f = (1 - d / r / 2) * r * 1.2 / d; k.v.x += v.x * f; k.v.z += v.z * f; k.v.y += Math.abs(v.y * f) * .4 + f * d * .35; k.v.clampLength(0, 75); k.rest = false; k.spin = R(5) } }
+}
+function stepWaves(dt) { for (const e of shells) if (e.o.visible) { const u = e.o.material.uniforms.t; u.value += dt / .5; e.o.scale.setScalar(Math.max(.1, e.r * (1 - (1 - u.value) ** 2))); if (u.value >= 1) e.o.visible = false } }
 
 // Guns
 const SHOTS = 96, SPEED = 950
@@ -161,11 +202,11 @@ export function ghostShot(m, vel) { // another player's round: only for show, th
   const e = shots[next = (next + 1) % SHOTS]; e.foe = e.ghost = true; e.life = 1.7; sfx.foeGun(m.pos)
   e.p.set(0, 0, -7).applyQuaternion(m.q).add(m.pos); e.v.set(0, 0, -SPEED).applyQuaternion(m.q).add(vel)
 }
-const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81) return false; hurt(9); ember(p.x, p.y, p.z, 14); return true }
+const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }
 function hitShot(p, foe, f, alive) {
   if (foe) {
     if (struck(p, f, alive)) return true
-  } else for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90) { o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
+  } else for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90) { mark(o, p); o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
     sfx.impact(p)
@@ -193,13 +234,13 @@ export function felled(h, p, dir) {
 // Three racks of six, the last one special to the vehicle. Swapping turns a sprung reel and takes a moment, and nothing fires until it clunks home.
 // tip: colour, icon: picture on the reel, help: how far off the nose (radians) a shot may be and still bend towards an enemy, hit: hull a direct hit takes
 const ARMS = [
-  { name: 'HOMING', r: 46, tip: 0, icon: 0, hit: 40, light: true },
-  { name: 'STRIKE', r: 62, tip: 1, icon: 1, hit: 85, help: .09 },
-  { name: 'SWARM', r: 24, tip: 2, icon: 2, hit: 30, help: .13, swarm: true },
-  { name: 'CARPET', r: 38, tip: 3, icon: 3, bombs: true, cool: 1.2 },
-  { name: 'GUIDED', r: 40, tip: 0, icon: 0, hit: 40, light: true },
-  { name: 'SHELL', r: 46, tip: 1, icon: 4, hit: 60, help: .045, shell: 620 },
-  { name: 'MORTAR', r: 70, tip: 3, icon: 5, hit: 95, help: .06, shell: 1, lob: true, cool: 2.2 }, // over the rooftops and down on top
+  { name: 'HOMING', r: 54, tip: 0, icon: 0, hit: 40, light: true },
+  { name: 'STRIKE', r: 76, tip: 1, icon: 1, hit: 85, help: .09 },
+  { name: 'SWARM', r: 30, tip: 2, icon: 2, hit: 30, help: .13, swarm: true },
+  { name: 'CARPET', r: 46, tip: 3, icon: 3, bombs: true, cool: 1.2 },
+  { name: 'GUIDED', r: 48, tip: 0, icon: 0, hit: 40, light: true },
+  { name: 'SHELL', r: 54, tip: 1, icon: 4, hit: 60, help: .045, shell: 620 },
+  { name: 'MORTAR', r: 88, tip: 3, icon: 5, hit: 95, help: .06, shell: 1, lob: true, cool: 2.2 }, // over the rooftops and down on top
   { name: 'RAIL', r: 15, tip: 2, icon: 6, hit: 70, help: .03, shell: 2400, rail: true, cool: 1.3 }, // straight through walls and armour
 ].map((a, id) => ({ ...a, id }))
 const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light
@@ -218,7 +259,7 @@ function stepReel(dt) {
   if (swapping > 0 && (swapping -= dt) <= 0) { swapping = 0; sfx.clunk(); jolt(.22); buzz(28) }
   racks.forEach((k, i) => { if (!k.includes(false)) reloads[i] = 0; else if ((reloads[i] += dt) >= 4) { reloads[i] = 0; k[k.lastIndexOf(false)] = true; if (i === sel) sfx.reloaded() } })
 }
-export const flying = Array.from({ length: 56 }, () => { const o = missileMesh(); o.scale.setScalar(1.5); o.visible = false; scene.add(o); return { o, v: new THREE.Vector3(), to: new THREE.Vector3(), life: 0 } })
+export const flying = Array.from({ length: 56 }, () => { const o = missileMesh(); o.scale.setScalar(1.5); o.visible = false; o.renderOrder = 2; scene.add(o); return { o, v: new THREE.Vector3(), to: new THREE.Vector3(), life: 0 } })
 let cool = 0
 // Mild aim assist: the enemy nearest the nose, if it is only a little off, and where to meet it. Homing needs none.
 const meet = new THREE.Vector3(), nose = new THREE.Vector3()
@@ -287,7 +328,7 @@ function launch(f, rail, A, aim, lock, ghost) {
   }
 }
 function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight blocks and does not stop for armour
-  if (foe && foe !== e.last) { e.last = foe; wreck(foe, e.A.hit); explode(p.clone(), 18, false, true); if (++e.cut > 8) return foe }
+  if (foe && foe !== e.last) { e.last = foe; mark(foe, p); wreck(foe, e.A.hit); explode(p.clone(), 18, false, true); if (++e.cut > 8) return foe }
   const h = e.ghost ? null : blockAt(p.x, p.y, p.z)
   if (h) { breakBlock(h); sfx.impact(p); if (++e.cut > 8) return h }
   return p.y < surface(p.x, p.z) ? { ground: true } : null
@@ -356,8 +397,8 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       if (e.A.bombs) { if (Math.random() < .3) smoke(p.x, p.y, p.z, 1.2, .5, 0xf3e4cf) } else if (!e.A.rail && Math.random() < .8) smoke(p.x, p.y, p.z, e.A.lob ? 2 : .8, e.A.lob ? 1 : .5, 0xf3e4cf)
       e.o.quaternion.setFromUnitVectors(Z, v.copy(e.v).normalize().negate())
       if (hit || e.life <= 0) {
-        e.life = 0; e.o.visible = false; if (e.ghost === true) continue; if (hit?.foe) wreck(hit, e.A.hit ?? 45)
-        if (e.foe && alive) { const d = p.distanceTo(f.pos); if (d < 24) hurt(36 * (1 - d / 30)) }
+        e.life = 0; e.o.visible = false; if (e.ghost === true) continue; if (hit?.foe) mark(hit, p), wreck(hit, e.A.hit ?? 45)
+        if (e.foe && alive) { const d = p.distanceTo(f.pos); if (d < 24) hurt(36 * (1 - d / 30), f, p) }
         if (!e.ghost) explode(p.clone(), e.r, true, e.foe); else if (hit === f) explode(p.clone(), e.r, false, 'net')
       }
       continue
@@ -365,7 +406,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (e.lock === 'me') { e.to.copy(f.pos); if (p.distanceTo(f.pos) < 16) { e.life = 0; e.o.visible = false; continue } }
     else if (e.lock) { // lead a moving target; keep the last known point once it is gone
       if (e.lock.foe && e.lock.hp <= 0) e.lock = null
-      else { e.to.copy(e.lock.p).addScaledVector(e.lock.v, p.distanceTo(e.lock.p) / 520 * .9); if (e.lock.foe) { e.lock.chased = .3; if (p.distanceTo(e.lock.p) < 16) { e.life = 0; e.o.visible = false; if (e.ghost) continue; wreck(e.lock, e.A.hit, e.A.light); explode(p.clone(), 30, false, true); continue } } }
+      else { e.to.copy(e.lock.p).addScaledVector(e.lock.v, p.distanceTo(e.lock.p) / 520 * .9); if (e.lock.foe) { e.lock.chased = .3; if (p.distanceTo(e.lock.p) < 16) { e.life = 0; e.o.visible = false; if (e.ghost) continue; mark(e.lock, p); wreck(e.lock, e.A.hit, e.A.light); explode(p.clone(), 30, false, true); continue } } }
     }
     if (e.soft) { if (e.soft.hp <= 0 || ahead(e.soft, p, Math.max(200, sp), meet).sub(p).angleTo(e.v) > (e.age < .5 ? .6 : .25)) e.soft = null; else e.to.copy(meet).add(p) } // it only leans towards the target: turn hard enough and it misses
     v.subVectors(e.to, p); const dist = v.length(); v.divideScalar(dist)
@@ -378,7 +419,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     }
     let hit = dist < sp * dt * 1.5
     if (hit) p.copy(e.to)
-    if (!e.ghost && !e.lock) { const o = foes.find(o => !o.friend && p.distanceTo(o.p) < 14); if (o) { hit = true; wreck(o, e.A.hit, e.A.light) } }
+    if (!e.ghost && !e.lock) { const o = foes.find(o => !o.friend && p.distanceTo(o.p) < 14); if (o) { hit = true; mark(o, p); wreck(o, e.A.hit, e.A.light) } }
     for (let i = 0; i < 3 && !hit; i++) { p.addScaledVector(e.v, dt / 3); hit = solid(p.x, p.y, p.z) }
     e.o.quaternion.setFromUnitVectors(Z, v.copy(e.v).normalize().negate())
     if (hit || e.life <= 0) { e.life = 0; e.o.visible = false; if (!e.ghost) explode(p.clone(), e.r) }
@@ -389,5 +430,6 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (Math.random() < .22) fire(e.p.x + R(12), e.p.y + 2, e.p.z + R(12), 3, 3.5, .7)
     if (Math.random() < .3) smoke(e.p.x + R(8), e.p.y + 6, e.p.z + R(8), 6, 4.5, 0x5a5070, 16)
   }
+  stepRubble(dt); stepWaves(dt); stepWear(dt, smoke, fire)
   chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); stepRibbons(f, alive, cam)
 }
