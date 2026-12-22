@@ -13,19 +13,19 @@ const f = new Vector3(), u = new Vector3(), r = new Vector3(), lv = new Vector3(
 const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look = new Matrix4()
 
 // The jets by vehicle number (2 and 3 are the tanks). vector: thrust that also steers, so it still turns when slow; stealth: hard to lock on to;
-// stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds
+// stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
 export const JETS = {
-  0: {}, 1: { thrust: 1.3, roll: 1.25, pitch: .8 },
-  4: { thrust: 1.25, roll: 1.1, vector: 1, stealth: true },
-  5: { thrust: 1.05, pitch: .95, stovl: true },
-  6: { thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420 },
+  0: { stand: 1.6 }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8 },
+  4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true },
+  5: { stand: 1.55, thrust: 1.05, pitch: .95, stovl: true },
+  6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420 },
 }
 const angles = new Euler(0, 0, 0, 'YXZ')
 
 export class Flight {
   pos = new Vector3(); vel = new Vector3(); q = new Quaternion()
   mount = this // guns and missiles fire along the airframe
-  constructor(spec) { this.spec = { thrust: 1, roll: 1, pitch: 1, stand: 2.1, wide: 1.5, len: 1.4, ...spec }; this.reset(new Vector3(0, 230, 1000), 0) }
+  constructor(spec) { this.spec = { thrust: 1, roll: 1, pitch: 1, stand: 1.6, wide: 1.5, len: 1.4, ...spec }; this.reset(new Vector3(0, 230, 1000), 0) }
   reset(pos, heading) {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)

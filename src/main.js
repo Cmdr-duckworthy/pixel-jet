@@ -286,9 +286,10 @@ const TIPS = [[0, 0, -6.2], [0, 0, 4.5], [-4.7, 0, 2], [4.7, 0, 2]]
 function collide() {
   if (f.landed && surface(f.pos.x, f.pos.z) < 1) return crash()
   if (f.landed && f.pos.y - wasAt.y > 4) { if (f.v > 25) return crash(); f.v = -8; f.throttle = 0; f.pos.copy(wasAt); return } // the carrier's tower
+  const slack = f.gear === 1 && !f.tank ? 2.1 - f.spec.stand : 0 // short legs still land on slopes: the tail and wingtips may brush the ground
   for (const p of TIPS) {
     o.set(...p).applyQuaternion(f.q).add(f.pos)
-    if (!f.landed && (o.y < surface(o.x, o.z) || lifeAt(o.x, o.y, o.z))) return crash()
+    if (!f.landed && (o.y < surface(o.x, o.z) - slack || lifeAt(o.x, o.y, o.z))) return crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.landed && f.v < 25) { f.v = f.v < 0 ? 0 : -8; f.throttle = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing: roll back so there is room to turn
     if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); fx.breakBlock(h, true); f.vel.multiplyScalar(.8); f.v *= .8 }

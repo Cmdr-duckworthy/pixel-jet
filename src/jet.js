@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { scene, NOISE } from './render.js'
+import { JETS } from './flight.js'
 
 // Paint jobs: `skin` holds where a panel is on the vehicle, and w which part it is: 2 bodywork, 3 fins and tips. Anything without it keeps its own colour
 const PATTERN = `
@@ -220,15 +221,27 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0xf0e4d2, 0xc9b7a4, 0x4a3d4c], [0xc8743c]],
 }
 const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet }
+// Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line]
+const GEAR = {
+  0: [[0, -3.3, .27, .16, 0, .15], [1.15, 1.5, .4, .28]], // under the engines
+  1: [[0, -3.9, .25, .15, 0, .14], [.6, 1.3, .36, .24, .6]], // splayed out from a narrow body
+  4: [[0, -3.7, .3, .24], [1.25, 1.5, .42, .3, .3]], // low and wide
+  5: [[0, -3.6, .28, .17, 0, .16], [1.2, 1.3, .46, .38, .1]], // fat tyres for coming straight down
+  6: [[0, -4.2, .24, .15, 0, .14], [2.62, 2.9, .27, .24, 0, 0, .31]], // wheels in line, outside the scramjets
+}
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
   const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : makeMat(0xffffff), { body, surf, pylons, flames: F, swing = 0, low = -.03 } = SHAPES[kind](m), o = new THREE.Group()
   const flames = F.map(([x, z, k, wide = 1, tall = 1]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, low, z); return o })
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
   rails.forEach(m => { m.home = m.position.clone() })
-  const gear = new Build(), leg = (x, z) => gear.slab([[x - .1, z - .1], [x + .1, z - .1], [x + .1, z + .1], [x - .1, z + .1]], -1.1, 1.5, LIT, MID)
-    .slab(Array.from({ length: 8 }, (_, i) => [-1.72 + Math.sin(i * Math.PI / 4) * .38, z + Math.cos(i * Math.PI / 4) * .38]), x, .3, 0x242133, 0x303048, ([x, y, z]) => [y, x, z])
-  leg(0, -4); leg(-1.5, 1.4); leg(1.5, 1.4)
+  const { stand } = JETS[kind], gear = new Build()
+  for (const [x, z, r, w, lean = 0, twin = 0, tandem = 0] of GEAR[kind]) for (const s of x ? [-1, 1] : [1]) {
+    const top = -.1, axle = r - stand, foot = x + lean, wheel = (x, z, r, w, c, side) => gear.slab(Array.from({ length: 8 }, (_, i) => [axle + Math.sin(i * Math.PI / 4) * r, z + Math.cos(i * Math.PI / 4) * r]), s * x, w, c, side, ([x, y, z]) => [y, x, z])
+    gear.slab([[-.12, -.12], [.12, -.12], [.12, .12], [-.12, .12]], (top + axle) / 2, top - axle, LIT, MID, ([a, y, b]) => [s * (x + a + lean * (top - y) / (top - axle)), y, z + b])
+      .slab([[-.35, z - .3], [-.35, z + .5], [axle + r * .7, z + .4], [axle + r * .7, z - .2]], s * (x + (x ? .3 : .26)), .07, LIT, MID, ([x, y, z]) => [y, x, z]) // door
+    for (const dx of twin ? [-twin, twin] : [0]) for (const dz of tandem ? [-tandem, tandem] : [0]) { wheel(foot + dx, z + dz, r, w, 0x242133, 0x303048); wheel(foot + dx, z + dz, r * .45, w + .06, MID, LIT) }
+  }
   const wheels = gear.mesh(m); wheels.userData.gear = true; wheels.visible = false; o.add(wheels)
   const park = on => { for (const l of flames) l.visible = !on } // parked: engines cold
   let a = 0, e = 0, r = 0
@@ -242,11 +255,11 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2
     })
-    wheels.visible = f.gear > 0; wheels.position.y = (1 - f.gear) * 1.6 // folds up into the belly
+    wheels.visible = f.gear > 0; wheels.scale.y = f.gear // folds up into the belly
     if (swing) for (const l of flames) { const a = fan * 1.5, r = F[0][1] - swing; l.rotation.x = a; l.position.set(0, low - Math.sin(a) * r, swing + Math.cos(a) * r) } // follows the nozzle down
     const ab = Math.max(0, f.throttle - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x))))
   }
   for (const m of pylons) m.userData.arm = true
-  return primed({ o, pose, park, stand: 2.1, rails: rails.map(m => m.home), material: m }, ...TONES[kind])
+  return primed({ o, pose, park, stand, rails: rails.map(m => m.home), material: m }, ...TONES[kind])
 }

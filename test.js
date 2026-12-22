@@ -52,7 +52,7 @@ for (const spec of [{}, { thrust: 1.3, roll: 1.25, pitch: .8 }]) {
   const at = (y, throttle, v = 140) => { const j = new Flight(spec); j.pos.y = y; j.throttle = throttle; j.vel.setLength(v); return j }
   j = at(90, .3); let n = 0; while (!j.landed && n++ < 1500) fly(j, 1 / 60, glide)
   log('landing', j); assert(j.landed && j.gear === 1, 'lands'); const z = j.pos.z
-  fly(j, 8, { throttle: -1 }); assert(j.v === 0 && Math.abs(j.pos.y - 12.1) < .01 && z - j.pos.z < 450, `stops in ${z - j.pos.z}`)
+  fly(j, 8, { throttle: -1 }); assert(j.v === 0 && Math.abs(j.pos.y - 10 - j.spec.stand) < .01 && z - j.pos.z < 450, `stops in ${z - j.pos.z}`)
   const nose = () => heading({ vel: new Vector3(0, 0, -1).applyQuaternion(j.q) }), at0 = nose()
   fly(j, 2, { roll: 1 }); assert(Math.abs(nose() - at0) < .01, 'cannot turn while stopped')
   j.throttle = .16; const side = j.pos.clone(); let wide = 0; fly(j, 14, j => { wide = Math.max(wide, j.pos.distanceTo(side)); if (j.v > 12) j.throttle = .1; return { roll: 1 } }); log('taxi', j); assert(wide < 45, `turns round within the runway ${wide}`)
