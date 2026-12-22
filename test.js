@@ -53,7 +53,9 @@ for (const spec of [{}, { thrust: 1.3, roll: 1.25, pitch: .8 }]) {
   j = at(90, .3); let n = 0; while (!j.landed && n++ < 1500) fly(j, 1 / 60, glide)
   log('landing', j); assert(j.landed && j.gear === 1, 'lands'); const z = j.pos.z
   fly(j, 8, { throttle: -1 }); assert(j.v === 0 && Math.abs(j.pos.y - 12.1) < .01 && z - j.pos.z < 450, `stops in ${z - j.pos.z}`)
-  fly(j, 1, { roll: 1 }); assert(heading({ vel: new Vector3(0, 0, -1).applyQuaternion(j.q) }) > 20, 'turns on the ground')
+  const nose = () => heading({ vel: new Vector3(0, 0, -1).applyQuaternion(j.q) }), at0 = nose()
+  fly(j, 2, { roll: 1 }); assert(Math.abs(nose() - at0) < .01, 'cannot turn while stopped')
+  j.throttle = .16; const side = j.pos.clone(); let wide = 0; fly(j, 14, j => { wide = Math.max(wide, j.pos.distanceTo(side)); if (j.v > 12) j.throttle = .1; return { roll: 1 } }); log('taxi', j); assert(wide < 45, `turns round within the runway ${wide}`)
   const p = j.pos.clone(); fly(j, 6, { throttle: 1, pitch: .5 }); log('takeoff', j); assert(!j.landed && j.pos.y > 40 && !j.wheels, 'takes off and folds the wheels')
   j = at(90, .3); while (!j.landed) fly(j, 1 / 60, glide); fly(j, 12, { throttle: 1 }); assert(!j.landed && j.pos.y > 25, 'leaves without pulling back')
   j = at(40, 1, 230); fly(j, 3, {}); assert(!j.wheels, 'no wheels in a fast low pass')

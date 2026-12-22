@@ -94,17 +94,18 @@ export class Flight {
   taxi({ pitch, roll, yaw, throttle }, ground) {
     const { pos, vel, spec } = this
     this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
-    const a = this.heading += clamp(roll + yaw, -1, 1) * .9 / (1 + this.v / 40) * DT
+    const a = this.heading += clamp(roll + yaw, -1, 1) * Math.min(Math.abs(this.v) / 9, .9 / (1 + Math.abs(this.v) / 40)) * DT // the nose wheel only steers while it rolls
     const sin = Math.sin(a), cos = Math.cos(a)
     const at = (r, n) => ground(pos.x + cos * r + sin * n, pos.z + sin * r - cos * n)
-    this.v = Math.max(0, this.v + (45 * spec.thrust * this.throttle ** 1.4 - 0.00078 * this.v * this.v - (this.throttle < .1 ? 28 : 1)) * DT)
+    if (this.v < 0) this.v = Math.min(0, this.v + 4 * DT) // rolling back from a wall
+    else this.v = Math.max(0, this.v + (45 * spec.thrust * this.throttle ** 1.4 - 0.00078 * this.v * this.v - (this.throttle < .1 ? 28 : 1)) * DT)
     const lift = clamp((this.v - 40) / 40, 0, 1) * Math.max(pitch, 0) * (this.throttle > .4 ? .2 : .1)
     f.set(sin, (at(0, 5) - at(0, -5)) / 10 + lift, -cos).normalize(); r.set(cos, (at(3, 0) - at(-3, 0)) / 6, sin).normalize()
     u.crossVectors(r, f).normalize(); r.crossVectors(f, u); this.q.slerp(iq.setFromRotationMatrix(look.makeBasis(r, u, f.negate())), 1 - Math.exp(-10 * DT)); f.negate()
     const y0 = pos.y; pos.x += sin * this.v * DT; pos.z -= cos * this.v * DT
     const y = ground(pos.x, pos.z) + spec.stand, fall = y0 - y
     vel.set(sin * this.v, 0, -cos * this.v)
-    Object.assign(this, { speed: this.v, g: 1, aoa: 0, bank: 0, stalled: false, pr: 0, rr: 0, yr: 0 })
+    Object.assign(this, { speed: Math.abs(this.v), g: 1, aoa: 0, bank: 0, stalled: false, pr: 0, rr: 0, yr: 0 })
     if (this.throttle > .4 && this.v > (pitch > .3 ? V_LIFT : 90) || (fall > .8 && this.v > V_STALL)) { // away, or off the edge of a cliff
       this.landed = false; pos.y = Math.max(y0, y); vel.y = fall > .8 ? 0 : this.v * .14; this.away = 5; return
     }

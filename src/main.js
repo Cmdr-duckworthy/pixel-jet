@@ -203,7 +203,7 @@ function collide() {
     o.set(...p).applyQuaternion(f.q).add(f.pos)
     if (!f.landed && o.y < surface(o.x, o.z)) return crash()
     const h = blockAt(o.x, o.y, o.z)
-    if (h && f.landed && f.v < 25) { f.v = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing
+    if (h && f.landed && f.v < 25) { f.v = f.v < 0 ? 0 : -8; f.throttle = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing: roll back so there is room to turn
     if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); killBlock(h, () => {}, true); f.vel.multiplyScalar(.8); f.v *= .8 }
   }
   const h = treeAt(f.pos.x, f.pos.y, f.pos.z, 2.5)
