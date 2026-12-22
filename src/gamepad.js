@@ -1,8 +1,8 @@
 // Xbox and PlayStation controllers, read once per frame through the browser's standard button layout.
 import { menu } from './touch.js'
 const title = document.getElementById('title'), page = () => menu.open ? menu : title.hidden ? null : title // whichever menu is showing
-export const gp = { name: '', x: 0, y: 0, yaw: 0, throttle: 0, lookX: 0, lookY: 0, zoom: 0, fire: false }
-const AXES = ['x', 'y', 'yaw', 'throttle', 'lookX', 'lookY', 'zoom']
+export const gp = { name: '', x: 0, y: 0, yaw: 0, throttle: 0, lookX: 0, lookY: 0, fire: false }
+const AXES = ['x', 'y', 'yaw', 'throttle', 'lookX', 'lookY']
 const dead = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86
 const brand = id => /dualsense|playstation|054c/i.test(id) ? /0ce6|0df2|dualsense/i.test(id) ? 'PS5' : 'PLAYSTATION' : /xbox|xinput|045e/i.test(id) ? 'XBOX' : 'GAME'
 let was = [], device = null, tilted = 0
@@ -23,7 +23,7 @@ export function pollGamepad({ press, wake, found }) {
   }
   gp.x = dead(g.axes[0]); gp.y = dead(g.axes[1]); gp.lookX = dead(g.axes[2]); gp.lookY = dead(g.axes[3])
   gp.throttle = g.buttons[7].value - g.buttons[6].value
-  gp.yaw = (b[15] ? 1 : 0) - (b[14] ? 1 : 0); gp.zoom = (b[13] ? 1 : 0) - (b[12] ? 1 : 0); gp.fire = b[0]
+  gp.yaw = (b[15] ? 1 : 0) - (b[14] ? 1 : 0); gp.fire = b[0]
   for (const i of pressed) press(i)
 }
 function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu button closes

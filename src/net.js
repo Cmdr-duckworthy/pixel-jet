@@ -2,10 +2,10 @@
 // Whoever fires decides what their shot hit; whoever is hit takes the damage.
 import * as THREE from 'three'
 import * as fx from './fx.js'
-import * as sfx from './audio.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
-import { setMode, pack, unpack, wound, enemy } from './foes.js'
+import { lockedBy } from './threat.js'
+import { war, setMode, pack, unpack, wound, enemy } from './foes.js'
 import { wreckage } from './wear.js'
 import { blast, redo, resetWorld } from './world.js'
 
@@ -50,14 +50,15 @@ export function leave(keep) { if (net.on && !keep) resetWorld(); const s = ws; w
 addEventListener('pagehide', () => ws?.close())
 
 function welcome(m, code) {
-  clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2) }); host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
+  clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2) }); war.me = m.you; host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
   resetWorld(); for (const e of m.log) damage(e)
   m.players.forEach(add); net.changed()
 }
 function clear() { for (const p of net.players.values()) hide(p, true); net.players.clear(); out = []; hitAge = 99 }
 function add({ id, name }) {
-  net.players.set(id, { id, name, net: true, foe: true, hp: FULL, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 99, rides: [], heat: 0, to: new THREE.Vector3(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(),
-    f: { pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: null, mount: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, barrel: 0, throttle: 0, gear: 0, left: 0, right: 0 }, input: { roll: 0, pitch: 0, yaw: 0 } })
+  const p = { id, name, net: true, foe: true, hp: FULL, p: new THREE.Vector3(), v: new THREE.Vector3(), age: 99, rides: [], heat: 0, to: new THREE.Vector3(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(),
+    f: { id, pos: new THREE.Vector3(), q: new THREE.Quaternion(), vel: null, mount: { pos: new THREE.Vector3(), q: new THREE.Quaternion() }, barrel: 0, throttle: 0, gear: 0, left: 0, right: 0 }, input: { roll: 0, pitch: 0, yaw: 0 } }
+  p.f.owner = p; net.players.set(id, p)
 }
 function hide(p, gone) {
   p.shown = false; for (const m of p.rides) if (m) { m.o.visible = false; if (gone) m.o.removeFromParent() }
@@ -86,12 +87,15 @@ function event(p, e) {
   if (e[0] === 'x') { at.set(e[1], e[2], e[3]); fx.explode(at.clone(), Math.min(e[4], 90), !!e[5], 'net') }
   else if (e[0] === 'b' || e[0] === 't') damage(e, fx.ghostFall)
   else if (e[0] === 'f') {
-    const lock = e[12] === net.id ? 'me' : e[12] > 9 ? enemy(e[12] - 10) : net.players.get(e[12]); if (lock === 'me') { fx.say('MISSILE'); sfx.alarm() }
+    const lock = e[12] === net.id ? 'me' : e[12] > 9 ? enemy(e[12] - 10) : net.players.get(e[12]);
     fx.ghostFire({ pos: at.set(e[2], e[3], e[4]), q: way.set(e[5], e[6], e[7], e[8]).normalize(), vel: p.v, spec: p.f.spec ?? {}, tank: p.ground, live: p.f }, e[1], new THREE.Vector3(e[9], e[10], e[11]), lock)
   } else if (e[0] === 'd') { if (host) wound(e[1], e[2], e[3]) }
   else if (e[0] === 'g') fx.foeShoot({ p: at.set(e[1], e[2], e[3]), d: new THREE.Vector3(e[4], e[5], e[6]) }, 'ai')
   else if (e[0] === 'c') { const t = enemy(e[1]); if (t?.ground) { t.m.fire(); fx.foeShell(t, new THREE.Vector3(e[2], e[3], e[4]), 'ai') } }
   else if (e[0] === 'h') { if (e[1] === net.id && net.pvp && !net.safe()) { fx.hurt(Math.max(0, Math.min(100, e[2])), me, p.f.pos); hitBy = p.id; hitAge = 0 } }
+  else if (e[0] === 'l') { if (e[2] === net.id) lockedBy(e[1] < 0 ? p.f.pos : enemy(e[1])?.p ?? p.f.pos) }
+  else if (e[0] === 'm') { const t = enemy(e[1]), lock = e[2] === net.id ? 'me' : net.players.get(e[2]); if (t && lock) fx.foeMissile(t.p, new THREE.Vector3(e[3], e[4], e[5]).normalize(), lock) }
+  else if (e[0] === 's') { if (p.f.vel) fx.decoy(p.f, p) }
   else if (e[0] === 'k') fx.say(e[1] ? `${nameOf(e[1])} GOT ${p.name}` : p.name + ' WENT DOWN')
 }
 export function died() { if (!net.on) return; const by = hitAge < 8 ? hitBy : 0; out.push(['k', by]); if (by) fx.say(nameOf(by) + ' GOT YOU'); hitAge = 99 }

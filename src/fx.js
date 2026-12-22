@@ -300,6 +300,30 @@ export function fireMissile(f, aim, lock) {
   return true
 }
 const NOSE = new THREE.Vector3(0, -.5, 0)
+export function foeMissile(from, dir, lock) { // an enemy's homing missile. lock: 'me' or another player. Each game decides for itself if its own player is hit
+  const e = flying.find(e => e.life <= 0); if (!e) return
+  e.o.position.copy(from).addScaledVector(dir, 8); e.o.quaternion.setFromUnitVectors(Z, v.copy(dir).negate()); e.o.material = TIPS[1]; e.o.scale.setScalar(1.7); e.v.copy(dir).multiplyScalar(170); e.to.copy(from)
+  Object.assign(e, { life: 9, age: 0, shell: false, foe: true, ghost: true, bite: true, fooled: false, A: ARMS[0], soft: null, lock, r: 0, spin: 0 }); e.o.visible = true
+  sfx.cannon(from); for (let i = 0; i < 5; i++) smoke(from.x, from.y, from.z, 8, 1, 0xf3e4cf, 1)
+}
+// Chaff from a jet, a smoke screen from a tank. For a moment every missile homing on that vehicle goes for the cloud instead
+const RELOAD = 6, clouds = []
+export const chaff = { t: 0, get ready() { return 1 - Math.max(0, chaff.t) / RELOAD } }
+export function fireChaff(f) {
+  if (chaff.t > 0) { sfx.dry(); return false }
+  chaff.t = RELOAD; buzz(35, .8); jolt(.15); tell('s'); decoy(f, 'me'); return true
+}
+export function decoy(f, owner) { // owner: 'me' or another player
+  sfx.pops(f.pos); const p = f.pos.clone(); if (!f.tank) p.addScaledVector(f.vel, -.12)
+  clouds.push({ p: f.tank ? p.clone().add(v.set(70 * (Math.random() < .5 ? -1 : 1), 14, R(60))) : p, owner, t: 1.6 }) // smoke hides the tank, so the missile flies wide of it
+  if (f.tank) for (let i = 0; i < 34; i++) { const a = i / 34 * 6.28, r = 5 + Math.random() * 12; puffs.add(p.x + Math.cos(a) * r * .4, p.y + 2 + Math.random() * 3, p.z + Math.sin(a) * r * .4, Math.cos(a) * r, 2 + Math.random() * 4, Math.sin(a) * r, { size: 3, end: 7 + Math.random() * 4, life: 3 + Math.random() * 2, color: i % 3 ? 0xdbd2d0 : 0xb9b0c4, drag: 1.4, spin: 0 }) }
+  else for (let i = 0; i < 46; i++) { glow.add(p.x, p.y, p.z, f.vel.x * .6 + R(34), f.vel.y * .6 + R(26), f.vel.z * .6 + R(34), { size: .45 + Math.random() * .5, life: 1.2 + Math.random() * 1.4, color: i % 3 ? 0xfffdf5 : 0xffe9a0, g: 12, drag: 1.3 }); if (i % 4 === 0) smoke(p.x + R(6), p.y + R(4), p.z + R(6), 4, 1.3, 0xf3f0f6, 0) }
+}
+function lured(e, p) { // true once a cloud has taken this missile
+  const c = clouds.find(c => c.owner === e.lock && p.distanceTo(c.p) < 800); if (!c) return
+  if (c.owner === 'me' && !news.text.startsWith('MISSILE FOOLED')) { say('MISSILE FOOLED'); sfx.fooled(); buzz(20) }
+  e.to.copy(c.p); e.lock = e.soft = null; e.fooled = true; e.r = Math.min(e.r, 16)
+}
 export function ghostFire(f, id, aim, lock) { // another player's missile or shell: flies the same way but only for show. lock: 'me' or a player
   const A = ARMS[id]; if (!A || (A.shell && !f.spec.gun)) return
   if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }
@@ -325,7 +349,7 @@ function launch(f, rail, A, aim, lock, ghost) {
     e.o.position.copy(rail).applyQuaternion(f.q).add(f.pos); e.o.quaternion.copy(f.q); e.o.material = TIPS[A.tip]; e.o.scale.setScalar(swarm ? .8 : 1.5)
     e.v.set(swarm ? R(30) : 0, f.spec.gun ? 10 : -14 + (swarm ? R(26) : 0), f.spec.gun ? -90 : -25).applyQuaternion(f.q).add(f.vel); e.to.copy(aim)
     if (swarm) e.to.add(v.set(R(38), R(10), R(38)))
-    Object.assign(e, { life: 9, age: 0, shell: false, foe: false, ghost, A, soft, lock: A.light ? lock : null, r: A.r, spin: R(3) }); e.o.visible = true
+    Object.assign(e, { life: 9, age: 0, shell: false, foe: false, ghost, bite: false, fooled: false, A, soft, lock: A.light ? lock : null, r: A.r, spin: R(3) }); e.o.visible = true
   }
 }
 function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight blocks and does not stop for armour
@@ -335,7 +359,7 @@ function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight block
   return p.y < surface(p.x, p.z) ? { ground: true } : null
 }
 export const missileCount = () => loaded.filter(Boolean).length
-export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; player.flash = 0 }
+export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; player.flash = chaff.t = 0; clouds.length = 0 }
 
 // Wingtip vortices: two camera-facing ribbons, 2 s of history each
 const LEN = 120
@@ -382,7 +406,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   }
   tracers.count = n; upload(n, tracers.instanceMatrix, tracers.instanceColor)
 
-  stepSticks(dt, alive)
+  stepSticks(dt, alive); chaff.t -= dt; for (let i = clouds.length; i--;) if ((clouds[i].t -= dt) <= 0) clouds.splice(i, 1)
   for (const e of flying) {
     if (e.life <= 0) continue
     e.life -= dt; e.age += dt
@@ -404,7 +428,11 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       }
       continue
     }
-    if (e.lock === 'me') { e.to.copy(f.pos); if (p.distanceTo(f.pos) < 16) { e.life = 0; e.o.visible = false; continue } }
+    if (e.lock) lured(e, p)
+    if (e.lock === 'me') {
+      e.to.copy(f.mount.pos); if (e.bite) e.to.addScaledVector(f.vel, p.distanceTo(f.pos) / 340 * .8); if (!alive) e.lock = null
+      else if (p.distanceTo(f.pos) < 16) { e.life = 0; e.o.visible = false; if (e.bite) { if (!player.safe) hurt(34, f, p); explode(p.clone(), 16, false, 'net') } continue }
+    }
     else if (e.lock) { // lead a moving target; keep the last known point once it is gone
       if (e.lock.foe && e.lock.hp <= 0) e.lock = null
       else { e.to.copy(e.lock.p).addScaledVector(e.lock.v, p.distanceTo(e.lock.p) / 520 * .9); if (e.lock.foe) { e.lock.chased = .3; if (p.distanceTo(e.lock.p) < 16) { e.life = 0; e.o.visible = false; if (e.ghost) continue; mark(e.lock, p); wreck(e.lock, e.A.hit, e.A.light); explode(p.clone(), 30, false, true); continue } } }
@@ -413,7 +441,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     v.subVectors(e.to, p); const dist = v.length(); v.divideScalar(dist)
     if (e.age > .22) { // drop clear of the wing, then burn towards the target
       if (e.A.swarm) v.add(w.set(Math.sin(e.age * 9 + e.spin), Math.cos(e.age * 9 + e.spin), Math.sin(e.age * 7)).multiplyScalar(Math.min(.35, dist / 900)))
-      e.v.normalize().lerp(v, Math.min(1, dt * (e.lock ? 5 + e.age * 3 : e.soft ? 2.5 : 2.5 + e.age * 6))).normalize().multiplyScalar(Math.min(520, sp + 420 * dt))
+      e.v.normalize().lerp(v, Math.min(1, dt * (e.bite ? 2.3 : e.lock ? 5 + e.age * 3 : e.soft ? 2.5 : 2.5 + e.age * 6))).normalize().multiplyScalar(Math.min(e.bite ? 330 : 520, sp + (e.bite ? 170 : 420) * dt))
       const thin = e.A.swarm ? .55 : 1, b = w.copy(e.v).normalize().multiplyScalar(-3 * thin).add(p)
       for (const k of [0, .5]) puffs.add(p.x - e.v.x * dt * k, p.y - e.v.y * dt * k, p.z - e.v.z * dt * k, R(1.2), R(1.2), R(1.2), { size: .9 * thin, end: 2.5 * thin, life: e.A.swarm ? 1.3 : 2.4, color: 0xfffaf5, spin: 0 })
       glow.add(b.x, b.y, b.z, 0, 0, 0, { size: 1.6, life: .1, color: 0xffe9a0 })
@@ -423,7 +451,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (!e.ghost && !e.lock) { const o = foes.find(o => !o.friend && p.distanceTo(o.p) < 14); if (o) { hit = true; mark(o, p); wreck(o, e.A.hit, e.A.light) } }
     for (let i = 0; i < 3 && !hit; i++) { p.addScaledVector(e.v, dt / 3); hit = solid(p.x, p.y, p.z) }
     e.o.quaternion.setFromUnitVectors(Z, v.copy(e.v).normalize().negate())
-    if (hit || e.life <= 0) { e.life = 0; e.o.visible = false; if (!e.ghost) explode(p.clone(), e.r) }
+    if (hit || e.life <= 0) { e.life = 0; e.o.visible = false; if (!e.ghost) explode(p.clone(), e.r); else if (e.fooled || e.bite) explode(p.clone(), 16, false, 'net') }
   }
 
   for (let i = embers.length; i--;) {

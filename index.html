@@ -41,6 +41,8 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 #throttle.auto::after{content:'AUTO';position:absolute;inset:auto -6px 5px;text-align:center;font-size:10px}
 #b-guns{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 10px);width:88px;height:88px}
 #b-missile{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 10px);width:72px;height:72px}
+/* Only there while something is locked on or on its way */
+#pad #b-chaff{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 108px);width:88px;height:60px;color:#110f1c;background:linear-gradient(90deg,#e8b050 calc(var(--ready)*100%),#6f6e84 0);border-color:#110f1c}#pad #b-chaff.ready{border-color:#fffdf5;box-shadow:0 0 0 3px #d9542f}#pad #b-chaff[hidden]{display:none}body.tank #pad #b-chaff{right:calc(var(--r) + 14px)}
 #pad #b-swap{background:none;border:0}
 #b-menu{right:calc(var(--r) + 10px);top:calc(var(--t) + 10px);width:48px;height:44px}
 #b-view{right:calc(var(--r) + 64px);top:calc(var(--t) + 10px);width:48px;height:44px}
@@ -49,7 +51,7 @@ body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(va
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
 body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
 @media(orientation:portrait){#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
-@media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
+@media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
 body.title #hud,body.title #pad{visibility:hidden}
 body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
 #title[hidden],#title [hidden]{display:none!important}
@@ -108,12 +110,12 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 </style>
 </head>
 <body>
-<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
+<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, V chaff, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
 <div id="pad">
 <div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
 <p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
-<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-view">View</button><button id="b-menu">Menu</button>
+<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
 <main id="title" hidden>
 <h1><canvas id="t-name" role="img" aria-label="Pixel jet"></canvas></h1>

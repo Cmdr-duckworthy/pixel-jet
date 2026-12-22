@@ -28,6 +28,9 @@ await B.g(() => put(0, 300, 300)); await A.g(() => put(0, 300, 420)); await C.g(
 ok('PvP off: guns pass through friends', await B.g(() => game.fx.player.hp) === 100 && await A.g(() => game.fx.foes.length === 2)); ok('and the seeker leaves them alone', await A.g(() => !game.seeker.target?.net)); await A.shot('friends')
 // A jet and a tank turn up for everyone
 for (const p of all) await p.g(i => put(i * 60, 300, 1500), all.indexOf(p)); await together(10); await A.g(() => { game.war.next = 1e9; game.spawn(game.f, 700); game.spawnTank(game.f, 700) }); await together(60)
+{ const id = await C.g(() => game.net.id), slot = await A.g(() => bots()[0].slot); await A.g(([slot, id]) => { game.fx.tell('l', slot, id); game.fx.tell('m', slot, id, 0, .2, 1) }, [slot, id]); await together(15)
+  ok('an enemy missile chases the one it was fired at', await C.g(() => !!game.threat.missile) && await B.g(() => !game.threat.missile && game.fx.flying.some(e => e.life > 0 && e.lock?.net))); await C.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV' }))); await together(15)
+  ok('chaff works on every screen', await C.g(() => !game.threat.missile) && await B.g(() => !game.fx.flying.some(e => e.life > 0 && e.lock))) }
 const see = await Promise.all(all.map(p => p.g(() => bots()))); const near = see.every(s => s.length === 2 && s.every((e, i) => e.slot === see[0][i].slot && e.seen && Math.hypot(...e.p.map((v, k) => v - see[0][i].p[k])) < 25)); ok('everyone sees the same enemies in the same place', near, see)
 for (const p of all) await p.shot('see' + all.indexOf(p))
 // A guest shoots the jet down

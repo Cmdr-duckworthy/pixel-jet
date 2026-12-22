@@ -1,4 +1,5 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
+import { chaff } from './fx.js'
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
@@ -120,7 +121,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
     put('--x', ox - r.left + 'px'); put('--y', oy - r.top + 'px'); put('--dx', x * REACH + 'px'); put('--dy', y * REACH + 'px')
   }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; stick.removeAttribute('style') })
   hold($('b-guns'), () => keys.add('Space'), null, () => keys.delete('Space'))
-  hold($('b-missile'), () => act('KeyF'))
+  hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV'))
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC'))
@@ -169,8 +170,9 @@ if (navigator.standalone) {
   soon(); for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, n === 'resize' ? stretch : soon); document.addEventListener('visibilitychange', soon)
 }
 let placed = ''
-export function drawPad(f, box, scale, ammo) {
+export function drawPad(f, box, scale, ammo, danger) {
   if (!pad.on) return
+  const c = $('b-chaff'); c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
   coach(f); $('fill').style.transform = `scaleY(${f.throttle})`; $('throttle').classList.toggle('auto', pad.point && pad.auto)
   if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo
   const at = [box.x, box.y, box.w, box.h].map(v => Math.round(v * scale) + 'px'), s = $('b-swap').style // the button lies over the drawn ammo reel

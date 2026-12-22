@@ -2,7 +2,8 @@ import { Vector3 } from 'three'
 import { W, H, camera } from './render.js'
 import { surface, blockAt } from './world.js'
 import { strip } from './height.js'
-import { loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news, helped, LOW } from './fx.js'
+import { threat } from './threat.js'
+import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news, helped, LOW } from './fx.js'
 
 const hud = document.getElementById('hud')
 let g = hud.getContext('2d')
@@ -185,10 +186,24 @@ function drawTargets(f, seeker, inside, t) {
   if (done && t % .3 < .2) big('LOCK', q.x + 1, q.y - r - 18, RED, 1)
 }
 
-const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F FIRE   X SWAP AMMO   C SIGHT   P MENU   R RESET'
-const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
-const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
-const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   C VIEW   P MENU   R RESET'
+// Being locked on to is amber and slow; a missile is red, pulses faster the closer it is, and an arrow by the middle shows where it comes from
+function drawThreat(f, inside, touch, controller) {
+  const T = threat, from = T.missile?.o.position ?? (T.lock > 0 ? T.by : null), word = f.tank ? 'SMOKE' : 'CHAFF'
+  if (!touch && (from || chaff.ready < 1)) { const x = W / 2 - 34, y = inside ? OY + 256 : H - 24; px(x - 3, y - 3, 75, 11, INK); text(word, x, y, CREAM); px(x + 24, y, 42, 5, PANEL); px(x + 25, y + 1, 40 * chaff.ready, 3, chaff.ready < 1 ? AMBER : GREEN) }
+  if (!from) return
+  const hot = !!T.missile, c = hot ? RED : AMBER, on = T.beat > .35, cy = Math.round(inside ? OY + 145 : H * .5), wide = hot ? 3 + Math.round(T.beat * 4) : 1
+  if (on || !hot) for (const [x, y, w, h] of [[0, 0, W, wide], [0, H - wide, W, wide], [0, 0, wide, H], [W - wide, 0, wide, H]]) px(x, y, w, h, c)
+  cs.copy(from).applyMatrix4(camera.matrixWorldInverse); const a = Math.atan2(-cs.y, cs.x), R = Math.min(W, H) * .27, X = W / 2 + Math.cos(a) * R, Y = cy + Math.sin(a) * R, size = hot ? 17 : 10
+  for (const [k, col] of [[1, INK], [0, on ? '#ffe9a0' : c]]) for (let i = 0; i < size; i++) { const s = (size - i) * .7; line(X + Math.cos(a) * i - Math.sin(a) * s + k, Y + Math.sin(a) * i + Math.cos(a) * s + k, X + Math.cos(a) * i + Math.sin(a) * s + k, Y + Math.sin(a) * i - Math.cos(a) * s + k, col) }
+  const q = project(from); if (hot && cs.z < 0 && q.ok) for (const [u, w] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { px(q.x + u * 9 - (u < 0 ? 0 : 4), q.y + w * 9, 5, 2, c); px(q.x + u * 9, q.y + w * 9 - (w < 0 ? 0 : 4), 2, 5, c) }
+  const s = hot ? 'MISSILE ' + Math.round(T.dist) : 'LOCKED ON', y = cy - R - 24, w = s.length * 6 + 9
+  px(W / 2 - w / 2, y - 4, w, 15, INK); big(s, W / 2 + 1, y, on || !hot ? (hot ? '#ffe9a0' : AMBER) : RED, 1, false)
+  if (hot && chaff.ready >= 1 && !touch) { const h = `${controller ? 'D-PAD UP' : 'V'} FOR ${word}`; px(W / 2 - h.length * 2 - 4, y + 13, h.length * 4 + 7, 9, INK); text(h, W / 2 + 1, y + 15, CREAM, 1) }
+}
+const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F FIRE   X SWAP AMMO   V SMOKE   C SIGHT   P MENU   R RESET'
+const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   D-PAD UP SMOKE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
+const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
+const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 let sx = 0, sy = 0
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark }) {
   g.clearRect(0, 0, W, H)
@@ -263,7 +278,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     if (f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
     else if (f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
-  if (alive) { drawReel(inside, touch); drawTargets(f, seeker, inside, t) }
+  if (alive) { drawReel(inside, touch); drawTargets(f, seeker, inside, t); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (news.t > 0 && (news.t < 1.6 || blink)) big(news.text, mid, top + 16, AMBER, 1)

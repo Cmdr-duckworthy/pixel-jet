@@ -9,6 +9,7 @@ import * as fx from './fx.js'
 import { aimBombs, sight } from './bombs.js'
 import { wreckage, mend } from './wear.js'
 import { falling } from './rubble.js'
+import { stepThreat, threat } from './threat.js'
 import * as sfx from './audio.js'
 import { drawHud, fitHud, drawName, box, scale, OY } from './hud.js'
 import { net, join, leave, died, fired, stepNet } from './net.js'
@@ -39,6 +40,7 @@ function act(code) {
   if (code === 'KeyC') { cockpit = !cockpit; if (opts.action) sfx.whoosh() }
   if (code === 'KeyR') begin()
   if (code === 'KeyF' && !dead && fx.fireMissile(f.mount, aim, seeker.lock === 1 ? seeker.target : null)) { fired(f, aim, seeker.lock === 1 && fx.sel === 0 ? seeker.target : null); punch(f.tank && fx.sel ? 11 : 7); if (f.tank && fx.sel) ride.model.fire() }
+  if (code === 'KeyV' && !dead) fx.fireChaff(f)
   if (code === 'KeyX') fx.swapAmmo(1)
   if (code === 'KeyZ') fx.swapAmmo(-1)
   if (code.startsWith('Digit')) fx.swapTo(code[5] - 1)
@@ -53,10 +55,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) sleep
 addEventListener('pointerdown', () => { active = true }, true)
 const padButtons = { // standard layout: bottom, right, left and top buttons, then L1 and R1
   1: () => !dead && !f.tank && f.startBarrel(gp.x < -.05 ? -1 : 1), 2: () => act('KeyF'), 3: () => act('KeyC'),
-  4: () => act('KeyZ'), 5: () => act('KeyX'), 8: () => act('KeyR'), 9: () => act('KeyP'),
+  4: () => act('KeyZ'), 5: () => act('KeyX'), 8: () => act('KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 11: () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }, // d-pad up, and pressing the right stick
 }
 const padHooks = { press: i => { if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }
-const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyR', 'KeyM', 'KeyX', 'KeyZ', 'KeyP', 'Digit1', 'Digit2', 'Digit3']
+const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'KeyV', 'KeyR', 'KeyM', 'KeyX', 'KeyZ', 'KeyP', 'Digit1', 'Digit2', 'Digit3']
 addEventListener('keydown', e => {
   if (title || menu.open || !USED.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault(); if (e.repeat) return
@@ -227,9 +229,8 @@ const world = { ...terrain, ram(x, y, z) { // the heavy tank drives through wall
   fx.breakBlock(h, small(h)); punch(3); fx.jolt(.5); return true
 } }
 function driveTank() {
-  const g = gp.name ? gp : { x: 0, y: 0, throttle: 0, yaw: 0, lookX: 0, lookY: 0, zoom: 0 }, s = pad.on ? steer() : { x: 0, y: 0 }, { clamp } = THREE.MathUtils, flip = pad.flip ? -1 : 1
+  const g = gp.name ? gp : { x: 0, y: 0, throttle: 0, yaw: 0, lookX: 0, lookY: 0 }, s = pad.on ? steer() : { x: 0, y: 0 }, { clamp } = THREE.MathUtils, flip = pad.flip ? -1 : 1
   input.throttle = clamp(on('KeyW', 'KeyS') - s.y - g.y + g.throttle, -1, 1); input.roll = clamp(on('KeyD', 'KeyA') + s.x + g.x, -1, 1); input.pitch = input.yaw = 0
-  if (g.zoom) zoom(g.zoom * .025)
   if (dead) return
   turnGun((clamp(on('ArrowRight', 'ArrowLeft') + on('KeyE', 'KeyQ'), -1, 1) * 1.3 + g.lookX * Math.abs(g.lookX) * 2.4) * DT, (on('ArrowUp', 'ArrowDown') * .7 - g.lookY * Math.abs(g.lookY) * 1.3) * flip * DT)
   f.step({ drive: input.throttle, steer: input.roll }, world); fx.dust(f)
@@ -299,7 +300,6 @@ export function step() {
       const add = (k, v) => { input[k] = THREE.MathUtils.clamp(input[k] + v, -1, 1) }
       add('pitch', gp.y * Math.abs(gp.y)); add('roll', gp.x * Math.abs(gp.x)); add('yaw', gp.yaw); add('throttle', gp.throttle) // squared, for fine aim near the middle
       if (!cockpit && (gp.lookX || gp.lookY)) { orbit.x -= gp.lookX * .045; orbit.y = THREE.MathUtils.clamp(orbit.y + gp.lookY * .03, -1.5, 1.1); orbit.idle = 0 }
-      if (gp.zoom) zoom(gp.zoom * .025)
     }
     if (pad.flip && !(pad.point && !gp.name)) input.pitch = -input.pitch
   }
@@ -314,6 +314,8 @@ export function step() {
   stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0, ticks++)
   ride.model.pose(f, input, fx.loaded, t, fx.AMMO[fx.sel].tip, fx.swapping / .42)
   if (!dead) fx.showWear(ride.model, fx.player, fx.player.hp / 100, f.vel)
+  fx.player.safe = parked(); stepThreat(DT, f, !dead)
+  if (net.on && net.pvp && seeker.target?.net && fx.sel === 0 && seeker.lock > .3 && ticks % 45 === 0) fx.tell('l', -1, seeker.target.id) // warn a friend who is being locked on to
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
@@ -328,7 +330,7 @@ export function draw() {
   aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
   drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: surface(f.pos.x, f.pos.z), mark })
-  drawPad(f, box, scale, fx.AMMO[fx.sel].name)
+  drawPad(f, box, scale, fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0))
 }
 
 // Fixed 60 Hz steps; a frame is drawn only when the simulation moved.
@@ -350,5 +352,5 @@ function loop(now) {
   while (acc >= DT - 1e-6) { acc -= DT; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { auto: true, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { auto: true, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

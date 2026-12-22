@@ -22,6 +22,7 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | C | Cockpit view |
 | P | Menu |
 | M | Sound |
+| V | Chaff, against homing missiles |
 | R | Reset |
 
 You start on the runway: hold the throttle up and the jet takes off. To land, throttle back and fly low; the wheels drop by themselves below about 375 knots, on any open ground. Throttle right down to brake, and up again to leave.
@@ -38,6 +39,7 @@ The hull only mends while you are stopped at an airstrip. When it gets low, a gr
 | Space | Machine gun |
 | F | Fire the main gun |
 | X / Z, or 1 2 3 | Swap ammo |
+| V | Smoke, against homing missiles |
 | C | Gunner's sight |
 
 The heavy tank drives through buildings. The light tank is faster and reloads sooner.
@@ -56,6 +58,10 @@ Everything carries three weapons besides its guns, and the third is special to i
 With the carpet bomb chosen the camera tilts down and a target on the ground shows where the bombs will land and how far the blasts reach.
 
 Homing and guided missiles steer themselves, but do less damage: a heavy tank takes two. The others bend a little towards an enemy close to the sight, which turns red when they will.
+
+### Missiles after you
+
+Enemies now and then lock on and fire a homing missile, and so can friends in a room. Being locked on shows an amber edge and beeps slowly. A missile turns the edge red and beeps faster as it gets closer, from the side it is on, with an arrow showing where it comes from. Chaff, or smoke from a tank, sends it astray and takes 6 seconds to reload. A hard turn sometimes shakes one off. On a phone the button for it appears when you need it.
 
 ### Damage
 
@@ -80,7 +86,8 @@ An Xbox or PlayStation controller works too. Press any button on it to connect.
 | Y | Triangle | Cockpit view |
 | Right stick | Right stick | Look around |
 | D-pad left / right | D-pad left / right | Yaw |
-| D-pad up / down | D-pad up / down | Zoom |
+| D-pad up | D-pad up | Chaff, or smoke in a tank |
+| Press the right stick | Press the right stick | Zoom: normal, wide, close |
 | Menu | Options | Menu |
 | View | Create | Reset |
 

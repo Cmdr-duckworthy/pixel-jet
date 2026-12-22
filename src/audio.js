@@ -94,11 +94,14 @@ export const clunk = () => { hit({ vol: .65, dur: .13, f0: 1500, f1: 160, thump:
 export const foeGun = p => every('foeGun', .07) && hit({ p, vol: .4, dur: .09, f0: 2200, f1: 380, thump: 130, range: 300 })
 export const struck = () => hit({ vol: .8, dur: .2, f0: 2400, f1: 180, thump: 110 })
 export const whoosh = () => hit({ vol: .55, dur: .45, f0: 500, f1: 2600, type: 'bandpass', q: .9, attack: .16 })
-export function beep(freq, dur, vol) {
+export function beep(freq, dur, vol, from) { // from: where in the world it comes from, heard on that side
   if (!ctx) return
   const o = ctx.createOscillator(), g = gain(0), t = ctx.currentTime; o.type = 'square'; o.frequency.value = freq
   g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.setValueAtTime(vol, t + dur); g.gain.linearRampToValueAtTime(.0001, t + dur + .02)
-  chain(o, filter('lowpass', 2600), g, out); o.start(t); o.stop(t + dur + .03)
+  const side = ctx.createStereoPanner(); if (from) { d.subVectors(from, ear); side.pan.value = clamp(d.dot(right) / (d.length() + 1), -.9, .9) }
+  chain(o, filter('lowpass', 2600), g, side, out); o.start(t); o.stop(t + dur + .03)
 }
 export const alarm = () => { for (const [i, f] of [[0, 620], [1, 880], [2, 620], [3, 880]]) setTimeout(beep, i * 130, f, .09, .1) }
+export const pops = p => { for (let i = 0; i < 5; i++) setTimeout(() => hit({ p, vol: .7, dur: .09, f0: 3800, f1: 700, thump: 190 }), i * 55) }
+export const fooled = () => { beep(660, .08, .1); setTimeout(beep, 90, 990, .16, .1) }
 export const reloaded = () => hit({ vol: .1, dur: .07, f0: 1500, f1: 700, type: 'bandpass', q: 4 })
