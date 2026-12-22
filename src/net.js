@@ -11,6 +11,7 @@ import { paint } from './jet.js'
 import { PAINTS, TRAILS, worn } from './looks.js'
 import { packRush, unpackRush, friendScored } from './rush.js'
 import { wreckage } from './wear.js'
+import { pilotModel, abandon } from './eject.js'
 import { blast, redo, resetWorld } from './world.js'
 
 const SERVER = import.meta.env.VITE_ROOMS, FULL = 1000, HIT = 4 // hull points a gun round costs
@@ -65,7 +66,7 @@ function add({ id, name }) {
   p.f.owner = p; net.players.set(id, p)
 }
 function hide(p, gone) {
-  p.shown = false; for (const m of p.rides) if (m) { m.o.visible = false; if (gone) m.o.removeFromParent() }
+  p.shown = false; if (p.pilot) { p.pilot.o.visible = false; if (gone) p.pilot.o.removeFromParent() } for (const m of p.rides) if (m) { m.o.visible = false; if (gone) m.o.removeFromParent() }
   if (gone) fx.dropTrail(p)
   const i = fx.foes.indexOf(p); if (i >= 0) fx.foes.splice(i, 1)
 }
@@ -83,8 +84,9 @@ function heard(m) {
 function state(p, s) {
   const [ride, alive, x, y, z, a, b, c, d, vx, vy, vz, throttle, gear, firing, roll, pitch, e, g, h, k, left, right, hull = 100, look = 0] = s, f = p.f; p.look = look
   const back = p.age > 1 || !p.alive // seen again after a gap
-  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.pvp, firing: !!firing, hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
-  Object.assign(f, { throttle, gear, left, right, fan: p.ground ? 0 : left, tank: p.ground, spec: TANKS[p.ride - 2] ?? JETS[p.ride] }); p.input.roll = roll; p.input.pitch = pitch
+  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.pvp || alive > 1, firing: !!firing, hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
+  if (alive === 3 && f.down !== 3 && p.shown && p.rides[p.ride]) abandon(p.rides[p.ride], p.v)
+  Object.assign(f, { down: alive > 1 ? alive : 0, throttle, gear, left, right, fan: p.ground ? 0 : left, tank: p.ground, spec: TANKS[p.ride - 2] ?? JETS[p.ride] }); p.input.roll = roll; p.input.pitch = pitch
   if (back || p.f.pos.distanceToSquared(p.to) > 22500) { f.pos.copy(p.to); f.q.copy(p.tq); f.mount.q.copy(p.tm) }
 }
 const at = new THREE.Vector3(), way = new THREE.Quaternion()
@@ -116,7 +118,7 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
   hitAge += dt
   for (const p of net.players.values()) {
     p.age += dt
-    if (!p.alive || p.age > 3) { if (p.shown) { const m = p.rides[p.ride]; if (m && !p.alive) wreckage(m, p.v); hide(p) } continue }
+    if (!p.alive || p.age > 3) { if (p.shown) { const m = p.rides[p.ride]; if (m && !p.alive && p.last !== 3) wreckage(m, p.v); hide(p) } continue }
     if (!p.shown) { p.shown = true; p.hp = FULL; fx.foes.push(p) }
     if (p.hp < FULL) { if (net.pvp) out.push(['h', p.id, Math.round((FULL - p.hp) * HIT)]); p.hp = FULL }
     // Carry on along the last known course and ease towards where they should be by now
@@ -125,15 +127,17 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     g.mount.q.slerp(p.tm, .2)
     if (p.ground) g.mount.pos.set(0, g.spec.high, 0).applyQuaternion(g.q).add(g.pos); else { g.mount.pos.copy(g.pos); g.mount.q.copy(g.q) }
     p.p.copy(g.mount.pos)
+    p.last = g.down; if (g.down === 3) { for (const o of p.rides) if (o) o.o.visible = false; (p.pilot ??= pilotModel()).pose(g.pos, p.v, t, dt); continue }
+    if (p.pilot) p.pilot.o.visible = false
     const m = p.rides[p.ride] ??= p.ground ? tankModel(p.ride - 2) : jetModel(p.ride, PAINT[p.id - 1])
     if (m.look !== p.look) { m.look = p.look; paint(m, PAINTS[p.look & 31] ?? PAINTS[0], PAINT[p.id - 1]) }
     const trail = TRAILS[p.look >> 5] ?? TRAILS[0]; if (p.ground) fx.dust(Object.assign(g, { speed: p.v.length() * .6, v: 1 }), trail); fx.stepTrail(p, trail, g, !p.ground)
-    p.rides.forEach(o => { if (o) o.o.visible = o === m }); m.pose(g, p.input, no, t, 0, 0); fx.showWear(m, p, p.hull, p.v)
+    p.rides.forEach(o => { if (o) o.o.visible = o === m }); m.pose(g, p.input, no, t, 0, 0); if (g.down) fx.trail(g.pos, true); fx.showWear(m, p, p.hull, p.v)
     if (p.firing) for (p.heat += dt; p.heat > 0; p.heat -= .08) fx.ghostShot(g.mount, p.v); else p.heat = 0
   }
   hostAge += dt // take the enemies over once nobody has sent any for a while
   if (net.enemies && !host && hostAge > 3 && ![...net.players.values()].some(p => p.id < net.id && p.age < 3)) { host = true; setMode('host') }
   if (++ticks % 5 || ws?.readyState !== 1) return
   const r = (v, n = 3) => +v.toFixed(n), m = f.mount
-  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() : undefined, s: [ride, +alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? f.fan), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side, worn()[0] + worn()[1] * 32], e: out.splice(0, 60) }))
+  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() : undefined, s: [ride, alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? f.fan), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side, worn()[0] + worn()[1] * 32], e: out.splice(0, 60) }))
 }

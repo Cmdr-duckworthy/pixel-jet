@@ -6,7 +6,7 @@ import { Build, makeMat } from './jet.js'
 import { CITY, CARRIER as C, TRACK, height, hash, clamp } from './height.js'
 
 const TAU = Math.PI * 2, INK = 0x303048
-const box = (b, x, y, z, w, h, l, top, side = top) => { // x, z: middle, y: underside
+export const box = (b, x, y, z, w, h, l, top, side = top) => { // x, z: middle, y: underside
   const X = [x - w / 2, x + w / 2], Z = [z - l / 2, z + l / 2], Y = y + h, p = (i, h, k) => [X[i], h, Z[k]]
   b.poly([p(0, Y, 0), p(1, Y, 0), p(1, Y, 1), p(0, Y, 1)], top)
   for (const [i, k, m, n] of [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]]) b.poly([p(i, y, k), p(m, y, n), p(m, Y, n), p(i, Y, k)], side)

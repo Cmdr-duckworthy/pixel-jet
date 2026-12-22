@@ -147,7 +147,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
     const r = stick.getBoundingClientRect(), x = (e.clientX - ox) / REACH, y = (e.clientY - oy) / REACH; pad.x = dead(x, .1); pad.y = dead(y, .14)
     put('--x', ox - r.left + 'px'); put('--y', oy - r.top + 'px'); put('--dx', x * REACH + 'px'); put('--dy', y * REACH + 'px')
   }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; stick.removeAttribute('style') })
-  hold($('b-guns'), () => keys.add('Space'), null, () => keys.delete('Space'))
+  hold($('b-guns'), () => { keys.add('Space'); act('Space') }, null, () => keys.delete('Space'))
   hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => act('KeyH'))
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
@@ -198,11 +198,12 @@ if (navigator.standalone) {
   soon(); for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, n === 'resize' ? stretch : soon); document.addEventListener('visibilitychange', soon)
 }
 let placed = ''
-export function drawPad(f, box, scale, ammo, danger) {
+export function drawPad(f, box, scale, trigger, ammo, danger) {
   if (!pad.on) return
   const c = $('b-chaff'); c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
   const h = $('b-hover'); h.hidden = !f.spec.stovl; if (!h.hidden) { const s = f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
   coach(f); $('fill').style.transform = `scaleY(${f.throttle})`; $('throttle').classList.toggle('auto', pad.point && pad.auto)
+  if ($('b-guns').textContent !== trigger) { $('b-guns').textContent = trigger; $('b-guns').classList.toggle('hot', trigger === 'Eject') }
   if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo
   const at = [box.x, box.y, box.w, box.h].map(v => Math.round(v * scale) + 'px'), s = $('b-swap').style // the button lies over the drawn ammo reel
   if (at.join() !== placed) { placed = at.join(); [s.left, s.top, s.width, s.height] = at }

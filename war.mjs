@@ -59,7 +59,7 @@ const fight = await g(() => { at(0, 420, 1000); game.setWar(true); let first = 0
 ok('they turn up, shoot and stay sane', fight.first > 3 && fight.waves > 1 && fight.low < 100 && !fight.bad, JSON.stringify(fight))
 ok('switching off clears them', await g(() => { game.setWar(false); return game.fx.foes.length === 0 }))
 await g(() => { at(0, 600, 1000); game.fx.player.hp = 30; game.fx.player.calm = 0; game.fx.player.flash = 1; const e = game.spawn(game.f, 500); e.p.copy(game.f.pos); e.p.x += 500; e.d.set(-1, 0, 0); run(2); game.fx.player.flash = .9 }); await shot('w-hurt')
-ok('hull at zero is a crash, then a fresh start', await g(() => { game.setWar(false); game.fx.player.hp = 0; run(1); const d = !!game.dead; run(220); return d && !game.dead && game.fx.player.hp === 100 }))
+ok('hull at zero is a crash, then a fresh start', await g(() => { game.setWar(false); game.crash(); run(1); const d = !!game.dead; run(220); return d && !game.dead && game.fx.player.hp === 100 }))
 
 // Camera
 const cam = await g(() => { const out = {}, w = (n, k) => { let m = 0; for (let i = 0; i < k; i++) { run(1); m = Math.max(m, share()) } out[n] = +m.toFixed(1) }

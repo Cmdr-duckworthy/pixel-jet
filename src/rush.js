@@ -13,7 +13,7 @@ export const TOP = 25, TIERS = [[5, 'HOT STREAK'], [10, 'ON FIRE'], [15, 'UNSTOP
 export const rush = { coop: false, run: 0, on: false, over: false, rate: 1, punch: 0, feed: null, calls: [], pops: [], boss: null }
 let was = false, queue = [], mine = new Set(), wait = 0, slow = 0, calm = 0, last = {}, arms = [], low = 0, lowGap = 0, combo = 0, open = false, leading = false, synced = false, gone = 0
 const O = { x: 0, y: 0, z: 0 }
-const HEADS = ['', 'JET SPLASHED', 'TANK SMASHED', 'GUN SMASHED', 'BOSS DOWN', 'DEMOLITION', 'MISSILE FOOLED', 'THREADED IT', 'LOW PASS'] // sent by number
+const HEADS = ['', 'JET SPLASHED', 'TANK SMASHED', 'GUN SMASHED', 'BOSS DOWN', 'DEMOLITION', 'MISSILE FOOLED', 'THREADED IT', 'LOW PASS', 'EJECTED'] // sent by number
 const lead = () => war.mode !== 'guest' // whether this game sends the waves
 const count = (o, k) => { o[k] = (o[k] ?? 0) + 1 }
 
@@ -55,6 +55,7 @@ function score(kind, n, p) {
   if (rush.over) return
   if (kind === 'BLOCKS') { earn(n * 10, 0, .5, n * .008); if (n > 24) { count(rush.stunts, 'DEMOLITION'); cheer('DEMOLITION', 500, p) } }
   else if (kind === 'TRAFFIC') pop(p, '+' + earn(n, 0, .6, .06), 'cream')
+  else if (kind === 'EJECTED') cheer('EJECTED', 1500)
   else if (kind === 'FOOLED') cheer('MISSILE FOOLED', 400, null, .8, 1)
 }
 function cheer(text, points, p, cap = 0, warm = 0) { // a bonus by itself, without a kill

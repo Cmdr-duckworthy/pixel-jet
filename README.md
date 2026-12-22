@@ -23,6 +23,7 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | P | Menu |
 | M | Sound |
 | V | Chaff, against homing missiles |
+| J | Eject |
 | R | Reset |
 
 You start on the runway: hold the throttle up and the jet takes off. To land, throttle back and fly low; the wheels drop by themselves below about 375 knots, on any open ground. Throttle right down to brake, and up again to leave.
@@ -108,6 +109,10 @@ At about 665 knots a jet breaks the sound barrier, with a cone of vapour and a d
 
 The menu has separate volumes for the engine and for everything else. The game asks iPhones to mix its sound with whatever music is already playing; like most games it then goes quiet with the silent switch.
 
+### Going down
+
+A jet whose hull runs out in the air burns and falls. You can still steer it a little, and the guns button ejects you before it hits something. Under the parachute you steer left and right, sink faster nose down, and the same button skips the rest. You start again at the nearest airstrip. Flying straight into something still ends it at once. In an endless run ejecting earns points, but the run is over. `src/eject.js` does all of it, and friends in a room see the burning jet and the parachute.
+
 ### Time of day
 
 A day lasts 12 minutes, from sunset through night, dawn and day. The runway, streets and windows light up after dark. Everyone in a room sees the same time.
@@ -132,6 +137,7 @@ An Xbox or PlayStation controller works too. Press any button on it to connect.
 | Right stick | Right stick | Look around |
 | D-pad left / right | D-pad left / right | Yaw |
 | D-pad up | D-pad up | Chaff, or smoke in a tank |
+| Press the left stick twice | Press the left stick twice | Eject |
 | Press the right stick | Press the right stick | Zoom: normal, wide, close |
 | Menu | Options | Menu |
 | View | Create | Reset |
@@ -152,7 +158,7 @@ Open the game in Safari, tap Share, then Add to Home Screen. Opened from there i
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 
