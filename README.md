@@ -100,6 +100,14 @@ Enemies now and then lock on and fire a homing missile, and so can friends in a 
 
 A building stands as long as every storey can hold up the middle. Knock out one side low down and the rest topples that way, breaking up where it lands and sometimes taking the neighbours along. Jets and tanks smoke, burn and lose parts on the side that was hit. On your own vehicle that is only for show until the hull runs out, and repairs put it right.
 
+### The sound barrier
+
+At about 665 knots a jet breaks the sound barrier, with a cone of vapour and a double crack. Any faster than that and a low pass takes the glass out of every building nearby. `src/sonic.js` works it out from speed alone, so friends in a room see and hear it too.
+
+### Sound
+
+The menu has separate volumes for the engine and for everything else. The game asks iPhones to mix its sound with whatever music is already playing; like most games it then goes quiet with the silent switch.
+
 ### Time of day
 
 A day lasts 12 minutes, from sunset through night, dawn and day. The runway, streets and windows light up after dark. Everyone in a room sees the same time.
@@ -144,7 +152,7 @@ Open the game in Safari, tap Share, then Add to Home Screen. Opened from there i
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

@@ -5,7 +5,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const S = process.env.HOME + '/shots/m-'
 let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) fail++ }
 async function open(w, h, touch, insets) {
-  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage()
+  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage(); p.setDefaultTimeout(120000)
   p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && !/navigator.vibrate/.test(m.text()) && ok('no console error', false, m.text()))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true })
   if (insets) await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets })

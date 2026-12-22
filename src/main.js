@@ -21,6 +21,7 @@ import { seeker, stepFoes, stepSeeker, setWar, war, spawn, spawnTank, terrain } 
 import { baseDist, deck, strip, CARRIER } from './height.js'
 import { life, lifeAt, carNear, stepLife, stepCables, cables, resetLife } from './life.js'
 import { stepFlak } from './flak.js'
+import { stepSonic } from './sonic.js'
 import { showSet, PARK, titleCamera, icon } from './title.js'
 import { gp, pollGamepad } from './gamepad.js'
 import { rush, startRush, stopRush, endRush, stepRush, favourite } from './rush.js'
@@ -61,7 +62,7 @@ function act(code) {
   if (code === 'KeyP') openMenu()
 }
 const tick = (ms = 8) => { sfx.notch(); fx.buzz(ms) } // a small click you can hear and, where the device can, feel
-setupTouch({ act, tick, name: drawName, setWar, setRide, swap: fx.swapAmmo, keys, ride: () => f, startSound: sfx.start, isMuted: () => muted })
+setupTouch({ act, tick, name: drawName, setWar, setRide, swap: fx.swapAmmo, keys, ride: () => f, startSound: sfx.start, isMuted: () => muted, setLevel: sfx.setLevel })
 // Phones report focus unreliably inside a frame, so any tap or key wakes the game and leaving the page pauses it.
 let active = document.hasFocus() && !pad.on
 const sleep = () => { active = false; keys.clear(); sfx.pause() }
@@ -387,6 +388,7 @@ export function step() {
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
   stepFoes(DT, T)
+  stepSonic(DT, dead ? null : f, net.others(), view > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, net.on ? net.enemies : war.on, f, !dead && !f.tank && !f.landed)
   sfx.update(f, camera, !dead, cockpit, clock.storm)
   fx.stepFx(DT, f, !dead, keys.has('Space') || gp.fire, camera.position)

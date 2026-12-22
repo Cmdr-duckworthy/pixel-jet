@@ -141,6 +141,19 @@ function windows(lit) {
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t
 }
 export const blockMat = new THREE.MeshLambertMaterial({ map: windows(false), emissiveMap: windows(true), emissive: 0xffffff })
+const SMASHED = 8 // added to the red of a block whose windows are out
+blockMat.onBeforeCompile = s => {
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nfloat shard(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}')
+    .replace('#include <color_fragment>', `#ifdef USE_COLOR
+      bool smashed=vColor.r>${SMASHED / 2}.;
+      if(smashed&&sampledDiffuseColor.r<.35)diffuseColor.rgb=shard(vMapUv*64.)>.8?vec3(.5,.6,.7):vec3(.012,.01,.022);
+      else diffuseColor.rgb*=vec3(smashed?vColor.r-${SMASHED}.:vColor.r,vColor.gb);
+    #endif`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    #ifdef USE_COLOR
+      if(vColor.r>${SMASHED / 2}.)totalEmissiveRadiance*=.12;
+    #endif`)
+}
 const TINTS = [0xe9c49b, 0xdbd2d0, 0xb39ca5, 0xcf8f78, 0x9eb6bc, 0xceb084, 0xf3e4cf]
 
 const groundIndex = []
@@ -252,6 +265,7 @@ function build(cx, cz) {
       const s = .92 + hash(b.base + i, cx, cz) * .12; c.blockMesh.setColorAt(b.base + i, col.set(b.tone).multiplyScalar(s))
       placeBlock(c, b, i); if (c.edit?.blocks.has(b.base + i)) b.alive--
     }
+    for (const b of c.buildings) if (c.edit?.glass?.has(b.base)) smash(c, b)
     c.blockMesh.computeBoundingSphere(); c.group.add(c.blockMesh)
   }
   shade(c); scene.add(c.group); c.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }) // the land never moves
@@ -315,6 +329,20 @@ export function killBlock({ c, b, n }, onFall, all = false, from = null) {
   }
   onFall({ b, hit, fall, sway, y, from })
   c.blockMesh.instanceMatrix.needsUpdate = true; c.blockMesh.instanceColor.needsUpdate = true
+}
+
+function smash(c, b) { // only for show, so nobody else is told
+  b.smashed = true; const a = c.blockMesh.instanceColor
+  for (let n = b.base, end = n + b.nx * b.nz * b.ny; n < end; n++) if (!c.edit?.blocks.has(n)) a.setX(n, a.getX(n) + SMASHED)
+  a.needsUpdate = true
+}
+export function smashWindows(p, r, shards) { // every building this close loses its glass, once
+  for (const [dx, dz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) {
+    const c = chunkAt(p.x + dx, p.z + dz)
+    if (c) for (const b of c.buildings) if (!b.smashed && b.alive && Math.hypot(p.x - clamp(p.x, b.x, b.x1), p.y - clamp(p.y, b.y, b.y + b.ny * BH), p.z - clamp(p.z, b.z, b.z1)) < r) {
+      const e = c.edit = editOf(c.k); (e.glass ??= new Set()).add(b.base); smash(c, b); shards(b)
+    }
+  }
 }
 
 // Damage to ground that is not loaded waits for it

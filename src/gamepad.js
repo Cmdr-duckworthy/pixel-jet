@@ -31,6 +31,7 @@ function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu b
   if (end.open && (i === 1 || i === 9)) return document.getElementById('e-main').click()
   if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : !document.getElementById('t-shop').hidden ? document.getElementById('t-shop').requestSubmit() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
   const items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent), at = items.indexOf(document.activeElement)
+  if (i > 13 && document.activeElement.type === 'range') { const e = document.activeElement; i > 14 ? e.stepUp() : e.stepDown(); e.oninput(); return e.onchange() }
   if (i === 12 || i === 14) items[(at - 1 + items.length) % items.length].focus({ focusVisible: true })
   if (i === 13 || i === 15) items[(at + 1) % items.length].focus({ focusVisible: true })
   const now = document.activeElement

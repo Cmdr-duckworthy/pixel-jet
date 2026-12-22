@@ -9,6 +9,7 @@ export const saved = load(), save = () => { try { localStorage.setItem('pixel-je
 export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0, auto: true, hands: false, sliding: false, get up() { return saved.flip !== false }, get point() { return pad.on && !pad.tilting && !saved.direct && !pad.hands } }
 export const opts = { ride: saved.ride ?? 0, action: saved.action ?? !matchMedia('(prefers-reduced-motion: reduce)').matches }
 export const menu = $('menu')
+export const volume = k => saved[k] ?? 1 // k: engine or effects
 export let openMenu = () => {}
 const note = s => { $('note').textContent = s }
 
@@ -120,7 +121,7 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
 
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
-export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride, startSound, isMuted }) {
+export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride, startSound, isMuted, setLevel }) {
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -158,6 +159,7 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
   $('m-restart').onclick = () => { act('Again'); menu.close() }
   $('m-level').onclick = () => { level = lean; note('Level set.') }
   $('m-sound').onchange = () => act('KeyM')
+  for (const k of ['engine', 'effects']) { const e = $('m-' + k); e.value = volume(k) * 100; setLevel(k, volume(k)); e.oninput = () => { saved[k] = e.value / 100; save(); setLevel(k, saved[k]) }; e.onchange = () => tick() }
   // Swap: flick up or down and it ratchets once per 24 px, or just tap for the next one
   let sy = 0, moved = false
   hold($('b-swap'), e => { sy = e.clientY; moved = false }, e => { while (Math.abs(e.clientY - sy) > 24) { const d = Math.sign(e.clientY - sy); sy += d * 24; moved = true; swap(-d) } }, () => { if (!moved) swap(1) })

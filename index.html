@@ -103,6 +103,10 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 :is(#menu,#end) div{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:-12px;padding:6px 0;background:#39395a;z-index:1}
 :is(#menu,#end) #legal a{display:inline-block;margin-right:20px;padding:6px 0;color:inherit}
 #menu #m-close{background:#e8b050}
+/* Volumes: a lever in a slot */
+.level{cursor:default}.level input{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:34px;margin:0;background:linear-gradient(#6f6e84,#6f6e84) center/100% 6px no-repeat;cursor:pointer;touch-action:none}
+.level input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;background:linear-gradient(#ffe9a0 6px,#e8b050 6px);border:2px solid #110f1c;border-radius:2px}
+.level input::-moz-range-thumb{width:14px;height:22px;background:linear-gradient(#ffe9a0 6px,#e8b050 6px);border:2px solid #110f1c;border-radius:2px}
 /* Switches: a lever that sits left for off and right for on */
 [type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;margin:0;cursor:pointer;background:linear-gradient(#a5a3b8 5px,#6f6e84 5px) 2px 2px/16px 14px no-repeat #110f1c;border:2px solid #6f6e84;border-radius:2px}
 [type=checkbox]:checked{background-image:linear-gradient(#ffe9a0 5px,#e8b050 5px);background-position:18px 2px;border-color:#e8b050}
@@ -159,6 +163,8 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <label><input type="checkbox" id="m-action">Action camera</label>
 <label><input type="checkbox" id="m-flip">Flip up and down</label>
 <label><input type="checkbox" id="m-sound" checked>Sound</label>
+<label class="level">Engine<input type="range" id="m-engine" step="10"></label>
+<label class="level">Effects<input type="range" id="m-effects" step="10"></label>
 <label hidden><input type="checkbox" id="m-full">Full screen</label>
 <fieldset class="phone"><legend>Steering</legend>
 <label><input type="radio" name="steer" id="s-stick" checked>Fly where I point</label>

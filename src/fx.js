@@ -131,6 +131,13 @@ const fell = (d, own, gen) => {
 const crush = p => { for (const e of foes) if (!e.friend && e.p.distanceToSquared(p) < 150) { mark(e, p); blame('RUBBLE', () => wreck(e, 50)) } }
 export const onFall = d => fell(d, true, 0), ghostFall = d => fell(d, false, 0)
 
+export function shards(b, vel) { // glass out of every side of a building
+  const w = b.x1 - b.x, l = b.z1 - b.z, h = b.ny * 12
+  for (let i = 0; i < few(Math.min(26, 6 + b.ny * 3)); i++) {
+    const side = Math.random() < .5, s = Math.random() < .5 ? 0 : 1, x = side ? b.x + s * w : b.x + Math.random() * w, z = side ? b.z + Math.random() * l : b.z + s * l
+    glow.add(x, b.y + 2 + Math.random() * h, z, vel.x * .08 + (side ? (s - .5) * 34 : R(9)), 4 + R(9), vel.z * .08 + (side ? R(9) : (s - .5) * 34), { size: .5 + Math.random() * .9, life: 1.1 + Math.random() * 1.2, color: i % 3 ? 0xcbd5db : 0xfffdf5, g: 34, spin: 9 })
+  }
+}
 const few = n => Math.ceil(n * (1 - detail.level * .2)) // less of everything on a slow device
 const embers = [] // burning ground left by explosions
 export let shake = 0

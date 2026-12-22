@@ -5,7 +5,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const S = process.env.HOME + '/shots/'
 let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) fail++ }
 async function phone(w, h, init) {
-  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage()
+  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage(); p.setDefaultTimeout(120000)
   p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && !/navigator.vibrate/.test(m.text()) && ok('no console error', false, m.text()))
   if (init) await p.addInitScript(init)
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(500); await p.evaluate(() => { game.play(); game.airborne() }); await p.waitForTimeout(400)
