@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 // Every sound is synthesised from one noise buffer and a few oscillators.
-let ctx, out, noise, loops, muted = false, voices = 0, tick = 0
+let ctx, out, tones, canopy, noise, loops, muted = false, voices = 0, tick = 0
 const last = {}, ear = new Vector3(), right = new Vector3(), d = new Vector3()
 const SOUND_SPEED = 700 // faster than real air, so distant blasts lag without feeling broken
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
@@ -27,17 +27,19 @@ export function start(c) {
   out = gain(muted ? 0 : .8)
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 10; limit.attack.value = .002; limit.release.value = .2
   const soft = ctx.createWaveShaper(); soft.curve = Float32Array.from({ length: 1025 }, (_, i) => .95 * Math.tanh(i / 256 - 2)) // cannot clip, however much explodes
-  chain(out, limit, gain(.5), soft, ctx.destination)
-  loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
+  canopy = [filter('lowpass', 2e4), filter('lowpass', 2e4), filter('lowpass', 2e4)]; tones = gain(muted ? 0 : .8) // closing the canopy dulls everything; beeps a little less, or warnings would vanish on a phone
+  chain(out, canopy[0], canopy[1], limit, gain(.5), soft, ctx.destination)
+  chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
 }
 export const pause = () => { if (ctx?.state === 'running') ctx.suspend() }
 export const resume = () => { if (ctx?.state === 'suspended') ctx.resume() }
-export function toggleMute() { muted = !muted; if (ctx) out.gain.setTargetAtTime(muted ? 0 : .8, ctx.currentTime, .03); return muted }
+export function toggleMute() { muted = !muted; if (ctx) for (const o of [out, tones]) o.gain.setTargetAtTime(muted ? 0 : .8, ctx.currentTime, .03); return muted }
 
 export function update(f, camera, alive, cockpit) {
   camera.getWorldPosition(ear); right.setFromMatrixColumn(camera.matrixWorld, 0)
   if (!ctx || tick++ % 3) return
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .07)
+  canopy.forEach((c, i) => set(c.frequency, cockpit && alive ? i < 2 ? 340 : 1000 : 2e4))
   if (f.tank) { // diesel clatter and a turret motor instead of a jet
     const on = alive ? 1 : 0, r = f.throttle, k = cockpit ? .6 : 1
     set(loops.roar.f, (170 + r * 300 + f.speed * 2) * k); set(loops.roar.g, on * (.05 + r * .09)); set(loops.burner.g, 0); set(loops.wind.g, 0)
@@ -100,10 +102,10 @@ export function beep(freq, dur, vol, from) { // from: where in the world it come
   const o = ctx.createOscillator(), g = gain(0), t = ctx.currentTime; o.type = 'square'; o.frequency.value = freq
   g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.setValueAtTime(vol, t + dur); g.gain.linearRampToValueAtTime(.0001, t + dur + .02)
   const side = ctx.createStereoPanner(); if (from) { d.subVectors(from, ear); side.pan.value = clamp(d.dot(right) / (d.length() + 1), -.9, .9) }
-  chain(o, filter('lowpass', 2600), g, side, out); o.start(t); o.stop(t + dur + .03)
+  chain(o, filter('lowpass', 2600), g, side, tones); o.start(t); o.stop(t + dur + .03)
 }
 const SCALE = [0, 2, 4, 7, 9]
-export const combo = (n, notes) => { for (let i = 0; i < notes; i++) { const k = n + i; setTimeout(beep, i * 65, 294 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5) / 3) / 12), .07, .1) } } // climbs with the multiplier
+export const combo = (n, notes) => { for (let i = 0; i < notes; i++) { const k = n + i; setTimeout(beep, i * 65, 330 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5) / 1.6) / 12), .07, .1) } } // climbs with the multiplier
 export const drain = () => { beep(300, .06, .06); setTimeout(beep, 70, 220, .09, .06) }
 export const fanfare = boss => (boss ? [[0, 196], [160, 185], [320, 175], [480, 131]] : [[0, 392], [110, 523], [220, 659], [330, 784]]).forEach(([t, f]) => setTimeout(beep, t, f, boss ? .14 : .09, .12))
 export const alarm = () => { for (const [i, f] of [[0, 620], [1, 880], [2, 620], [3, 880]]) setTimeout(beep, i * 130, f, .09, .1) }
