@@ -20,6 +20,7 @@ import { net, join, leave, died, fired, stepNet } from './net.js'
 import { seeker, stepFoes, stepSeeker, setWar, war, spawn, spawnTank, terrain, craft } from './foes.js'
 import { baseDist, deck, strip, CARRIER } from './height.js'
 import { life, lifeAt, carNear, stepLife, stepCables, cables, resetLife } from './life.js'
+import './traffic.js'
 import { stepFlak } from './flak.js'
 import { fleet } from './fleet.js'
 import { stepNature, nature } from './nature.js'
@@ -303,7 +304,7 @@ function collide() {
 }
 
 const small = h => h.b.ny === 1 && h.b.nx * h.b.nz === 1
-const world = { ...terrain, ram(x, y, z) { // the heavy tank drives through walls, the light one only through sheds
+const world = { ...terrain, ground: (x, z) => life.roads.deck(x, z, f.pos.y) ?? ground(x, z), ram(x, y, z) { // the heavy tank drives through walls, the light one only through sheds
   const h = blockAt(x, y, z); if (!h) return true
   if (f.speed < 9 || !(f.spec.rams || small(h))) return false
   fx.breakBlock(h, small(h)); punch(3); fx.jolt(.5); return true
@@ -315,6 +316,7 @@ function driveTank() {
   if (f.speed > 6) { const c = carNear(f.pos, 5.5); if (c) { fx.explode(o.set(c.x, c.y + 1, c.z).clone(), 8, false); punch(3) } } // cars lose to tanks
   turnGun((clamp(on('ArrowRight', 'ArrowLeft') + on('KeyE', 'KeyQ'), -1, 1) * 1.3 + g.lookX * Math.abs(g.lookX) * 2.4) * DT, (on('ArrowUp', 'ArrowDown') * .7 - g.lookY * Math.abs(g.lookY) * 1.3) * flip * DT)
   f.step({ drive: input.throttle, steer: input.roll }, world); fx.dust(f, fx.wearing.trail)
+  if (f.pos.y < -2) return crash() // the bridge went from under it
   for (const [a, b] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) {
     o.set(a * f.spec.wide, 2, b * f.spec.len).applyQuaternion(f.q).add(f.pos); const h = treeAt(o.x, o.y, o.z, -3)
     if (h) { fx.felled(h, o, fwd.copy(f.vel)); f.v *= .9 }
@@ -484,5 +486,5 @@ function loop(now) {
   while (acc >= TICK - 1e-6) { acc -= TICK; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { quest, offer, answer, nature, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, weather, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { surface, quest, offer, answer, nature, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, weather, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, setWar, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)
