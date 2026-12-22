@@ -8,7 +8,8 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3()
 
 export class Flight {
   pos = new Vector3(); vel = new Vector3(); q = new Quaternion()
-  constructor() { this.reset(new Vector3(0, 230, 1000), 0) }
+  mount = this // guns and missiles fire along the airframe
+  constructor(spec) { this.spec = { thrust: 1, roll: 1, pitch: 1, ...spec }; this.reset(new Vector3(0, 230, 1000), 0) }
   reset(pos, heading) {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
@@ -35,7 +36,7 @@ export class Flight {
     const path = (lift - G * u.y) / v // how fast the flight path itself is pitching
     let pr
     if (pitch) {
-      pr = pitch * (pitch > 0 ? 1.5 : 1.1) * auth
+      pr = pitch * (pitch > 0 ? 1.5 : 1.1) * auth * this.spec.pitch
       pr = clamp(pr, path - 6 * (aoa + 0.14), path + 6 * (0.27 - aoa))
     } else {
       // Hold altitude through a bank, then ease the flight path level.
@@ -44,12 +45,14 @@ export class Flight {
       pr = path + 4 * (clamp(n * G / k * A_STALL - A0, -0.1, 0.24) - aoa)
     }
     if (v < V_STALL) pr -= (1 - v / V_STALL) * 2.5
-    let rr = roll ? roll * 3.3 * auth : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) : 0
+    let rr = roll ? roll * 3.3 * auth * this.spec.roll : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) : 0
     const yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5
     const s = 1 - Math.exp(-8 * DT)
     this.pr += (pr - this.pr) * s; this.rr += (rr - this.rr) * s; this.yr += (yr - this.yr) * s
 
-    let grav = G
+    // A hard pull with power on lights the burner and halves the climb's cost, so loops carry their speed over the top
+    const pull = pitch > .6 && this.throttle > .3
+    let grav = pull && f.y > 0 ? G * .5 : G
     if (this.barrel > 0) { // constant body-up pull while rolling traces a corkscrew and returns to the original path
       this.rr = this.barrelDir * 2 * Math.PI / ROLL_T; this.pr = 0
       lift = 9 * G; grav = 0
@@ -60,7 +63,7 @@ export class Flight {
 
     const load = this.barrel > 0 ? 2 : this.g
     const drag = 0.00078 * v * v * air + 0.42 * load * load + (x > 1 ? (x - 1) * 25 : 0)
-    acc.set(0, -grav, 0).addScaledVector(f, 45 * Math.pow(this.throttle, 1.4) * Math.min(1, air + 0.2))
+    acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * Math.pow(pull ? 1 : this.throttle, 1.4) * Math.min(1, air + 0.2))
       .addScaledVector(u, lift).addScaledVector(this.vel, -drag / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
     this.pos.addScaledVector(this.vel, DT)

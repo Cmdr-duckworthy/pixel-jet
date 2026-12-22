@@ -38,6 +38,12 @@ export function update(f, camera, alive, cockpit) {
   camera.getWorldPosition(ear); right.setFromMatrixColumn(camera.matrixWorld, 0)
   if (!ctx || tick++ % 3) return
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .07)
+  if (f.tank) { // diesel clatter and a turret motor instead of a jet
+    const on = alive ? 1 : 0, r = f.throttle, k = cockpit ? .6 : 1
+    set(loops.roar.f, (170 + r * 300 + f.speed * 2) * k); set(loops.roar.g, on * (.05 + r * .09)); set(loops.burner.g, 0); set(loops.wind.g, 0)
+    set(loops.rumble.f, 34 + r * 34); set(loops.rumble.g, on * (.07 + r * .08)); set(loops.whine.f, 420 + f.slew * 260); set(loops.whine.g, on * f.slew * .02)
+    set(loops.buffet.f, 90 + f.speed * 2); set(loops.buffet.g, on * clamp(f.speed / 70, 0, 1) * .45); return
+  }
   const on = alive ? 1 : 0, t = f.throttle, ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
   set(loops.roar.f, (220 + t * 900) * hull); set(loops.roar.g, on * (.1 + t * .2) * hull)
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)
@@ -78,6 +84,7 @@ export const boom = (p, r) => {
   hit({ p, vol: 1.1 * r / 62, dur: 2.8, f0: 2200, f1: 60, thump: 90, range: 420 })
   hit({ p, vol: .8 * r / 62, dur: .3, f0: 6000, f1: 700, range: 300 })
 }
+export const cannon = p => { hit({ p, vol: 1.3, dur: 1, f0: 3200, f1: 70, thump: 105, range: 420 }); hit({ p, vol: .8, dur: .12, f0: 7000, f1: 900, range: 300 }) }
 export const rubble = p => every('rubble', .09) && hit({ p, vol: .7, dur: .7, f0: 650, f1: 90, thump: 65, range: 330 })
 export const snap = p => every('snap', .08) && hit({ p, vol: .5, dur: .22, f0: 1900, f1: 350, type: 'bandpass', q: 2, range: 160 })
 export const dry = () => hit({ vol: .22, dur: .04, f0: 2600, f1: 1400, type: 'bandpass', q: 5 })

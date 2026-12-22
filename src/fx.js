@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { scene, NOISE, SKY, SUN } from './render.js'
-import { missileMesh, RAILS, TIPS } from './jet.js'
+import { missileMesh, TIPS } from './jet.js'
 import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast } from './world.js'
 import * as sfx from './audio.js'
 import { rumble } from './gamepad.js'
@@ -109,13 +109,17 @@ const embers = [] // burning ground left by explosions
 export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
 export const foes = [] // live enemies: { p, v, hp }
-export const player = { hp: 100, calm: 0, flash: 0 }
+export const player = { hp: 100, calm: 0, flash: 0, tough: 1 }
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function explode(p, r, damage = true) {
+export function hurt(n) { if (player.hp <= 0) return; player.hp -= n * player.tough; player.calm = 0; player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function dust(f) { // thrown up behind the tracks
+  for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, 0xd8c0a0, 1.5) }
+}
+export function explode(p, r, damage = true, byFoe = false) {
   if (damage) blast(p, r, onFall)
-  for (const e of foes) if (e.p.distanceTo(p) < r * .75) e.hp = 0
+  if (!byFoe) for (const e of foes) if (e.p.distanceTo(p) < r * .75) e.hp = 0
   sfx.boom(p, r)
   const y = surface(p.x, p.z), wet = ground(p.x, p.z) < 0 && p.y < 8
   for (let i = 0; i < 9; i++) fire(p.x + R(r * .4), p.y + r * .1 + Math.random() * r * .35, p.z + R(r * .4), r * .35, r * (.22 + Math.random() * .34), .9 + Math.random() * .9, i * .045)
@@ -147,7 +151,7 @@ export function foeShoot(o) {
 }
 function hitShot(p, foe, f, alive) {
   if (foe) {
-    if (alive && p.distanceToSquared(f.pos) < 81) { player.hp -= 9; player.calm = 0; player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck(); ember(p.x, p.y, p.z, 14); return true }
+    if (alive && p.distanceToSquared(f.pos) < 81) { hurt(9); ember(p.x, p.y, p.z, 14); return true }
   } else for (const o of foes) if (p.distanceToSquared(o.p) < 90) { o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
@@ -166,6 +170,7 @@ function hitShot(p, foe, f, alive) {
     smoke(p.x, y + 1, p.z, 4.5, .8, wet ? 0xdfeceb : 0xc4aa80); return true
   }
 }
+export const breakBlock = (h, all) => killBlock(h, onFall, all)
 export function felled(h, p, dir) {
   fellTree(h, dir.x, dir.z); sfx.snap(p)
   for (let i = 0; i < 5; i++) chunksPool.add(h.t.x, h.t.y + 8, h.t.z, R(9), 6 + R(6), R(9), { size: 1 + Math.random(), life: 1.8, color: i % 2 ? 0xcc5a2c : 0xc99232, g: 26 })
@@ -173,7 +178,12 @@ export function felled(h, p, dir) {
 
 // Missiles
 // Three racks of six. Swapping turns a sprung reel and takes a moment, and nothing fires until it clunks home.
-export const AMMO = [{ name: 'HOMING', r: 46 }, { name: 'STRIKE', r: 62 }, { name: 'SWARM', r: 24 }]
+const LOADS = {
+  jet: [{ name: 'HOMING', r: 46 }, { name: 'STRIKE', r: 62 }, { name: 'SWARM', r: 24 }],
+  tank: [{ name: 'GUIDED', r: 40 }, { name: 'SHELL', r: 46, shell: 620 }, { name: 'SABOT', r: 15, shell: 1150 }], // a sabot barely explodes but goes straight through armour
+}
+export let AMMO = LOADS.jet
+export function armFor(f) { AMMO = f.tank ? LOADS.tank : LOADS.jet; swapTo(f.tank ? 1 : 0); swapping = 0; reel.pos = reel.to; reel.v = 0 }
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
 export let sel = 0, loaded = racks[0], swapping = 0
 export const reel = { pos: 0, v: 0, to: 0 }
@@ -188,16 +198,33 @@ function stepReel(dt) {
   racks.forEach((k, i) => { if (!k.includes(false)) reloads[i] = 0; else if ((reloads[i] += dt) >= 4) { reloads[i] = 0; k[k.lastIndexOf(false)] = true; if (i === sel) sfx.reloaded() } })
 }
 const flying = Array.from({ length: 24 }, () => { const o = missileMesh(); o.scale.setScalar(1.5); o.visible = false; scene.add(o); return { o, v: new THREE.Vector3(), to: new THREE.Vector3(), life: 0 } })
+let cool = 0
+const DROP = 22
+function shell(from, q, spec, to, speed, r, foe) { // lobbed so that it lands where the sight points
+  const e = flying.find(e => e.life <= 0); if (!e) return
+  const p = e.o.position.set(0, 0, -spec.gun).applyQuaternion(q).add(from), t = p.distanceTo(to) / speed
+  e.v.subVectors(to, p).normalize().multiplyScalar(speed); e.v.y += DROP * t / 2
+  Object.assign(e, { life: 4, age: 0, shell: true, foe, r, lock: null }); e.o.material = TIPS[foe ? 1 : 0]; e.o.scale.setScalar(.9); e.o.visible = true
+  for (let i = 0; i < 4; i++) smoke(p.x, p.y, p.z, 7, .7, 0xf3e4cf, 1)
+  fire(p.x, p.y, p.z, 3, 3.2, .16)
+}
+export function foeShell(e, to) { sfx.cannon(e.p); shell(e.t.mount.pos, e.t.mount.q, e.t.spec, to, 430, 20, true) }
 export function fireMissile(f, aim, lock) {
-  const i = loaded.indexOf(true)
+  const i = loaded.indexOf(true), A = AMMO[sel]
+  if (cool > 0) return false
   if (i < 0 || swapping) { sfx.dry(); return false }
+  if (A.shell) {
+    loaded[i] = false; cool = f.spec.cool; sfx.cannon(); jolt(.7 * f.spec.blast); buzz(30, 1)
+    shell(f.pos, f.q, f.spec, aim, A.shell, A.r * f.spec.blast, false); return true
+  }
   loaded[i] = false; sfx.launch(); jolt(.35); buzz(18, .8)
-  for (let n = sel === 2 ? 6 : 1; n--;) {
+  const swarm = A.name === 'SWARM'
+  for (let n = swarm ? 6 : 1; n--;) {
     const e = flying.find(e => e.life <= 0); if (!e) break
-    e.o.position.copy(RAILS[i].home).applyQuaternion(f.q).add(f.pos); e.o.quaternion.copy(f.q); e.o.material = TIPS[sel]; e.o.scale.setScalar(sel === 2 ? .8 : 1.5)
-    e.v.set(sel === 2 ? R(30) : 0, -14 + (sel === 2 ? R(26) : 0), -25).applyQuaternion(f.q).add(f.vel); e.to.copy(aim)
-    if (sel === 2) e.to.add(v.set(R(38), R(10), R(38)))
-    Object.assign(e, { life: 9, age: 0, kind: sel, lock: sel === 0 ? lock : null, r: AMMO[sel].r, spin: R(3) }); e.o.visible = true
+    e.o.position.copy(f.rails[i]).applyQuaternion(f.q).add(f.pos); e.o.quaternion.copy(f.q); e.o.material = TIPS[sel]; e.o.scale.setScalar(swarm ? .8 : 1.5)
+    e.v.set(swarm ? R(30) : 0, f.spec.gun ? 10 : -14 + (swarm ? R(26) : 0), f.spec.gun ? -90 : -25).applyQuaternion(f.q).add(f.vel); e.to.copy(aim)
+    if (swarm) e.to.add(v.set(R(38), R(10), R(38)))
+    Object.assign(e, { life: 9, age: 0, shell: false, foe: false, kind: sel, lock: sel === 0 ? lock : null, r: A.r, spin: R(3) }); e.o.visible = true
   }
   return true
 }
@@ -232,14 +259,14 @@ function stepRibbons(f, alive, cam) {
 }
 export function clearRibbons() { for (const r of ribbons) for (const p of r.pts) p.a = 0 }
 
-export function stepFx(dt, f, alive, firing, cam) {
+export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); news.t -= dt
   player.flash = Math.max(0, player.flash - dt * 2.5); if ((player.calm += dt) > 4) player.hp = Math.min(100, player.hp + 14 * dt)
-  heat -= dt
+  heat -= dt; cool = Math.max(0, cool - dt)
   const on = alive && firing
-  if (on) while (heat <= 0) { shoot(f); heat += .05 } else heat = Math.max(heat, 0)
+  if (on) while (heat <= 0) { shoot(gun); heat += f.tank ? .075 : .05 } else heat = Math.max(heat, 0)
   flash.visible = on && Math.random() < .7
-  if (flash.visible) { flash.position.set(side * .9, .1, -6).applyQuaternion(f.q).add(f.pos); flash.quaternion.copy(f.q); flash.scale.set(.6 + Math.random() * .5, .6 + Math.random() * .5, 1.6 + Math.random()).multiplyScalar(cam.distanceToSquared(f.pos) < 100 ? .22 : 1) } // small from the cockpit
+  if (flash.visible) { flash.position.set(side * .9, .1, -6).applyQuaternion(gun.q).add(gun.pos); flash.quaternion.copy(gun.q); flash.scale.set(.6 + Math.random() * .5, .6 + Math.random() * .5, 1.6 + Math.random()).multiplyScalar(cam.distanceToSquared(gun.pos) < 100 ? .22 : 1) } // small from the cockpit
   let n = 0
   for (const e of shots) {
     if (e.life <= 0) continue
@@ -253,6 +280,22 @@ export function stepFx(dt, f, alive, firing, cam) {
     if (e.life <= 0) continue
     e.life -= dt; e.age += dt
     const p = e.o.position, sp = e.v.length()
+    if (e.shell) {
+      e.v.y -= DROP * dt; let hit = null
+      for (let i = 0; i < 6 && !hit; i++) {
+        p.addScaledVector(e.v, dt / 6)
+        if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => p.distanceTo(o.p) < (o.ground ? 6 : 10))
+        hit ||= solid(p.x, p.y, p.z)
+      }
+      if (Math.random() < .8) smoke(p.x, p.y, p.z, .8, .5, 0xf3e4cf)
+      e.o.quaternion.setFromUnitVectors(Z, v.copy(e.v).normalize().negate())
+      if (hit || e.life <= 0) {
+        e.life = 0; e.o.visible = false; if (hit.foe) hit.hp = 0
+        if (e.foe && alive) { const d = p.distanceTo(f.pos); if (d < 24) hurt(36 * (1 - d / 30)) }
+        explode(p.clone(), e.r, true, e.foe)
+      }
+      continue
+    }
     if (e.lock) { // lead a moving target; keep the last known point once it is gone
       if (e.lock.foe && e.lock.hp <= 0) e.lock = null
       else { e.to.copy(e.lock.p).addScaledVector(e.lock.v, p.distanceTo(e.lock.p) / 520 * .9); if (e.lock.foe) { e.lock.chased = .3; if (p.distanceTo(e.lock.p) < 16) { e.lock.hp = 0; e.life = 0; e.o.visible = false; explode(p.clone(), 30, false); continue } } }

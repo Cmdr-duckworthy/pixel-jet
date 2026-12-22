@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-export const W = 640, H = 360
+export let W = 640, H = 360 // the picture takes the shape of the screen: at least 640x360, or 360 wide on an upright phone
 export const SUN = new THREE.Vector3(-0.62, 0.46, -0.5).normalize()
 
 const SUN_DISC = new THREE.Vector3(-0.5, 0.15, -0.86).normalize() // drawn lower than the light, for a sunset with readable shadows
@@ -99,7 +99,7 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
   },
   vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader: `precision highp sampler3D;uniform sampler2D t;uniform sampler3D lut;${NOISE}
-  float jet(ivec2 p){return step(abs(texelFetch(t,clamp(p,ivec2(0),ivec2(${W - 1},${H - 1})),0).a-.5),.02);} // jet and missiles write alpha .5
+  float jet(ivec2 p){return step(abs(texelFetch(t,clamp(p,ivec2(0),textureSize(t,0)-1),0).a-.5),.02);} // jet and missiles write alpha .5
   void main(){
     ivec2 p=ivec2(gl_FragCoord.xy);
     vec3 c=pow(clamp(texelFetch(t,p,0).rgb,0.,1.),vec3(1./2.2));
@@ -110,6 +110,12 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
 }))
 post.frustumCulled = false
 const postScene = new THREE.Scene().add(post)
+
+export function resize(w, h) {
+  const s = h > w ? w / 360 : Math.min(w / 640, h / 360)
+  W = Math.min(1280, Math.round(w / s)); H = Math.min(900, Math.round(h / s))
+  renderer.setSize(W, H, false); target.setSize(W, H); camera.aspect = W / H
+}
 
 export const stats = { calls: 0, triangles: 0 }
 export function render() {

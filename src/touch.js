@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Ma
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
 export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0 }
-export const opts = { action: saved.action ?? !matchMedia('(prefers-reduced-motion: reduce)').matches }
+export const opts = { ride: saved.ride ?? 0, action: saved.action ?? !matchMedia('(prefers-reduced-motion: reduce)').matches }
 export const menu = $('menu')
 export let openMenu = () => {}
 const note = s => { $('note').textContent = s }
@@ -49,7 +49,9 @@ async function askPage() { // the artifact page has its own permission; allowing
   note('Tilt is not available here, so the stick is on. If you opened this inside another app, open the link in Safari or Chrome instead, and allow motion.')
 }
 
-export function setupTouch({ act, setWar, swap, keys, f, startSound, isMuted }) {
+// Double tap the stick for a barrel roll, towards the side that was tapped
+let tapAt = -1e9, tapEnd = -1e9
+export function setupTouch({ act, setWar, setRide, swap, keys, ride, startSound, isMuted }) {
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -64,15 +66,17 @@ export function setupTouch({ act, setWar, swap, keys, f, startSound, isMuted }) 
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { if (e.pointerId !== el.pid) return; el.pid = undefined; el.classList.remove('down'); up?.() })
   }
   const knob = $('knob')
-  hold($('stick'), null, e => {
+  hold($('stick'), e => {
+    if (tapEnd - tapAt < 200 && e.timeStamp - tapEnd < 250) { const r = $('stick').getBoundingClientRect(); ride().startBarrel?.(e.clientX < r.left + r.width / 2 ? -1 : 1) }
+    tapAt = e.timeStamp
+  }, e => {
     const r = $('stick').getBoundingClientRect(), R = r.width / 2 - 14; let x = (e.clientX - r.left - r.width / 2) / R, y = (e.clientY - r.top - r.height / 2) / R
     const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l
     knob.style.transform = `translate(${x * R}px,${y * R}px)`; pad.x = dead(x, .1); pad.y = dead(y, .14) // pulling down lifts the nose
-  }, () => { pad.x = pad.y = 0; knob.style.transform = '' })
+  }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; knob.style.transform = '' })
   hold($('b-guns'), () => keys.add('Space'), null, () => keys.delete('Space'))
   hold($('b-missile'), () => act('KeyF'))
-  hold($('b-roll'), () => f.startBarrel(steer().x < -.05 ? -1 : 1))
-  hold($('throttle'), null, e => { const r = $('throttle').getBoundingClientRect(); f.throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) })
+  hold($('throttle'), null, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC'))
   openMenu = () => { if (menu.open) return; keys.clear(); note(''); $('m-sound').checked = !isMuted(); menu.showModal() }
@@ -85,7 +89,12 @@ export function setupTouch({ act, setWar, swap, keys, f, startSound, isMuted }) 
   let sy = 0, moved = false
   hold($('b-swap'), e => { sy = e.clientY; moved = false }, e => { while (Math.abs(e.clientY - sy) > 24) { const d = Math.sign(e.clientY - sy); sy += d * 24; moved = true; swap(-d) } }, () => { if (!moved) swap(1) })
   $('m-war').checked = !!saved.war; setWar(!!saved.war)
-  $('m-war').onchange = e => { saved.war = e.target.checked; save(); setWar(saved.war); note(saved.war ? 'Enemy jets will turn up now and then.' : '') }
+  $('m-war').onchange = e => { saved.war = e.target.checked; save(); setWar(saved.war); note(saved.war ? 'Enemy jets and tanks will turn up now and then.' : '') }
+  document.querySelectorAll('[name=ride]').forEach((el, i) => { el.checked = i === opts.ride; el.onchange = () => { opts.ride = saved.ride = i; save(); setRide(i) } })
+  // iPhones only give a web page the whole screen from the Home Screen icon
+  const full = $('m-full'); if (document.fullscreenEnabled) full.parentElement.hidden = false; else if (!matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches && !navigator.standalone) $('m-home').hidden = false
+  full.onchange = () => (full.checked ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen()).catch(() => { full.checked = !!document.fullscreenElement })
+  document.addEventListener('fullscreenchange', () => { full.checked = !!document.fullscreenElement })
   $('m-action').checked = opts.action
   $('m-action').onchange = e => { opts.action = saved.action = e.target.checked; save() }
   $('m-flip').checked = pad.flip
@@ -93,4 +102,10 @@ export function setupTouch({ act, setWar, swap, keys, f, startSound, isMuted }) 
   $('s-stick').onchange = () => { useStick(); note('') }
   $('s-tilt').onclick = () => { if (!pad.tilting) startTilt() }
 }
-export function drawPad(f) { if (pad.on) $('fill').style.height = f.throttle * 100 + '%' }
+let placed = ''
+export function drawPad(f, box, scale) {
+  if (!pad.on) return
+  $('fill').style.height = f.throttle * 100 + '%'
+  const at = [box.x, box.y, box.w, box.h].map(v => Math.round(v * scale) + 'px'), s = $('b-swap').style // the button lies over the drawn ammo reel
+  if (at.join() !== placed) { placed = at.join(); [s.left, s.top, s.width, s.height] = at }
+}

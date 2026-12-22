@@ -1,10 +1,14 @@
 # Pixel jet
 
-A small pixel-art fighter jet game for the browser. Fly over an endless sunset world, break things, and switch on enemy jets if you want company. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of two jets or drive one of two tanks through an endless sunset world, break things, and switch on enemy jets and tanks if you want company. Works with a keyboard or on a phone.
 
 Play it at https://s1xinch.github.io/pixel-jet/
 
 ## Controls
+
+Pick your jet or tank in the menu (P).
+
+### Jets
 
 | Key | Action |
 | --- | --- |
@@ -19,6 +23,22 @@ Play it at https://s1xinch.github.io/pixel-jet/
 | P | Menu |
 | M | Sound |
 | R | Reset |
+
+### Tanks
+
+| Key | Action |
+| --- | --- |
+| W / S | Drive forward / back |
+| A / D | Steer |
+| Drag, or arrow keys | Aim the turret |
+| Space | Machine gun |
+| F | Fire the main gun |
+| X / Z, or 1 2 3 | Swap ammo |
+| C | Gunner's sight |
+
+The heavy tank drives through buildings. The light tank is faster and reloads sooner.
+
+### Controllers
 
 An Xbox or PlayStation controller works too. Press any button on it to connect.
 
@@ -37,17 +57,23 @@ An Xbox or PlayStation controller works too. Press any button on it to connect.
 | Menu | Options | Menu |
 | View | Create | Reset |
 
-Drag to look around and use the wheel to zoom. Phones get on-screen buttons, pinch to zoom, and tilt steering in the menu.
+In a tank the left stick drives, the triggers go forward and back, and the right stick aims.
+
+Drag to look around and use the wheel to zoom. 
+
+### Phones
+
+The stick banks the jet part way over and keeps rolling at the edge. Pull it down for a loop, and double tap it for a barrel roll. Tap or flick the ammo panel to swap. Pinch to zoom. Tilt steering is in the menu. In a tank the stick drives and dragging the picture aims.
 
 ## Put it on an iPhone Home Screen
 
-Open the game in Safari, tap Share, then Add to Home Screen.
+Open the game in Safari, tap Share, then Add to Home Screen. Opened from there it fills the whole screen.
 
 ## Working on it
 
-`npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight checks.
+`npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `war.mjs` (ammo, enemies, camera), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

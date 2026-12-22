@@ -3,7 +3,18 @@ import { W, H, camera } from './render.js'
 import { surface, blockAt } from './world.js'
 import { loaded, missileCount, AMMO, reel, sel, swapping, foes, player, news } from './fx.js'
 
-let g = document.getElementById('hud').getContext('2d')
+const hud = document.getElementById('hud')
+let g = hud.getContext('2d')
+// OX, OY: where the 640x360 cockpit art sits. safe: the area clear of the notch and home bar. box: the ammo reel, which touch.js makes tappable
+export let OX = 0, OY = 0, scale = 1
+const safe = { l: 0, t: 0, r: 640, b: 360 }
+export const box = { x: 0, y: 0, w: 0, h: 0 }
+export function fitHud(width) {
+  hud.width = W; hud.height = H; scale = width / W
+  OX = Math.round((W - 640) / 2); OY = (W < H ? Math.round(H * .7) : H) - 360
+  const p = getComputedStyle(document.getElementById('pad')), n = k => Math.round(parseFloat(p[k]) / scale) || 0
+  safe.l = n('paddingLeft'); safe.t = n('paddingTop'); safe.r = W - n('paddingRight'); safe.b = H - n('paddingBottom')
+}
 const TINY = { // 3x5, one octal digit per row
   0: 75557, 1: 26227, 2: 71747, 3: 71717, 4: 55711, 5: 74717, 6: 74757, 7: 71111, 8: 75757, 9: 75717,
   A: 25755, B: 65656, C: 34443, D: 65556, E: 74647, F: 74644, G: 34553, H: 55755, I: 72227, J: 11152, K: 55655, L: 44447, M: 57755, N: 65555,
@@ -39,17 +50,17 @@ const polar = (x, y, a, r) => [x + Math.sin(a) * r, y - Math.cos(a) * r]
 const hand = (x, y, a, r, c, from = 0) => line(...polar(x, y, a, from), ...polar(x, y, a, r), c)
 
 const v = new Vector3(), d = new Vector3()
-function project(p) { v.copy(p).project(camera); return { x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2, ok: v.z < 1 } }
-const dirAt = (az, el) => project(d.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(500).add(camera.position))
+function toScreen(p) { v.copy(p).project(camera); return { x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2, ok: v.z < 1 } }
+const project = toScreen, ray = (az, el) => d.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(500).add(camera.position)
 
 // Static cockpit, drawn once: canopy bows, coaming, combiner glass, panels and dial faces
 const GLASS = [228, 72, 413], SPEED = [143, 327], BALL = [193, 327], ALT = [243, 327], RPM = [[390, 318], [424, 318]], EGT = [[390, 352], [424, 352]], CLOCK = [471, 321], MAP = [319, 353]
-const frame = document.createElement('canvas'); frame.width = W; frame.height = H
+const FX = 320, FY = 440, frame = document.createElement('canvas'); frame.width = 640 + FX * 2; frame.height = 360 + FY // room to spare for wide and tall screens
 {
-  const live = g; g = frame.getContext('2d')
-  for (let x = 0; x < W; x++) { const u = Math.abs(x - 319.5) / 320, y = Math.round(279 + 21 * u * u); px(x, y, 1, 1, '#b07a5c'); px(x, y + 1, 1, H, DEEP); px(x, y + 2, 1, 1, '#1d1a2c'); if (y + 13 < 300 && x % 3) px(x, y + 13, 1, 1, '#1d1a2c') }
-  for (let i = 0; i <= 138; i++) for (const s of [0, 1]) { // canopy bows
-    const x = Math.round(-4 + 38 * (i / 138) ** .85), X = s ? W - x - 6 : x; px(X, 100 + i, 6, 1, DEEP); px(s ? X : X + 5, 100 + i, 1, 1, '#a8735c'); if (i % 23 === 11) px(X + 2, 100 + i, 1, 1, LABEL)
+  const H = 360, live = g; g = frame.getContext('2d'); g.translate(FX, FY)
+  for (let x = -FX; x < 640 + FX; x++) { const u = Math.abs(x - 319.5) / 320, y = Math.round(279 + 21 * u * u); px(x, y, 1, 1, '#b07a5c'); px(x, y + 1, 1, H, DEEP); px(x, y + 2, 1, 1, '#1d1a2c'); if (y + 13 < 300 && x % 3) px(x, y + 13, 1, 1, '#1d1a2c') }
+  for (let i = -100 - FY; i <= 193; i++) for (const s of [0, 1]) { // canopy bows
+    const x = Math.round(i < 0 ? -4 + i * .33 : -4 + 38 * (i / 138) ** .85), X = s ? 634 - x : x; px(X, 100 + i, 6, 1, DEEP); px(s ? X : X + 5, 100 + i, 1, 1, '#a8735c'); if (Math.abs(i) % 23 === 11) px(X + 2, 100 + i, 1, 1, LABEL)
   }
   for (const x of [GLASS[0], GLASS[2]]) { px(x, GLASS[1] + 6, 2, 202, INK); px(x === GLASS[0] ? x + 2 : x - 1, 252, 1, 28, EDGE) }
   px(GLASS[0] + 6, GLASS[1], 175, 1, INK); for (let i = 0; i < 6; i++) { px(GLASS[0] + i, GLASS[1] + 6 - i, 1, 2, INK); px(GLASS[2] + 1 - i, GLASS[1] + 6 - i, 1, 2, INK) }
@@ -93,10 +104,43 @@ const ICON = [
   [' ######+  ####+ ', '                ', '  #####+ ######+', '                ', ' ######+ #####+ ', '                ', '   ####+  ####+ '],
 ]
 const TIP = [AMBER, RED, '#9eb6bc']
-function drawReel(inside, touch) { // twice the size on phones; beside the glass in the cockpit, top right outside (below View and Menu when those overlap the picture)
-  const x = inside ? touch ? 14 : 432 : touch ? 218 : 534, y = inside ? touch ? 50 : 196 : !touch ? 10 : innerHeight > innerWidth ? 7 : 34, w = 96, h = 46, lit = swapping > 0
+const ROUNDS = [ICON[0], // guided missile, high explosive shell, sabot dart
+  ['                ', '########==####  ', '########==##### ', '########==######', '########==##### ', '########==####  ', '                '],
+  ['                ', '##    ===       ', '####  ===       ', '###########+++++', '####  ===       ', '##    ===       ', '                ']]
+// Little plan of the hull with the turret on it, so you can tell which way you are facing
+function plan(f, x, y) {
+  const a = Math.atan2(Math.sin(f.yaw - f.tYaw), Math.cos(f.yaw - f.tYaw)), c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + u * c - v * s, y + u * s + v * c]
+  for (let pass = 1; pass >= 0; pass--) {
+    const k = pass ? INK : LABEL, q = [[-6, -9], [6, -9], [6, 9], [-6, 9]].map(p => at(...p).map(v => v + pass))
+    q.forEach((p, i) => line(...p, ...q[(i + 1) % 4], k)); line(...at(-3, -9).map(v => v + pass), ...at(3, -9).map(v => v + pass), pass ? INK : AMBER)
+    disc(x + pass, y + pass, 3, pass ? INK : CREAM); line(x + pass, y + pass, x + pass, y - 14 + pass, pass ? INK : CREAM)
+  }
+}
+const kmh = f => String(Math.round(f.speed * 1.1)).padStart(2, '0') + ' KPH'
+function drawTank(f, hd, touch) {
+  g.save(); g.translate(safe.l, safe.t); if (touch) g.scale(2, 2)
+  if (touch) { big(kmh(f), 7, 7, CREAM); plan(f, 17, 34) } else { big(kmh(f), 10, 10, CREAM); text('HDG ' + String(hd).padStart(3, '0'), 10, 21, CREAM, 0, true); plan(f, 22, 44) }
+  g.restore()
+}
+function drawSight(f, aim, hd) { // gunner's periscope
+  const x0 = Math.max(96, 14 - OX), x1 = 639 - x0, y0 = 34, y1 = 318, L = -OX
+  g.save(); g.translate(OX, OY)
+  for (let y = -OY; y < H - OY; y++) { const d = Math.max(0, y0 - y, y - y1), k = Math.min(y - y0, y1 - y), c = d ? W : k < 40 ? Math.round(40 - Math.sqrt(1600 - (40 - k) ** 2)) : 0; if (d) px(L, y, W, 1, DEEP); else { px(L, y, x0 + c - L, 1, DEEP); px(x1 - c, y, W, 1, DEEP); px(x0 + c, y, 2, 1, INK); px(x1 - c - 2, y, 2, 1, INK) } }
+  px(x0 + 40, y0, x1 - x0 - 80, 2, INK); px(x0 + 40, y1 - 1, x1 - x0 - 80, 2, INK)
+  for (const x of [30, 600]) for (const y of [60, 180, 300]) { disc(x, y, 4, EDGE); disc(x, y, 2, INK) }
+  const X = 320, Y = 180
+  for (const s of [-1, 1]) { px(s < 0 ? X - 70 : X + 22, Y, 48, 1, INK); for (let i = 1; i < 5; i++) px(X + s * (22 + i * 11), Y - 3, 1, 7, INK) }
+  for (let i = 1; i < 6; i++) px(X - 8 + i, Y + 12 + i * 11, 17 - i * 2, 1, INK); px(X, Y + 14, 1, 62, INK); px(X, Y, 1, 1, RED)
+  const m = String(Math.round(aim.distanceTo(f.pos))); big('RANGE ' + (aim.distanceTo(f.pos) > 1700 ? '----' : m.padStart(4, '0')), x0 + 54, 300, AMBER); big(kmh(f), x1 - 103, 300, AMBER); big(String(hd).padStart(3, '0'), 321, 42, AMBER, 1)
+  plan(f, 56, 182); g.restore()
+}
+function drawReel(inside, touch, tank) { // beside the glass in the cockpit, top right outside. On phones it is twice the size, one row deep outside, and is itself the swap control
+  const s = touch ? 2 : 1, up = W < H, slim = touch && (up || !inside), x = 0, y = 0, w = 96, h = slim ? 22 : 46, lit = swapping > 0
+  if (inside && !slim) { box.x = OX + (touch ? 28 : 432); box.y = OY + (touch ? 100 : 196) }
+  else { box.x = safe.r - (w + (touch ? 5 : 10)) * s - (touch && !up ? 116 / scale : 0); box.y = safe.t + (!touch ? 10 : (up ? 66 : 12) / scale) }
+  box.w = w * s; box.h = h * s
   const j = lit ? Math.round(Math.sin(swapping * 90) * 1.5) : 0
-  g.save(); if (touch) g.scale(2, 2); g.translate(0, j)
+  g.save(); g.translate(Math.round(box.x), Math.round(box.y)); g.scale(s, s); g.translate(0, j)
   px(x - 3, y - 3, w + 6, h + 6, INK); px(x - 2, y - 2, w + 4, h + 4, lit ? AMBER : EDGE); px(x - 1, y - 1, w + 2, h + 2, INK)
   g.beginPath(); g.rect(x, y, w, h); g.clip()
   for (let k = Math.floor(reel.pos) - 1; k <= reel.pos + 2; k++) { // slots curve away like a drum
@@ -104,7 +148,7 @@ function drawReel(inside, touch) { // twice the size on phones; beside the glass
     const n = ((k % 3) + 3) % 3, Y = y + h / 2 + Math.sin(a) * 25, s = Math.cos(a), hh = 11 * s
     px(x, Y - hh, w, hh * 2, s > .9 ? '#4e4e6a' : s > .6 ? PANEL : DEEP); px(x, Y - hh, w, 1, s > .6 ? '#8b8396' : EDGE); px(x, Y + hh - 1, w, 1, INK)
     if (s < .45) continue
-    ICON[n].forEach((row, r) => { for (let i = 0; i < 16; i++) if (row[i] !== ' ' && row[i]) px(x + 6 + i, Y + (r - 3) * s, 1, 1, row[i] === '+' ? TIP[n] : s > .9 ? CREAM : LABEL) })
+    (tank ? ROUNDS : ICON)[n].forEach((row, r) => { for (let i = 0; i < 16; i++) if (row[i] !== ' ' && row[i]) px(x + 6 + i, Y + (r - 3) * s, 1, 1, row[i] === '+' ? TIP[n] : row[i] === '=' ? AMBER : s > .9 ? CREAM : LABEL) })
     if (s > .75) big(AMMO[n].name, x + 28, Y - 3, s > .9 ? CREAM : EDGE, 0, false)
     if (s > .9) for (let i = 0; i < 6; i++) px(x + 68 + i % 6 * 4 + 1, Y - 3, 2, 7, i < missileCount() ? TIP[n] : INK)
   }
@@ -116,23 +160,25 @@ function drawTargets(f, seeker, inside, t) {
   const T = seeker.target
   for (const e of foes) {
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
-    if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? 268 : H - 20)) {
+    if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20)) {
       if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
       text(km, q.x + 1, q.y + 13, RED, 1, true)
     } else { // arrow at the edge of the screen
-      const a = Math.atan2(-cs.y, cs.x), x = W / 2 + Math.cos(a) * 235, y = (inside ? 145 : 170) + Math.sin(a) * 110
+      const a = Math.atan2(-cs.y, cs.x), x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - 70)
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
       text(km, x - Math.cos(a) * 12, y - Math.sin(a) * 9 - 2, RED, 1, true)
     }
   }
   if (!T) return
-  cs.copy(T.p).applyMatrix4(camera.matrixWorldInverse); const q = project(T.p); if (cs.z > 0 || (inside && q.y > 268)) return
+  cs.copy(T.p).applyMatrix4(camera.matrixWorldInverse); const q = project(T.p); if (cs.z > 0 || (inside && q.y > OY + 268)) return
   const done = seeker.lock === 1, r = done ? 9 : 26 - 17 * seeker.lock, a = done ? Math.PI / 4 : seeker.lock * Math.PI * 1.25, c = done ? RED : GREEN
   const C = [0, 1, 2, 3].map(i => [q.x + Math.cos(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4, q.y + Math.sin(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4])
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { const k = done ? .5 : .3; line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
   if (done && t % .3 < .2) big('LOCK', q.x + 1, q.y - r - 18, RED, 1)
 }
 
+const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F FIRE   X SWAP AMMO   C SIGHT   P MENU   R RESET'
+const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   Q/E YAW   ARROWS THROTTLE   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   C VIEW   P MENU   R RESET'
 let sx = 0, sy = 0
@@ -142,7 +188,9 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = f.pos.y * 3, agl = (f.pos.y - floor) * 3
   const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
   sweep(f, az)
-  if (inside) {
+  if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive) drawTank(f, hd, touch) }
+  else if (inside) {
+    g.save(); g.translate(OX, OY); const project = p => { const q = toScreen(p); q.x -= OX; q.y -= OY; return q }, dirAt = (az, el) => project(ray(az, el))
     // Heading tape
     for (let i = -34; i <= 34; i++) { const k = (hd + i + 360) % 360; if (k % 5 === 0) { px(320 + i * 2, 31, 1, k % 10 ? 2 : 4, GREEN); if (k % 10 === 0) text(pad(k / 10, 2), 321 + i * 2, 23, GREEN, 1, true) } }
     big(pad(hd, 3), 321, 40, GREEN, 1)
@@ -165,7 +213,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(agl, 1), 410 - (2 + pad(agl, 1).length) * 6, 190)
     for (let i = 0; i < 6; i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
 
-    g.drawImage(frame, 0, 0)
+    g.drawImage(frame, -FX, -FY); if (H - OY > 360) px(-OX, 360, W, H, DEEP)
     for (let i = 0; i < 9; i++) px(91, 348 - i * 4.4, 6, 1, i > 6 ? RED : EDGE); px(87, 348 - f.throttle * 36, 14, 3, CREAM); px(87, 350 - f.throttle * 36, 14, 1, LABEL)
     hand(...SPEED, -2.4 + Math.min(1, kt / 800) * 4.8, 17, CREAM); disc(...SPEED, 2, LABEL)
     // Attitude ball
@@ -193,26 +241,27 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     const X = Math.round(575 + sx), Y = Math.round(306 + sy)
     for (let i = 0; i < 18; i++) px(578 + sx * (1 - i / 18), Y + 22 + i * (353 - Y - 22) / 18, 5, 4, i % 4 ? '#303048' : EDGE)
     px(X - 1, Y - 1, 13, 26, INK); px(X, Y, 11, 24, '#4c495d'); px(X + 1, Y + 1, 3, 21, '#6f6e84'); px(X + 9, Y + 6, 2, 17, '#333045'); px(X + 3, Y + 3, 4, 4, RED); px(X + 3, Y + 3, 4, 1, '#f08a50'); px(X + 8, Y + 10, 2, 3, AMBER); for (let i = 0; i < 3; i++) px(X + 1, Y + 13 + i * 3, 8, 1, '#333045')
-    g.restore()
+    g.restore(); g.restore()
+  } else if (alive && touch) { // just the two numbers: the slider already shows the throttle
+    g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT', 7, 7, CREAM); big(pad(ft, 4) + ' FT', 7, 17, CREAM); g.restore()
   } else if (alive) {
-    if (touch) { g.save(); g.scale(2, 2) }
     big(pad(kt, 3) + ' KT', 10, 10, CREAM); big(pad(ft, 4) + ' FT', 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
-    if (touch) g.restore()
   }
+  const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 : inside ? OY + 58 : 58
   if (alive) {
     const p = project(aim), c = inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
-    if (p.ok && !(inside && p.y > 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
-    if (f.stalled && blink) big('STALL', 321, 58, RED, 1)
-    else if (f.vel.y < -10 && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', 321, 58, RED, 1)
+    if (p.ok && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
+    if (f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
+    else if (f.vel.y < -10 && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
-  if (alive) { drawReel(inside, touch); drawTargets(f, seeker, inside, t) }
-  if (player.hp < 100 && alive) { const y = inside ? 226 : touch ? 12 : 50, x = inside ? 235 : touch ? 150 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
+  if (alive) { drawReel(inside, touch, f.tank); drawTargets(f, seeker, inside, t) }
+  if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
-  if (news.t > 0 && (news.t < 1.6 || blink)) big(news.text, 321, 74, AMBER, 1)
+  if (news.t > 0 && (news.t < 1.6 || blink)) big(news.text, mid, top + 16, AMBER, 1)
   if (!touch) {
-  px(0, 353, W, 7, 'rgba(17,15,28,.88)'); text(controller ? padKeys(controller[0] === 'P') : KEYS, 4, 354, LABEL)
-  text(muted ? 'M MUTED' : 'M SOUND', 606, 354, muted ? RED : LABEL)
+  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P') : f.tank ? TANK_KEYS : KEYS, 4, H - 6, LABEL)
+  text(muted ? 'M MUTED' : 'M SOUND', W - 34, H - 6, muted ? RED : LABEL)
   }
-  if (!focused) { px(270, 168, 100, 21, INK); px(270, 168, 100, 1, AMBER); px(270, 188, 100, 1, AMBER); big(touch ? 'TAP TO FLY' : 'CLICK TO FLY', 321, 175, AMBER, 1) }
+  if (!focused) { const x = W / 2 - 50, y = H / 2 - 12; px(x, y, 100, 21, INK); px(x, y, 100, 1, AMBER); px(x, y + 20, 100, 1, AMBER); big(touch ? 'TAP TO PLAY' : 'CLICK TO PLAY', mid, y + 7, AMBER, 1) }
 }

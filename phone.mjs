@@ -6,7 +6,7 @@ const S = process.env.HOME + '/shots/'
 let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) fail++ }
 async function phone(w, h, init) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await c.newPage()
-  p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && ok('no console error', false, m.text()))
+  p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && !/navigator.vibrate/.test(m.text()) && ok('no console error', false, m.text()))
   if (init) await p.addInitScript(init)
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(900)
   const cdp = await c.newCDPSession(p), pts = new Map()
@@ -32,7 +32,13 @@ async function touch() {
   await d.down(1, await d.at('#b-missile')); await d.up(1); ok('missile', await d.g('game.fx.missileCount()') === 5)
   await d.down(1, await d.at('#b-swap')); await d.up(1); ok('tap swaps', await d.g('game.fx.sel') === 1)
   await d.down(1, await d.at('#b-swap')); await d.move(1, await d.at('#b-swap', 0, -56)); await d.up(1); ok('flick ratchets twice', await d.g('game.fx.sel') === 0)
-  await d.down(1, await d.at('#b-roll')); await d.up(1); ok('barrel roll', await d.g('game.f.barrel') > 0)
+  await d.p.touchscreen.tap(...Object.values(await d.at('#stick', 20))); await d.p.touchscreen.tap(...Object.values(await d.at('#stick', 20))); ok('double tap rolls', await d.g('game.f.barrel') > 0 && await d.g('game.f.barrelDir') === 1); await run(d, 90)
+  // A thumb never pulls perfectly straight, so loop with the stick a little off to each side
+  for (const [side, n] of [[0, 'straight'], [14, 'leaning right'], [-14, 'leaning left']]) {
+    await d.g('game.f.reset(game.f.pos.clone().set(1800,300,900),0)'); await d.p.waitForTimeout(300); await d.down(1, await d.at('#stick', side, 48))
+    const u = await d.g(`(()=>{const v=game.f.pos.clone(),up=()=>v.set(0,1,0).applyQuaternion(game.f.q).y;let over=0,done=0,low=1e9,slow=1e9;for(let i=0;i<900&&!done;i++){game.step();low=Math.min(low,game.f.pos.y);slow=Math.min(slow,game.f.speed);if(up()<-.9)over=1;if(over&&up()>.95)done=i/60}return {over,done,low:low|0,slow:slow|0,x:game.f.pos.x-1800|0,dead:game.dead}})()`)
+    ok('full loop ' + n, u.over && u.done && !u.dead, JSON.stringify(u)); await d.up(1) }
+  await d.g('game.f.reset(game.f.pos.clone().set(1800,400,900),0)'); await d.down(1, await d.at('#stick', 60, 0)); ok('stick hard over keeps rolling', await d.g(`(()=>{let a=0,p=game.f.bank;for(let i=0;i<240;i++){game.step();a+=Math.atan2(Math.sin(game.f.bank-p),Math.cos(game.f.bank-p));p=game.f.bank}return a})()`) > 6.2); await d.up(1); await run(d, 400); ok('and levels out after', Math.abs(await d.g('game.f.bank')) < .2)
   const x0 = await d.g('game.orbit.x'); await d.down(1, { x: 420, y: 170 }); await d.move(1, { x: 480, y: 170 }); await d.up(1); ok('drag orbits', await d.g('game.orbit.x') < x0)
   const ox = await d.g('game.orbit.x'); await d.down(1, { x: 380, y: 170 }); await d.down(2, { x: 420, y: 170 }); await d.move(1, { x: 320, y: 170 }); await d.move(2, { x: 480, y: 170 }); await d.up(2); await d.up(1)
   ok('pinch out zooms in without orbiting', await d.g('game.orbit.zoom') < -.8 && Math.abs(await d.g('game.orbit.x') - ox) < .1, await d.g('game.orbit.zoom')); await run(d, 60); await d.p.screenshot({ path: S + 'p-zoom.png' }); await d.g('game.orbit.zoom=0')
@@ -42,20 +48,41 @@ async function touch() {
   await d.p.locator('#m-flip').tap(); ok('flip', await d.g('game.pad.flip')); await d.p.locator('#s-tilt').tap(); await d.p.waitForTimeout(8000)
   ok('no sensor falls back to stick', !await d.g('game.pad.tilting') && await d.p.locator('#s-stick').isChecked(), await d.p.locator('#note').textContent()); await d.p.locator('#m-close').tap()
 }
+async function tank() {
+  const d = await phone(844, 390), pos = () => d.g('[game.f.pos.x,game.f.pos.z,game.f.yaw,game.f.aimYaw,game.f.aimPitch]')
+  await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.waitForTimeout(150); await d.p.locator('label:has([name=ride])').nth(3).tap(); await d.p.locator('#m-close').tap(); await d.g('game.auto=false'); await run(d, 30)
+  ok('menu puts you in the light tank', await d.g('game.f.tank && game.f.spec.max === 66') && !await d.p.locator('#throttle').isVisible() )
+  const a = await pos(); await d.down(1, await d.at('#stick')); await d.move(1, await d.at('#stick', 0, -45)); await d.down(2, { x: 420, y: 170 }); await d.move(2, { x: 480, y: 150 }); await run(d, 90); const c = await pos()
+  ok('stick up drives forward', Math.hypot(c[0] - a[0], c[1] - a[1]) > 25, Math.hypot(c[0] - a[0], c[1] - a[1]).toFixed(0)); ok('second finger aims right and up while driving', c[3] > a[3] + .15 && c[4] > a[4] + .03); await d.p.screenshot({ path: S + 'p-tank.png' }); await d.up(2); await d.up(1); await d.p.waitForTimeout(300)
+  await d.down(1, await d.at('#stick', 45, 0)); await run(d, 60); ok('stick right turns right', (await pos())[2] > c[2] + .3, [c[2], (await pos())[2]]); await d.up(1); await run(d, 120); ok('stops when released', await d.g('game.f.speed') < 1)
+  await d.down(1, await d.at('#b-swap')); await d.up(1); await run(d, 40); await d.down(1, await d.at('#b-missile')); await d.up(1); await run(d, 2); ok('swaps and fires a shell', await d.g('game.fx.sel') === 2 && await d.g('game.fx.missileCount()') < 6, await d.g('game.fx.missileCount()'))
+  await d.p.locator('#b-view').tap(); await run(d, 60); await d.p.screenshot({ path: S + 'p-tank-sight.png' }); ok('sight opens', await d.g('game.inCockpit'))
+  await d.p.reload(); await d.p.waitForTimeout(700); ok('tank remembered after reload', await d.g('game.f.tank === true') && await d.p.locator('[name=ride]').nth(3).isChecked())
+}
 async function tilt() { // landscape, top of phone to the left: beta 0, gamma -60 is a comfortable hold
   const d = await phone(844, 390, () => { window.ori = { beta: 0, gamma: -60 }; Object.defineProperty(screen.orientation, 'angle', { get: () => 90 }); setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', window.ori)), 30)
     DeviceMotionEvent.requestPermission = async () => { window.asked = (window.asked || 0) + 1; return 'granted' } })
   await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.locator('#s-tilt').tap(); await d.p.waitForTimeout(700)
   ok('tilt turns on', await d.g('game.pad.tilting && window.asked === 1')); await d.p.screenshot({ path: S + 'p-tilt.png' }); await d.p.locator('#m-close').tap()
-  const hold = async (o, n) => { await d.g(`window.ori=${JSON.stringify(o)}; game.auto=false; game.f.reset(game.f.pos.clone().set(1800,400,900),0)`); await d.p.waitForTimeout(150); await run(d, n) }
+  const hold = async (o, n) => { await d.g(`window.ori=${JSON.stringify(o)}; game.auto=false; game.f.reset(game.f.pos.clone().set(1800,400,900),0)`); await d.p.waitForTimeout(400); await run(d, n) }
   await hold({ beta: 0, gamma: -60 }, 60); ok('neutral flies level', Math.abs(await d.g('game.f.bank')) < .05 && Math.abs(await d.g('game.f.vel.y')) < 15)
   await hold({ beta: 25, gamma: -60 }, 90); const r = await d.g('game.f.bank'); await hold({ beta: -25, gamma: -60 }, 90); const l = await d.g('game.f.bank'); ok('tilts bank opposite ways', r * l < -.1, `${r.toFixed(2)} ${l.toFixed(2)}`)
   ok('right edge down banks right', r > 0)
-  await hold({ beta: 0, gamma: -80 }, 40); ok('top towards you lifts nose', await d.g('game.f.vel.y') > 10, (await d.g('game.f.vel.y')).toFixed(0)); await hold({ beta: 0, gamma: -40 }, 40); ok('top away drops nose', await d.g('game.f.vel.y') < -10)
+  await hold({ beta: 0, gamma: -80 }, 40); ok('top towards you lifts nose', await d.g('game.f.vel.y') > 10, (await d.g('game.f.vel.y')).toFixed(0)); await hold({ beta: 0, gamma: -40 }, 40); ok('top away drops nose', await d.g('game.f.vel.y') < -10, await d.g('[game.f.vel.y, window.ori.gamma, game.input.pitch]'))
   await d.p.reload(); await d.p.waitForTimeout(900); await d.p.touchscreen.tap(400, 150); await d.p.waitForTimeout(700); ok('tilt remembered after reload', await d.g('game.pad.tilting'))
 }
-async function portrait() { for (const [w, h] of [[390, 844], [360, 640], [667, 320]]) { const d = await phone(w, h); await d.p.touchscreen.tap(w / 3, 150); await d.g('game.auto=false'); await run(d, 60)
-  const o = await d.g(`(()=>{const r=[...document.querySelectorAll('#pad>*')].map(e=>[e.id,e.getBoundingClientRect()]),bad=[];r.forEach(([i,a],k)=>{if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)bad.push(i+' off');r.slice(k+1).forEach(([j,b])=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)bad.push(i+'/'+j)})});return bad.join()})()`)
-  ok(`layout ${w}x${h}`, !o, o); await d.p.screenshot({ path: S + `p-${w}.png` }) } }
-await Promise.all([touch(), tilt(), portrait()])
+async function notch() { // the safe areas of an iPhone 16 Pro, on its side and upright
+  for (const [w, h, i] of [[874, 402, [0, 62, 21, 62]], [402, 874, [62, 0, 34, 0]], [750, 330, [0, 59, 21, 59]]]) { const d = await phone(w, h), cdp = await d.p.context().newCDPSession(d.p)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: i[0], right: i[1], bottom: i[2], left: i[3] } }); await d.p.setViewportSize({ width: w, height: h - 1 }); await d.p.waitForTimeout(200); await d.p.setViewportSize({ width: w, height: h }); await d.p.waitForTimeout(200); await d.p.touchscreen.tap(w / 2, h / 3); await d.g('game.auto=false'); await run(d, 60)
+    for (const ride of [0, 2]) { await d.g(`game.setRide(${ride})`); await run(d, 40)
+      const o = await d.g(`(()=>{const c=document.getElementById('gl').getBoundingClientRect(),bad=[];if(c.width!==innerWidth||c.height!==innerHeight||c.left||c.top)bad.push('picture '+[c.width,c.height]);for(const e of document.querySelectorAll('#pad>*')){const r=e.getBoundingClientRect();if(e.offsetWidth&&(r.left<${i[3]}||r.top<${i[0]}||r.right>innerWidth-${i[1]}||r.bottom>innerHeight-${i[2]}))bad.push(e.id)}const g=document.getElementById('gl');if(Math.abs(g.width/g.height-innerWidth/innerHeight)>.01)bad.push('stretched');return bad.join()})()`)
+      ok(`fills ${w}x${h}, controls clear of the notch, ride ${ride}`, !o, o); await d.p.screenshot({ path: S + `n-${w}-${ride}.png` })
+      await d.g('game.cockpit=true'); await run(d, 60); await d.p.screenshot({ path: S + `n-${w}-${ride}-in.png` }); await d.g('game.cockpit=false') } } }
+async function portrait() { for (const [w, h] of [[844, 390], [390, 844], [360, 640], [667, 320]]) { const d = await phone(w, h); await d.p.touchscreen.tap(w / 3, 150); await d.g('game.auto=false'); await run(d, 60)
+  const clash = () => d.g(`(()=>{const r=[...document.querySelectorAll('#pad>*')].filter(e=>e.offsetWidth).map(e=>[e.id,e.getBoundingClientRect()]),bad=[];r.forEach(([i,a],k)=>{if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)bad.push(i+' off');r.slice(k+1).forEach(([j,b])=>{if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)bad.push(i+'/'+j)})});return bad.join()})()`)
+  let o = await clash(); ok(`layout ${w}x${h}`, !o, o); await d.p.screenshot({ path: S + `p-${w}.png` })
+  await d.g('game.setRide(2)'); await run(d, 30); o = await clash(); ok(`tank layout ${w}x${h}`, !o, o); await d.p.screenshot({ path: S + `p-${w}-tank.png` })
+  await d.p.locator('#b-menu').tap(); await d.p.waitForTimeout(150); const m = await d.g('[menu.scrollWidth - menu.clientWidth, menu.getBoundingClientRect().width <= innerWidth, menu.scrollHeight - menu.clientHeight, document.getElementById("m-close").getBoundingClientRect().bottom < menu.getBoundingClientRect().bottom]')
+  ok(`menu fits ${w}x${h}`, m[0] <= 0 && m[1] && m[3], 'scrolls ' + m[2]); await d.p.screenshot({ path: S + `p-${w}-menu.png` }) } }
+await Promise.all([touch(), tank(), tilt(), portrait(), notch()])
 console.log('failures', fail); await b.close()

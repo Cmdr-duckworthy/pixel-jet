@@ -10,6 +10,8 @@ const S = {
   near: () => { game.fx.explode(game.f.pos.clone().add({ x: 80, y: -40, z: -100 }), 62, false) },
   distant: () => { game.fx.explode(game.f.pos.clone().add({ x: -900, y: -100, z: -900 }), 62, false) },
   spam: () => { game.keys.add('Space'); for (let i = 0; i < 6; i++) game.fx.explode(game.f.pos.clone().add({ x: i * 40 - 100, y: -60, z: -150 }), 62) },
+  tank: () => { game.setRide(2); game.keys.add('KeyW') },
+  tankguns: () => { game.setRide(3); game.keys.add('Space'); game.fx.swapTo(1); for (let i = 0; i < 40; i++) game.step(); game.fx.fireMissile(game.f.mount, game.aim) },
   muted: () => { game.f.throttle = 1; game.sfx.toggleMute() },
 }
 await Promise.all(Object.entries(S).map(async ([n, fn]) => {
