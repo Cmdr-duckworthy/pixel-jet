@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers'
 
 const MAX = 8, KEEP = 10 * 60e3, LOG = 4000, FAST = 30, SAVE = 6e3 // players, how long an empty room stays open, damage remembered, messages a second, how often damage is saved
 const SITES = /^(https:\/\/s1xinch\.github\.io|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/
-const KINDS = { x: 1, b: 1, t: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0, l: 0, m: 0, s: 0 } // events, and whether they change the world for good
+const KINDS = { x: 1, b: 1, t: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0, l: 0, m: 0, s: 0, p: 0, w: 0 } // events, and whether they change the world for good
 
 export default {
   async fetch(request, env) {
@@ -26,7 +26,7 @@ export class Room extends DurableObject {
     const no = make && this.open ? 4009 : !make && !this.open ? 4004 : others.length >= MAX ? 4008 : 0 // taken, no such room, full
     if (no) { ws.send(JSON.stringify({ no })); ws.close(no) }
     else {
-      if (make) { this.open = true; this.rules = url.searchParams.has('rules') ? url.searchParams.get('rules') & 3 : 2; await this.ctx.storage.put({ open: true, rules: this.rules }) } // 1 enemies, 2 PvP
+      if (make) { this.open = true; this.rules = url.searchParams.has('rules') ? url.searchParams.get('rules') & 7 : 2; await this.ctx.storage.put({ open: true, rules: this.rules }) } // 1 enemies, 2 PvP, 4 endless
       const used = others.map(o => o.id), id = [1, 2, 3, 4, 5, 6, 7, 8].find(i => !used.includes(i))
       const name = (url.searchParams.get('name') ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 10) || 'PILOT ' + id
       ws.serializeAttachment({ id, name })
@@ -49,9 +49,10 @@ export class Room extends DurableObject {
     const nums = (a, n) => Array.isArray(a) && a.length <= n && a.every(Number.isFinite)
     const s = nums(m?.s, 24) ? m.s : undefined
     const e = Array.isArray(m?.e) ? m.e.slice(0, 60).filter(v => Array.isArray(v) && Object.hasOwn(KINDS, v[0]) && nums(v.slice(1), 14)) : undefined
-    const n = nums(m?.n, 110) ? m.n : undefined // computer enemies, sent by the player whose game runs them
+    const n = nums(m?.n, 200) ? m.n : undefined, score = nums(m?.r, 16) ? m.r : undefined // computer enemies and the endless score, sent by the player whose game runs them
     if (!s && !e?.length && !n) return
-    this.tell(ws, { i: me.id, s, e, n })
+    this.tell(ws, { i: me.id, s, e, n, r: score })
+    if (this.rules & 4 && e?.some(v => v[0] === 'w')) { this.log = []; this.dirty = true; await this.ctx.storage.setAlarm(now + SAVE) } // everyone starts over with a whole city
     const lasting = e?.filter(v => KINDS[v[0]] && !(v[0] === 'x' && !v[5])) ?? []
     if (lasting.length) { this.log.push(...lasting); if (this.log.length > LOG) this.log.splice(0, this.log.length - LOG); if (!this.dirty) { this.dirty = true; await this.ctx.storage.setAlarm(now + SAVE) } }
   }

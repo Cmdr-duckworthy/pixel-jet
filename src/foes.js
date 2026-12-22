@@ -18,8 +18,8 @@ export function setMode(m) { const share = ['host', 'guest'], was = war.mode; if
 const all = () => [...pool.slice(0, 3), ...armour.slice(0, 3), ...pool.slice(3), ...armour.slice(3)], // the spares are only for endless mode
   clearFoes = () => all().forEach(remove)
 export function setWar(on) { war.on = on; war.next = 6; if (!on) clearFoes() }
-const plain = e => { if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null }
-const down = e => { foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
+const plain = e => { if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
+const down = e => { e.who = e.by ? war.me : e.who ?? 0; foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
 const remove = e => { plain(e); e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 
 export function spawn(f, ahead = 1300) {
@@ -99,14 +99,15 @@ const clearRoad = (t, a) => { for (let d = 8; d <= 48; d += 8) for (const b of [
 const open = (a, b) => { const n = Math.ceil(a.distanceTo(b) / 12); for (let i = 1; i < n; i++) { side.lerpVectors(a, b, i / n); side.y += 1.5; if (solid(side.x, side.y, side.z)) return false } return true }
 
 // Everything a room needs to show the enemies, 16 numbers each. An enemy with no hull left is still burning.
-export const pack = () => all().filter(e => e.o.visible).flatMap(e => [e.slot, Math.max(0, Math.round(e.hp)) + (e.side < 0 ? .25 : 0), ...e.p, ...e.v, ...e.o.quaternion.toArray(), ...(e.ground ? e.t.mount.q : e.o.quaternion).toArray()].map(n => +n.toFixed(3)))
+export const pack = () => all().filter(e => e.o.visible).flatMap(e => [e.slot, e.hp > 0 ? Math.max(1, Math.round(e.hp)) + (e.side < 0 ? .25 : 0) : -(e.who ?? 0) - (e.side < 0 ? .25 : 0), // once it is down: who got it
+    ...e.p, ...e.v, ...e.o.quaternion.toArray(), ...(e.ground ? e.t.mount.q : e.o.quaternion).toArray()].map(n => +n.toFixed(3)))
 export function unpack(n) {
   const seen = new Set()
   for (let i = 0; i + 16 <= n.length; i += 16) {
-    const e = all()[n[i]]; if (!e) continue; const [, left, x, y, z, vx, vy, vz, a, b, c, d, g, h, j, k] = n.slice(i, i + 16), fresh = !e.o.visible, hp = Math.floor(left); seen.add(e); e.side = left % 1 ? -1 : 1
+    const e = all()[n[i]]; if (!e) continue; const [, left, x, y, z, vx, vy, vz, a, b, c, d, g, h, j, k] = n.slice(i, i + 16), fresh = !e.o.visible, hp = Math.max(0, Math.floor(left)); seen.add(e); e.side = left % 1 ? -1 : 1
     e.to.set(x, y, z); e.v.set(vx, vy, vz); e.tq.set(a, b, c, d).normalize(); e.tm.set(g, h, j, k).normalize(); e.age = 0
     if (fresh) { mend(e.jet ?? e.m); e.p.copy(e.to); e.o.quaternion.copy(e.tq); if (e.ground) { e.t.reset(goal.copy(e.to), 0); e.t.q.copy(e.tq); e.t.mount.q.copy(e.tm); e.m.material.color.set(0xc8606c) } e.o.visible = true; e.down = 0; if (hp > 0) { foes.push(e); say(e.ground ? 'ENEMY TANK' : 'ENEMY JET'); sfx.alarm() } }
-    if (hp <= 0 && foes.includes(e)) { foes.splice(foes.indexOf(e), 1); say('TARGET DOWN'); blowUp(e); e.m?.material.color.set(0x4a4252) }
+    if (hp <= 0 && foes.includes(e)) { foes.splice(foes.indexOf(e), 1); if (hooks.fallen) { if (Math.trunc(-left) !== war.me) e.by = null; else e.by ??= 'CHAIN'; hooks.fallen(e) } else say('TARGET DOWN'); blowUp(e); e.m?.material.color.set(0x4a4252) }
     e.hp = e.sent = hp
   }
   for (const e of all()) if (e.o.visible && !seen.has(e)) remove(e)
@@ -127,14 +128,14 @@ function adopt(e) { // the player who ran the enemies has gone: carry on from th
   const t = e.t, nose = back.set(0, 0, -1).applyQuaternion(t.q); t.yaw = Math.atan2(nose.x, -nose.z); nose.set(0, 0, -1).applyQuaternion(t.mount.q); t.tYaw = t.aimYaw = Math.atan2(nose.x, -nose.z); t.gPitch = t.aimPitch = Math.asin(nose.y)
   Object.assign(e, fight(), { cool: 2 })
 }
-export const wound = (slot, n, side = 1) => { const e = all()[slot]; if (e && e.hp > 0 && e.o.visible) { e.hp -= n; e.side = side } } // hit by another player
+export const wound = (slot, n, side = 1, who = 0) => { const e = all()[slot]; if (e && e.hp > 0 && e.o.visible) { e.hp -= n; e.side = side; e.by = null; e.who = who } } // hit by another player
 export const enemy = slot => all()[slot]
 const choose = (p, T) => T.reduce((a, b) => a.alive !== b.alive ? a.alive ? a : b : a.f.pos.distanceToSquared(p) <= b.f.pos.distanceToSquared(p) ? a : b) // the nearest player still in the fight
 
 export function stepFoes(dt, T) { // T: the players, this one first
   if (war.mode === 'guest') { for (const e of all()) if (e.o.visible) follow(e, dt); return }
   const up = T.filter(t => t.alive), f = up[Math.floor(Math.random() * up.length)]?.f
-  if ((war.mode === 'solo' ? war.on && !war.rush : war.mode === 'host') && f && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
+  if ((!war.rush && (war.mode === 'solo' ? war.on : war.mode === 'host')) && f && !pool.some(e => e.o.visible) && !armour.some(e => e.o.visible && !e.down) && (war.next -= dt) <= 0) {
     war.next = 22 + Math.random() * 22
     const n = Math.random() < .4 ? 2 : 1; let tanks = 0
     for (let i = 0; i < n; i++) if (Math.random() < .5 && f.pos.distanceTo(T[0].f.pos) < 1500 && spawnTank(f)) tanks++; else spawn(f, 1300 + i * 160)

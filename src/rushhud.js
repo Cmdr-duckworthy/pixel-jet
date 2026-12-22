@@ -20,7 +20,7 @@ function shout(s, x, y, k, tone, align = 0, wave = 0, t = 0) {
 }
 const v = new Vector3(), sparks = Array.from({ length: 26 }, (_, i) => ({ a: i * 1.7, b: i * .37 % 1 })), money = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',')
 
-export function drawRush(view, touch, alive) {
+export function drawRush(view, touch, alive, watching) {
   if (!rush.on || rush.over) return
   const g = hudParts.g, t = rush.t, up = W < H, inside = view > .5, small = touch && !up
   // Score and multiplier, wherever this screen has room for them
@@ -33,6 +33,7 @@ export function drawRush(view, touch, alive) {
   if (rush.boss) { const e = rush.boss, w = 110, b = by + 12; big(e.name, x + 1, b, '#f3e4cf', 1); px(x - w / 2 - 1, b + 10, w + 2, 7, INK); px(x - w / 2, b + 11, w, 5, '#4a2430'); px(x - w / 2, b + 11, w * Math.max(0, e.hp / e.full), 5, '#d9542f'); px(x - w / 2, b + 11, w * Math.max(0, e.hp / e.full), 1, '#f08a50') }
   // Points where they were earned
   for (const p of rush.pops) { v.copy(p.p).project(camera); if (v.z < 1) { const age = 1.4 - p.t; if (p.t > .35 || t * 12 % 2 < 1) shout(p.text.replace(/\B(?=(\d{3})+$)/g, ','), (v.x + 1) * W / 2, (1 - v.y) * H / 2 - 18 - age * 26, age < .1 ? 2 : 1, p.tone, .5) } }
+  if (watching) { shout('WATCHING ' + watching, W / 2, H * .72, 1, 'cream', .5); shout('BACK NEXT WAVE', W / 2, H * .72 + 12, 1, 'gold', .5) }
   // The latest kill, beside the action: it slams in, the bonuses follow one by one
   const f = rush.feed
   if (f && alive) {

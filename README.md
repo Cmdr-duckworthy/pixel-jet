@@ -69,6 +69,8 @@ Homing and guided missiles steer themselves, but do less damage: a heavy tank ta
 
 One life, waves that keep getting harder, and a boss every fourth wave. Every kill raises the multiplier (up to x25); it drains when you go quiet and holds between waves. Bonuses come from flying with style: kills upside down or mid roll, low passes, threading between buildings, quick kills in a row, swapping weapons, dropping a building on someone, two with one shot, fooling a missile. Landing repairs you but costs the multiplier. Best scores are kept on your device, one per vehicle. The Action camera switch also controls the slow motion.
 
+With friends: create a room with Endless on. Everyone shares one combo and one score, waves grow with the number of players, and anyone shot down rides along with a friend until the next wave. The run ends when nobody is left flying. There is no slow motion in rooms.
+
 ### Missiles after you
 
 Enemies now and then lock on and fire a homing missile, and so can friends in a room. Being locked on shows an amber edge and beeps slowly. A missile turns the edge red and beeps faster as it gets closer, from the side it is on, with an arrow showing where it comes from. Chaff, or smoke from a tank, sends it astray and takes 6 seconds to reload. A hard turn sometimes shakes one off. On a phone the button for it appears when you need it.
@@ -117,7 +119,7 @@ Open the game in Safari, tap Share, then Add to Home Screen. Opened from there i
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `endless.mjs` (endless mode), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

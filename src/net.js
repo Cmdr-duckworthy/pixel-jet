@@ -6,12 +6,13 @@ import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
 import { lockedBy } from './threat.js'
 import { war, setMode, pack, unpack, wound, enemy } from './foes.js'
+import { packRush, unpackRush, friendScored } from './rush.js'
 import { wreckage } from './wear.js'
 import { blast, redo, resetWorld } from './world.js'
 
 const SERVER = import.meta.env.VITE_ROOMS, FULL = 1000, HIT = 4 // hull points a gun round costs
 const PAINT = [0x9fb8e8, 0xe8b070, 0x8fd0a0, 0xe08a9a, 0xc0a0e0, 0xe8dc80, 0x80d0d8, 0xe0a0c8]
-export const net = { available: !!SERVER, on: false, code: '', id: 0, enemies: false, pvp: true, players: new Map(), changed: () => {}, others: () => net.on ? [...net.players.values()].filter(p => p.shown).map(p => p.f) : [], drop: () => ws?.close() }
+export const net = { available: !!SERVER, on: false, code: '', id: 0, enemies: false, pvp: true, endless: false, again: () => {}, players: new Map(), changed: () => {}, others: () => net.on ? [...net.players.values()].filter(p => p.shown).map(p => p.f) : [], drop: () => ws?.close() }
 let host = false, hostAge = 0, sent = 0 // one player's game runs the enemies for the room
 let ws = null, out = [], ticks = 0, hitBy = 0, hitAge = 99, my = ''
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // nothing that looks like something else
@@ -33,7 +34,7 @@ function open(code, make, rules) { // settles once the room answers
 export async function join(name, code, want = {}) { // no code: make a room
   my = name; leave()
   for (let i = 0; i < 4; i++) {
-    try { return await open(code || newCode(), !code, (want.enemies ? 1 : 0) + (want.pvp === false ? 0 : 2)) } catch (e) { if (e.code !== 4009) throw Error(WHY[e.code] ?? 'Could not reach the room server. Try again in a moment.') }
+    try { return await open(code || newCode(), !code, want.waves ? 5 : (want.enemies ? 1 : 0) + (want.pvp === false ? 0 : 2)) } catch (e) { if (e.code !== 4009) throw Error(WHY[e.code] ?? 'Could not reach the room server. Try again in a moment.') }
   }
   throw Error('Could not make a room. Try again.')
 }
@@ -46,11 +47,11 @@ async function retry(code) {
   if (!net.on || ws) return
   leave(true); fx.say('ROOM CONNECTION LOST')
 }
-export function leave(keep) { if (net.on && !keep) resetWorld(); const s = ws; ws = null; s?.close(); clear(); Object.assign(net, { on: false, code: '', id: 0 }); setMode('solo'); fx.share.to = null; net.changed() }
+export function leave(keep) { if (net.on && !keep) resetWorld(); const s = ws; ws = null; s?.close(); clear(); Object.assign(net, { on: false, code: '', id: 0, endless: false }); setMode('solo'); fx.share.to = null; net.changed() }
 addEventListener('pagehide', () => ws?.close())
 
 function welcome(m, code) {
-  clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2) }); war.me = m.you; host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
+  clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2), endless: !!(rules & 4) }); war.me = m.you; host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
   resetWorld(); for (const e of m.log) damage(e)
   m.players.forEach(add); net.changed()
 }
@@ -73,7 +74,7 @@ function heard(m) {
   const p = net.players.get(m.i); if (!p) return
   if (m.s?.length >= 23) state(p, m.s)
   for (const e of m.e ?? []) event(p, e)
-  if (m.n && net.enemies && !(host && p.id > net.id && performance.now() - sent < 1000)) { host = false; hostAge = 0; setMode('guest'); unpack(m.n) } // two at once: the lower number keeps it
+  if (m.n && net.enemies && !(host && p.id > net.id && performance.now() - sent < 1000)) { host = false; hostAge = 0; setMode('guest'); unpack(m.n); if (m.r?.length === 11) unpackRush(m.r) } // two at once: the lower number keeps it
 }
 function state(p, s) {
   const [ride, alive, x, y, z, a, b, c, d, vx, vy, vz, throttle, gear, firing, roll, pitch, e, g, h, k, left, right, hull = 100] = s, f = p.f
@@ -89,7 +90,9 @@ function event(p, e) {
   else if (e[0] === 'f') {
     const lock = e[12] === net.id ? 'me' : e[12] > 9 ? enemy(e[12] - 10) : net.players.get(e[12]);
     fx.ghostFire({ pos: at.set(e[2], e[3], e[4]), q: way.set(e[5], e[6], e[7], e[8]).normalize(), vel: p.v, spec: p.f.spec ?? {}, tank: p.ground, live: p.f }, e[1], new THREE.Vector3(e[9], e[10], e[11]), lock)
-  } else if (e[0] === 'd') { if (host) wound(e[1], e[2], e[3]) }
+  } else if (e[0] === 'd') { if (host) wound(e[1], e[2], e[3], p.id) }
+  else if (e[0] === 'p') friendScored(p.name, e)
+  else if (e[0] === 'w') { if (net.endless) net.again(e[1]) }
   else if (e[0] === 'g') fx.foeShoot({ p: at.set(e[1], e[2], e[3]), d: new THREE.Vector3(e[4], e[5], e[6]) }, 'ai')
   else if (e[0] === 'c') { const t = enemy(e[1]); if (t?.ground) { t.m.fire(); fx.foeShell(t, new THREE.Vector3(e[2], e[3], e[4]), 'ai') } }
   else if (e[0] === 'h') { if (e[1] === net.id && net.pvp && !net.safe()) { fx.hurt(Math.max(0, Math.min(100, e[2])), me, p.f.pos); hitBy = p.id; hitAge = 0 } }
@@ -124,5 +127,5 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
   if (net.enemies && !host && hostAge > 3 && ![...net.players.values()].some(p => p.id < net.id && p.age < 3)) { host = true; setMode('host') }
   if (++ticks % 5 || ws?.readyState !== 1) return
   const r = (v, n = 3) => +v.toFixed(n), m = f.mount
-  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, s: [ride, +alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? 0), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side], e: out.splice(0, 60) }))
+  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() : undefined, s: [ride, +alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? 0), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side], e: out.splice(0, 60) }))
 }

@@ -42,8 +42,8 @@ let ticks = 0, t = 0, dead = 0, cockpit = false, muted = false
 function act(code) {
   if (code === 'KeyM') muted = sfx.toggleMute()
   if (code === 'KeyC') { cockpit = !cockpit; if (opts.action) sfx.whoosh() }
-  if (code === 'KeyR') rush.on ? fx.say('ONE LIFE - RESTART FROM THE MENU') : begin() // too close to the throttle to end a run by accident
-  if (code === 'Again') rush.on ? endless() : begin()
+  if (code === 'KeyR') rush.on ? rush.coop || fx.say('ONE LIFE - RESTART FROM THE MENU') : begin() // too close to the throttle to end a run by accident
+  if (code === 'Again') rush.on ? rush.coop || endless() : begin()
   if (code === 'KeyF' && !dead && fx.fireMissile(f.mount, aim, seeker.lock === 1 ? seeker.target : null)) { fired(f, aim, seeker.lock === 1 && fx.sel === 0 ? seeker.target : null); punch(f.tank && fx.sel ? 11 : 7); if (f.tank && fx.sel) ride.model.fire() }
   if (code === 'KeyV' && !dead) fx.fireChaff(f)
   if (code === 'KeyX') fx.swapAmmo(1)
@@ -109,12 +109,26 @@ function parkRide(i) {
   if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1 }
   fx.armFor(RIDES.indexOf(ride)); fx.rearm(); aimBombs(f, 0); ride.model.park(true); body.visible = true
 }
-function endless() { resetWorld(); resetLife(); rush.on || setRide(opts.ride); startRush(); begin(PARK); cockpit = false; for (const m of fx.flying) { m.life = 0; m.o.visible = false } }
+// fresh: with a whole city. A room keeps its ruins for someone who joins half way
+function endless(fresh = true, run = 0) {
+  if (fresh) { resetWorld(); resetLife() } if (!rush.on) setRide(opts.ride)
+  startRush(net.on, run); begin(PARK); cockpit = false; for (const m of fx.flying) { m.life = 0; m.o.visible = false }
+}
+const again = () => { if (!rush.coop) return endless(); const run = rush.run + 1; fx.tell('w', run); net.again(run) }
+net.again = run => { if (title) return resetWorld(); if (run <= rush.run) return; if (end.open) end.close(); endless(true, run) }
+function finish() { endRush(); if (menu.open) menu.close(); keys.clear(); dead ||= 1e9; showEnd(rush, favourite(), { again, home: showTitle }) }
+// Shot down with friends still flying: ride along with one of them until the next wave, then come back beside them
+const friend = () => net.others().find(o => !o.tank) ?? net.others()[0]
+function watch() { const o = friend(); if (!o) return; f.pos.copy(o.pos); f.q.copy(o.q); f.vel.copy(o.vel); if (f.tank) { f.point(); f.mount.pos.copy(o.mount.pos) } }
+function rejoin() {
+  const o = friend(); if (!o || f.tank || o.tank || o.pos.y - surface(o.pos.x, o.pos.z) < 60) return begin(o?.pos ?? PARK)
+  const d = o.vel.clone().setY(0).normalize(), p = o.pos.clone().addScaledVector(d, -70); p.x -= d.z * 25 * net.id; p.z += d.x * 25 * net.id; p.y = Math.max(p.y + 30, surface(p.x, p.z) + 150); reset(p, Math.atan2(d.x, -d.z))
+}
 function showTitle() {
   leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; cockpit = false; view = 0; keys.clear(); setClock(0); setWar(war.on); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
 function play(i = opts.ride, run = false) {
-  title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true; document.body.classList.toggle('rush', run); if (run) endless()
+  title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true; document.body.classList.toggle('rush', run); if (run) endless(!net.on)
   if (net.on) fx.say('ROOM ' + net.code); else if (pad.on && !pad.point && !f.tank) fx.say('DOUBLE TAP STICK TO ROLL')
 }
 const titleUi = setupTitle({ play, net, join, leave, preview: parkRide, name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach((c, i) => icon(c, RIDES[i % 4].model.o)) })
@@ -171,7 +185,7 @@ function moveCamera() {
 }
 function jetChase(wide) {
   const { smoothstep } = THREE.MathUtils
-  if (!dead) {
+  if (!dead || dead > 1e8 && rush.coop) {
     fwd.set(0, 0, -1).applyQuaternion(f.q); up.set(0, 1, 0).applyQuaternion(f.q)
     const steep = smoothstep(Math.abs(fwd.y), .75, .97) // near vertical, borrow the jet's own up
     off.set(0, 1, 0).lerp(up, .12 + .88 * steep)
@@ -335,11 +349,11 @@ export function step() {
     }
     if (pad.flip && !(pad.point && !gp.name)) input.pitch = -input.pitch
   }
-  if (dead) { dead -= DT; if (dead <= 0) { if (!rush.on) begin(); else { dead = 1e9; endRush(); showEnd(rush, favourite(), { again: endless, home: showTitle }) } } }
+  if (dead) { dead -= DT; if (dead <= 0) { if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
   else { if (!f.tank) { fly(); collide()
     if (!f.landed && !f.wheels && f.speed < 75) pad.auto = true // a throttle left shut in the air would only stall
     const n = Math.floor(f.throttle * 4 + .001); if (n !== notch) { if (pad.sliding || input.throttle && !(pad.point && pad.auto && !gp.name)) n === 3 && notch < 3 ? (sfx.clunk(), fx.buzz(22)) : tick(); notch = n } } // detents, with a heavier one into the burner
-    if (parked()) { if (rush.on && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
+    if (parked()) { if (rush.on && !rush.coop && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
     if (!dead && fx.player.hp <= 0) crash() }
   setClock(net.on ? Date.now() / 1000 : clock.t + DT) // shortcut: friends share the time of day through their own clocks; send it with the room if a wrong clock ever matters
   stepLife(net.on ? Date.now() / 1000 : t, f.pos, detail.level); updateWorld(f.pos, DT)
@@ -351,10 +365,11 @@ export function step() {
   fx.player.safe = parked(); stepThreat(DT, f, !dead)
   if (net.on && net.pvp && seeker.target?.net && fx.sel === 0 && seeker.lock > .3 && ticks % 45 === 0) fx.tell('l', -1, seeker.target.id) // warn a friend who is being locked on to
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
-  if (rush.on) { stepRush(TICK, f, !dead); if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 } setStep(TICK * rush.rate) }
+  const T = [{ f, alive: !dead && !parked() }, ...net.others().map(f => ({ f, alive: !parked(f) }))] // nobody attacks you while you are parked at an airstrip
+  if (rush.on) { stepRush(TICK, f, !dead, T, net.others().length + !dead); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 } setStep(TICK * rush.rate) }
   moveCamera(); body.visible = !dead && view < .8
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead, !dead && (keys.has('Space') || gp.fire))
-  stepFoes(DT, [{ f, alive: !dead && !parked() }, ...net.others().map(f => ({ f, alive: !parked(f) }))]) // nobody attacks you while you are parked at an airstrip
+  stepFoes(DT, T)
   stepFlak(DT, net.on ? net.enemies : war.on, f, !dead && !f.tank && !f.landed)
   sfx.update(f, camera, !dead, cockpit)
   fx.stepFx(DT, f, !dead, keys.has('Space') || gp.fire, camera.position)
@@ -366,7 +381,7 @@ export function draw() {
   aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
   drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: surface(f.pos.x, f.pos.z), mark })
-  drawRush(view, pad.on, !dead)
+  drawRush(view, pad.on, !dead, dead > 1e8 && friend()?.owner.name)
   drawPad(f, box, scale, fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0))
 }
 

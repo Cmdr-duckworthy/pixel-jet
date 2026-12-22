@@ -58,19 +58,19 @@ export function roomUi() { // the pause menu's room line and buttons
   document.body.classList.toggle('room', room.on); $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
   const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
   const best = saved.best?.[opts.ride]
-  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : 'Choose your ride'
+  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : 'Choose your ride'
 }
-const rules = () => `Enemies ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
+const rules = () => room.endless ? 'Endless waves, one team' : `Enemies ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
 const link = () => location.href.split('#')[0] + '#' + room.code
 let endless = false, pixelName // what Play starts
 export const end = $('end')
 // The results of an endless run. Returns through again() or home()
 export function showEnd(r, stunt, { again, home }) {
-  const best = (saved.best ??= [0, 0, 0, 0])[opts.ride] ?? 0, up = r.score > best; if (up) { saved.best[opts.ride] = r.score; save() }
+  const k = r.coop ? 4 : opts.ride, best = (saved.best ??= [0, 0, 0, 0])[k] ?? 0, up = r.score > best, which = r.coop ? 'together' : 'with this ride'; if (up) { saved.best[k] = r.score; save() } // 4: with friends
   const n = v => v.toLocaleString('en'); pixelName($('e-title'), 'RUN OVER'); pixelName($('e-score'), n(r.score)); $('e-score').ariaLabel = n(r.score) + ' points'
-  $('e-best').textContent = up ? best ? 'New best! It was ' + n(best) : 'Your first score with this ride' : 'Best with this ride: ' + n(best)
+  $('e-best').textContent = up ? best ? 'New best! It was ' + n(best) : 'Your first score ' + which : `Best ${which}: ` + n(best)
   $('e-wave').textContent = r.wave; $('e-kills').textContent = r.kills; $('e-mult').textContent = 'x' + r.best
-  $('e-fact').textContent = [r.biggest && `Biggest single score: ${n(r.biggest)}.`, stunt && `Favourite move: ${stunt[0].toLowerCase()}, ${stunt[1]} time${stunt[1] > 1 ? 's' : ''}.`].filter(Boolean).join(' ')
+  $('e-fact').textContent = [r.coop && `You got ${r.mine} of them.`, r.biggest && `Biggest single score: ${n(r.biggest)}.`, stunt && `Favourite move: ${stunt[0].toLowerCase()}, ${stunt[1]} time${stunt[1] > 1 ? 's' : ''}.`].filter(Boolean).join(' ')
   $('e-again').onclick = () => { end.close(); again() }; $('e-main').onclick = () => { end.close(); home() }; end.oncancel = e => { e.preventDefault(); $('e-main').click() }
   end.showModal(); $('e-again').focus({ focusVisible: false })
 }
@@ -84,11 +84,12 @@ export function setupTitle({ play, preview, name, icons, net, join, leave }) {
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { endless = false; home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-enemies').checked = !!saved.enemies; $('t-pvp').checked = saved.pvp ?? true; (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { endless = false; home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-enemies').checked = !!saved.enemies; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
-    saved.name = $('t-name-in').value.trim(); saved.enemies = $('t-enemies').checked; saved.pvp = $('t-pvp').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
+    saved.name = $('t-name-in').value.trim(); saved.enemies = $('t-enemies').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
   }
+  $('t-waves').onchange = () => { for (const id of ['t-enemies', 't-pvp']) $(id).disabled = $('t-waves').checked }
   $('t-together').hidden = !net.available; $('t-together').onclick = meet
   $('t-create').onclick = () => enter()
   code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }
@@ -97,7 +98,7 @@ export function setupTitle({ play, preview, name, icons, net, join, leave }) {
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
   addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && home.hidden) back() })
-  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, endless && !net.on) }
+  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless) }
   return {
     picking: () => !pick.hidden,
     show() { page.hidden = false; document.body.classList.add('title'); rides.forEach((r, i) => { r.checked = i === opts.ride }); step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
