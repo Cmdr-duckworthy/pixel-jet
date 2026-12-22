@@ -29,16 +29,17 @@ export function start(c) {
   const soft = ctx.createWaveShaper(); soft.curve = Float32Array.from({ length: 1025 }, (_, i) => .95 * Math.tanh(i / 256 - 2)) // cannot clip, however much explodes
   canopy = [filter('lowpass', 2e4), filter('lowpass', 2e4), filter('lowpass', 2e4)]; tones = gain(muted ? 0 : .8) // closing the canopy dulls everything; beeps a little less, or warnings would vanish on a phone
   chain(out, canopy[0], canopy[1], limit, gain(.5), soft, ctx.destination)
-  chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
+  chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), rain: loop('lowpass', 1300, .5), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
 }
 export const pause = () => { if (ctx?.state === 'running') ctx.suspend() }
 export const resume = () => { if (ctx?.state === 'suspended') ctx.resume() }
 export function toggleMute() { muted = !muted; if (ctx) for (const o of [out, tones]) o.gain.setTargetAtTime(muted ? 0 : .8, ctx.currentTime, .03); return muted }
 
-export function update(f, camera, alive, cockpit) {
+export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it rains, 0 to 1
   camera.getWorldPosition(ear); right.setFromMatrixColumn(camera.matrixWorld, 0)
   if (!ctx || tick++ % 3) return
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .07)
+  set(loops.rain.g, wet * .07)
   canopy.forEach((c, i) => set(c.frequency, cockpit && alive ? i < 2 ? 340 : 1000 : 2e4))
   if (f.tank) { // diesel clatter and a turret motor instead of a jet
     const on = alive ? 1 : 0, r = f.throttle, k = cockpit ? .6 : 1
@@ -86,6 +87,7 @@ export const boom = (p, r) => {
   hit({ p, vol: 1.1 * r / 62, dur: 2.8, f0: 2200, f1: 60, thump: 90, range: 420 })
   hit({ p, vol: .8 * r / 62, dur: .3, f0: 6000, f1: 700, range: 300 })
 }
+export const thunder = p => { hit({ p, vol: 1.5, dur: 3.6, f0: 420, f1: 45, thump: 52, attack: .12, range: 1500 }); hit({ p, vol: .7, dur: 1.1, f0: 1300, f1: 120, attack: .02, range: 700 }) }
 export const cannon = p => { hit({ p, vol: 1.3, dur: 1, f0: 3200, f1: 70, thump: 105, range: 420 }); hit({ p, vol: .8, dur: .12, f0: 7000, f1: 900, range: 300 }) }
 export const flak = p => every('flak', .05) && hit({ p, vol: .7, dur: .28, f0: 1500, f1: 160, thump: 90, range: 260 })
 export const rubble = p => every('rubble', .09) && hit({ p, vol: .7, dur: .7, f0: 650, f1: 90, thump: 65, range: 330 })

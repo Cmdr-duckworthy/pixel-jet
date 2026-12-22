@@ -351,22 +351,12 @@ export function blast(p, r, onFall, only) {
   }
 }
 
-// Clouds: puffs of low-poly blobs that drift and wrap around the jet
-const PUFFS = 280, cloudSpan = 5200
-const clouds = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshLambertMaterial({ color: 0xf3e0d8, emissive: 0x8a7490, emissiveIntensity: .5 }), PUFFS)
-clouds.frustumCulled = false; scene.add(clouds)
-const puffs = Array.from({ length: PUFFS }, (_, i) => {
-  const g = Math.floor(i / 8), R = s => hash(i, g, s), C = s => hash(g, 5, s), big = .6 + C(3)
-  return { cx: C(1) * cloudSpan, cz: C(2) * cloudSpan, x: (R(4) - .5) * 190 * big, y: 400 + C(5) * 260 + R(6) * 16, z: (R(7) - .5) * 90 * big, r: (24 + R(8) * 30) * big }
-})
-const wrap = (x, c) => c + ((x - c) % cloudSpan + cloudSpan * 1.5) % cloudSpan - cloudSpan / 2
-
 let whole = null, ring = [] // chunk offsets, nearest first
 for (let z = -RADIUS; z <= RADIUS; z++) for (let x = -RADIUS; x <= RADIUS; x++) if (Math.hypot(x, z) <= RADIUS + .3) ring.push([x, z])
 ring.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
 
 export function updateWorld(p, dt, budget = 1) {
-  time.value += dt; blockMat.emissiveIntensity = 1 + clock.dark * 1.6; clouds.material.emissiveIntensity = .5 * clock.dim ** 2
+  time.value += dt; blockMat.emissiveIntensity = 1 + clock.dark * 1.6
   const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE)
   const here = key(cx, cz)
   if (whole !== here) { let n = budget; for (const [x, z] of ring) if (!chunks.has(key(cx + x, cz + z))) { build(cx + x, cz + z); if (--n <= 0) break } if (n > 0) whole = here } // all there until the next chunk border
@@ -378,10 +368,4 @@ export function updateWorld(p, dt, budget = 1) {
     const f = falling[i]; if ((f.wait -= dt) > 0) continue; f.w += f.w * 3.2 * dt + dt; f.a = Math.min(1.5, f.a + f.w * dt)
     placeTree(f.c, f.i, f.a); if (f.a >= 1.5) falling.splice(i, 1)
   }
-  const a = clouds.instanceMatrix.array, drift = time.value * 7
-  puffs.forEach((c, i) => {
-    const o = i * 16; a[o] = c.r; a[o + 5] = c.r * .5; a[o + 10] = c.r * .8; a[o + 15] = 1
-    a[o + 12] = wrap(c.cx + drift, p.x) + c.x; a[o + 13] = c.y; a[o + 14] = wrap(c.cz, p.z) + c.z
-  })
-  clouds.instanceMatrix.needsUpdate = true
 }

@@ -401,7 +401,7 @@ export function stepTrail(o, look, f, on, cam = ear) { // a friend's: only made 
 export function dropTrail(o) { for (const r of o.ribbons ?? []) { r.o.removeFromParent(); r.o.geometry.dispose(); r.o.material.dispose() } o.ribbons = null }
 function stepRibbons(f, alive, cam, ribbons, look) {
   const plain = look.name === 'Vapour', cols = tints(look); laid++
-  const pull = !plain ? alive && !f.landed && f.vel.lengthSq() > 3600 ? 1 : 0 : alive ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0
+  const pull = alive && !f.landed ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0
   for (const r of ribbons) {
     const head = r.pts.pop(); r.pts.unshift(head)
     head.p.set(r.side * 4.8, 0, 2.7).applyQuaternion(f.q).add(f.pos); head.a = pull; head.n = Math.floor(laid / 3)
