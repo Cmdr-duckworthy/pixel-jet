@@ -202,18 +202,18 @@ function comet(mat) {
   for (const s of [-1, 1]) {
     body.slab(flip([[.05, -8.4], [1.2, -3.6], [2.9, 1.8], [2.9, 4.4], [1, 5]], s), 0, .2, LIT, LOW)
       .slab(flip([[.05, -8.5], [1.24, -3.6], [2.95, 1.8], [2.95, 2.5], [1.05, -2.8]], s), .02, .22, COPPER, LINE)
-    // Scramjet: a long square duct under each wing, a ramp ahead of the intake and a flared nozzle
-    body.loft([[-2.6, .3, -.06, -.14], [-.9, .56, -.06, -.34]], COPPER, LINE, s * 1.75)
-      .loft([[-1, .6, -.08, -.98], [1.2, .66, -.08, -1.12], [3.6, .58, -.08, -.94], [5.3, .7, -.04, -1.04]], MID, LINE, s * 1.75)
-      .loft([[-1.06, .48, -.36, -.9], [-.8, .48, -.36, -.9]], 0x1d1a2c, 0x1d1a2c, s * 1.75)
-      .loft([[5.22, .56, -.14, -.92], [5.36, .56, -.14, -.92]], 0x1d1a2c, 0x1d1a2c, s * 1.75)
+    // Scramjet: a thin flat duct lying against each wing, a long ramp ahead of a slit intake and a wide slot for the exhaust
+    body.loft([[-3, .3, -.06, -.12], [-1.2, .74, -.06, -.2]], COPPER, LINE, s * 1.6)
+      .loft([[-1.2, .78, -.06, -.46], [1.4, .84, -.06, -.5], [3.8, .84, -.06, -.44], [5.4, .92, -.06, -.36]], MID, LINE, s * 1.6)
+      .loft([[-1.26, .68, -.22, -.42], [-1, .68, -.22, -.42]], 0x1d1a2c, 0x1d1a2c, s * 1.6)
+      .loft([[5.36, .82, -.11, -.31], [5.46, .82, -.11, -.31]], 0x1d1a2c, 0x1d1a2c, s * 1.6)
     const tip = ([x, y, z]) => [s * (2.9 + x * .72), y - x * .62, z]
     body.slab([[0, 1.8], [1.7, 4], [1.7, 5], [0, 4.4]], 0, .18, MID, LOW, tip)
     const fin = ([a, y, z]) => [s * (1.35 - a * .22) + y, .3 + a, z] // leaning inwards
     body.slab([[0, 2.6], [1.5, 4.4], [1.5, 5.2], [0, 5]], 0, .16, LIT, MID, fin).slab([[1.1, 3.9], [1.55, 4.42], [1.55, 5.2], [1.1, 5.15]], 0, .2, COPPER, COPPER, fin)
     surf.push({ m: pivot(new Build().slab(flip([[1.1, 4.7], [2.8, 4.4], [2.8, 5], [1.1, 5.5]], s), 0, .15, MID, LOW).mesh(mat), 0, 0, 4.7), pitch: -.35, roll: s * .4 })
   }
-  return { body, surf, pylons: inside(), flames: [[-1.75, 5.2, .95], [1.75, 5.2, .95]], low: -.54 }
+  return { body, surf, pylons: inside(), flames: [[-1.6, 5.3, .9, 1.1, .24], [1.6, 5.3, .9, 1.1, .24]], low: -.21 }
 }
 const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
@@ -222,7 +222,7 @@ const TONES = { // hull and accent colours of each, for the paint jobs
 const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet }
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
   const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : makeMat(0xffffff), { body, surf, pylons, flames: F, swing = 0, low = -.03 } = SHAPES[kind](m), o = new THREE.Group()
-  const flames = F.map(([x, z, k]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(1, 1, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, low, z); return o })
+  const flames = F.map(([x, z, k, wide = 1, tall = 1]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, low, z); return o })
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
   rails.forEach(m => { m.home = m.position.clone() })
