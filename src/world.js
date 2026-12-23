@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scene, NOISE, skyTime, clock } from './render.js'
-import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, BASE, SPAN, TRACK, FLAK, clamp, ss } from './height.js'
+import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
+import { railNear } from './rail.js'
 import { hamlet, pointsNear, grade, clear, ready } from './roads.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
@@ -69,7 +70,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   c=mix(c,rock,smoothstep(200.,270.,h+b*70.));
   c=mix(c,hex(0xf3e4e0),smoothstep(400.,440.,h+b*80.+stroke*60.)*smoothstep(.55,.7,up+(stroke-.5)*.4));
   c=mix(c,mix(hex(0xecd3a8),hex(0xcfa590),smoothstep(1.6,.6,h)),smoothstep(5.,4.,h+dab*3.));
-  float cd=length(p.xz-vec2(${CITY.x}.,${CITY.z}.));
+  float cd=${CITIES.reduce((s, c) => { const d = `length(p.xz-vec2(${c.x}.,${c.z}.))`; return s ? `min(${s},${d})` : d }, '')};
   if(cd<${CITY.r + 40}.&&h>4.){
     vec2 l=mod(p.xz,60.);bool rx=l.x<13.,rz=l.y<13.;
     c=hex(0xa89aa8)*(1.+g*.2);
@@ -232,7 +233,7 @@ function build(cx, cz) {
     let park = false
     if (cd < CITY.r + 60) { const lx = Math.floor(x / 60), lz = Math.floor(z / 60), mx = x - lx * 60, mz = z - lz * 60; if (lot(lx, lz) || mx < 17 || mz < 17) continue; park = r < .8 }
     if (!park && r > (f > .5 ? .74 : f > .46 ? .12 : .02)) continue
-    if (baseDist(x, z) < 30 || Math.abs(cd - TRACK) < 10 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19) continue
+    if (baseDist(x, z) < 30 || railNear(x, z)?.d < 17 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19) continue
     const y = at(x, z)
     if (y < 8 || y > 270 || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })

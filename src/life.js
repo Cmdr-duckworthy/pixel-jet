@@ -1,9 +1,11 @@
-// Traffic, two trains, ships and the aircraft carrier. Where everything is depends only on the time, so friends in a room see the same without a single message;
+// Traffic, trains, ships and the aircraft carrier. Where everything is depends only on the time, so friends in a room see the same without a single message;
 // explosions already reach everyone, so what they destroy matches too.
 import * as THREE from 'three'
 import { scene, clock } from './render.js'
 import { Build, makeMat } from './jet.js'
-import { CITY, CARRIER as C, TRACK, height, hash, clamp } from './height.js'
+import { CITY, CITIES, CARRIER as C, cityAt, height, hash, clamp } from './height.js'
+import { POSTS, HALF, TRACKS, WAGONS, TRAINS, STATION, STOPS, at, slope, wagon, railNear, atStation } from './rail.js'
+import { pointsNear, clear } from './roads.js'
 
 const TAU = Math.PI * 2, INK = 0x303048
 export const box = (b, x, y, z, w, h, l, top, side = top) => { // x, z: middle, y: underside
@@ -21,51 +23,56 @@ export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is n
   const m = o.instanceMatrix.array, k = i * 16, c = Math.cos(a) * s, n = Math.sin(a) * s, ct = Math.cos(tip), st = Math.sin(tip)
   m[k] = c; m[k + 1] = 0; m[k + 2] = n; m[k + 4] = -n * st; m[k + 5] = s * ct; m[k + 6] = c * st; m[k + 8] = -n * ct; m[k + 9] = -s * st; m[k + 10] = c * ct; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
 }
-const pose = { x: 0, z: 0, a: 0, s: 1 }
+const pose = { x: 0, y: 0, z: 0, a: 0, tip: 0, s: 1 }
 export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js and roads by traffic.js
 export const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
 
-// Cars: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
+// Cars, laid out for the first city and moved to whichever is closest: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
 const LANES = [], EACH = 3, R = CITY.r - 50
 for (const along of [0, 1]) for (let k = -10; k <= 12; k++) for (const dir of [-1, 1]) {
   const mid = along ? CITY.z : CITY.x, line = (along ? k + Math.round(CITY.z / 60) : k) * 60 + 6.5 + dir * (along ? 3.2 : -3.2), half = Math.sqrt(R * R - (line - mid) ** 2)
   if (half > 150) LANES.push({ along, dir, line, half, v: 15 + hash(k, dir, 90 + along) * 12, id: LANES.length })
 }
 export const CARS = LANES.length * EACH
-const carAt = i => {
+const carAt = (i, c) => { // c: the city
   const l = LANES[i / EACH | 0], n = i % EACH, L = l.half * 2, s = ((n + hash(l.id, n, 92) * .6) / EACH * L + life.t * l.v) % L - l.half, u = s * l.dir
   pose.s = clamp((l.half - Math.abs(s)) / 20, 0, 1); pose.a = l.along ? (l.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : l.dir > 0 ? Math.PI : 0
-  if (l.along) { pose.x = CITY.x + u; pose.z = l.line } else { pose.x = l.line; pose.z = CITY.z + u }
+  if (l.along) { pose.x = c.x + u; pose.z = l.line + c.z - CITY.z } else { pose.x = l.line + c.x - CITY.x; pose.z = c.z + u }
   return pose
 }
+const plate = (i, c) => i + CARS * CITIES.indexOf(c)
 export const fill = (body, lights, n) => { const o = many(body, n), l = many(lights, n, glow); l.instanceMatrix = o.instanceMatrix; return [o, l] }
 export const carsOf = n => fill(box(box(new Build(), 0, .5, 0, 2.8, 1.2, 6.4, 0xffffff, 0xd0d0d8), 0, 1.7, .4, 2.4, 1.1, 3.2, 0xffffff, INK), box(box(new Build(), 0, .8, -3.3, 2.6, .7, .3, 0xffe9a0), 0, .8, 3.3, 2.6, .7, .3, 0xe0402c), n)
 const [cars, beams] = carsOf(CARS)
 export const PAINT = [0xf4f1e4, 0xd9482f, 0x4d7792, 0xe0a85c, 0x7d7b85, 0xf0b850].map(c => new THREE.Color(c))
 for (let i = 0; i < CARS; i++) cars.setColorAt(i, PAINT[hash(i, 3, 93) * 6 | 0])
 
-// Two trains on a viaduct around the city. The line runs level with the smoothed ground
-const POSTS = 96, WAGONS = 6, GAP = 25 / TRACK
-const on = a => [CITY.x + Math.sin(a) * TRACK, CITY.z - Math.cos(a) * TRACK]
-let rail = Array.from({ length: POSTS }, (_, i) => height(...on(i / POSTS * TAU)))
-const near = (l, i, n, f) => { let v = l[i]; for (let k = -n; k <= n; k++) v = f(v, l[(i + k + POSTS) % POSTS]); return v }
-rail = rail.map((_, i) => near(rail, i, 3, Math.max)); rail = rail.map((_, i) => { let s = 0; for (let k = -3; k <= 3; k++) s += rail[(i + k + POSTS) % POSTS]; return s / 7 + 17 })
-const railAt = a => { const u = ((a / TAU % 1 + 1) % 1) * POSTS, i = u | 0; return rail[i] + (rail[(i + 1) % POSTS] - rail[i]) * (u - i) }
-{
+// Trains between the big cities, on a viaduct with a track each way. It is built in stretches, as they come into sight
+const STRETCH = 24, SEEN = 2900, stretches = Array.from({ length: Math.ceil(POSTS / STRETCH) }, (_, n) => ({ n, o: null, p: at(n * STRETCH + STRETCH / 2) }))
+function viaduct({ n }) {
   const b = new Build()
-  for (let i = 0; i < POSTS; i++) {
-    const a = i / POSTS * TAU, e = (i + 1) / POSTS * TAU, at = (a, r, y) => [CITY.x + Math.sin(a) * r, y, CITY.z - Math.cos(a) * r], y = rail[i], z = rail[(i + 1) % POSTS], I = TRACK - 4, O = TRACK + 4
-    b.poly([at(a, I, y), at(a, O, y), at(e, O, z), at(e, I, z)], 0x7c7690).poly([at(a, I, y - 3), at(a, O, y - 3), at(e, O, z - 3), at(e, I, z - 3)], 0x4a3b53)
-    for (const r of [I, O]) b.poly([at(a, r, y + 1), at(a, r, y - 3), at(e, r, z - 3), at(e, r, z + 1)], 0xc9b8b8)
-    for (const r of [TRACK - 1.6, TRACK + 1.6]) b.poly([at(a, r - .3, y + .4), at(a, r + .3, y + .4), at(e, r + .3, z + .4), at(e, r - .3, z + .4)], INK)
-    const [x, w] = on(a), g = height(x, w); box(b, x, g - 8, w, 5, y - g + 5, 5, 0xa89aa8)
+  for (let i = n * STRETCH; i < Math.min(POSTS, (n + 1) * STRETCH); i++) {
+    const p = at(i), q = at(i + 1), u = slope(i), v = slope(i + 1), y = p[1], z = q[1], on = (p, u, r, y) => [p[0] - u[1] * r, y, p[2] + u[0] * r], deck = (r, w, h, c) => b.poly([on(p, u, r - w, y + h), on(p, u, r + w, y + h), on(q, v, r + w, z + h), on(q, v, r - w, z + h)], c)
+    deck(0, HALF, 0, 0x7c7690); deck(0, HALF, -3, 0x4a3b53)
+    for (const r of [-HALF, HALF]) b.poly([on(p, u, r, y + 1), on(p, u, r, y - 3), on(q, v, r, z - 3), on(q, v, r, z + 1)], 0xc9b8b8)
+    for (const t of [-TRACKS, TRACKS]) for (const r of [t - 1.6, t + 1.6]) deck(r, .3, .4, INK)
+    if (i % 2 || clear(pointsNear(Math.floor(p[0] / 480), Math.floor(p[2] / 480)), p[0], p[2]) < 17) continue // no pillar on a road
+    const g = Math.max(height(p[0], p[2]), -30); box(b, p[0], g - 14, p[2], 6, y - g + 11, 6, 0xa89aa8)
   }
-  const o = b.mesh(paint); o.matrixAutoUpdate = false; scene.add(o)
+  const o = b.mesh(paint); o.matrixAutoUpdate = false; scene.add(o); return o
 }
-const engine = many(box(box(new Build().loft([[-12, 1.6, 4, 1.2], [-7, 3, 7, 1]], 0xf4f1e4, 0xd9482f), 0, 1, 2.5, 6, 6, 19, 0xf4f1e4, 0xd9482f), 0, 4.2, 2.5, 6.2, 1.5, 18, INK), 2)
-const wagons = many(box(box(new Build(), 0, 1, 0, 6, 6, 23, 0xe6e2da, 0xd9482f), 0, 4.2, 0, 6.2, 1.5, 21, INK), 2 * (WAGONS - 1))
-const windows = many(box(new Build(), 0, 4.3, 0, 6.5, 1.1, 20, 0xffd070), 2 * WAGONS, glow)
-const wagonAt = (n, k) => { const a = life.t * 44 / TRACK + n * Math.PI - k * GAP; [pose.x, pose.z] = on(a); pose.a = a + Math.PI / 2; pose.y = railAt(a); return pose }
+{ // a platform and a roof on both sides
+  const b = new Build(), e = new Build(), l = STATION * 48 - 6
+  for (const s of [-1, 1]) {
+    box(b, s * 12, -3, 0, 7, 4.6, l, 0xdbd2d0, 0xa89aa8); box(b, s * 9, 1.6, 0, .8, .1, l, 0xf0b850); box(b, s * 12.4, 9, 0, 8, .8, l - 20, 0xd9482f, 0xf4f1e4); box(e, s * 12.4, 8.5, 0, 1.2, .4, l - 26, 0xffd070)
+    for (let i = -3; i <= 3; i++) { box(b, s * 14, 1.6, i * 24, .8, 7.4, .8, INK); if (i % 2) box(b, s * 14.4, 1.6, i * 24 + 12, 1.4, 1.6, 6, 0x4d7792) }
+  }
+  var halts = [many(b, STOPS.length), many(e, STOPS.length, glow)]
+  STOPS.forEach((s, i) => { const [x, y, z] = at(s), [dx, dz, up] = slope(s); for (const o of halts) put(o, i, x, y, z, Math.atan2(dx, -dz), 1, Math.atan(up)) })
+}
+const engine = many(box(box(new Build().loft([[-12, 1.6, 4, 1.2], [-7, 3, 7, 1]], 0xf4f1e4, 0xd9482f), 0, 1, 2.5, 6, 6, 19, 0xf4f1e4, 0xd9482f), 0, 4.2, 2.5, 6.2, 1.5, 18, INK), TRAINS)
+const wagons = many(box(box(new Build(), 0, 1, 0, 6, 6, 23, 0xe6e2da, 0xd9482f), 0, 4.2, 0, 6.2, 1.5, 21, INK), TRAINS * (WAGONS - 1))
+const windows = many(box(new Build(), 0, 4.3, 0, 6.5, 1.1, 20, 0xffd070), TRAINS * WAGONS, glow)
 
 // Cargo ships on wide loops off the east coast
 const SHIPS = [[2950, -1000, 800, 1750, 0], [2950, -1000, 800, 1750, .5], [2650, -2850, 850, 800, .2], [2650, -2850, 850, 800, .7], [3000, 1300, 750, 800, .4]]
@@ -140,29 +147,29 @@ export function stepCables(dt, jets) { // jets: { pos, vel, held } for whoever i
   const g = new THREE.Mesh(e.mesh().geometry, glow); g.position.copy(o.position); scene.add(g); lamps.push(g)
 }
 
-// Anything here a jet or a shot can run into: ships and trains as boxes, the viaduct as a ring
-const solids = [...SHIPS.map((_, i) => ({ k: 's' + i, kind: 'ship', w: 10, l: 64, y0: 0, y1: 20 })), ...Array.from({ length: 2 * WAGONS }, (_, i) => ({ k: 't' + (i / WAGONS | 0), kind: 'train', w: 3.4, l: 12.5, y0: 0, y1: 8 }))].map(e => ({ ...e, x: 0, y: 0, z: 0, a: 0, on: false }))
+// Anything here a jet or a shot can run into: ships and trains as boxes
+const solids = [...SHIPS.map((_, i) => ({ k: 's' + i, kind: 'ship', w: 10, l: 64, y0: 0, y1: 20 })), ...Array.from({ length: TRAINS * WAGONS }, (_, i) => ({ k: 't' + (i / WAGONS | 0), kind: 'train', w: 3.4, l: 12.5, y0: 0, y1: 8 }))].map(e => ({ ...e, x: 0, y: 0, z: 0, a: 0, on: false }))
 const reach = (e, x, z) => { const dx = x - e.x, dz = z - e.z, c = Math.cos(e.a), s = Math.sin(e.a); return Math.hypot(Math.max(Math.abs(dx * c + dz * s) - e.w, 0), Math.max(Math.abs(dz * c - dx * s) - e.l, 0)) }
 export function lifeAt(x, y, z) {
   const b = life.roads.at(x, y, z); if (b) return b
   if (y > 200) return null
   if (x > 1500) { const w = y < 62 && life.fleet.at(x, y, z); if (w) return w; if (z < -6000) return life.odd(x, y, z); if (y < 26) for (let i = 0; i < SHIPS.length; i++) { const e = solids[i]; if (e.on && y < e.y1 && Math.abs(x - e.x) < 70 && Math.abs(z - e.z) < 70 && !reach(e, x, z)) return e } return null }
-  const dx = x - CITY.x, dz = z - CITY.z, d = Math.hypot(dx, dz); if (Math.abs(d - TRACK) > 7) return null
-  const h = railAt(Math.atan2(dx, -dz)); if (Math.abs(d - TRACK) < 4 && y > h - 3 && y < h + 1) return { kind: 'track' }
+  const r = railNear(x, z); if (!r || r.d > 16) return null
+  if (y > r.y - 3 && y < r.y + 1 && r.d < HALF || r.d > HALF && r.d < 15.5 && y > r.y - 3 && y < r.y + 9.8 && atStation(r.i)) return { kind: 'track' }
   for (let i = SHIPS.length; i < solids.length; i++) { const e = solids[i]; if (e.on && y > e.y && y < e.y + e.y1 && !reach(e, x, z)) return e }
   return null
 }
 export const carNear = (p, r) => { // the car closest to a point on the ground
-  if (Math.abs(p.y - CITY.h) > r + 4 || Math.hypot(p.x - CITY.x, p.z - CITY.z) > R + r) return life.roads.near(p, r)
-  for (let i = 0; i < CARS; i++) { const c = carAt(i); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r && !gone(i)) return { i, x: c.x, y: CITY.h, z: c.z } }
+  const t = cityAt(p.x, p.z); if (Math.abs(p.y - t.h) > r + 4 || Math.hypot(p.x - t.x, p.z - t.z) > R + r) return life.roads.near(p, r)
+  for (let i = 0; i < CARS; i++) { const c = carAt(i, t); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r && !gone(plate(i, t))) return { i, x: c.x, y: t.h, z: c.z } }
   return null
 }
 // An explosion: returns what it destroyed, for the fireworks. Ships take a few good hits, counted the same way on everyone's game
 const FULL = 100
 export function strikeLife(p, r) {
-  const out = []
-  if (Math.abs(p.y - CITY.h) < r && Math.hypot(p.x - CITY.x, p.z - CITY.z) < R + r) for (let i = 0; i < CARS; i++) {
-    const c = carAt(i); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r * .8 && !gone(i)) { life.dead.set(i, life.t + 60); out.push({ x: c.x, y: CITY.h + 1, z: c.z, r: 8 }) }
+  const out = [], t = cityAt(p.x, p.z)
+  if (Math.abs(p.y - t.h) < r && Math.hypot(p.x - t.x, p.z - t.z) < R + r) for (let i = 0; i < CARS; i++) {
+    const c = carAt(i, t); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r * .8 && !gone(plate(i, t))) { life.dead.set(plate(i, t), life.t + 60); out.push({ x: c.x, y: t.h + 1, z: c.z, r: 8 }) }
   }
   for (const e of solids) if (e.on && !life.dead.has(e.k) && Math.abs(p.y - e.y - 6) < r + 12 && reach(e, p.x, p.z) < r * .5) {
     if (e.kind === 'ship') { if ((e.hurt = (e.hurt ?? 0) + r) < FULL) continue; e.hurt = 0 }
@@ -174,17 +181,19 @@ export function strikeLife(p, r) {
 
 const SINK = 14
 export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone in a room. p: only what is near this player gets moved
-  life.t = t; const dark = clock.dark > .1, town = Math.hypot(p.x - CITY.x, p.z - CITY.z) < 1900
+  life.t = t; const dark = clock.dark > .1, city = cityAt(p.x, p.z), town = Math.hypot(p.x - city.x, p.z - city.z) < 1900
   for (const o of lamps) o.visible = dark
   cars.visible = town; if (!town) beams.visible = false
   if (town) {
     cars.count = beams.count = level > 1 ? CARS >> 1 : CARS; cars.castShadow = level < 1
-    for (let i = 0; i < cars.count; i++) { const c = carAt(i); put(cars, i, c.x, CITY.h, c.z, c.a, gone(i) ? 0 : c.s) }
+    for (let i = 0; i < cars.count; i++) { const c = carAt(i, city); put(cars, i, c.x, city.h, c.z, c.a, gone(plate(i, city)) ? 0 : c.s) }
     cars.instanceMatrix.needsUpdate = true
   }
-  for (let i = 0; i < 2 * WAGONS; i++) {
-    const n = i / WAGONS | 0, k = i % WAGONS, w = wagonAt(n, k), e = solids[SHIPS.length + i]; e.on = !gone(e.k); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
-    put(k ? wagons : engine, k ? n * (WAGONS - 1) + k - 1 : n, w.x, w.y, w.z, w.a, +e.on); put(windows, i, w.x, w.y, w.z, w.a, +e.on)
+  let made = false; for (const v of stretches) { const near = Math.hypot(v.p[0] - p.x, v.p[2] - p.z) < SEEN + 200; if (near && !v.o && !made) { v.o = viaduct(v); made = true } if (v.o) v.o.visible = near } // one a frame
+  engine.count = wagons.count = windows.count = 0
+  for (let i = 0; i < TRAINS * WAGONS; i++) { // all of them have a place, only the near ones are drawn
+    const k = i % WAGONS, w = wagon(t, i / WAGONS | 0, k, pose), e = solids[SHIPS.length + i]; e.on = !gone(e.k); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
+    if (e.on && Math.hypot(w.x - p.x, w.z - p.z) < SEEN) for (const o of [k ? wagons : engine, windows]) put(o, o.count++, w.x, w.y, w.z, w.a, 1, w.tip)
   }
   for (let i = 0; i < SHIPS.length; i++) {
     const s = shipAt(i), e = solids[i], down = gone(e.k) ? 100 - life.dead.get(e.k) + t : -1; if (down < 0 || !e.x) { e.x = s.x; e.z = s.z; e.a = s.a } // a sinking ship stays where it was hit

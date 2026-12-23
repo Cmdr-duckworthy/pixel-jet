@@ -1,7 +1,7 @@
 // Draws the highways of roads.js and the cars on them. Like the rest of the traffic, where a car is depends only on the time.
 import * as THREE from 'three'
 import { scene, clock, NOISE } from './render.js'
-import { hash, ss, clamp, CITY } from './height.js'
+import { hash, ss, clamp } from './height.js'
 import { life, gone, put, box, fill, carsOf, PAINT } from './life.js'
 import { Build } from './jet.js'
 import { STEP, HALF, RING, GROUND, BRIDGE, TUNNEL, town, links, roadsNear, pathOf } from './roads.js'

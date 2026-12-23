@@ -1,5 +1,5 @@
 // The highway network: which towns are joined, and where each road runs. Worked out from the land alone, like height.js, so every game has the same roads and nothing is sent.
-import { height, hash, cityDist, baseDist, strip, clamp, ss, CITY, FLAK } from './height.js'
+import { height, hash, cityDist, baseDist, strip, clamp, ss, cityAt, CITIES, FLAK } from './height.js'
 
 const SIZE = 480, REACH = 3800 // size of a chunk, and the longest road between two towns. With this every town can be reached from every other
 export const STEP = 12, HALF = 11.4, RING = 23, GRADE = .07 // distance between two points of a road, half its width, outer radius of a roundabout, steepest climb
@@ -9,12 +9,12 @@ const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const memo = f => { const m = new Map(); return (a, b) => { const k = a + ',' + b; let v = m.get(k); if (v === undefined) m.set(k, v = f(a, b, k)); return v } }
 const segment = (x, z, a, b) => { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); const p = x - a.x - dx * t, q = z - a.z - dz * t; return Math.sqrt(p * p + q * q) }
 
-// A town of a chunk, if it has one. The city counts as one, with a gate at the end of a main street on each side
+// A town of a chunk, if it has one. A big city counts as one, with a gate at the end of a main street on each side
 export const town = memo((cx, cz, id) => {
-  if (cx === Math.floor(CITY.x / SIZE) && cz === Math.floor(CITY.z / SIZE)) return { id, cx, cz, x: CITY.x, z: CITY.z, y: CITY.h, city: true }
+  const c = CITIES.find(c => cx === Math.floor(c.x / SIZE) && cz === Math.floor(c.z / SIZE)); if (c) return { id, cx, cz, x: c.x, z: c.z, y: c.h, city: true }
   if (hash(cx, cz, 70) >= .3) return null
   const x = cx * SIZE + 145 + hash(cx, cz, 71) * 200, z = cz * SIZE + 145 + hash(cx, cz, 72) * 200, y = height(x, z)
-  return y <= 9 || y >= 75 || cityDist(x, z) <= 950 || baseDist(x, z) <= 300 ? null : { id, cx, cz, x, z, y }
+  return y <= 9 || y >= 75 || cityDist(x, z) <= (cityAt(x, z) === CITIES[0] ? 950 : 1300) || baseDist(x, z) <= 300 ? null : { id, cx, cz, x, z, y }
 })
 const around = (x, z, r) => { const out = [], n = Math.ceil(r / SIZE), cx = Math.floor(x / SIZE), cz = Math.floor(z / SIZE); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const t = town(cx + i, cz + j); if (t) out.push(t) } return out }
 
@@ -26,9 +26,9 @@ export const links = memo((cx, cz) => {
     const [p, q] = a.id < b.id ? [a, b] : [b, a], k = p.id + ':' + q.id; if (!roads.has(k)) roads.set(k, { k, a: p, b: q, path: null }); out.push(roads.get(k)) }
   return out
 })
-const GATES = [[126.5, -1], [126.5, 1], [-2873.5]].map(([v, s]) => s ? { x: v, z: CITY.z, dx: 0, dz: s } : { x: CITY.x, z: v, dx: -1, dz: 0 })
-const gate = to => GATES.reduce((m, g) => { const s = (to.x - CITY.x) * g.dx + (to.z - CITY.z) * g.dz; return s > m.s ? { ...g, s } : m }, { s: -1e9 })
-const from = (t, to) => { if (!t.city) return t; const g = gate(to); return { x: g.x + g.dx * 870, z: g.z + g.dz * 870 } } // where the open road starts
+const SIDES = [[0, -1], [0, 1], [-1, 0], [1, 0]] // the first city has the sea to its east
+const gate = (t, to) => SIDES.slice(0, t.x === CITIES[0].x ? 3 : 4).reduce((m, [dx, dz]) => { const s = (to.x - t.x) * dx + (to.z - t.z) * dz; return s > m.s ? { x: t.x + (dz ? 26.5 : 0), z: t.z + (dx ? 26.5 : 0), dx, dz, s } : m }, { s: -1e9 })
+const from = (t, to) => { if (!t.city) return t; const g = gate(t, to); return { x: g.x + g.dx * 870, z: g.z + g.dz * 870 } } // where the open road starts
 const WIDE = 480 // how far a road may swing out from the straight line
 const linesNear = (x, z, r) => { const s = new Set(); for (const t of around(x, z, REACH / 2 + r)) for (const l of links(t.cx, t.cz)) if (segment(x, z, from(l.a, l.b), from(l.b, l.a)) < r) s.add(l); return [...s] }
 export const roadsNear = memo((cx, cz) => linesNear((cx + .5) * SIZE, (cz + .5) * SIZE, WIDE + SIZE * .71 + 140)) // everything that could touch a chunk
@@ -57,7 +57,7 @@ function plan(l) {
     cost = next; old = hs; back.push(b)
   }
   const line = []; for (let i = n, j = m; i >= 0; i--) { line.push(at(i, j)); if (i) j += back[i - 1][j] } line.reverse()
-  const ends = [2, 2]; for (const [k, t] of [l.a, l.b].entries()) if (t.city) { const g = gate(k ? l.a : l.b), more = [660, 760].map(r => [g.x + g.dx * r, g.z + g.dz * r]); if (k) line.push(...more.reverse()); else line.unshift(...more); ends[k] = 3 }
+  const ends = [2, 2]; for (const [k, t] of [l.a, l.b].entries()) if (t.city) { const g = gate(t, k ? l.a : l.b), more = [660, 760].map(r => [g.x + g.dx * r, g.z + g.dz * r]); if (k) line.push(...more.reverse()); else line.unshift(...more); ends[k] = 2 }
   for (let r = 0; r < 5; r++) { const o = line.map(p => [...p]); for (let i = ends[0]; i < line.length - ends[1]; i++) for (const k of [0, 1]) line[i][k] = (o[i - 1][k] + 2 * o[i][k] + o[i + 1][k]) / 4 } // sweeping curves
   return line
 }
