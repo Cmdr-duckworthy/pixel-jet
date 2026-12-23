@@ -137,7 +137,7 @@ export class Flight {
     this.g = lift / G; this.aoa = aoa; this.speed = v
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
-    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? Math.min((x - 1) * 25, 55) : 0)) * slow
+    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? Math.min((x - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow // broadside on, the air only holds a jet up once it is falling
     acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * slow * Math.pow(pull ? 1 : burn(this), 1.4) * Math.min(1, air + 0.2) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)

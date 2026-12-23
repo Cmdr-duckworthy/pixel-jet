@@ -183,3 +183,13 @@ console.log('kick ok')
   for (const n of [4, 5]) assert(most(n, {}) === 0 && most(n, { pitch: .3 }) < .3 && most(n, { pitch: 1 }) > .6 && most(n, { pitch: 1, throttle: -1 }, 0) > .6, `vapour ${n}`)
   assert(most(0, { pitch: 1 }) === 0 && vapour({ g: 9, vel: new Vector3(0, 0, -200) }) === 0, 'only those two'); console.log('vapour ok')
 }
+
+// Throttle shut with the nose held up after a flip: it falls, it does not hang there. Power, or the F-35B's hover, catches it
+for (const n of [4, 5]) for (const want of [0, .5, .9]) {
+  const f = new Flight(JETS[n]), nose = new Vector3(); f.pos.y = 2500; f.vel.set(0, 0, -100); f.throttle = 0
+  for (let t = 0; t < 480; t++) { nose.set(0, 0, -1).applyQuaternion(f.q); f.step({ ...idle, throttle: -1, pitch: t < 50 ? 1 : Math.max(-1, Math.min(1, (want - nose.y) * 3)) }); if (t > 180) assert(f.vel.y < -12, `hangs ${n} ${want} ${f.vel.y}`) }
+  assert(f.pos.y < 2400, `falls ${f.pos.y}`); const g = Object.assign(new Flight(JETS[n]), { throttle: 1 }); g.pos.copy(f.pos); g.vel.copy(f.vel); g.q.copy(f.q); g.shut = true
+  for (let t = 0; t < 180; t++) g.step(idle); assert(g.vel.y > -20 && !g.stalled, `power catches it ${n} ${want} ${g.vel.y}`)
+  if (n === 5) { f.toggleHover(); for (let t = 0; t < 480; t++) f.step(idle); assert(Math.abs(f.vel.y) < 1, 'hover catches it') }
+}
+console.log('falls ok')
