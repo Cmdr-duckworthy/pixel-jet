@@ -6,7 +6,7 @@ let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n,
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(110000)
 p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 300))); p.on('console', m => m.type() === 'error' && !/vibrate/.test(m.text()) && ok('no console error', false, m.text()))
 await p.addInitScript(() => { window.requestAnimationFrame = () => 1 }); await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
-const g = (f, a) => p.evaluate(f, a), shot = async n => { await g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/r-${n}.png` }) }
+const g = (f, a) => p.evaluate(f, a), shot = async n => { await g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/k-${n}.png` }) }
 await g(() => {
   game.play(0); game.auto = false; game.airborne(); window.Q = game.quest; window.D = game.jobs.duel
   window.run = n => { for (let i = 0; i < n; i++) { game.fx.player.hp = Math.max(game.fx.player.hp, window.tough ? 100 : 0); game.step() } }
