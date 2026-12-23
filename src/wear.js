@@ -4,6 +4,7 @@ import { surface } from './world.js'
 // Damage you can see on a jet or tank: soot, smoke and fire where it was hit, a wingtip gone, and the pieces when it blows up.
 const p = new THREE.Vector3(), q = new THREE.Quaternion(), away = new THREE.Vector3(), R = a => (Math.random() - .5) * 2 * a
 const flung = []
+export const clearPieces = () => { while (flung.length) drop(flung.pop()) }
 export function fling(o, vel, up = 16, own = false) { // o: something in the scene; a copy of it flies off. own: it is already a loose piece
   o.updateWorldMatrix(true, false); const c = own ? o : o.clone(); if (!own) o.matrixWorld.decompose(c.position, c.quaternion, c.scale)
   c.visible = true; c.renderOrder = 2; scene.add(c); flung.push({ o: c, own, v: new THREE.Vector3(R(12), up + R(5), R(12)).addScaledVector(vel, .75), axis: new THREE.Vector3(R(1), R(1), R(1)).normalize(), w: 3 + R(2), t: 0 })

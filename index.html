@@ -43,7 +43,7 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 #b-missile{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 10px);width:72px;height:72px}
 #pad #b-guns.hot{background:#d9542f;border-color:#ffe9a0;font-size:17px}
 /* Lies over the phone drawn on the picture */
-#b-comms{position:fixed;padding:0;background:none;border:0;touch-action:none;cursor:pointer}body:is(.title,.photo) #b-comms{display:none}
+#b-comms{position:fixed;padding:0;background:none;border:0;touch-action:none;cursor:pointer}body:is(.title,.photo,.tape) #b-comms{display:none}
 /* Only there while something is locked on or on its way */
 #pad #b-chaff{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 108px);width:88px;height:60px;color:#110f1c;background:linear-gradient(90deg,#e8b050 calc(var(--ready)*100%),#6f6e84 0);border-color:#110f1c}#pad #b-chaff.ready{border-color:#fffdf5;box-shadow:0 0 0 3px #d9542f}#pad #b-chaff[hidden]{display:none}body.tank #pad #b-chaff{right:calc(var(--r) + 14px)}
 #pad #b-hover{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 92px);width:72px;height:48px}#pad #b-hover[hidden]{display:none}
@@ -60,11 +60,11 @@ body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
 @media(orientation:portrait){#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
 @media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-hover{right:calc(var(--r) + 132px);bottom:calc(var(--b) + 126px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
 body.title #hud,body.title #pad{visibility:hidden}
-#photo{display:none;position:fixed;inset:0;pointer-events:none;justify-content:center;align-items:end;gap:10px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
-body.photo #photo{display:flex}body.photo #hud,body.photo #pad>:not(#stick){display:none!important}body.photo.tilt:not(.gamepad) #pad #stick{display:block}
-#photo button{pointer-events:auto;min-height:44px;padding:0 16px 4px;color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;box-shadow:inset 0 -5px #110f1c40;font:700 15px/1 ui-monospace,Menlo,monospace;cursor:pointer}#photo #p-save{background:#e8b050}
+:is(#photo,#tape){display:none;position:fixed;inset:0;pointer-events:none;justify-content:center;align-items:end;gap:10px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
+body.photo #photo,body.tape #tape{display:flex}body.photo #hud,body.photo #pad>:not(#stick),body.tape :is(#hud,#pad,#signals){display:none!important}body.photo.tilt:not(.gamepad) #pad #stick{display:block}
+:is(#photo,#tape) button{pointer-events:auto;min-height:44px;padding:0 16px 4px;color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;box-shadow:inset 0 -5px #110f1c40;font:700 15px/1 ui-monospace,Menlo,monospace;cursor:pointer}#photo #p-save,#tape #x-play{background:#e8b050}#tape #x-play{width:86px}#tape button:disabled{opacity:.7}
 #photo::before{content:'';position:absolute;inset:0;background:#fffdf5;opacity:0}#photo.snap::before{animation:snap .35s}@keyframes snap{from{opacity:.8}}
-body.title #m-photo,body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
+body.title #m-box,body.title #m-photo,body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
 #title[hidden],#title [hidden]{display:none!important}
 #title{position:fixed;left:calc(env(safe-area-inset-left) + clamp(14px,3vw,44px));bottom:calc(env(safe-area-inset-bottom) + clamp(12px,4vh,44px));color:#f3e4cf;font:16px/1.3 ui-monospace,Menlo,monospace}
 #title h1{margin:0 0 18px;line-height:0}#t-name{width:min(324px,62vw);image-rendering:pixelated}
@@ -116,9 +116,9 @@ body:not(.room) #m-room,body:not(.room) #m-share{display:none!important}
 #menu #m-close{background:#e8b050}
 #menu #m-season{grid-template-columns:repeat(5,1fr)}#m-season:disabled{opacity:.45}
 /* Volumes: a lever in a slot */
-.level{cursor:default}.level input{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:34px;margin:0;background:linear-gradient(#6f6e84,#6f6e84) center/100% 6px no-repeat;cursor:pointer;touch-action:none}
-.level input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;background:linear-gradient(#ffe9a0 6px,#e8b050 6px);border:2px solid #110f1c;border-radius:2px}
-.level input::-moz-range-thumb{width:14px;height:22px;background:linear-gradient(#ffe9a0 6px,#e8b050 6px);border:2px solid #110f1c;border-radius:2px}
+.level{cursor:default}.level input{flex:1;min-width:0}:is(.level,#tape) input{appearance:none;-webkit-appearance:none;height:34px;margin:0;background:linear-gradient(#6f6e84,#6f6e84) center/100% 6px no-repeat;cursor:pointer;touch-action:none}
+:is(.level,#tape) input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:26px;background:linear-gradient(#ffe9a0 6px,#e8b050 6px);border:2px solid #110f1c;border-radius:2px}
+:is(.level,#tape) input::-moz-range-thumb{width:14px;height:22px;background:linear-gradient(#ffe9a0 6px,#e8b050 6px);border:2px solid #110f1c;border-radius:2px}
 /* Switches: a lever that sits left for off and right for on */
 [type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:40px;height:22px;margin:0;cursor:pointer;background:linear-gradient(#a5a3b8 5px,#6f6e84 5px) 2px 2px/16px 14px no-repeat #110f1c;border:2px solid #6f6e84;border-radius:2px}
 [type=checkbox]:checked{background-image:linear-gradient(#ffe9a0 5px,#e8b050 5px);background-position:18px 2px;border-color:#e8b050}
@@ -132,7 +132,7 @@ body:not(.room) #m-room,body:not(.room) #m-share{display:none!important}
 body.gamepad :focus,body.gamepad label:has(:focus){outline:3px solid #ffe9a0;outline-offset:1px}
 #end{text-align:center;width:min(440px,calc(100vw - 20px))}#end #e-title,#end #e-score{image-rendering:pixelated;max-width:100%}#end #e-score{height:40px}#end #e-again{background:#e8b050}#end div{justify-content:center}
 #end p{font-size:15px}#end #e-best{font-weight:700;color:#e8b050}#end dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#end dl span{background:#242133;border:2px solid #55597a;border-radius:4px;padding:6px 4px}#end dt{font-size:12px;color:#dbd2d0}#end dd{margin:0;font-weight:700;font-size:18px}
-#album h1{display:flex;justify-content:space-between;align-items:center;font-size:17px;line-height:1}#a-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:0;list-style:none;font-size:13px;font-weight:700}#a-pages :is(img,i){display:block;width:100%;aspect-ratio:16/9;box-sizing:border-box;margin-bottom:4px;background:#242133;border:2px solid #55597a;border-radius:4px}#a-pages img{border-color:#e8b050}#a-pages li:has(i){color:#a5a3b8}#album #a-close{background:#e8b050}#album div{bottom:-16px;margin-bottom:-16px;padding-bottom:16px}
+#album h1{display:flex;justify-content:space-between;align-items:center;font-size:17px;line-height:1}#a-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:0;list-style:none;font-size:13px;font-weight:700}#a-pages :is(img,i){display:block;width:100%;aspect-ratio:16/9;box-sizing:border-box;margin-bottom:4px;background:#242133;border:2px solid #55597a;border-radius:4px}#a-pages img{border-color:#e8b050}#a-pages li:has(i){color:#a5a3b8}#tape input{pointer-events:auto;flex:0 1 420px;min-width:60px;height:44px}@media(max-width:600px){#tape{flex-wrap:wrap;align-content:end}#tape input{flex:0 0 90vw}}#album h2{margin:0 0 6px;font-size:15px}#album li button{min-height:38px;padding:0 12px 4px}#a-shelf{display:grid;gap:6px;margin:0 0 6px;padding:0;list-style:none}#a-shelf li{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#242133;border:2px solid #55597a;border-radius:4px;font-size:14px}#a-shelf span{flex:1}#album #a-close{background:#e8b050}#album div{bottom:-16px;margin-bottom:-16px;padding-bottom:16px}
 #t-row{display:flex;gap:10px}#title #t-row button{flex:1;padding-left:0;padding-right:0}
 #p-new{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 70px);margin:0;max-width:80vw;padding:8px 12px;color:#f3e4cf;background:#110f1cd9;font:700 15px/1.3 ui-monospace,Menlo,monospace}#p-new:empty{display:none}
 body.rush #m-ride,body.rush.room #m-restart{display:none!important}
@@ -149,6 +149,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <button id="b-comms" hidden aria-label="Answer the phone"></button>
 <div id="signals"><button>Flares<i>X</i></button><button>Smoke<i>Y</i></button><button>Wave<i>B</i></button></div>
 <div id="photo"><p id="p-new" role="status"></p><button id="p-save">Save picture</button><button id="p-album">Album</button><button id="p-done">Done</button></div>
+<div id="tape"><button id="x-play">Pause</button><input id="x-time" type="range" min="0" max="1000" aria-label="Time in the flight"><button id="x-save">Save flight</button><button id="x-done">Done</button></div>
 <main id="title" hidden>
 <h1><canvas id="t-name" role="img" aria-label="Pixel jet"></canvas></h1>
 <div id="t-home"><button id="t-start">Start</button><button id="t-endless">Endless mode</button><button id="t-race">Air races</button><button id="t-together" hidden>Play with friends</button><div id="t-row"><button id="t-album">Album</button><button id="t-settings">Settings</button></div></div>
@@ -205,7 +206,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <p class="phone tips">Put your thumb anywhere on the left and pull: the jet flies that way. Hold it all the way up for a loop, double tap for a barrel roll. Slide the throttle to work it yourself. To land, hold down near the ground.<span id="m-home" hidden> For the whole screen on an iPhone, tap Share, then Add to Home Screen.</span></p>
 <p id="m-gap" hidden></p>
 <p id="note" role="status"></p>
-<div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-photo">Photo mode</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
+<div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-photo">Photo mode</button><button id="m-box">Black box</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
 <p id="legal"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></p>
 </dialog>
 <dialog id="end" aria-labelledby="e-title">
@@ -218,6 +219,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 </dialog>
 <dialog id="album" aria-labelledby="a-title">
 <h1><canvas id="a-title" role="img" aria-label="Album"></canvas><span id="a-count"></span></h1>
+<section id="a-flights" hidden><h2>Black box</h2><ul id="a-shelf"></ul></section>
 <ul id="a-pages"></ul>
 <div><button id="a-close">Done</button></div>
 </dialog>

@@ -12,7 +12,8 @@ const N = 10, KEEP = 4.6, BEFORE = 2.5, AFTER = 1.15
 export const replay = { on: false, best: null, u: 0 }
 let frames = [], booms = [], clock = 0, half = false, saved = null, over = null, gun = 0, cam = null, last = null
 export function clearReplay() { stopReplay(true); frames = []; booms = []; clock = 0; replay.best = null }
-hooks.boom = (p, r, damage) => { if (!replay.on && booms.push({ t: clock, p: p.clone(), r, damage }) > 40) booms.shift() }
+const heard = hooks.boom // blackbox.js listens too
+hooks.boom = (p, r, damage) => { heard?.(p, r, damage); if (!replay.on && booms.push({ t: clock, p: p.clone(), r, damage }) > 40) booms.shift() }
 
 // parts: every object to keep, a vehicle's turret and gun as their own. live: the enemies still flying
 export function record(dt, f, firing, parts, live) {

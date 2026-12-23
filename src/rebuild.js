@@ -18,7 +18,7 @@ const AMBER = 0xf0b850, mast = many(box(box(box(box(box(new Build(), -1, 0, -1, 
 const jib = many(box(box(box(box(new Build(), 0, 0, -17, 1.4, 1.4, 46, AMBER, 0xb8862c), 0, -2, 9, 3, 3.4, 4, 0x6f6e84), 0, -3, -2.4, 2.4, 3, 2.4, 0xf4f1e4, 0x55597a), 0, 1.4, 0, 1, 6, 1, AMBER), SHOWN) // points north, the counterweight behind
 const cable = many(box(new Build(), 0, 0, 0, .3, 1, .3, 0x303048), SHOWN), load = many(box(new Build(), 0, 0, 0, BW, BH, BW, 0xffffff, 0xdbd2d0), SHOWN)
 const crew = many(box(box(box(new Build(), 0, 0, 0, .8, 1.1, .5, 0x4d7792), 0, 1.1, 0, 1.1, 1.1, .6, 0xf08a50), 0, 2.25, 0, .7, .7, .7, 0xffe9a0), SHOWN * CREW)
-const M = new THREE.Matrix4(), col = new THREE.Color(), at = new THREE.Vector3(), all = [mast, jib, cable, load, crew]; for (const o of all) o.visible = false
+const M = new THREE.Matrix4(), col = new THREE.Color(), at = new THREE.Vector3(), all = [mast, jib, cable, load, crew]; rebuild.all = all; for (const o of all) o.visible = false
 const spot = (b, n) => at.set(b.x + (n % b.nx + .5) * BW, b.y + Math.floor(n / b.nx / b.nz) * BH, b.z + (Math.floor(n / b.nx) % b.nz + .5) * BW)
 const placed = j => { if (j.next === undefined) return; const p = spot(j.b, j.next); sfx.impact(p); for (const s of [-6, 6]) puff(p.x + s, p.y + 1, p.z + s, 5, 1.2, 0xd8c4bc, 1); j.next = missing(j.c, j.b)[0] }
 

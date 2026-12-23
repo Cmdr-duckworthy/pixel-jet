@@ -137,7 +137,8 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     p.last = g.down; if (g.down === 3) { for (const o of p.rides) if (o) o.o.visible = false; (p.pilot ??= pilotModel()).pose(g.pos, p.v, t, dt); continue }
     if (p.pilot) p.pilot.o.visible = false
     const m = p.rides[p.ride] ??= p.ground ? tankModel(p.ride - 2) : jetModel(p.ride, PAINT[p.id - 1])
-    if (m.look !== p.look) { m.look = p.look; paint(m, PAINTS[p.look & 31] ?? PAINTS[0], PAINT[p.id - 1]) }
+    if (m.look !== p.look) { m.look = p.look; p.coat = PAINTS[p.look & 31] ?? PAINTS[0]; p.plain = PAINT[p.id - 1]; paint(m, PAINTS[p.look & 31] ?? PAINTS[0], PAINT[p.id - 1]) }
+    p.make = p.ground ? ['tank', p.ride - 2] : ['jet', p.ride]
     const trail = TRAILS[p.look >> 5] ?? TRAILS[0]; if (p.ground) fx.dust(Object.assign(g, { speed: p.v.length() * .6, v: 1 }), trail); fx.stepTrail(p, trail, g, !p.ground)
     p.rides.forEach(o => { if (o) o.o.visible = o === m }); m.pose(g, p.input, no, t, 0, 0); rock(g, m.o); g.smoke = trail.name === 'Vapour' ? [PAINT[p.id - 1]] : trail.c; if (g.down) fx.trail(g.pos, true); fx.showWear(m, p, p.hull, p.v)
     if (p.firing) for (p.heat += dt; p.heat > 0; p.heat -= .08) fx.showShot(g.mount, p.v); else p.heat = 0

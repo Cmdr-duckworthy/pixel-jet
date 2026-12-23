@@ -16,6 +16,7 @@ import { wild } from './wild.js'
 import { volcano } from './volcano.js'
 import { duel } from './rival.js'
 import { odd } from './odd.js'
+import { flights, dropFlight } from './blackbox.js'
 import { drawName } from './hud.js'
 
 const $ = id => document.getElementById(id), KEY = 'pixel-jet-album', SECRET = 'A secret'
@@ -59,8 +60,21 @@ export function stick(canvas) {
   return fresh
 }
 
+// Saved flights. last: the one just flown, watch: set by main.js
+export const shelf = { last: null, watch: null }
+const button = (text, act) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => act(b); return b }
+async function shelve() {
+  let list = []; try { list = await flights() } catch {} // not every private window has a store
+  const day = f => new Date(f.when).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), all = [...shelf.last && !list.some(f => f.when === shelf.last.when) ? [shelf.last] : [], ...list.reverse()]
+  $('a-shelf').replaceChildren(...all.map(f => {
+    const li = document.createElement('li'), text = document.createElement('span'), watch = button('Watch', () => { album.close(); shelf.watch(f) }); text.textContent = `${f === shelf.last ? 'Last flight: ' : ''}${f.name}, ${day(f)}`; watch.ariaLabel = 'Watch ' + text.textContent
+    li.append(text, watch); if (f.id) li.append(button('Delete', async b => { if (b.textContent === 'Delete') { b.textContent = 'Sure?'; return } await dropFlight(f.id); if (shelf.last?.id === f.id) shelf.last = null; shelve() })); return li
+  }))
+  $('a-flights').hidden = !all.length
+}
 export const album = $('album')
-export function openAlbum() {
+export function openAlbum(home) { // home: from the main menu, where flights can be watched
+  $('a-flights').hidden = true; if (home === true) shelve()
   drawName($('a-title'), 'ALBUM'); $('a-count').textContent = `${PAGES.filter(([id]) => book[id]).length} of ${PAGES.length}`
   $('a-pages').replaceChildren(...PAGES.map(([id, name]) => {
     const li = document.createElement('li'), got = book[id], pic = document.createElement(got ? 'img' : 'i'); if (got) { pic.src = got.img; pic.alt = '' }

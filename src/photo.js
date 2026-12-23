@@ -38,4 +38,4 @@ export async function savePhoto(level) {
   if (pad.on && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => {}) // on a phone this is the way into the photo library
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000)
 }
-$('p-album').onclick = $('t-album').onclick = openAlbum
+$('p-album').onclick = openAlbum; $('t-album').onclick = () => openAlbum(true)

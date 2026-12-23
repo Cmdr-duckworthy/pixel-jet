@@ -19,7 +19,7 @@ const trucks = many(engine, N), vans = many(van, N), reds = lamp(0xff5a40), blue
 for (const o of [trucks, vans, reds, blues]) o.count = 0
 
 const jobs = [], line = v => Math.round((v - 6.5) / 60) * 60 + 6.5
-export const rescue = { jobs, trucks, vans }
+export const rescue = { jobs, trucks, vans, all: [trucks, vans, reds, blues] }
 // A way there: corners as [x, y, z], y null on the ground. In a city down a side street and round the corner, always from the middle of town
 function street(p) {
   const c = cityAt(p.x, p.z); if (Math.hypot(p.x - c.x, p.z - c.z) > CITY.r + 10) return null
