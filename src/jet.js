@@ -170,7 +170,6 @@ function raptor(mat) {
     .loft([[-1.3, .3, .9, .4], [3.4, .3, .62, .3]], MID)
   for (const s of [-1, 1]) {
     body.loft([[-3.3, .36, .34, -.56], [-1, .5, .46, -.64]], LIT, LOW, s * 1.08).loft([[-3.36, .29, .27, -.49], [-3.2, .29, .27, -.49]], 0x1d1a2c, 0x1d1a2c, s * 1.08)
-      .loft([[4.2, .5, .3, -.36], [5.5, .44, .13, -.18]], LINE, 0x303048, s * .56)
       .slab(flip([[1.3, -1.7], [4.8, 1.8], [4.8, 2.6], [3.9, 3.2], [1.3, 3]], s), .05, .2, LIT, LOW)
       .slab(flip([[1.35, -1.7], [4.82, 1.8], [4.82, 2.05], [1.35, -1.3]], s), .06, .22, EDGE, MID)
       .slab(flip([[1.7, 1.6], [4.3, 2.1], [4.3, 2.22], [1.7, 1.74]], s), .13, .1, LINE)
@@ -179,7 +178,8 @@ function raptor(mat) {
     surf.push({ m: pivot(new Build().slab(flip([[1.5, 3], [3.9, 3.2], [3.9, 3.6], [1.5, 3.6]], s), .05, .16, MID, LOW).mesh(mat), 0, .05, 3), roll: s * .5 })
     surf.push({ m: pivot(new Build().slab(flip([[1.2, 3.7], [3.5, 4.9], [3.5, 5.5], [2.5, 6.1], [1.2, 5.4]], s), 0, .16, LIT, LOW).mesh(mat), 0, 0, 4.6), pitch: -.45, roll: s * .15 })
   }
-  return { body, surf, pylons: inside(), flames: [[-.56, 5.4, .8], [.56, 5.4, .8]] }
+  surf.push({ m: pivot(new Build().loft([[4.2, .5, .3, -.36], [5.5, .44, .13, -.18]], LINE, 0x303048, -.56).loft([[4.2, .5, .3, -.36], [5.5, .44, .13, -.18]], LINE, 0x303048, .56).mesh(mat), 0, -.03, 4.4), tilt: true })
+  return { body, surf, pylons: inside(), flames: [[-.56, 5.4, .8], [.56, 5.4, .8]], swing: 4.4 }
 }
 // F-35B: short and deep, one round nozzle that swings down, and a lift fan under a lid behind the canopy
 function lightning(mat) {
@@ -306,22 +306,22 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
   }
   const wheels = gear.mesh(m); wheels.userData.gear = true; wheels.visible = false; o.add(wheels)
   const park = on => { for (const l of flames) l.visible = !on; if (prop) { prop.blur.visible = !on; prop.m.rotation.z = .4 } } // parked: engines cold
-  let a = 0, e = 0, r = 0
+  let a = 0, e = 0, r = 0, n = 0 // n: the F-22's nozzles, up to 20 degrees either way
   function pose(f, input, loaded, t, sel, swap) {
     o.position.copy(f.pos); o.quaternion.copy(f.q)
     const k = .2
     a += ((f.barrel > 0 ? f.barrelDir : input.roll) - a) * k; e += (input.pitch - e) * k; r += (input.yaw - r) * k
-    const fan = f.fan ?? 0
-    for (const s of surf) if (s.fan) s.m.rotation.x = fan * s.fan; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
+    const fan = f.fan ?? 0; n += (.35 * Math.max(-1, Math.min(1, -input.pitch - (f.pr ?? 0) * .7)) - n) * k
+    for (const s of surf) if (s.fan) s.m.rotation.x = fan * s.fan; else if (s.tilt) s.m.rotation.x = n; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
     rails.forEach((m, i) => { // after a swap each missile slides forward onto its rail, one after another
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2
     })
     const g = JETS[kind].fixed ? 1 : f.gear; wheels.visible = g > 0; wheels.scale.y = g // folds up into the belly
     if (prop && prop.blur.visible && !(f.cut > 0)) prop.m.rotation.z = -t * (f.throttle > .02 || f.speed > 30 ? 23 : 5)
-    if (swing) for (const l of flames) { const a = fan * 1.5, r = F[0][1] - swing; l.rotation.x = a; l.position.set(0, low - Math.sin(a) * r, swing + Math.cos(a) * r) } // follows the nozzle down
-    const ab = Math.max(0, f.throttle - .75) * 4
-    for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
+    if (swing) for (const l of flames) { const a = JETS[kind].vector ? n : fan * 1.5, r = F[0][1] - swing; l.rotation.x = a; l.position.y = low - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
+    const power = Math.max(f.throttle, (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
+    for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
   }
   for (const m of pylons) m.userData.arm = true
   return primed({ o, pose, park, stand, rails: rails.map(m => m.home), material: m }, ...TONES[kind])

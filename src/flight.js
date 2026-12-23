@@ -12,7 +12,7 @@ export const sweet = v => ease((v - 88) / 20) * ease((185 - v) / 40)
 const f = new Vector3(), u = new Vector3(), r = new Vector3(), lv = new Vector3(), acc = new Vector3()
 const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look = new Matrix4()
 
-// The jets by vehicle number (2 and 3 are the tanks). vector: thrust that also steers, so it still turns when slow; stealth: hard to lock on to;
+// The jets by vehicle number (2 and 3 are the tanks). vector: nozzles that tilt, so it still turns when slow, and can swing its nose right past the way it is flying; stealth: hard to lock on to;
 // slow: how fast its air is compared to a jet's, so a propeller plane stalls, turns and lands at that share of a jet's speeds, in as much smaller circles. fixed: its wheels stay out; sit: how far back it leans on its tail wheel
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
 export const JETS = {
@@ -33,7 +33,7 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0 })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -81,7 +81,12 @@ export class Flight {
     const { vector = 0, slick = 1 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
     let lift = clamp(k * cl, -5 * G, (9 + 3 * edge - 2.6 * ease((a - 175) / 60)) * G * slow)
     this.bank = Math.atan2(-r.y, u.y)
-    this.stalled = a < V_STALL || x > 1.15
+    // Throttle shut and the stick all the way back for a moment: the nozzles take over from the wings and the nose keeps coming round.
+    // flip: how far they have. loose: how far the nose is away from the flight path. Let go with power on and it flies off where it points, without power the nose sinks back
+    this.armed = vector && pitch > .9 && this.throttle < .1 && !this.wheels && a < 200 ? this.armed + DT : 0
+    this.flip = clamp(this.flip + (this.armed > .25 ? 4 : -3) * DT, 0, 1)
+    const round = aoa < -1.5 ? aoa + 2 * Math.PI : aoa, loose = this.loose = vector && this.barrel <= 0 ? ease((round - .4) / .4) : 0, nozzles = Math.max(this.flip, loose)
+    this.stalled = (a < V_STALL || x > 1.15) && nozzles < .5
     const auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
 
     const path = (lift - G * u.y) / v // how fast the flight path itself is pitching
@@ -97,8 +102,9 @@ export class Flight {
       pr = path + 4 * (clamp(n * G / k * A_STALL - A0, want === undefined ? -0.1 : -0.17, 0.24) - aoa)
     }
     if (a < V_STALL) pr -= (1 - a / V_STALL) * 2.5
-    let rr = roll ? roll * 3.3 * auth * this.spec.roll : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) : 0
-    const yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5
+    if (nozzles) pr += ((pitch > .1 ? pitch * 2.7 * ease((2.8 - round) / .4) : pitch < -.1 ? pitch * 2 : ease((this.throttle - .2) / .3) * 1.1 - 1.1) - pr) * nozzles
+    let rr = roll ? roll * 3.3 * auth * this.spec.roll : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : 0
+    const yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5 * (1 - loose)
     const s = 1 - Math.exp(-8 * DT)
     this.pr += (pr - this.pr) * s; this.rr += (rr - this.rr) * s; this.yr += (yr - this.yr) * s
 
@@ -115,7 +121,7 @@ export class Flight {
     this.g = lift / G; this.aoa = aoa; this.speed = v
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
-    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? (x - 1) * 25 : 0)) * slow
+    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? Math.min((x - 1) * 25, 55) : 0)) * slow
     acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * slow * Math.pow(pull ? 1 : this.throttle, 1.4) * Math.min(1, air + 0.2))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
