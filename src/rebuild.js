@@ -7,6 +7,7 @@ import { chunks, missing, rebuildTo, packMissing, fillCrater, surface, site, BW,
 import { CITY, cityDist, ss } from './height.js'
 import { skyTime } from './render.js'
 import { tell, puff } from './fx.js'
+import { war } from './foes.js'
 import * as sfx from './audio.js'
 
 const MOST = 3, SHOWN = 8, REACH = 1700, CREW = 4, HOOK = .9 // jobs this game runs at once, jobs drawn, how far from the player
@@ -43,7 +44,8 @@ function look(p, mine) { // which buildings this game takes care of
 let tick = 0
 export function stepRebuild(dt, f, others, on, things) { // on: not in endless mode, where the ruins are part of the run
   const p = f.pos, inside = b => [f, ...others].some(o => o.pos.x > b.x - 9 && o.pos.x < b.x1 + 9 && o.pos.z > b.z - 9 && o.pos.z < b.z1 + 9 && o.pos.y < b.y + b.ny * BH + 12)
-  if (tick++ % 60 === 0) { if (on) look(p, (x, z) => { const d = Math.hypot(x - p.x, z - p.z); return others.every(o => Math.hypot(x - o.pos.x, z - o.pos.z) >= d) }); else rebuild.jobs.clear() }
+  // The nearest player's game does the work. Each sees the others a little off from where they are, so when it is close the lower number has it
+  if (tick++ % 60 === 0) { if (on) look(p, (x, z) => { const d = Math.hypot(x - p.x, z - p.z); return others.every(o => Math.hypot(x - o.pos.x, z - o.pos.z) > d + (war.me < o.id ? -100 : 100)) }); else rebuild.jobs.clear() }
   let n = 0, m = 0
   for (const j of rebuild.jobs.values()) {
     const { c, b } = j; j.next ??= missing(c, b)[0]; if (j.next === undefined) continue
