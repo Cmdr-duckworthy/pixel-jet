@@ -1,7 +1,7 @@
 // Traffic, trains, ships and the aircraft carrier. Where everything is depends only on the time, so friends in a room see the same without a single message;
 // explosions already reach everyone, so what they destroy matches too.
 import * as THREE from 'three'
-import { scene, clock } from './render.js'
+import { scene, clock, DEEP } from './render.js'
 import { Build, makeMat } from './jet.js'
 import { CITY, CITIES, CARRIER as C, cityAt, height, hash, clamp } from './height.js'
 import { POSTS, HALF, TRACKS, WAGONS, TRAINS, STATION, STOPS, at, slope, wagon, railNear, atStation } from './rail.js'
@@ -14,10 +14,10 @@ export const box = (b, x, y, z, w, h, l, top, side = top) => { // x, z: middle, 
   for (const [i, k, m, n] of [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]]) b.poly([p(i, y, k), p(m, y, n), p(m, Y, n), p(i, Y, k)], side)
   return b
 }
-const paint = makeMat(0xffffff)
-paint.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', 'if(length(vFogP)<800.)gl_FragColor.a=.5; // far off the ink outline would show through the haze') }
+export const paint = makeMat(0xffffff), copies = makeMat(0xffffff) // copies: the same for instanced meshes, always with a colour each, so neither ever changes shader
+paint.onBeforeCompile = copies.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', 'if(length(vFogP)<800.)gl_FragColor.a=.5; // far off the ink outline would show through the haze') }
 const glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), lamps = []
-export const many = (b, n, m = paint) => { const o = new THREE.InstancedMesh(b.mesh().geometry, m, n); o.frustumCulled = false; o.castShadow = m === paint; scene.add(o); if (m === glow) lamps.push(o); return o }
+export const many = (b, n, m = paint) => { const o = new THREE.InstancedMesh(b.mesh().geometry, m === paint ? copies : m, n); o.frustumCulled = o.matrixAutoUpdate = false; if (o.castShadow = m === paint) { o.customDepthMaterial = DEEP; o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3) } scene.add(o); if (m === glow) lamps.push(o); return o }
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0)
 export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is north
   const m = o.instanceMatrix.array, k = i * 16, c = Math.cos(a) * s, n = Math.sin(a) * s, ct = Math.cos(tip), st = Math.sin(tip)

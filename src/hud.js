@@ -31,19 +31,26 @@ const BIG = { // 5x7, one hex byte per column, low bit on top
   A: '7E1111117E', B: '7F49494936', C: '3E41414122', D: '7F4141221C', E: '7F49494941', F: '7F09090901', G: '3E4149497A', H: '7F0808087F', I: '00417F4100', J: '2040413F01', K: '7F08142241', L: '7F40404040', M: '7F020C027F',
   N: '7F0408107F', O: '3E4141413E', P: '7F09090906', R: '7F09192946', S: '4649494931', T: '01017F0101', U: '3F4040403F', V: '1F2040201F', W: '3F4038403F', X: '6314081463', Y: '0708700807', '.': '0060600000', ':': '0036360000', '-': '0808080808', '+': '08083E0808', ',': '0050300000',
 }
+// Every fillRect is a message to the graphics process on a phone, so neighbours of one colour go in one: f(from, how many, what) for each run of equal, non-empty steps
+export function runs(n, at, f) { for (let i = 0, from = 0, was; i <= n; i++) { const v = i < n ? at(i) : undefined; if (i && v !== was) { if (was) f(from, i - from, was); from = i } was = v } }
+const letters = (font, w, h, on) => Object.fromEntries(Object.entries(font).map(([ch, d]) => { // as few upright and level bars as either way gives
+  const up = [], flat = []; for (let i = 0; i < w; i++) runs(h, j => on(d, i, j), (j, n) => up.push([i, j, 1, n])); for (let j = 0; j < h; j++) runs(w, i => on(d, i, j), (i, n) => flat.push([i, j, n, 1]))
+  return [ch, up.length < flat.length ? up : flat]
+}))
+const SMALL = letters(TINY, 3, 5, (d, i, j) => String(d)[j] >> (2 - i) & 1), LARGE = letters(BIG, 5, 7, (d, i, j) => parseInt(d.substr(i * 2, 2), 16) >> j & 1)
 export const GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', RED = '#d9542f', INK = '#110f1c', PANEL = '#39395a', EDGE = '#55597a', DEEP = '#242133', LABEL = '#a5a3b8'
 export const px = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h) }
 export function text(s, x, y, c = GREEN, align = 0, shadow = false) {
   s = String(s); x = Math.round(x - s.length * 4 * align / 2); y = Math.round(y)
   if (shadow) text(s, x + 1, y + 1, INK)
   g.fillStyle = c
-  for (const ch of s) { const d = TINY[ch]; if (d) [...String(d)].forEach((r, j) => { for (let i = 0; i < 3; i++) if (r >> (2 - i) & 1) g.fillRect(x + i, y + j, 1, 1) }); x += 4 }
+  for (const ch of s) { for (const r of SMALL[ch] ?? []) g.fillRect(x + r[0], y + r[1], r[2], r[3]); x += 4 }
 }
 export function big(s, x, y, c = GREEN, align = 0, shadow = true) {
   s = String(s); x = Math.round(x - s.length * 6 * align / 2); y = Math.round(y)
   if (shadow) big(s, x + 1, y + 1, 'rgba(17,15,28,.6)', 0, false)
   g.fillStyle = c
-  for (const ch of s) { const d = BIG[ch]; if (d) for (let i = 0; i < 5; i++) { const b = parseInt(d.substr(i * 2, 2), 16); for (let j = 0; j < 7; j++) if (b >> j & 1) g.fillRect(x + i, y + j, 1, 1) } x += 6 }
+  for (const ch of s) { for (const r of LARGE[ch] ?? []) g.fillRect(x + r[0], y + r[1], r[2], r[3]); x += 6 }
 }
 export function drawName(canvas, name) { // the game's name in the same pixel letters
   const live = g; canvas.width = name.length * 6; canvas.height = 8; g = canvas.getContext('2d')
@@ -52,8 +59,12 @@ export function drawName(canvas, name) { // the game's name in the same pixel le
 export function line(x0, y0, x1, y1, c, dash = 0) {
   x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1)
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); if (n > 1200) return
-  g.fillStyle = c
-  for (let i = 0; i <= n; i++) if (!dash || i % (dash * 2) < dash) g.fillRect(Math.round(x0 + (x1 - x0) * i / (n || 1)), Math.round(y0 + (y1 - y0) * i / (n || 1)), 1, 1)
+  g.fillStyle = c; const flat = Math.abs(x1 - x0) === n, x = i => Math.round(x0 + (x1 - x0) * i / (n || 1)), y = i => Math.round(y0 + (y1 - y0) * i / (n || 1))
+  for (let i = 0, from = -1; i <= n + 1; i++) { // steps along the longer way that stay level in the other make one bar
+    const on = i <= n && (!dash || i % (dash * 2) < dash)
+    if (from >= 0 && (!on || (flat ? y(i) !== y(from) : x(i) !== x(from)))) { g.fillRect(Math.min(x(from), x(i - 1)), Math.min(y(from), y(i - 1)), flat ? i - from : 1, flat ? 1 : i - from); from = -1 }
+    if (on && from < 0) from = i
+  }
 }
 export function disc(cx, cy, r, c) { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r + r * .6 - y * y)); g.fillRect(cx - w, cy + y, w * 2 + 1, 1) } }
 export const polar = (x, y, a, r) => [x + Math.sin(a) * r, y - Math.cos(a) * r]
@@ -118,7 +129,7 @@ function drawReel(inside, touch) { // beside the glass in the cockpit, top right
     const L = AMMO.length, n = ((k % L) + L) % L, Y = y + h / 2 + Math.sin(a) * 25, s = Math.cos(a), hh = 11 * s
     px(x, Y - hh, w, hh * 2, s > .9 ? '#4e4e6a' : s > .6 ? PANEL : DEEP); px(x, Y - hh, w, 1, s > .6 ? '#8b8396' : EDGE); px(x, Y + hh - 1, w, 1, INK)
     if (s < .45) continue
-    ICON[AMMO[n].icon].forEach((row, r) => { for (let i = 0; i < 16; i++) if (row[i] !== ' ' && row[i]) px(x + 6 + i, Y + (r - 3) * s, 1, 1, row[i] === '+' ? TIP[AMMO[n].tip] : row[i] === '=' ? AMBER : s > .9 ? CREAM : LABEL) })
+    ICON[AMMO[n].icon].forEach((row, r) => runs(16, i => row[i] !== ' ' && row[i], (i, w, c) => px(x + 6 + i, Y + (r - 3) * s, w, 1, c === '+' ? TIP[AMMO[n].tip] : c === '=' ? AMBER : s > .9 ? CREAM : LABEL)))
     if (s > .75) big(AMMO[n].name, x + 28, Y - 3, s > .9 ? CREAM : EDGE, 0, false)
     if (s > .9) for (let i = 0; i < 6; i++) px(x + 68 + i % 6 * 4 + 1, Y - 3, 2, 7, i < missileCount() ? TIP[AMMO[n].tip] : INK)
   }
@@ -145,7 +156,7 @@ function drawHeat(touch, t) {
   })
   g.restore()
 }
-const star = (x, y, c) => STAR.forEach((r, j) => { for (let i = 0; i < 11; i++) if (r[i] !== ' ') px(x + i, y + j, 1, 1, c(r[i])) })
+const star = (x, y, c) => STAR.forEach((r, j) => runs(11, i => r[i] !== ' ' && r[i], (i, w, k) => px(x + i, y + j, w, 1, c(k))))
 const cs = new Vector3(), home = { p: new Vector3(), tag: 'REPAIR' }
 const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
 function bracket(q, r, a, k, c) { // four corners round a target
@@ -199,7 +210,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = f.pos.y * 3, agl = (f.pos.y - floor) * 3
   const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
-  sweep(f, az)
+  if (inside && !f.tank) sweep(f, az, t)
   if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive) drawTank(f, hd, touch) }
   else if (inside) {
     const cab = cockpitOf(f), glass = cab.glass, low = f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5

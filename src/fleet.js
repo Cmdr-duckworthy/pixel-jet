@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { scene } from './render.js'
 import { Build } from './jet.js'
 import { hash, clamp } from './height.js'
-import { life, box, many } from './life.js'
+import { life, box, many, paint } from './life.js'
 import { fire, puff } from './fx.js'
 
 const TAU = Math.PI * 2, INK = 0x303048, GREY = 0x9a97ae, SIDE = 0x6f6b84, DARK = 0x5b5872, WOOD = 0xb8a184
@@ -38,7 +38,7 @@ const GUNS = [[0, 0, 15.4, -82, 0, 1], [1, 0, 20, -52, 0, 1], [4, 0, 14.4, 82, M
 const bigTop = new Build().loft([[-9, 6, 5, 0], [-3, 7.5, 6, 0], [8, 7, 6, 0]], GREY, DARK).mesh().geometry, bigGun = new Build(), smallTop = new Build().loft([[-2.4, 2, 3, 0], [2.4, 2.4, 3, 0]], GREY, DARK).mesh().geometry, smallGun = new Build()
 for (const x of [-3.6, 0, 3.6]) bigGun.loft([[-21, .75, .7, -.7], [2, 1, .9, -.9]], 0x8a8794, INK, x)
 for (const x of [-.8, .8]) smallGun.loft([[-9, .35, .35, -.35], [1, .45, .45, -.45]], INK, INK, x)
-const guns3 = [bigGun.mesh().geometry, smallGun.mesh().geometry], mat = many(new Build(), 1).material
+const guns3 = [bigGun.mesh().geometry, smallGun.mesh().geometry], mat = paint
 const still = new THREE.Vector3(), turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 function mount(ship, i) {
   const [sec, x, y, z, faces, main] = GUNS[i], o = new THREE.Group(), top = new THREE.Mesh(main ? bigTop : smallTop, mat), gun = new THREE.Mesh(guns3[main ? 0 : 1], mat)

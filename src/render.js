@@ -62,13 +62,15 @@ for (let b = 0, n = 0; b < LUT; b++) for (let g = 0; g < LUT; g++) for (let r = 
 const lut = new THREE.Data3DTexture(cube, LUT, LUT, LUT); lut.needsUpdate = true
 
 export const canvas = document.getElementById('gl')
-export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' })
 renderer.setPixelRatio(1)
 renderer.setSize(W, H, false)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.BasicShadowMap
 
 export const scene = new THREE.Scene()
+scene.updateMatrixWorld = force => { for (const o of scene.children) o.visible ? o.updateMatrixWorld(force) : o.updateWorldMatrix(false, false) } // parts of what is hidden can wait
+export const DEEP = new THREE.MeshDepthMaterial() // shadows of coloured copies. Sharing one material with single objects makes three.js look its shader up again at every change between them
 scene.fog = new THREE.Fog(0xffffff, 500, 2750)
 export const camera = new THREE.PerspectiveCamera(55, W / H, 1, 4000)
 
@@ -172,6 +174,7 @@ export function render(level = 0) { // level: detail, 0 is full
   for (const p of passes) p(level)
   renderer.setRenderTarget(target)
   renderer.render(scene, camera)
+  const gl = renderer.getContext(); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]) // nobody reads the distances again, so a phone need not write them to memory
   stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles
   renderer.setRenderTarget(null)
   renderer.render(postScene, camera)

@@ -196,11 +196,12 @@ if (navigator.standalone) {
   soon(); for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, n === 'resize' ? stretch : soon); document.addEventListener('visibilitychange', soon)
 }
 let placed = ''
+let filled = ''
 export function drawPad(f, box, scale, trigger, ammo, danger) {
   if (!pad.on) return
-  const c = $('b-chaff'); c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
-  const h = $('b-hover'); h.hidden = !f.spec.stovl; if (!h.hidden) { const s = f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
-  coach(f); $('fill').style.transform = `scaleY(${f.throttle})`; $('throttle').classList.toggle('auto', pad.point && pad.auto)
+  const c = $('b-chaff'); if (c.hidden === danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
+  const h = $('b-hover'); if (h.hidden === !!f.spec.stovl) h.hidden = !f.spec.stovl; if (!h.hidden) { const s = f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
+  coach(f); const k = `scaleY(${f.throttle.toFixed(3)})`; if (k !== filled) $('fill').style.transform = filled = k; $('throttle').classList.toggle('auto', pad.point && pad.auto)
   if ($('b-guns').textContent !== trigger) { $('b-guns').textContent = trigger; $('b-guns').classList.toggle('hot', trigger === 'Eject') }
   if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo
   const at = [box.x, box.y, box.w, box.h].map(v => Math.round(v * scale) + 'px'), s = $('b-swap').style // the button lies over the drawn ammo reel

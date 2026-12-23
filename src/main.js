@@ -486,7 +486,7 @@ export function draw() {
 }
 
 // Fixed 60 Hz steps; a frame is drawn only when the simulation moved.
-let last = 0, acc = 0, slow = 0, late = 0, before = 0
+let last = 0, acc = 0, slow = 0, late = 0, before = 0, still = 0 // still: when a paused picture was last drawn
 if (pad.on) setDetail(1)
 function loop(now) {
   requestAnimationFrame(loop)
@@ -494,9 +494,9 @@ function loop(now) {
   pollGamepad(padHooks)
   let dt = Math.min(.1, (now - last) / 1000); last = now
   if (Math.abs(dt - TICK) < .003) dt = TICK // lock to 60 Hz displays so frames never double or skip
-  if (title) { t += dt; updateWorld(PARK, dt); draw(); return }
-  if (photo.on) { stepPhoto(dt, f.pos); if (!net.on) { draw(); acc = slow = 0; return } }
-  if (!net.on && (!active || menu.open)) { draw(); acc = 0; slow = 0; return } // a room does not wait for anyone
+  if (title) { if ((acc += dt) < TICK - 1e-6) return; t += acc; updateWorld(PARK, acc); acc = 0; draw(); return }
+  if (photo.on) { stepPhoto(dt, f.pos); if (!net.on) { if ((acc += dt) >= TICK - 1e-6) { draw(); acc = 0 } slow = 0; return } }
+  if (!net.on && (!active || menu.open)) { if (now - still > 250) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
   // Frames that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
   if (dt > .021) { slow++; late += dt } else if (slow) { late -= late / slow; slow-- }
   if (slow > 90 && before >= 0) { const each = late / slow; if (before && each > before * .95) { setDetail(detail.level - 1); before = -1 } else if (detail.level < 3) { before = each; setDetail(detail.level + 1) } slow = late = 0 }

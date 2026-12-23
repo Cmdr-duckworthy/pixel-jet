@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { scene, NOISE, skyTime, clock } from './render.js'
+import { scene, DEEP, NOISE, skyTime, clock } from './render.js'
 import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
 import { railNear } from './rail.js'
@@ -272,7 +272,7 @@ function build(cx, cz) {
   }
   if (c.trees.length) {
     c.treeMesh = new THREE.InstancedMesh(treeGeo, treeMat, c.trees.length)
-    c.treeMesh.castShadow = c.treeMesh.receiveShadow = true
+    c.treeMesh.castShadow = c.treeMesh.receiveShadow = true; c.treeMesh.customDepthMaterial = DEEP
     c.trees.forEach((t, i) => { placeTree(c, i, 1.5); c.treeMesh.setColorAt(i, leafColour(t.hue)) })
     c.treeMesh.computeBoundingSphere(); c.group.add(c.treeMesh)
   }
@@ -290,7 +290,7 @@ function build(cx, cz) {
   for (const [x, z, nx, nz, ny, tone] of AIRBASE) if (Math.floor((s.x + x) / SIZE) === cx && Math.floor((s.z + z) / SIZE) === cz) add(s.x + x, s.z + z, nx, nz, ny, tone)
   for (const h of hamlet(cx, cz)?.houses ?? []) add(h.x, h.z, 1, 1, 1, h.tone)
   if (n) {
-    c.blockMesh = new THREE.InstancedMesh(blockGeo, blockMat, n); c.blockMesh.castShadow = c.blockMesh.receiveShadow = true
+    c.blockMesh = new THREE.InstancedMesh(blockGeo, blockMat, n); c.blockMesh.castShadow = c.blockMesh.receiveShadow = true; c.blockMesh.customDepthMaterial = DEEP
     for (const b of c.buildings) for (let i = 0, t = b.nx * b.nz * b.ny; i < t; i++) {
       const s = .92 + hash(b.base + i, cx, cz) * .12; c.blockMesh.setColorAt(b.base + i, col.set(b.tone).multiplyScalar(s))
       placeBlock(c, b, i); if (c.edit?.blocks.has(b.base + i)) b.alive--

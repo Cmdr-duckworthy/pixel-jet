@@ -414,7 +414,7 @@ const pair = () => [-1, 1].map(side => {
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LEN * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(LEN * 8).fill(1), 4))
   for (let i = 0; i < LEN - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
   g.setIndex(idx)
-  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); o.frustumCulled = false; scene.add(o)
+  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); o.frustumCulled = o.visible = false; scene.add(o)
   return { side, o, pts: Array.from({ length: LEN }, () => ({ p: new THREE.Vector3(), a: 0, n: 0 })) }
 })
 const ribbons = pair(); let laid = 0
@@ -431,6 +431,7 @@ function stepRibbons(f, alive, cam, ribbons, look) {
   for (const r of ribbons) {
     const head = r.pts.pop(); r.pts.unshift(head)
     head.p.set(r.side * 4.8, 0, 2.7).applyQuaternion(f.q).add(f.pos); head.a = pull; head.n = Math.floor(laid / 3)
+    if (!(r.o.visible = r.pts.some(p => p.a > 0))) continue
     const pa = r.o.geometry.attributes.position, ca = r.o.geometry.attributes.color
     for (let i = 0; i < LEN; i++) {
       const e = r.pts[i], n = r.pts[Math.min(i + 1, LEN - 1)], b = r.pts[Math.max(i - 1, 0)], t = i / LEN

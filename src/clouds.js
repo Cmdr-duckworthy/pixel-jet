@@ -148,17 +148,18 @@ const show = new THREE.Mesh(march.geometry, new THREE.ShaderMaterial({
 show.frustumCulled = false; show.renderOrder = -5; scene.add(show)
 
 const LEVELS = [[2, 32], [2, 24], [3, 20], [4, 14]] // how much smaller than the picture, and how many steps, for each level of detail
-const then = new THREE.Matrix4(), shift = new THREE.Matrix4(), eyeThen = new THREE.Vector3(), aheadThen = new THREE.Vector3(); let fresh = false
+const then = new THREE.Matrix4(), shift = new THREE.Matrix4(), eyeThen = new THREE.Vector3(), aheadThen = new THREE.Vector3(), turnThen = new THREE.Quaternion(), turn = new THREE.Quaternion(); let age = 9 // pictures drawn since the last march
 passes.push(level => {
   const [k, steps] = LEVELS[level], w = Math.ceil(W / k), h = Math.ceil(H / k), u = march.material.uniforms, v = show.material.uniforms, s = skyUniform.value, m = camera.projectionMatrix.elements
   camera.updateMatrixWorld(); camera.getWorldDirection(v.ahead.value); shared.storm.value = clock.storm
   v.size.value.set(W, H); v.deep.value.set(-m[10], -m[14])
-  // Phones march every other frame, to save battery, and shift the last result in between. Never across a jump of the camera
-  fresh = !(level > 0 && fresh && small.width === w && small.height === h && eyeThen.distanceTo(camera.position) < 30 && aheadThen.dot(v.ahead.value) > .98)
+  // Phones march every other frame, to save battery, and shift the last result in between. Never across a jump of the camera. While the view hardly changes, and no hole or lightning does either, one march lasts four frames
+  const far = eyeThen.distanceTo(camera.position), n = seen(), spun = turnThen.angleTo(turn.setFromRotationMatrix(camera.matrixWorld)), calm = !n && !sky.flash.w && far < 12 && spun < .03
+  const fresh = !(level > 0 && age < (calm ? 3 : 1) && small.width === w && small.height === h && far < 30 && aheadThen.dot(v.ahead.value) > .98); age = fresh ? 0 : age + 1
   v.stale.value = !fresh; if (!fresh) return v.then.value.copy(then).multiply(shift.makeTranslation(camera.position))
-  then.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); eyeThen.copy(camera.position); aheadThen.copy(v.ahead.value)
+  then.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); eyeThen.copy(camera.position); aheadThen.copy(v.ahead.value); turnThen.copy(turn)
   if (small.width !== w || small.height !== h) small.setSize(w, h)
-  u.eye.value.copy(camera.position); u.steps.value = steps; u.drift.value = sky.drift % SPAN; u.holes.value = seen()
+  u.eye.value.copy(camera.position); u.steps.value = steps; u.drift.value = sky.drift % SPAN; u.holes.value = n
   const moon = s[31] < 0; u.light.value.set(s[moon ? 33 : 30], Math.max(.45, s[moon ? 34 : 31]), s[moon ? 35 : 32]).normalize()
   renderer.setRenderTarget(small); renderer.render(marchScene, camera); sky.marches++
 })

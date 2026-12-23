@@ -1,7 +1,7 @@
 // One cockpit per jet, each after a real one: the Twin after the Su-27, the Delta after the Gripen, the F-22, the F-35B, the Comet after the SR-71 and X-15.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
 import { Vector3 } from 'three'
-import { hudParts, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
+import { hudParts, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
 import { surface, blockAt } from './world.js'
 import { foes, missileCount, AMMO, sel } from './fx.js'
 
@@ -19,7 +19,7 @@ function bows(w, rim, shape = i => i < 0 ? -4 + i * .33 : -4 + 38 * (i / 138) **
 }
 const rim = ({ glass: [a, t, b], arch }) => { let was = 280; for (let x = a; x <= b; x++) { const y = top(x, a, t, b, arch); px(x, Math.min(y, was), 1, Math.abs(y - was) || 1, INK); was = y } px(b, was, 1, 280 - was, INK) }
 const top = (x, a, t, b, arch) => t + Math.round(arch(Math.abs(x - (a + b) / 2) / ((b - a) / 2)))
-export function tint({ glass: [a, t, b], arch = () => 0 }) { for (let x = a + 1; x < b; x++) { const y = top(x, a, t, b, arch) + 1; px(x, y, 1, 280 - y, 'rgba(36,33,70,.2)') } }
+export function tint({ glass: [a, t, b], arch = () => 0 }) { runs(b - a - 1, i => top(a + 1 + i, a, t, b, arch) + 1, (i, w, y) => px(a + 1 + i, y, w, 280 - y, 'rgba(36,33,70,.2)')) }
 const consoles = f => { panel(3, 311, 68); f(12, 5); panel(76, 298, 36); panel(519, 311, 118) }
 
 // Instruments
@@ -40,10 +40,11 @@ function horizon(x, y, hw, hh, round = true, sky = ['#6f7fc0', '#93a5d8'], land 
   if (round) { disc(x, y, hw + 4, T.edge); disc(x, y, hw + 3, INK) }
   return s => {
     const g = hudParts.g, pitch = Math.asin(d.set(0, 0, -1).applyQuaternion(s.f.q).y), sin = Math.sin(s.f.bank), cos = Math.cos(s.f.bank), k = hw * 1.3
-    for (let j = -hh; j <= hh; j++) for (let i = -hw; i <= hw; i++) if (!round || i * i + j * j < hw * hw + hw) {
+    for (let j = -hh; j <= hh; j++) runs(hw * 2 + 1, i => {
+      i -= hw; if (round && i * i + j * j >= hw * hw + hw) return
       const u = j * cos + i * sin - pitch * k, w = i * cos - j * sin, n = Math.round(u), bar = n % 6 === 0 && Math.abs(w) < (n % 12 ? 4 : 7)
-      g.fillStyle = Math.abs(u) < .6 || (bar && Math.abs(u) < 18) ? '#f9f4f3' : u < 0 ? sky[u < -12 ? 0 : 1] : land[u > 12 ? 1 : 0]; g.fillRect(x + i, y + j, 1, 1)
-    }
+      return Math.abs(u) < .6 || (bar && Math.abs(u) < 18) ? '#f9f4f3' : u < 0 ? sky[u < -12 ? 0 : 1] : land[u > 12 ? 1 : 0]
+    }, (i, w, c) => { g.fillStyle = c; g.fillRect(x - hw + i, y + j, w, 1) })
     px(x - 9, y, 6, 1, AMBER); px(x + 4, y, 6, 1, AMBER); px(x, y, 1, 1, AMBER)
   }
 }
@@ -66,11 +67,12 @@ const radar = document.createElement('canvas'); radar.width = 82; radar.height =
 const rg = radar.getContext('2d'), fan = []
 for (let y = 0; y < 44; y++) for (let x = 0; x < 82; x++) { const dx = x - 40.5, dy = 43 - y, r = Math.hypot(dx, dy), a = Math.atan2(dx, dy); if (r < 43 && r > 3 && Math.abs(a) < .85) fan.push({ x, y, r, a }) }
 fan.sort((a, b) => a.a - b.a)
-let beam = 0, inks
+let beam = 0, inks, swept = 0
 const AMBERS = ['#1a100c', '#3a2214', '#6b4018', '#a86a24', '#e8b050', '#ffe9a0'], GREENS = ['#0c1a12', '#143a24', '#1f6b3c', '#3fa862', '#86f0a8', '#d8ffe0'], BLUES = ['#142850', '#24563f', '#3f8050', '#8fa860', '#d8c890', '#fffdf5']
-export function sweep(f, heading) {
+export function sweep(f, heading, t) { // only while someone can see it; after a break the whole fan is painted at once
   const ramp = cockpitOf(f).ramp; if (inks !== ramp) { inks = ramp; rg.clearRect(0, 0, 82, 44) } // another jet, another screen
-  for (let i = 0; i < 26; i++) {
+  const n = Math.abs(t - swept) > .1 ? fan.length : 26; swept = t
+  for (let i = 0; i < n; i++) {
     const p = fan[beam = (beam + 1) % fan.length], a = heading + p.a, x = f.pos.x + Math.sin(a) * p.r * 42, z = f.pos.z - Math.cos(a) * p.r * 42, h = surface(x, z)
     const slope = h - surface(x + 14, z), k = h <= 0 ? 0 : blockAt(x, h + 5, z) ? 4 + (p.x & 1) : Math.max(1, Math.min(5, Math.floor(1.5 + h / 130 + slope / 7)))
     rg.fillStyle = ramp[k]; rg.fillRect(p.x, p.y, 1, 1)

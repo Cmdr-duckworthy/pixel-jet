@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import { scene } from './render.js'
+import { scene, DEEP } from './render.js'
 import { blockGeo, blockMat, blockAt, surface, detail, BW, BH } from './world.js'
 // Storeys that lost their footing come down in one piece: they lean over the side that gave way (or drop straight down),
 // and every block breaks up where it lands.
 const MAX = 420, mesh = new THREE.InstancedMesh(blockGeo, blockMat, MAX), groups = []
-mesh.setColorAt(0, new THREE.Color(0)); mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 2; scene.add(mesh)
+mesh.setColorAt(0, new THREE.Color(0)); mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 2; mesh.customDepthMaterial = DEEP; scene.add(mesh)
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(BW, BH, BW), c = new THREE.Color(), low = new THREE.Vector3(0, -BH / 2, 0)
 let used = 0
 // d: { b, fall, sway, y } from world.js. crash(p, tone, v): a block lands. touch(p, h): it brushes past, h is what stands there

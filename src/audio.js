@@ -31,18 +31,20 @@ export function start(c) {
   canopy = [filter('lowpass', 2e4), filter('lowpass', 2e4), filter('lowpass', 2e4)]; tones = gain(loud('effects')) // closing the canopy dulls everything; beeps a little less, or warnings would vanish on a phone
   chain(out, canopy[0], canopy[1], limit, gain(.5), soft, ctx.destination)
   engines.connect(canopy[0]); chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), rain: loop('lowpass', 1300, .5, out), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
+  if (silent()) ctx.suspend()
 }
 export const pause = () => { if (ctx?.state === 'running') ctx.suspend() }
-export const resume = () => { if (ctx && ctx.state !== 'running') ctx.resume() }
+export const resume = () => { if (ctx && ctx.state !== 'running' && !silent()) ctx.resume() }
 // Two volumes, 0 to 1 each: the engine with its wind, and everything else
 const level = { engine: 1, effects: 1 }, loud = k => muted ? 0 : .8 * level[k] ** 2
-const mix = () => { if (ctx) for (const [o, k] of [[engines, 'engine'], [out, 'effects'], [tones, 'effects']]) o.gain.setTargetAtTime(loud(k), ctx.currentTime, .03) }
+const silent = () => muted || !level.engine && !level.effects // nothing to hear: the sound hardware can sleep
+const mix = () => { if (silent()) pause(); else resume(); if (ctx) for (const [o, k] of [[engines, 'engine'], [out, 'effects'], [tones, 'effects']]) o.gain.setTargetAtTime(loud(k), ctx.currentTime, .03) }
 export function setLevel(k, v) { level[k] = v; mix() }
 export function toggleMute() { muted = !muted; mix(); return muted }
 
 export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it rains, 0 to 1
   camera.getWorldPosition(ear); right.setFromMatrixColumn(camera.matrixWorld, 0)
-  if (!ctx || tick++ % 3) return
+  if (!ctx || silent() || tick++ % 3) return
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .07)
   set(loops.rain.g, wet * .07)
   canopy.forEach((c, i) => set(c.frequency, cockpit && alive ? i < 2 ? 340 : 1000 : 2e4))
@@ -64,7 +66,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
 
 // Filtered noise hit that falls from f0 to f1, plus an optional falling sine thump.
 function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack = .003, range = 260, wait = 0 }) {
-  if (!ctx || voices > 28) return
+  if (!ctx || silent() || voices > 28) return
   let v = vol, pan = 0, delay = 0, far = 0
   if (p) {
     d.subVectors(p, ear); const dist = d.length()
@@ -107,7 +109,7 @@ export const foeGun = p => every('foeGun', .07) && hit({ p, vol: .4, dur: .09, f
 export const struck = () => hit({ vol: .8, dur: .2, f0: 2400, f1: 180, thump: 110 })
 export const whoosh = () => hit({ vol: .55, dur: .45, f0: 500, f1: 2600, type: 'bandpass', q: .9, attack: .16 })
 export function beep(freq, dur, vol, from) { // from: where in the world it comes from, heard on that side
-  if (!ctx) return
+  if (!ctx || silent()) return
   const o = ctx.createOscillator(), g = gain(0), t = ctx.currentTime; o.type = 'square'; o.frequency.value = freq
   g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .004); g.gain.setValueAtTime(vol, t + dur); g.gain.linearRampToValueAtTime(.0001, t + dur + .02)
   const side = ctx.createStereoPanner(); if (from) { d.subVectors(from, ear); side.pan.value = clamp(d.dot(right) / (d.length() + 1), -.9, .9) }
