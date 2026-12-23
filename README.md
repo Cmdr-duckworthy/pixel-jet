@@ -2,7 +2,7 @@
 
 A small pixel-art game for the browser. Fly one of five jets or two old propeller planes, or drive one of two tanks through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
 
-Play it at https://s1xinch.github.io/pixel-jet/
+Play it at https://cmdr-duckworthy.github.io/pixel-jet/
 
 ## Controls
 
