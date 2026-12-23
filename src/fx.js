@@ -184,7 +184,7 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   if (!byFoe) for (const e of foes) if (!e.ship && gap(p, e) * (e.size ?? 1) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
-    if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
+    if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); if (!d.foe) hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
     if (!damage || !d.body || !fling(d, p, r, burst)) burst(d)
   }
   life.alarm(p, r); life.rescue.call(p, r)
@@ -264,7 +264,7 @@ function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts
     for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: h.b.tone, g: 34 })
     ember(p.x, p.y, p.z, 14); return true
   }
-  if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); if (!foe && h.kind === 'warship') life.fleet.wake(h.on); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if ((h.kind === 'train' && !h.safe || h.frail) && !foe) explode(p.clone(), 14, false); return true }
+  if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); if (!foe && h.kind === 'warship') life.fleet.wake(h.on); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if ((h.kind === 'train' && !h.safe || h.frail || h.chip?.(foe ? 0 : n)) && !foe) explode(p.clone(), 14, false); return true }
   if (h = treeAt(p.x, p.y, p.z)) { felled(h, p, v.set(R(), 0, R())); return true }
   const y = surface(p.x, p.z)
   if (p.y < y) {

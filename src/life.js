@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { scene, clock, DEEP } from './render.js'
 import { Build, makeMat } from './jet.js'
 import { CITY, CITIES, CARRIER as C, cityAt, height, hash, clamp } from './height.js'
-import { POSTS, HALF, TRACKS, WAGONS, TRAINS, STATION, STOPS, at, slope, wagon, loose, railNear, atStation } from './rail.js'
+import { POSTS, HALF, TRACKS, WAGONS, TRAINS, STATION, STOPS, at, slope, wagon, loose, armour, railNear, atStation } from './rail.js'
 import { pointsNear, clear } from './roads.js'
 
 const TAU = Math.PI * 2, INK = 0x303048
@@ -24,7 +24,7 @@ export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is n
   m[k] = c; m[k + 1] = 0; m[k + 2] = n; m[k + 4] = -n * st; m[k + 5] = s * ct; m[k + 6] = c * st; m[k + 8] = -n * ct; m[k + 9] = -s * st; m[k + 10] = c * ct; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
 }
 const pose = { x: 0, y: 0, z: 0, a: 0, tip: 0, s: 1 }
-export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null, rescue: null, alarm: null, things: [] } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js, roads by traffic.js, rescue by rescue.js and alarm by folk.js. things: whatever else can be hit, listed anew every step by skies.js and country.js
+export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null, rescue: null, alarm: null, giants: null, things: [] } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js, roads by traffic.js, rescue by rescue.js and alarm by folk.js. things: whatever else can be hit, listed anew every step by skies.js and country.js
 export const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
 
 // Cars, laid out for the first city and moved to whichever is closest: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
@@ -181,7 +181,7 @@ export function strikeLife(p, r) {
     for (const o of solids) if (o.k === e.k) { o.on = false; for (const n of o.kind === 'ship' ? [-.7, -.2, .3, .8] : [0]) out.push({ x: o.x - Math.sin(o.a) * o.l * n, y: o.y + 8, z: o.z + Math.cos(o.a) * o.l * n, r: 24, first }), first = '' }
   }
   const borne = new Set() // one blast counts once for all the parts of a moored ship
-  for (const o of life.things) if (!gone(o.k) && !borne.has(o.k) && Math.abs(p.y - o.y - o.h / 2) < r * .7 + o.h / 2 && Math.hypot(p.x - o.x, p.z - o.z) < r * .7 + o.w) { borne.add(o.k); if (o.bear?.(r)) continue; life.dead.set(o.k, life.t + o.back); out.push({ x: o.x, y: o.y + o.h * .6, z: o.z, r: o.boom, first: o.kind }) }
+  for (const o of life.things) if (!gone(o.k) && !borne.has(o.k) && Math.abs(p.y - o.y - o.h / 2) < r * .7 + o.h / 2 && Math.hypot(p.x - o.x, p.z - o.z) < r * .7 + o.w) { borne.add(o.k); if (o.bear?.(r, p)) continue; life.dead.set(o.k, life.t + o.back); out.push({ x: o.x, y: o.y + o.h * .6, z: o.z, r: o.boom, first: o.kind, foe: o.foe, points: o.own?.points, text: o.own?.text }) }
   life.fleet.strike(p, r, out); life.roads.strike(p, r, out); life.rescue.strike(p, r, out); return out
 }
 
@@ -198,7 +198,7 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
   let made = false; for (const v of stretches) { const near = Math.hypot(v.p[0] - p.x, v.p[2] - p.z) < SEEN + 200; if (near && !v.o && !made) { v.o = viaduct(v); made = true } if (v.o) v.o.visible = near } // one a frame
   engine.count = wagons.count = windows.count = 0
   for (let i = 0; i < TRAINS * WAGONS; i++) { // all of them have a place, only the near ones are drawn
-    const k = i % WAGONS, w = wagon(t, i / WAGONS | 0, k, pose), e = solids[SHIPS.length + i]; e.on = !gone(e.k); e.safe = loose.n === (i / WAGONS | 0); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
+    const k = i % WAGONS, w = wagon(t, i / WAGONS | 0, k, pose), e = solids[SHIPS.length + i]; e.on = !gone(e.k) && !(armour.on && armour.n === (i / WAGONS | 0)); e.safe = loose.n === (i / WAGONS | 0); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
     if (e.on && Math.hypot(w.x - p.x, w.z - p.z) < SEEN) for (const o of [k ? wagons : engine, windows]) put(o, o.count++, w.x, w.y, w.z, w.a, 1, w.tip)
   }
   for (let i = 0; i < SHIPS.length; i++) {
@@ -209,4 +209,4 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
   for (const o of [engine, wagons, windows, ships, shipLamps]) o.instanceMatrix.needsUpdate = true
   life.fleet.step(t, p); life.roads.step(t, p, level)
 }
-export const resetLife = () => { life.dead.clear(); life.fleet.reset(); life.rescue.reset(); for (const e of solids) e.hurt = 0 }
+export const resetLife = () => { life.dead.clear(); life.fleet.reset(); life.giants.reset(); life.rescue.reset(); for (const e of solids) e.hurt = 0 }

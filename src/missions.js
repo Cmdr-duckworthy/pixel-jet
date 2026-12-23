@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three'
 import { scene } from './render.js'
 import { height, forest as wood, baseDist, cityDist } from './height.js'
 import { surface, ground, treeAt, fellTree } from './world.js'
-import { TRAINS, wagon, loose, timetable, railNear } from './rail.js'
+import { TRAINS, wagon, loose, armour, timetable, railNear } from './rail.js'
 import { life, gone } from './life.js'
 import { skies } from './skies.js'
 import { spawn } from './foes.js'
@@ -46,7 +46,7 @@ const pull = n => { const i = foes.indexOf(motor); if (n && i < 0) foes.push(mot
 export const runaway = {
   limit: 110, call: 'NO BRAKES. SHOOT THE ENGINE OUT. ONLY GUNS OR WE DERAIL', late: 'IT NEVER MADE THE BEND',
   find(f) {
-    const near = []; for (let n = 0; n < TRAINS; n++) { wagon(life.t, n, 0, pose); const d = flat(pose, f.pos), x = pose.x, z = pose.z; wagon(life.t + 1, n, 0, pose); if (d > 500 && d < 3200 && Math.hypot(pose.x - x, pose.z - z) > 50 && !gone('t' + n) && cityDist(x, z) > 900 && loose.n < 0) near.push([d, n]) }
+    const near = []; for (let n = 0; n < TRAINS; n++) { wagon(life.t, n, 0, pose); const d = flat(pose, f.pos), x = pose.x, z = pose.z; wagon(life.t + 1, n, 0, pose); if (d > 500 && d < 3200 && Math.hypot(pose.x - x, pose.z - z) > 50 && !gone('t' + n) && !(armour.on && n === armour.n) && cityDist(x, z) > 900 && loose.n < 0) near.push([d, n]) }
     if (!near.length) return; const n = near.sort((a, b) => a[0] - b[0])[0][1]
     loose.s = timetable(life.t, n); loose.n = n; v = 62; broke = false; motor.hp = motor.full; this.place(); return { name: 'TRAIN ' + (n + 1), p: motor.p }
   },

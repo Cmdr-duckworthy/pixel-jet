@@ -50,10 +50,10 @@ function mount(ship, i) { // the big turrets of an escort shoot like the small o
 // with: where an escort sails, seen from the first ship of its group. lead: that ship. mad: until when the group fights back, kept by the lead
 export const fleet = Array.from({ length: GROUPS * 3 }, (_, i) => ({ i, k: 'w' + i, lead: i % GROUPS, with: i < GROUPS ? null : WITH[(i / GROUPS | 0) - 1], size: i < GROUPS ? 1 : SMALL, mad: 0, x: 0, z: 0, a: 0, on: false, dmg: [0, 0, 0, 0, 0], cut: 2, down: -1 }))
 export const turrets = fleet.flatMap(s => (s.guns = GUNS.flatMap((g, i) => s.with && (!g[5] || i === 1) ? [] : mount(s, i))))
-export const angry = s => fleet[s.lead].mad > life.t
+export const angry = s => s.wild ?? fleet[s.lead].mad > life.t // wild: one of the giants
 const wake = s => { fleet[s.lead].mad = life.t + MAD }
 export const bearing = (g, look) => { const a = wrap(Math.atan2(look.x, -look.z) - g.ship.a); return Math.abs(wrap(a - g.faces)) > g.blind ? null : a } // null: its own ship is in the way
-export function aim(g, look, k) { const a = look && bearing(g, look); g.yaw += wrap((a ?? g.faces) - g.yaw) * k; g.up += ((a === null || !look ? 0 : clamp(Math.asin(look.y), 0, 1.3)) - g.up) * k; g.top.rotation.y = -g.yaw; g.gun.rotation.x = g.up }
+export function aim(g, look, k) { const a = look && bearing(g, look); g.yaw += wrap((a ?? g.faces) - g.yaw) * k; g.up += ((a === null || !look ? 0 : clamp(Math.asin(g.flip ? -look.y : look.y), g.low ?? 0, 1.3)) - g.up) * k; g.top.rotation.y = g.flip ? g.yaw : -g.yaw; g.gun.rotation.x = g.up }
 
 const local = (s, x, z) => { const dx = x - s.x, dz = z - s.z, c = Math.cos(s.a), n = Math.sin(s.a); return [(dx * c + dz * n) / s.size, (dz * c - dx * n) / s.size] }
 const world = (s, x, y, z, out) => { const k = s.size, c = Math.cos(s.a) * k, n = Math.sin(s.a) * k; return out.set(s.x + x * c - z * n, y * k, s.z + x * n + z * c) }
