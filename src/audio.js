@@ -95,6 +95,7 @@ export const boom = (p, r) => {
   hit({ p, vol: .8 * r / 62, dur: .3, f0: 6000, f1: 700, range: 300 })
 }
 export const thunder = p => { hit({ p, vol: 1.5, dur: 3.6, f0: 420, f1: 45, thump: 52, attack: .12, range: 1500 }); hit({ p, vol: .7, dur: 1.1, f0: 1300, f1: 120, attack: .02, range: 700 }) }
+export const quake = (p, k) => hit({ p, vol: 1.9 * k, dur: 2.6, f0: 210, f1: 38, thump: 40, attack: .15, range: 900 })
 export const sonic = p => { for (const [vol, wait] of [[1.5, 0], [1.1, .13]]) hit({ p, vol, wait, dur: 1.3, f0: 5200, f1: 55, thump: 70, attack: .001, range: 700 }) } // the double crack
 export const glass = p => every('glass', .07) && (hit({ p, vol: .5, dur: .35, f0: 5200, f1: 2600, type: 'bandpass', q: 1.5, range: 200 }), hit({ p, vol: .3, wait: .1, dur: .5, f0: 6800, f1: 3800, type: 'bandpass', q: 5, range: 200 }))
 export const cannon = p => { hit({ p, vol: 1.3, dur: 1, f0: 3200, f1: 70, thump: 105, range: 420 }); hit({ p, vol: .8, dur: .12, f0: 7000, f1: 900, range: 300 }) }

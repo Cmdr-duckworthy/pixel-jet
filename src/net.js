@@ -96,7 +96,7 @@ function state(p, s) {
 const at = new THREE.Vector3(), way = new THREE.Quaternion()
 function event(p, e) {
   if (e[0] === 'x') { at.set(e[1], e[2], e[3]); fx.explode(at.clone(), Math.min(e[4], 90), !!e[5], 'net') }
-  else if (e[0] === 'b' || e[0] === 't') damage(e, fx.ghostFall)
+  else if ('btuv'.includes(e[0])) damage(e, fx.ghostFall)
   else if (e[0] === 'f') {
     const lock = e[12] === net.id ? 'me' : e[12] > 9 ? enemy(e[12] - 10) : net.players.get(e[12]);
     fx.ghostFire({ pos: at.set(e[2], e[3], e[4]), q: way.set(e[5], e[6], e[7], e[8]).normalize(), vel: p.v, spec: p.f.spec ?? {}, tank: p.ground, live: p.f }, e[1], new THREE.Vector3(e[9], e[10], e[11]), lock)

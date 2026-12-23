@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers'
 
 const MAX = 8, KEEP = 10 * 60e3, LOG = 4000, FAST = 30, SAVE = 6e3 // players, how long an empty room stays open, damage remembered, messages a second, how often damage is saved
 const SITES = /^(https:\/\/s1xinch\.github\.io|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/
-const KINDS = { x: 1, b: 1, t: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0, l: 0, m: 0, s: 0, p: 0, w: 0, e: 0, q: 0, j: 0 } // events, and whether they change the world for good
+const KINDS = { x: 1, b: 1, t: 1, u: 1, v: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0, l: 0, m: 0, s: 0, p: 0, w: 0, e: 0, q: 0, j: 0 } // events, and whether they change the world for good
 
 export default {
   async fetch(request, env) {
@@ -54,6 +54,7 @@ export class Room extends DurableObject {
     this.tell(ws, { i: me.id, s, e, n, r: score })
     if (this.rules & 4 && e?.some(v => v[0] === 'w')) { this.log = []; this.dirty = true; await this.ctx.storage.setAlarm(now + SAVE) } // everyone starts over with a whole city
     const lasting = e?.filter(v => KINDS[v[0]] && !(v[0] === 'x' && !v[5])) ?? []
+    for (const u of lasting) if (u[0] === 'u') this.log = this.log.filter(v => v[0] !== 'u' || v[1] !== u[1] || v[2] !== u[2] || v[3] !== u[3]) // each says all that is missing from its building, so only the last one counts
     if (lasting.length) { this.log.push(...lasting); if (this.log.length > LOG) this.log.splice(0, this.log.length - LOG); if (!this.dirty) { this.dirty = true; await this.ctx.storage.setAlarm(now + SAVE) } }
   }
 
