@@ -1,12 +1,12 @@
 # Pixel jet
 
-A small pixel-art game for the browser. Fly one of five jets or drive one of two tanks through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of five jets or two old propeller planes, or drive one of two tanks through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
 
 Play it at https://cmdr-duckworthy.github.io/pixel-jet/
 
 ## Controls
 
-Press Start on the main menu and choose a jet or tank. You can switch later in the pause menu (P), which also leads back to the main menu.
+Press Start on the main menu and choose a plane or tank. You can switch later in the pause menu (P), which also leads back to the main menu.
 
 ### Jets
 
@@ -24,6 +24,7 @@ Press Start on the main menu and choose a jet or tank. You can switch later in t
 | M | Sound |
 | V | Chaff, against homing missiles |
 | J | Eject |
+| G | Call a wingman, then a second one, then send both home |
 | T | Answer the phone (d-pad left on a controller, or tap it) |
 | R | Reset |
 
@@ -33,17 +34,23 @@ The hull only mends while you are stopped at an airstrip or on the aircraft carr
 
 The carrier takes jets only. Come in along the deck, low and slow; a wire stops you as soon as the wheels touch. There is plenty of deck left to take off again.
 
-### The jets
+### The planes
 
-| Jet | What it is good at |
+| Plane | What it is good at |
 | --- | --- |
 | Twin jet | Tightest turns at medium speed |
 | Delta jet | Quickest roll |
 | F-22 Raptor | Enemies have to come close to lock on, and it keeps turning hard when slow |
 | F-35B Lightning II | Hovers, lands and lifts off on the spot |
 | Comet | Hypersonic, about 2,400 knots low down and more up high. An original design in the spirit of the SR-72 idea |
+| Old warbird | A piston fighter with small turning circles, about 500 knots flat out |
+| Crop duster | A biplane that cruises at about 210 knots, slow enough to skim the trees |
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
+
+### Wingmen
+
+Magpie and Finch fly in formation with you and take on the police, who then go after them instead of you. One who is shot down is replaced after a little over a minute. Press G, d-pad down on a controller (in the F-35B that is hover, so use the pause menu), or the Wing button on a phone. Free flight by yourself only. `src/wing.js` flies them and `node wing.mjs` checks them.
 
 ### Tanks
 
@@ -93,6 +100,8 @@ Everything but the Comet carries three weapons besides its guns, and the third i
 | F-22 Raptor | Homing missile | Strike missile | Salvo: four homing missiles, one each for up to four enemies ahead |
 | F-35B Lightning II | Homing missile | Strike missile | Rockets: twelve in a ripple |
 | Comet | Homing missile | | |
+| Old warbird | Homing missile | Rockets | Carpet bomb |
+| Crop duster | Homing missile | Rockets | Spray: harmless powder |
 | Heavy tank | Guided missile | Shell | Mortar: over the rooftops with a big blast |
 | Light tank | Guided missile | Shell | Rail shot: straight through walls and armour |
 
@@ -130,7 +139,7 @@ The menu has separate volumes for the engine and for everything else. The game a
 
 ### Going down
 
-A jet whose hull runs out in the air burns and falls. You can still steer it a little, and the guns button ejects you before it hits something. Under the parachute you steer left and right, sink faster nose down, and the same button skips the rest. You start again at the nearest airstrip. Flying straight into something still ends it at once. In an endless run ejecting earns points, but the run is over. `src/eject.js` does all of it, and friends in a room see the burning jet and the parachute.
+A jet whose hull runs out in the air burns and falls. You can still steer it a little, and the guns button ejects you before it hits something. Under the parachute you steer left and right, sink faster nose down, and the same button skips the rest. You start again at the nearest airstrip. Flying straight into something still ends it at once. Coming down on a rooftop, a train, a ship, a warship or the carrier scores points, more for the ones that are hard to hit, and you ride along for a moment. In an endless run ejecting and landing earn points, but then the run is over. `src/eject.js` does all of it (`node eject.mjs` and `node dive.mjs` check it), and friends in a room see the burning jet and the parachute.
 
 ### Time of day
 
@@ -156,6 +165,7 @@ An Xbox or PlayStation controller works too. Press any button on it to connect.
 | Right stick | Right stick | Look around |
 | D-pad left / right | D-pad left / right | Yaw |
 | D-pad up | D-pad up | Chaff, or smoke in a tank |
+| D-pad down | D-pad down | Wingmen, or hover in the F-35B |
 | Press the left stick twice | Press the left stick twice | Eject |
 | Press the right stick | Press the right stick | Zoom: normal, wide, close |
 | Menu | Options | Menu |

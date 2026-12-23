@@ -17,7 +17,7 @@ ok('nothing to show at first', await g(() => { document.getElementById('m-box').
 await g(() => {
   let best = null; for (const c of game.chunks.values()) for (const b of c.buildings) if (b.ny > 6 && b.nx * b.nz < 40 && (!best || b.ny > best.b.ny)) best = { c, b }
   window.home = best.b; const t = best.b; game.f.reset(new V(t.x, 210, t.z + 1500), 0); game.updateWorld(game.f.pos, 0, 999); game.fx.explode(new V(t.x + 200, 5, t.z + 60), 50); run(2100, i => { if (i % 400 === 0) { game.f.pos.y = Math.max(game.f.pos.y, 210) } if (i === 300) { window.before = world();  } })
-  game.f.reset(new V(t.x + 30, 190, t.z + 1500), 0); game.updateWorld(game.f.pos, 0, 999); path.length = 0; window.foe = game.spawn(game.f, 300)
+  game.f.reset(new V(t.x + 30, 190, t.z + 1500), 0); game.updateWorld(game.f.pos, 0, 999); path.length = 0; window.foe = game.spawn(game.f, 300); game.callWing(game.f)
   window.whole = [world(), alive()]
   run(1500, i => {
     if (i === 60) game.keys.add('Space'); if (i === 110) game.keys.delete('Space'); if (i === 200) game.f.startBarrel(1)
@@ -28,6 +28,7 @@ await g(() => {
 })
 const open = await g(() => { const s = performance.now(), r = window.rec = game.snapshot('Test'); const a = performance.now(); game.watchFlight(r); return [Math.round(a - s), Math.round(performance.now() - a), r.frames.length, r.edits.length, r.booms.length, r.cast.length, +(game.tape.to - game.tape.from).toFixed(1)] }); console.log('     snapshot ms, open ms, frames, edits, booms, cast, seconds', open)
 ok('about half a minute', open[6] > 23 && open[6] < 31, open[6]); ok('nothing real moves or is told to friends', await g(() => told === 0 && game.f.pos.toArray().join() === pos.join()))
+ok('the wingman is in it', await g(() => { const i = rec.cast.findIndex(c => c.coat?.name === 'Magpie'); let n = 0; for (const k of rec.frames) for (let j = 0; j < k.row.length; j += 32) if (k.row[j] === i) n++; return i > 0 && n > 300 && game.wing.men[0].o.visible === false }))
 const shot = async name => { await g(() => game.draw()); await p.screenshot({ path: S + name }) }
 ok('the building stands again at the start', await g(() => alive() === whole[1] && world() === whole[0]), await g(() => [alive(), whole[1], after[1]]))
 await shot('box-start.png')

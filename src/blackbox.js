@@ -6,6 +6,7 @@ import { surface, journal, replayEdit, packWorld, swapWorld, updateWorld, turnSe
 import { season } from './season.js'
 import { life } from './life.js'
 import { craft, TINT } from './foes.js'
+import { wing } from './wing.js'
 import { jetModel, paint, TIPS } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
 import { JETS } from './flight.js'
@@ -34,6 +35,7 @@ export function recordTape(now, f, ride, model, coat, input, alive, firing, frie
   if (alive || down.jet) put(who('me', [f.tank ? 'tank' : 'jet', f.tank ? ride - 2 : ride, 'mine'], coat, 0xffffff), down.jet ? 2 : 1, model.o, down.jet && down.out !== null ? { x: 0, y: -40, z: 0 } : f.vel, f.mount.q, alive && firing, player.hp / 100, player.side, f, input, loaded.reduce((n, on, i) => n + (on && 1 << i), 0), AMMO[sel].tip ?? 0)
   if (down.on && down.out !== null) put(who('pilot', ['pilot', 0]), 3, parachute(), f.vel, f.q, false, 1, 1)
   for (const e of craft()) put(who(e.slot, e.make, e.coat, e.ground ? TINT[1] : TINT[0]), e.hp > 0 ? 1 : 2, e.o, e.v, e.ground ? e.t.mount.q : e.o.quaternion, e.burst > 0, Math.max(0, e.hp / e.full), e.side ?? 1, e.t?.left !== undefined ? e.t : { throttle: .6 })
+  for (const m of wing.men) if (m.state) put(who('w' + m.i, m.make, m.coat, 0xffffff), m.state === 'down' ? 2 : 1, m.o, m.v, m.q, m.burst > 0, Math.max(0, m.hp / 120), m.side, m)
   for (const g of friends) { const p = g.owner; if (g.down === 3) { if (p.pilot) put(who('p' + p.id, ['pilot', 0]), 3, p.pilot.o, p.v, g.q, false, 1, 1) } else if (p.make) put(who('f' + p.id, p.make, p.coat, p.plain), g.down ? 2 : 1, p.rides[p.ride].o, p.v, g.mount.q, p.firing, p.hull, p.side, g, p.input) }
   flying.forEach((e, i) => { if (e.o.visible) air.push(i * 10 + Math.max(0, TIPS.indexOf(e.o.material)), ...e.o.position, ...e.o.quaternion, e.o.scale.x) })
   frames.push({ u: skyTime.value, now, t: clock.t, at: f.pos.toArray(), row: Float32Array.from(row), air: Float32Array.from(air) })

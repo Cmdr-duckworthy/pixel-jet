@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pixel jet</title>
-<meta name="description" content="A browser flight game with a miniature pixel-art fighter jet over an endless sunset world of autumn forests, islands and violet mountains. Play as one of five jets or two tanks. Fly or drive with the keyboard, or on a phone with a touch stick, buttons or tilt steering; orbit the camera with the mouse, switch to a cockpit with a HUD, and use guns, homing missiles, strikes and swarms to break buildings, trees and terrain. Arcade flight simulator, sandbox, retro 3D.">
+<meta name="description" content="A browser flight game with a miniature pixel-art fighter jet over an endless sunset world of autumn forests, islands and violet mountains. Play as one of five jets, two old propeller planes or two tanks. Fly or drive with the keyboard, or on a phone with a touch stick, buttons or tilt steering; orbit the camera with the mouse, switch to a cockpit with a HUD, and use guns, homing missiles, strikes and swarms to break buildings, trees and terrain. Arcade flight simulator, sandbox, retro 3D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Pixel jet">
@@ -50,21 +50,21 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-us
 #pad #b-swap{background:none;border:0}
 #b-menu{right:calc(var(--r) + 10px);top:calc(var(--t) + 10px);width:48px;height:44px}
 #b-view{right:calc(var(--r) + 64px);top:calc(var(--t) + 10px);width:48px;height:44px}
-#b-signal{right:calc(var(--r) + 10px);top:calc(var(--t) + 62px);width:60px;height:44px}body:not(.room) #b-signal{display:none}
+#b-signal,#b-wing{right:calc(var(--r) + 10px);top:calc(var(--t) + 62px);width:60px;height:44px}body:not(.room) #b-signal,#pad #b-wing[hidden]{display:none}
 #signals{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 60px);right:calc(env(safe-area-inset-right) + 78px);gap:6px}body.signals #signals{display:flex}
 #signals button{min-width:72px;min-height:48px;padding:0 10px;color:#f3e4cf;background:#242133d9;border:2px solid #e8b050;border-radius:4px;font:700 13px/1 ui-monospace,Menlo,monospace}#signals i{display:none;margin-left:8px;color:#e8b050;font-style:normal}.gamepad #signals i{display:inline}
 body.tank #throttle,body.tank #m-level{display:none}
 body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(var(--r) + 112px)}
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
 body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
-@media(orientation:portrait){#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
+@media(orientation:portrait){#b-signal,#b-wing{top:calc(var(--t) + 172px)}#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
 @media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-hover{right:calc(var(--r) + 132px);bottom:calc(var(--b) + 126px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
 body.title #hud,body.title #pad{visibility:hidden}
 :is(#photo,#tape){display:none;position:fixed;inset:0;pointer-events:none;justify-content:center;align-items:end;gap:10px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
 body.photo #photo,body.tape #tape{display:flex}body.photo #hud,body.photo #pad>:not(#stick),body.tape :is(#hud,#pad,#signals){display:none!important}body.photo.tilt:not(.gamepad) #pad #stick{display:block}
 :is(#photo,#tape) button{pointer-events:auto;min-height:44px;padding:0 16px 4px;color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;box-shadow:inset 0 -5px #110f1c40;font:700 15px/1 ui-monospace,Menlo,monospace;cursor:pointer}#photo #p-save,#tape #x-play{background:#e8b050}#tape #x-play{width:86px}#tape button:disabled{opacity:.7}
 #photo::before{content:'';position:absolute;inset:0;background:#fffdf5;opacity:0}#photo.snap::before{animation:snap .35s}@keyframes snap{from{opacity:.8}}
-body.title #m-box,body.title #m-photo,body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
+body.title #m-box,body.title #m-photo,body.title #m-wing,body.title #m-ride,body.title #m-restart,body.title #m-main{display:none!important}
 #title[hidden],#title [hidden]{display:none!important}
 #title{position:fixed;left:calc(env(safe-area-inset-left) + clamp(14px,3vw,44px));bottom:calc(env(safe-area-inset-bottom) + clamp(12px,4vh,44px));color:#f3e4cf;font:16px/1.3 ui-monospace,Menlo,monospace}
 #title h1{margin:0 0 18px;line-height:0}#t-name{width:min(324px,62vw);image-rendering:pixelated}
@@ -139,12 +139,12 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 </style>
 </head>
 <body>
-<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, V chaff, J eject, T answer the phone, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
+<div id="screen" role="application" aria-label="Pixel jet game. In a jet: W and S pitch, A and D roll, E and Q throttle up and down, left and right arrows yaw. In a tank: W and S drive, A and D steer, arrows aim. Space guns, F fire, X swap ammo, V chaff, J eject, T answer the phone, G call a wingman, C view, P menu, R reset."><canvas id="gl"></canvas><canvas id="hud" width="640" height="360"></canvas></div>
 <div id="pad">
 <div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
 <p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
-<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-signal">Signal</button><button id="b-view">View</button><button id="b-menu">Menu</button>
+<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-signal">Signal</button><button id="b-wing" hidden aria-label="Call a wingman, or send both home">Wing</button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
 <button id="b-comms" hidden aria-label="Answer the phone"></button>
 <div id="signals"><button>Flares<i>X</i></button><button>Smoke<i>Y</i></button><button>Wave<i>B</i></button></div>
@@ -159,6 +159,8 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="pick" value="4"><canvas aria-hidden="true"></canvas><span><b>F-22 Raptor</b><small>Stealthy, turns when slow</small><small>Special: four-target salvo</small></span></label>
 <label><input type="radio" name="pick" value="5"><canvas aria-hidden="true"></canvas><span><b>F-35B Lightning II</b><small>Hovers, lands anywhere</small><small>Special: rocket ripple</small></span></label>
 <label><input type="radio" name="pick" value="6"><canvas aria-hidden="true"></canvas><span><b>Comet</b><small>Hypersonic: 2,400 knots</small><small>Guns and homing only</small></span></label>
+<label><input type="radio" name="pick" value="8"><canvas aria-hidden="true"></canvas><span><b>Old warbird</b><small>Piston fighter, small circles</small><small>Special: carpet bombs</small></span></label>
+<label><input type="radio" name="pick" value="7"><canvas aria-hidden="true"></canvas><span><b>Crop duster</b><small>Slow enough to skim trees</small><small>Special: crop spray</small></span></label>
 <label><input type="radio" name="pick" value="2"><canvas aria-hidden="true"></canvas><span><b>Heavy tank</b><small>Drives through buildings</small><small>Special: rooftop mortar</small></span></label>
 <label><input type="radio" name="pick" value="3"><canvas aria-hidden="true"></canvas><span><b>Light tank</b><small>Fastest on the ground</small><small>Special: wall-piercing rail</small></span></label>
 </fieldset><div><button id="t-play">Play</button><button id="t-share" type="button" hidden>Share</button><button id="t-paint" type="button">Paint</button><button id="t-back" type="button">Back</button></div></form>
@@ -185,6 +187,8 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="ride" value="4"><canvas aria-hidden="true"></canvas>F-22</label>
 <label><input type="radio" name="ride" value="5"><canvas aria-hidden="true"></canvas>F-35B</label>
 <label><input type="radio" name="ride" value="6"><canvas aria-hidden="true"></canvas>Comet</label>
+<label><input type="radio" name="ride" value="8"><canvas aria-hidden="true"></canvas>Warbird</label>
+<label><input type="radio" name="ride" value="7"><canvas aria-hidden="true"></canvas>Duster</label>
 <label><input type="radio" name="ride" value="2"><canvas aria-hidden="true"></canvas>Heavy tank</label>
 <label><input type="radio" name="ride" value="3"><canvas aria-hidden="true"></canvas>Light tank</label></fieldset>
 <label><input type="checkbox" id="m-action">Action camera</label>
@@ -206,7 +210,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <p class="phone tips">Put your thumb anywhere on the left and pull: the jet flies that way. Hold it all the way up for a loop, double tap for a barrel roll. Slide the throttle to work it yourself. To land, hold down near the ground.<span id="m-home" hidden> For the whole screen on an iPhone, tap Share, then Add to Home Screen.</span></p>
 <p id="m-gap" hidden></p>
 <p id="note" role="status"></p>
-<div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-photo">Photo mode</button><button id="m-box">Black box</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
+<div><button id="m-close">Keep playing</button><button id="m-level" class="phone">Set level</button><button id="m-share">Share room link</button><button id="m-wing" hidden>Call a wingman</button><button id="m-photo">Photo mode</button><button id="m-box">Black box</button><button id="m-restart">Restart</button><button id="m-main">Main menu</button></div>
 <p id="legal"><a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></p>
 </dialog>
 <dialog id="end" aria-labelledby="e-title">

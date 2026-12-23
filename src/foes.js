@@ -43,6 +43,7 @@ export const spawnBird = f => { const e = spawn(f, 900, true, birds); if (e) { e
 const armour = [0, 1, 1, 0].map(kind => { const m = tankModel(kind); m.material.color.set(0xc8606c); return { make: ['tank', kind], m, o: m.o, t: new Tank(TANKS[kind]), p: V(), v: V(), hp: 0, foe: true, ground: true, full: kind ? 14 : 26 } })
 // Now and then an enemy with a clear view locks on for a moment, then lets a homing missile go
 function menace(e, dt, f, alive, dist, sees, dir) {
+  if (e.prey) return // after somebody else than a player
   if (!alive || !sees || dist < 200 || dist > (f.spec.stealth ? 450 : 1050)) { e.aims = 0; return }
   if ((e.next -= dt) > 0) return
   if (e.aims % .7 < dt) f.id ? send('l', e.slot, f.id) : lockedBy(e.p)

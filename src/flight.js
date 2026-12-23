@@ -13,24 +13,27 @@ const f = new Vector3(), u = new Vector3(), r = new Vector3(), lv = new Vector3(
 const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look = new Matrix4()
 
 // The jets by vehicle number (2 and 3 are the tanks). vector: thrust that also steers, so it still turns when slow; stealth: hard to lock on to;
+// slow: how fast its air is compared to a jet's, so a propeller plane stalls, turns and lands at that share of a jet's speeds, in as much smaller circles. fixed: its wheels stay out; sit: how far back it leans on its tail wheel
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6 }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8 },
   4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true },
   5: { stand: 1.55, thrust: 1.05, pitch: .95, stovl: true },
   6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420 },
+  7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16 }, // crop duster
+  8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15 }, // old warbird
 }
 const angles = new Euler(0, 0, 0, 'YXZ')
 
 export class Flight {
   pos = new Vector3(); vel = new Vector3(); q = new Quaternion()
   mount = this // guns and missiles fire along the airframe
-  constructor(spec) { this.spec = { thrust: 1, roll: 1, pitch: 1, stand: 1.6, wide: 1.5, len: 1.4, ...spec }; this.reset(new Vector3(0, 230, 1000), 0) }
+  constructor(spec) { this.spec = { thrust: 1, roll: 1, pitch: 1, slow: 1, stand: 1.6, wide: 1.5, len: 1.4, ...spec }; this.reset(new Vector3(0, 230, 1000), 0) }
   reset(pos, heading) {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
-    this.vel.set(0, 0, -140).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0 })
+    this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0 })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -69,17 +72,17 @@ export class Flight {
     if (this.hovering) return this.float({ pitch, roll, yaw, throttle })
     this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q)
-    const v = Math.max(this.vel.length(), 1)
+    const { slow } = this.spec, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
     lv.copy(this.vel).applyQuaternion(iq.copy(this.q).invert())
     const aoa = Math.atan2(-lv.y, -lv.z), slip = Math.atan2(lv.x, -lv.z)
     const air = clamp(1.6 - this.pos.y / 2000, 0.15, 1)
     const x = (aoa + A0) / A_STALL
     const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -0.6)
-    const { vector = 0, slick = 1 } = this.spec, edge = this.edge = Math.max(sweet(v), vector * .97 * ease((v - 50) / 25) * ease((185 - v) / 40)), k = LIFT * v * v * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
-    let lift = clamp(k * cl, -5 * G, (9 + 3 * edge - 2.6 * ease((v - 175) / 60)) * G)
+    const { vector = 0, slick = 1 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
+    let lift = clamp(k * cl, -5 * G, (9 + 3 * edge - 2.6 * ease((a - 175) / 60)) * G * slow)
     this.bank = Math.atan2(-r.y, u.y)
-    this.stalled = v < V_STALL || x > 1.15
-    const auth = clamp(v / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
+    this.stalled = a < V_STALL || x > 1.15
+    const auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
 
     const path = (lift - G * u.y) / v // how fast the flight path itself is pitching
     let pr
@@ -93,7 +96,7 @@ export class Flight {
       else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * 4, -1.5, 3) // climbs out by itself after a takeoff
       pr = path + 4 * (clamp(n * G / k * A_STALL - A0, want === undefined ? -0.1 : -0.17, 0.24) - aoa)
     }
-    if (v < V_STALL) pr -= (1 - v / V_STALL) * 2.5
+    if (a < V_STALL) pr -= (1 - a / V_STALL) * 2.5
     let rr = roll ? roll * 3.3 * auth * this.spec.roll : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) : 0
     const yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5
     const s = 1 - Math.exp(-8 * DT)
@@ -111,9 +114,9 @@ export class Flight {
     this.away -= DT
     this.g = lift / G; this.aoa = aoa; this.speed = v
 
-    const load = this.barrel > 0 ? 2 : this.g, hold = ease((v - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
-    const drag = (0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((v - 180) / 250)) * v * v * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? (x - 1) * 25 : 0)
-    acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * Math.pow(pull ? 1 : this.throttle, 1.4) * Math.min(1, air + 0.2))
+    const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
+    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? (x - 1) * 25 : 0)) * slow
+    acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * slow * Math.pow(pull ? 1 : this.throttle, 1.4) * Math.min(1, air + 0.2))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
     this.pos.addScaledVector(this.vel, DT)
@@ -124,14 +127,14 @@ export class Flight {
   // Wheels drop near dry ground when the jet is slow or throttled right back. True once they are taking the weight.
   // ground(x, z) is the bare terrain, below 0 at sea
   touch(ground) {
-    const { pos, vel } = this, y = ground(pos.x, pos.z), up = pos.y - this.spec.stand - y, v = this.speed, sea = y < 1 && deckNear(pos.x, pos.z), high = sea ? up + y - CARRIER.y : up // over water they come down for the carrier
+    const { pos, vel } = this, y = ground(pos.x, pos.z), up = pos.y - this.spec.stand - y, v = this.speed / this.spec.slow, sea = y < 1 && deckNear(pos.x, pos.z), high = sea ? up + y - CARRIER.y : up // over water they come down for the carrier
     if (this.wheels ? high > 85 || (y < 1 && !sea) || (v > 140 && this.throttle > .3) : high < 60 && (y > 1 || sea) && vel.y < 5 && (v < 125 || (this.throttle < .25 && v < 175))) this.wheels = !this.wheels
     this.gear = clamp(this.gear + (this.wheels ? 2 : -2) * DT, 0, 1)
     if (this.gear < 1) return false
     const climb = (ground(pos.x + vel.x * .1, pos.z + vel.z * .1) - y) * 10, sink = climb - vel.y // how fast the ground is coming up
     if (up < 22 && sink > 6) vel.y += (sink - 6) * 5 * DT // ground effect softens the last few metres
     f.set(0, 0, -1).applyQuaternion(this.q)
-    if (up > 0 || sink > 26 || Math.abs(this.bank) > .6 || f.y < -.3 || Math.abs(climb) > v * .35) return false
+    if (up > 0 || sink > 26 || Math.abs(this.bank) > .6 || f.y < -.3 || Math.abs(climb) > this.speed * .35) return false
     this.settle(Math.atan2(f.x, -f.z), Math.hypot(vel.x, vel.z)); if (deck(pos.x, pos.z)) { this.wire = true; this.throttle = 0 }
     return true
   }
@@ -142,21 +145,21 @@ export class Flight {
   }
   // Rolling on the wheels: throttle up to go, right down to brake, pull back to lift off
   taxi({ pitch, roll, yaw, throttle }, ground) {
-    const { pos, vel, spec } = this; this.fan = Math.max(0, this.fan - DT); this.power(throttle)
+    const { pos, vel, spec } = this, { slow } = spec; this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     const a = this.heading += clamp(roll + yaw, -1, 1) * Math.min(Math.abs(this.v) / 9, .9 / (1 + Math.abs(this.v) / 40)) * DT // the nose wheel only steers while it rolls
     const sin = Math.sin(a), cos = Math.cos(a)
     const at = (r, n) => ground(pos.x + cos * r + sin * n, pos.z + sin * r - cos * n)
     if (this.wire) { this.v = Math.max(0, this.v - 75 * DT); this.wire = this.v > 0 } // caught by a wire on the carrier
     else if (this.v < 0) this.v = Math.min(0, this.v + 4 * DT) // rolling back from a wall
-    else this.v = Math.max(0, this.v + (45 * spec.thrust * this.throttle ** 1.4 - 0.00078 * this.v * this.v - (this.throttle < .1 ? 28 : 1)) * DT)
-    const lift = clamp((this.v - 40) / 40, 0, 1) * Math.max(pitch, 0) * (this.throttle > .4 ? .2 : .1)
+    else this.v = Math.max(0, this.v + (45 * spec.thrust * slow * this.throttle ** 1.4 - 0.00078 * this.v * this.v / slow - (this.throttle < .1 ? 28 : 1)) * DT)
+    const lift = clamp((this.v / slow - 40) / 40, 0, 1) * Math.max(pitch, 0) * (this.throttle > .4 ? .2 : .1) + (spec.sit ?? 0) * clamp(1 - this.v / slow / 50, 0, 1) // the tail comes up as it gathers speed
     f.set(sin, (at(0, 5) - at(0, -5)) / 10 + lift, -cos).normalize(); r.set(cos, (at(3, 0) - at(-3, 0)) / 6, sin).normalize()
     u.crossVectors(r, f).normalize(); r.crossVectors(f, u); this.q.slerp(iq.setFromRotationMatrix(look.makeBasis(r, u, f.negate())), 1 - Math.exp(-10 * DT)); f.negate()
     const y0 = pos.y; pos.x += sin * this.v * DT; pos.z -= cos * this.v * DT
     const y = ground(pos.x, pos.z) + spec.stand, fall = y0 - y
     vel.set(sin * this.v, 0, -cos * this.v)
     Object.assign(this, { speed: Math.abs(this.v), g: 1, aoa: 0, bank: 0, stalled: false, pr: 0, rr: 0, yr: 0 })
-    if (this.throttle > .4 && this.v > (pitch > .3 ? V_LIFT : 90) || (fall > .8 && this.v > V_STALL)) { // away, or off the edge of a cliff
+    if (this.throttle > .4 && this.v / slow > (pitch > .3 ? V_LIFT : 90) || (fall > .8 && this.v / slow > V_STALL)) { // away, or off the edge of a cliff
       this.landed = false; pos.y = Math.max(y0, y); vel.y = fall > .8 ? 0 : this.v * .14; this.away = 5; return
     }
     pos.y += (y - pos.y) * (y > pos.y ? 1 : .4)

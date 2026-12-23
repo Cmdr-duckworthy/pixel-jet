@@ -149,6 +149,7 @@ const embers = [] // burning ground left by explosions
 export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
 export const foes = [] // live enemies: { p, v, hp }
+export const mates = [] // the player's wingmen (wing.js): { p, hp }
 export const share = { to: null }, tell = (...e) => share.to?.(e) // in an online room, what this player destroys is passed on
 export const hooks = { score: null, fallen: null, feat: () => {}, crime: null } // endless mode listens in: score(what, how much, where) and fallen(enemy). crime(how bad, where): heat.js
 let cause = 'CHAIN', mine = true // which weapon is doing the damage, and whether it is the player's
@@ -240,6 +241,7 @@ const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81
 function hitShot(p, foe, f, alive) {
   if (foe) {
     if (struck(p, f, alive)) return true
+    const o = mates.find(o => p.distanceToSquared(o.p) < 81); if (o) { mark(o, p); o.hp -= 9; for (let i = 0; i < 3; i++) ember(p.x, p.y, p.z, 14); return true }
   } else for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
@@ -279,8 +281,9 @@ const ARMS = [
   { name: 'RAIL', r: 15, tip: 2, icon: 6, hit: 70, help: .03, shell: 2400, rail: true, cool: 1.3 }, // straight through walls and armour
   { name: 'SALVO', r: 30, tip: 0, icon: 7, hit: 40, light: true, salvo: 4, cool: 1.5 }, // one each for up to four enemies ahead
   { name: 'ROCKET', r: 22, tip: 1, icon: 8, hit: 24, rockets: 12, cool: 1.2 },
+  { name: 'SPRAY', r: 0, tip: 3, icon: 9, spray: 110, cool: 2.3 }, // does no harm at all
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light, F-22, F-35B, Comet
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light, F-22, F-35B, Comet, crop duster, warbird
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
@@ -337,7 +340,7 @@ export function fireMissile(f, aim, lock) {
     const e = onto(f, aim, A), to = e ? ahead(e, f.pos, flight(A, e.p.distanceTo(f.pos)), meet) : aim
     shell(f.pos, f.q, f.spec, to, A.shell, A.lob ? A.r : A.r * f.spec.blast, false, false, A); return true
   }
-  if (A.bombs || A.rockets) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
+  if (A.bombs || A.rockets || A.spray) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
   if (A.salvo) {
     const T = pick(f, A); loaded[i] = false; cool = A.cool; sfx.launch(); jolt(.5); buzz(30, 1)
     const locks = Array.from({ length: A.salvo }, (_, n) => T[n % T.length] ?? null); locks.forEach((l, n) => launch(f, f.rails[(i + n) % 6], A, aim, l, false)); return locks
@@ -376,15 +379,16 @@ function lured(e, p) { // true once a cloud has taken this missile
 }
 export function ghostFire(f, id, aim, lock) { // another player's missile or shell: flies the same way but only for show. lock: 'me' or a player
   const A = ARMS[id]; if (!A || (A.shell && !f.spec.gun)) return
-  if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs || A.rockets) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }
+  if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs || A.rockets || A.spray) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }
 }
 // A stick of bombs leaves one by one along the way the jet is flying
 const sticks = []
-const stick = (f, A, ghost) => { sticks.push({ f, A, ghost, left: A.rockets ?? COUNT, t: 0 }); A.rockets && !ghost ? sfx.launch() : sfx.clunk() }
+const stick = (f, A, ghost) => { sticks.push({ f, A, ghost, left: A.spray ?? A.rockets ?? COUNT, t: 0 }); if (A.spray && !ghost) sfx.whoosh(); A.rockets && !ghost ? sfx.launch() : sfx.clunk() }
 function stepSticks(dt, alive) {
   for (let i = sticks.length; i--;) {
     const s = sticks[i]; if (!s.ghost && !alive) s.left = 0
-    for (s.t += dt; s.left && s.t > 0; s.t -= s.A.rockets ? .07 : GAP) {
+    for (s.t += dt; s.left && s.t > 0; s.t -= s.A.spray ? .02 : s.A.rockets ? .07 : GAP) {
+      if (s.A.spray) { s.left--; v.set(R(4), -1.2, .5).applyQuaternion(s.f.q).add(s.f.pos); puffs.add(v.x, v.y, v.z, s.f.vel.x * .25 + R(3), -5 + R(2), s.f.vel.z * .25 + R(3), { size: .7, end: 5, life: 2.6, color: s.left % 3 ? 0xf4f1e4 : 0xc8e0a8, g: 5, drag: 1.2, spin: 0 }); continue }
       const e = flying.find(e => e.life <= 0); if (!e) break
       s.left--; e.o.position.set(s.left % 2 ? 2 : -2, -2, 0).applyQuaternion(s.f.q).add(s.f.pos); e.v.copy(s.f.vel); if (s.A.rockets) e.v.add(v.set(R(9), 6 + R(7), -430).applyQuaternion(s.f.q)); e.o.material = TIPS[s.A.tip]; e.o.scale.setScalar(s.A.rockets ? .9 : 1.6); e.o.visible = true
       Object.assign(e, { life: 9, age: 0, shell: true, foe: false, ghost: s.ghost, r: s.A.r, lock: null, g: s.A.rockets ? 6 : FALL, A: s.A, cut: 0 }); if (!s.ghost) sfx.ratchet()

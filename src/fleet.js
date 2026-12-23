@@ -58,7 +58,7 @@ life.fleet = {
   at(x, y, z) {
     for (const s of fleet) {
       if (!s.on || Math.abs(x - s.x) > 125 || Math.abs(z - s.z) > 125) continue
-      const [u, w] = local(s, x, z); for (const [i, a, b, half, h] of DECKS) if (w > a && w < b && Math.abs(u) < half && y < (lost(s, i) ? 5 : h)) return { kind: 'warship' }
+      const [u, w] = local(s, x, z); for (const [i, a, b, half, h] of DECKS) if (w > a && w < b && Math.abs(u) < half && y < (lost(s, i) ? 5 : h)) return { kind: 'warship', on: s }
     }
     return null
   },

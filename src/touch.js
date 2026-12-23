@@ -160,7 +160,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC')); hold($('b-comms'), () => act('KeyT')); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
   openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
-  hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal'))
+  hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
   for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album) button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
   $('m-restart').onclick = () => { act('Again'); menu.close() }
@@ -205,8 +205,10 @@ if (navigator.standalone) {
 }
 let placed = ''
 let filled = ''
-export function drawPad(f, box, scale, trigger, ammo, danger) {
+export function drawPad(f, box, scale, trigger, ammo, danger, wing) { // wing: the wingmen, or false where there are none
+  if ($('m-wing').hidden === !!wing) $('m-wing').hidden = !wing; if (wing) { const s = wing.up < 2 ? 'Call a wingman' : 'Send wingmen home'; if ($('m-wing').textContent !== s) $('m-wing').textContent = s }
   if (!pad.on) return
+  if ($('b-wing').hidden === !!wing) $('b-wing').hidden = !wing
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
   const h = $('b-hover'); if (h.hidden === !!f.spec.stovl) h.hidden = !f.spec.stovl; if (!h.hidden) { const s = f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
   coach(f); const k = `scaleY(${f.throttle.toFixed(3)})`; if (k !== filled) $('fill').style.transform = filled = k; $('throttle').classList.toggle('auto', pad.point && pad.auto)

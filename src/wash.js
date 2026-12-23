@@ -19,8 +19,8 @@ function under(f) { // what is thrown up here, and in which colours
 let bend = 0
 export function stepWash(dt, me, all) { // me: this player's jet, or null. all: everyone in the air
   for (const f of all) {
-    const speed = f.vel.length(); if (speed < 70) continue
-    const s = under(f), up = f.pos.y - s.h, k = (1 - up / (s.leaves ? 42 : 30)) * Math.min(1.3, speed / 160); if (k <= .05) continue
+    const speed = f.vel.length(), fast = speed / (f.spec?.slow ?? 1); if (fast < 70) continue
+    const s = under(f), up = f.pos.y - s.h, k = (1 - up / (s.leaves ? 42 : 30)) * Math.min(1.3, fast / 160); if (k <= .05) continue
     v.copy(f.vel).divideScalar(speed); const x = -v.z, z = v.x
     for (let n = detail.level > 1 ? 2 : 3; n--;) for (const e of [-1, 1]) if (Math.random() < k) { // two walls, thrown out and up behind it
       const back = Math.random() * speed * dt * 2 - 4, w = e * (3 + Math.random() * 3)
