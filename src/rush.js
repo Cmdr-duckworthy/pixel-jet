@@ -44,7 +44,7 @@ function apply(points, up, cap, warm, head) { // up: steps of the multiplier. wa
   if (up > 0) rush.kills++; setMult(Math.min(TOP, rush.mult + up)); rush.heat = Math.max(rush.heat, Math.min(cap, rush.heat + warm))
 }
 function earn(points, up, cap, warm, head = '', p = O) {
-  const n = worth(points, up); rush.biggest = Math.max(rush.biggest, n)
+  const n = worth(points, up); rush.biggest = Math.max(rush.biggest, n); hooks.feat('points', n)
   if (rush.coop) tell('p', Math.round(points), up, cap, warm, Math.max(0, HEADS.indexOf(head)), p.x, p.y, p.z)
   if (rush.free || lead()) apply(points, up, cap, warm, head)
   return n
@@ -179,7 +179,7 @@ function style(dt, f) {
   if (f.speed > 135 && y < 30 && ground(f.pos.x, f.pos.z) > 2) low += dt; else low = 0
   if (lowGap <= 0 && f.speed > 110) {
     const l = Math.hypot(f.vel.x, f.vel.z) || 1, a = -f.vel.z / l, b = f.vel.x / l, wall = s => [14, 24, 34].some(d => blockAt(f.pos.x + a * d * s, f.pos.y, f.pos.z + b * d * s))
-    if (wall(1) && wall(-1)) { lowGap = 1.6; cheer('THREADED IT', 600, null, .9, .3) }
+    if (wall(1) && wall(-1)) { lowGap = 1.6; cheer('THREADED IT', 600, null, .9, .3); hooks.feat('gap') }
     else if (low > .8 && (rush.on || rush.heat > 0)) { // in free flight only as part of a combo, or every quiet low flight would ring
       low = 0; lowGap = 1.6; cheer('LOW PASS', 250, null, .7, .15)
     }

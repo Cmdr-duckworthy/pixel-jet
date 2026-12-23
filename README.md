@@ -66,7 +66,7 @@ Cars fill the city streets, twelve trains run both ways between four big cities 
 
 The railway is a loop through the cities in `CITIES` (`src/height.js`), with a station at each. Its line is worked out ahead of time: run `node plan-rail.mjs` again after changing the land, the cities or the highways. `src/rail.js` holds the timetable and `node trains.mjs` checks it all.
 
-Highways join every town and the city. `src/roads.js` works them out from the land alone, so everyone in a room has the same ones: two towns are joined when no third is closer to both, and each road looks for the cheapest way round hills, water and airstrips, bends gently and never climbs more than 7%. Small hills are cut through, dips are filled, and the rest is bridges and tunnels, with a roundabout in every town. `src/traffic.js` draws them and drives the cars. Bombs leave holes and bring bridges down, and you can fly under a bridge or drive a tank over it. `node roads.mjs` checks all of this.
+Highways join every town and the city. `src/roads.js` works them out from the land alone, so everyone in a room has the same ones: two towns are joined when no third is closer to both, and each road looks for the cheapest way round hills, water and airstrips, bends gently and never climbs more than 7%. Small hills are cut through, dips are filled, and the rest is bridges and tunnels, with a roundabout in every town. `src/traffic.js` draws them and drives the cars. Bombs leave holes and bring bridges down, rockets throw the cars around (`src/fling.js`), and you can fly under a bridge or drive a tank over it. `node roads.mjs` checks all of this.
 
 Three warships patrol the open sea further out. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. Their five turrets fire only at four stars and up, can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
 
@@ -108,9 +108,9 @@ With friends: create a room with Endless on. Everyone shares one combo and one s
 
 ### Paint jobs and trails
 
-Pick them with Paint in the vehicle picker; any of them can be tried on there. Three paints and three trails are yours from the start, the rest are earned by flying (landings, barrel rolls, the carrier, ships, trains, enemies, demolition) or in endless mode. They are looks only, they stay on your device, and friends in a room see them. A trail colours the wingtip vortices, so it shows only in hard turns and pulls. In a tank it colours the dust.
+Pick them with Paint in the vehicle picker; any of them can be tried on there. Three paints and three trails are yours from the start, the rest are earned by flying (landings, barrel rolls, the carrier, ships, trains, cars, enemies, demolition, lightning, calls for help, shaking off the police, big combos, points altogether) or in endless mode. They are looks only, they stay on your device, and friends in a room see them. A trail colours the wingtip vortices, so it shows only in hard turns and pulls. In a tank it colours the dust.
 
-To add a paint job or trail, add a line to `src/looks.js`. A new vehicle gets all of them by wrapping its model in `primed(model, bodyColours, accentColours)`; see `jetModel`.
+To add a paint job or trail, add a line at the end of its list in `src/looks.js`: saves and rooms go by the number of the line, and a room has space for 32 paints. A new vehicle gets all of them by wrapping its model in `primed(model, bodyColours, accentColours)`; see `jetModel`.
 
 ### Missiles after you
 
@@ -189,7 +189,7 @@ While the lamps on the plate flash, someone can see you. Out of sight the stars 
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `fling.mjs` (cars thrown by rockets), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

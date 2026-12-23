@@ -97,7 +97,7 @@ function carAt(o, i) {
   car.x = p[a] + dx * t; car.y = p[a + 1] + dy * t; car.z = p[a + 2] + dz * t; car.s = p[a + 3] + (p[b + 3] - p[a + 3]) * t
   const c = (b + 4) % (o.n * 4), ex = p[c] - p[b], ez = p[c + 2] - p[b + 2]; car.a = Math.atan2(dx + (ex - dx) * t, -(dz + (ez - dz) * t)); car.tip = Math.atan2(dy, Math.hypot(dx, dz) || 1); return car
 }
-const name = (l, o, i) => `c${l.k}:${o.k}:${i}`, isTruck = (o, i) => o.k === 1 && i % 4 === 1
+const name = (l, o, i) => `c${l.k}:${o.k}:${i}`, isTruck = (o, i) => o.k === 1 && i % 4 === 1, tint = (o, l, i) => PAINT[(i * 7 + l.k * 3 + o.l.a.cx & 1023) % PAINT.length]
 
 // Roads near enough to be seen
 const shown = new Map(), holes = [], decks = new Map(), cell = (x, z) => Math.floor(x / 48) * 65536 + Math.floor(z / 48)
@@ -136,7 +136,7 @@ function under(x, z, y, f) { // the piece of bridge above or below a point: f(ro
 const [cars, beams] = carsOf(500), [trucks, truckBeams] = fill(box(box(box(new Build(), 0, .9, -6.2, 2.9, 3, 2.8, 0xffffff, 0xd0d0d8), 0, .5, 0, 2.4, .9, 14, INK), 0, 1.4, 1.6, 3.1, 3.7, 11.6, 0xf4f1e4, 0xdbd2d0), box(box(new Build(), 0, 1, -7.7, 2.6, .7, .3, 0xffe9a0), 0, 1, 7.5, 2.6, .7, .3, 0xe0402c), 120)
 for (const o of [cars, trucks]) { o.setColorAt(0, PAINT[0]); o.count = 0 }
 let struck = null, fallen = [], caught = []
-const carsIn = (p, r) => { const out = []; for (const o of shown.values()) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i), k = name(o.l, l, i); if (Math.abs(c.x - p.x) < r && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < r * .8 && free(o, c) > .5 && !gone(k)) out.push({ k, x: c.x, y: c.y + 1, z: c.z, r: 8 }) } return out }
+const carsIn = (p, r) => { const out = []; for (const o of shown.values()) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i), k = name(o.l, l, i); if (Math.abs(c.x - p.x) < r && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < r * .8 && free(o, c) > .5 && !gone(k)) out.push({ k, x: c.x, y: c.y + 1, z: c.z, r: isTruck(l, i) ? 9 : 8, first: 'car', body: isTruck(l, i) ? trucks : cars, a: c.a, tint: tint(o, l, i) }) } return out }
 const SOLID = { kind: 'road' }
 life.roads = {
   shown, carAt, under, free,
@@ -170,7 +170,7 @@ life.roads = {
     for (const o of shown.values()) if (o.d < 1500) for (const l of o.lanes) for (let i = 0; i < l.count; i += level > 1 ? 2 : 1) {
       const c = carAt(l, i); if (Math.abs(c.x - p.x) > 1400 || Math.abs(c.z - p.z) > 1400) continue
       const s = free(o, c); if (s <= 0 || gone(name(o.l, l, i))) continue
-      const truck = isTruck(l, i), k = PAINT[(i * 7 + l.k * 3 + o.l.a.cx & 1023) % PAINT.length]
+      const truck = isTruck(l, i), k = tint(o, l, i)
       if (truck ? m < 120 : n < 500) { put(truck ? trucks : cars, truck ? m : n, c.x, c.y, c.z, c.a, s, c.tip); k.toArray(truck ? b : a, (truck ? m++ : n++) * 3) }
     }
     for (const [o, l, c] of [[cars, beams, n], [trucks, truckBeams, m]]) { o.count = l.count = c; o.visible = c > 0; if (!c) l.visible = false; o.castShadow = level < 1; for (const [q, k] of [[o.instanceMatrix, 16], [o.instanceColor, 3]]) { q.clearUpdateRanges(); q.addUpdateRange(0, c * k); q.needsUpdate = c > 0 } }

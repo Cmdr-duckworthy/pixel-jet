@@ -171,7 +171,7 @@ const FULL = 100
 export function strikeLife(p, r) {
   const out = [], t = cityAt(p.x, p.z)
   if (Math.abs(p.y - t.h) < r && Math.hypot(p.x - t.x, p.z - t.z) < R + r) for (let i = 0; i < CARS; i++) {
-    const c = carAt(i, t); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r * .8 && !gone(plate(i, t))) { life.dead.set(plate(i, t), life.t + 60); out.push({ x: c.x, y: t.h + 1, z: c.z, r: 8 }) }
+    const c = carAt(i, t); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r * .8 && !gone(plate(i, t))) { life.dead.set(plate(i, t), life.t + 60); out.push({ x: c.x, y: t.h + 1, z: c.z, r: 8, first: 'car', body: cars, a: c.a, tint: PAINT[hash(i, 3, 93) * 6 | 0] }) }
   }
   for (const e of solids) if (e.on && !life.dead.has(e.k) && Math.abs(p.y - e.y - 6) < r + 12 && reach(e, p.x, p.z) < r * .5) {
     if (e.kind === 'ship') { if ((e.hurt = (e.hurt ?? 0) + r) < FULL) continue; e.hurt = 0 }

@@ -16,13 +16,14 @@ const FIERCE = [1, .6, .75, 1, 1.25, 1.6]
 // pegs: the five stars. y: how far off its hole, v: speed. on: pinned, fall: on its way down
 export const heat = { on: false, points: 0, stars: 0, seen: false, lost: 0, slip: 0, at: new Vector3(), plate: 0, pegs: Array.from({ length: 5 }, () => ({ on: false, fall: false, y: 0, v: 0 })) }
 const vel = new Vector3(), q = new Quaternion(), ghost = { id: 0, pos: new Vector3(), vel: new Vector3(), q, mount: { pos: new Vector3(), q }, spec: {}, tank: false }, UP = new Vector3(0, 1, 0)
-let next = 0, tick = 0, out = false, slide = 0, siren = 0
+let top = 0, next = 0, tick = 0, out = false, slide = 0, siren = 0
 
 function show(n) { // pins stars on or lets them drop
   if (n > heat.stars) { sfx.ratchet(); sfx.clunk(); jolt(.35); buzz(35, .8); next = Math.min(next, 2) } else if (n < heat.stars) { sfx.dry(); setTimeout(sfx.impact, 260) }
   heat.pegs.forEach((p, i) => { if (i < n && !p.on) Object.assign(p, { on: true, fall: false, y: -16 - (i - heat.stars) * 9, v: 0 }); else if (i >= n && p.on) Object.assign(p, { on: false, fall: true, v: -30 - i * 6 }) })
-  heat.stars = n
+  heat.stars = n; top = n && Math.max(top, n)
 }
+const escaped = () => hooks.feat('flee', top, true) // counts the most stars there were since the last time without any
 const starsFor = points => COST.findLastIndex(c => points >= c)
 export function setHeat(n) { clearFoes(); heat.points = COST[n]; heat.lost = heat.slip = 0; war.ghost = null; show(n) }
 export function reported(points, p) { // a crime anywhere in the room, on the game that keeps count
@@ -34,7 +35,7 @@ hooks.crime = (points, p) => {
   if (war.mode === 'guest') tell('q', points, p.x, p.y, p.z); else reported(points, p)
 }
 export const packHeat = () => [Math.round(heat.points), heat.stars, +heat.seen, +heat.slip.toFixed(2), ...heat.at.toArray().map(Math.round)]
-export function unpackHeat([points, stars, seen, slip, x, y, z]) { Object.assign(heat, { points, seen: !!seen, slip }); heat.at.set(x, y, z); stars = Math.max(0, Math.min(5, stars | 0)); if (stars !== heat.stars) show(stars) }
+export function unpackHeat([points, stars, seen, slip, x, y, z]) { Object.assign(heat, { points, seen: !!seen, slip }); heat.at.set(x, y, z); stars = Math.max(0, Math.min(5, stars | 0)); if (stars !== heat.stars) { if (!stars) escaped(); show(stars) } }
 
 function dismiss() { // they turn away and are gone once out of sight
   for (const e of craft()) if (e.cop && !e.quit) { e.quit = true; if (!e.ground) { e.away = 1e9; e.out.subVectors(e.p, heat.at).setY(0).normalize().setY(.2) } }
@@ -69,7 +70,7 @@ export function stepHeat(dt, t, T, dead, on) { // T: the players, this one first
   if (heat.lost > 2.5) { ghost.pos.copy(heat.at); ghost.pos.y = Math.max(heat.at.y, surface(heat.at.x, heat.at.z) + 20); ghost.mount.pos.copy(ghost.pos); war.ghost = ghost } else war.ghost = null
   // Every star takes a few seconds out of sight, the first one of a high score longest
   const hold = 7 + heat.stars * 2; heat.slip = Math.max(0, (heat.lost - 4) / (hold - 4))
-  if (heat.slip >= 1) { heat.lost = 4; heat.slip = 0; heat.points = heat.stars > 1 ? COST[heat.stars - 1] : 0; show(heat.stars - 1); if (!heat.stars) return dismiss() }
+  if (heat.slip >= 1) { heat.lost = 4; heat.slip = 0; heat.points = heat.stars > 1 ? COST[heat.stars - 1] : 0; if (heat.stars === 1) escaped(); show(heat.stars - 1); if (!heat.stars) return dismiss() }
   if ((next -= dt) <= 0 && T.some(t => t.alive || t.f.landed !== true)) { next = 6.5 - heat.stars * .8; send(cops, T[0].f.tank) }
 }
 function lights(dt, t, cops, f) { // red and blue on every one of them, and the nearest one's siren

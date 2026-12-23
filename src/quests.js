@@ -9,7 +9,7 @@ import { hamlet } from './roads.js'
 import { height, hash } from './height.js'
 import { spawn, spawnTank } from './foes.js'
 import { heat } from './heat.js'
-import { explode, puff, fire, buzz, jolt } from './fx.js'
+import { explode, puff, fire, buzz, jolt, hooks } from './fx.js'
 import * as sfx from './audio.js'
 
 const NAMES = ['FERNWICK', 'OAKHOLLOW', 'MAPLETON', 'EMBERLY', 'REDCOMBE', 'ASHFORD', 'BRACKEN', 'THISTLEBY', 'LOWMOOR', 'AMBERDALE', 'HAZELTON', 'WINDLEY', 'CINDERTON', 'LARKFIELD']
@@ -54,7 +54,7 @@ export function answer(f) { // or, once answered, hear it again
   quest.stage = 'go'; clock(f)
   speak({ attack: 'OUR TOWN IS BEING ATTACKED. PLEASE HURRY', parcel: `I NEED A DELIVERY. HOOK THE BALLOON AND DROP IT AT ${quest.to?.name}`, wreck: 'OUR TOWN NEEDS DEMOLITION. LEAVE NOTHING STANDING' }[quest.kind])
 }
-function finish(won, text) { quest.stage = 'bye'; quest.age = 0; speak(text); if (won) sfx.fanfare(); else sfx.drain(); if (kit) kit.o.visible = false; retreat() }
+function finish(won, text) { quest.stage = 'bye'; quest.age = 0; speak(text); if (won) { sfx.fanfare(); hooks.feat('quest') } else sfx.drain(); if (kit) kit.o.visible = false; retreat() }
 // Whoever is left flies off, and is gone once out of sight
 function retreat() { for (const e of raiders) if (!e.ground && e.hp > 0) { e.away = 1e9; e.out.subVectors(e.p, me).setY(0).normalize().setY(.2) } raiders = [] }
 function clear() { quest.stage = null; retreat(); if (kit) kit.o.visible = false; wait() }

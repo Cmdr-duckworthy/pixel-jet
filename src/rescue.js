@@ -54,7 +54,7 @@ function along(j, s, out) {
 life.rescue = {
   call,
   near(p, r) { for (const j of jobs) for (const u of j.units) if (u.on && Math.hypot(u.x - p.x, u.z - p.z) < r + 2 && Math.abs(u.y - p.y) < r + 4) return u; return null },
-  strike(p, r, out) { for (const j of jobs) for (const u of j.units) if (u.on && Math.hypot(u.x - p.x, u.y - p.y, u.z - p.z) < r * .8 + 2) { u.on = false; u.lost = true; out.push({ x: u.x, y: u.y + 1, z: u.z, r: 9, }) } },
+  strike(p, r, out) { for (const j of jobs) for (const u of j.units) if (u.on && Math.hypot(u.x - p.x, u.y - p.y, u.z - p.z) < r * .8 + 2) { u.on = false; u.lost = true; out.push({ x: u.x, y: u.y + 1, z: u.z, r: 9, first: 'car', body: u.van ? vans : trucks, a: u.a }) } },
   reset() { jobs.length = 0 },
 }
 export function stepRescue(t, dt, p) {
@@ -69,7 +69,7 @@ export function stepRescue(t, dt, p) {
       else if (u.turn < 1) { u.turn += dt * .6; u.v = 0 } else { u.v = Math.min(FAST * .6, u.v + 9 * dt); u.s -= u.v * dt } // turns round and drives back
       const size = clamp(u.s / 24, 0, 1); u.on = size > .3; if (u.s < 0 && !j.home) { busy = true; continue } if (size <= 0) continue
       busy = true; along(j, u.s + 4, A); along(j, u.s - 4, B); const x = A[0] - B[0], y = A[1] - B[1], z = A[2] - B[2], turn = clamp(u.turn, 0, 1), a = Math.atan2(x, -z) + turn * turn * (3 - 2 * turn) * Math.PI
-      u.x = (A[0] + B[0]) / 2; u.y = (A[1] + B[1]) / 2; u.z = (A[2] + B[2]) / 2
+      u.x = (A[0] + B[0]) / 2; u.y = (A[1] + B[1]) / 2; u.z = (A[2] + B[2]) / 2; u.a = a
       put(u.van ? vans : trucks, u.van ? m++ : n++, u.x, u.y, u.z, a, size, Math.atan2(y, Math.hypot(x, z) || 1) * (1 - 2 * turn))
       if (!j.home) { // lamps take turns, twice a second, and look bigger from far away
         const on = Math.floor(t * 4 + u.stop) % 2, big = size * clamp(Math.hypot(u.x - p.x, u.z - p.z) / 220, 1, 3), k = u.van ? 1.4 : 3.3

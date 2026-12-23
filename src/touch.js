@@ -85,7 +85,7 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
   for (const r of rides) r.onchange = () => { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
   const shop = $('t-shop'), chosen = () => [PAINTS, TRAILS].map((_, k) => +shop.querySelector(`[name=${['paint', 'trail'][k]}]:checked`).value)
-  const tell = (list, i) => { const l = list[i]; $('t-look').textContent = `${l.name}. ${l.how ? got(l) ? 'Earned: ' + l.how.replace('Endless: ', '').toLowerCase() : l.how + progress(l) : 'Yours from the start'}` }
+  const tell = (list, i) => { const l = list[i]; $('t-look').textContent = `${l.name}. ${l.how ? got(l) ? 'Earned: ' + l.how.replace(/^.*: /, '').toLowerCase() : l.how + progress(l) : 'Yours from the start'}` }
   for (const [k, list] of [PAINTS, TRAILS].entries()) for (const [i, l] of list.entries()) {
     const b = document.createElement('label'), r = document.createElement('input'), c = document.createElement('canvas'), g = c.getContext('2d'), n = l.c.length; r.type = 'radio'; r.name = ['paint', 'trail'][k]; r.value = i; c.width = c.height = 12
     for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { g.fillStyle = '#' + l.c[k ? Math.floor(x / 12 * n) : x + y < 11 ? 0 : x + y < 17 ? 1 : 2].toString(16).padStart(6, '0'); g.fillRect(x, y, 1, 1) }

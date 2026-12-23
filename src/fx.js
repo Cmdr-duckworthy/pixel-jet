@@ -3,6 +3,7 @@ import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
 import { missileMesh, TIPS } from './jet.js'
 import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast, detail } from './world.js'
 import { topple, stepRubble } from './rubble.js'
+import { fling, stepFling } from './fling.js'
 import { wear, stepWear } from './wear.js'
 import { FALL, COUNT, GAP } from './bombs.js'
 import { life, lifeAt, carNear, strikeLife } from './life.js'
@@ -166,6 +167,12 @@ export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(
 export function dust(f, look = {}) { // thrown up behind the tracks
   for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, look.c && look.name !== 'Vapour' ? look.c[Math.floor(Math.random() * look.c.length)] : 0xd8c0a0, 1.5) }
 }
+function burst(d, wet) { // a car, a wagon or a piece of a ship goes up in flames, or down in the water
+  if (wet) { for (let i = 0; i < 5; i++) smoke(d.x + R(3), 2, d.z + R(3), 6, 1.4, 0xf3f8f8, 9); return }
+  sfx.boom(d, d.r); for (let i = 0; i < few(4); i++) fire(d.x + R(d.r * .3), d.y + R(2), d.z + R(d.r * .3), d.r * .5, d.r * (.4 + Math.random() * .4), 1 + Math.random(), i * .08)
+  for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
+  smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
+}
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
   mine = !byFoe; if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
@@ -173,9 +180,7 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
     if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
-    sfx.boom(d, d.r); for (let i = 0; i < few(4); i++) fire(d.x + R(d.r * .3), d.y + R(2), d.z + R(d.r * .3), d.r * .5, d.r * (.4 + Math.random() * .4), 1 + Math.random(), i * .08)
-    for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
-    smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
+    if (!damage || !d.body || !fling(d, p, r, burst)) burst(d)
   }
   life.alarm(p, r); life.rescue.call(p, r)
   bang(p, r, damage); hooks.boom?.(p, r, damage)
@@ -517,6 +522,6 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (Math.random() < .22) fire(e.p.x + R(12), e.p.y + 2, e.p.z + R(12), 3, 3.5, .7)
     if (Math.random() < .3) smoke(e.p.x + R(8), e.p.y + 6, e.p.z + R(8), 6, 4.5, 0x5a5070, 16)
   }
-  stepRubble(dt); stepWaves(dt); stepWear(dt, smoke, fire)
+  stepRubble(dt); stepFling(dt, smoke); stepWaves(dt); stepWear(dt, smoke, fire)
   chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); stepRibbons(f, alive && !f.tank, cam, ribbons, wearing.trail)
 }

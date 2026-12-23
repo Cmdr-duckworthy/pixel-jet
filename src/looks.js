@@ -14,6 +14,12 @@ export const PAINTS = [ // base, pattern colour, accent (fins and tips), pattern
   { name: 'Warlord', c: [0xb23a42, 0x2b2438, 0xe8b050], kind: 2, need: ['boss', 1], how: 'Endless: beat a boss' },
   { name: 'Firestarter', c: [0x3a3650, 0xf08a40, 0xffd070], kind: 6, need: ['score', 250000], how: 'Endless: score 250,000' },
   { name: 'Solid Gold', c: [0xf2bc48, 0xfff0b0, 0xfffdf5], kind: 1, need: ['score', 1000000], how: 'Endless: score 1,000,000' },
+  { name: 'Taxi', c: [0xf0b850, 0x242133, 0x242133], kind: 4, need: ['car', 50], how: 'Wreck 50 cars' },
+  { name: 'Air Mail', c: [0xf4f1e4, 0x3f6fc0, 0xd9482f], kind: 8, need: ['quest', 5], how: 'Help 5 towns that call' },
+  { name: 'Thunderhead', c: [0x565a7c, 0xffe070, 0x2b2438], kind: 9, need: ['bolt', 1], how: 'Get struck by lightning and fly on' },
+  { name: 'Most Wanted', c: [0x242133, 0xf4f1e4, 0x4d7792], kind: 10, need: ['flee', 5], how: 'Shake off five police stars' },
+  { name: 'High Roller', c: [0x2f6b56, 0xf4f1e4, 0xd9482f], kind: 11, need: ['combo', 500000], how: 'Free flight: make a 500,000 point combo' },
+  { name: 'Old Legend', c: [0xb98f63, 0x6f4c38, 0x7cc7c4], kind: 6, need: ['points', 10000000], how: 'Score 10,000,000 points altogether' },
 ]
 export const TRAILS = [ // colours one after another along the trail. fire: they follow its length instead
   { name: 'Vapour', c: [0xffffff] },
@@ -24,10 +30,14 @@ export const TRAILS = [ // colours one after another along the trail. fire: they
   { name: 'Blue Streak', c: [0x3f6fc0, 0x9fd8ff], need: ['tank', 10], how: 'Take out 10 tanks' },
   { name: 'Afterburn', c: [0xfffdf5, 0xffe9a0, 0xf08a50, 0xd9482f, 0x5a3048], fire: true, need: ['mult', 15], how: 'Endless: reach x15' },
   { name: 'Parade', c: [0xd9482f, 0xf08a50, 0xffe9a0, 0x8fcf8a, 0x7cc7c4, 0x4f7fd0], need: ['wave', 8], how: 'Endless: reach wave 8' },
+  { name: 'Siren', c: [0xe0402c, 0xfffdf5, 0x4f8cff, 0xfffdf5], need: ['flee', 3], how: 'Shake off three police stars' },
+  { name: 'Neon', c: [0xff6fb0, 0x86f0a8], need: ['gap', 10], how: 'Fly between buildings 10 times' },
+  { name: 'Royal', c: [0x7a5ab8, 0xf0b850], need: ['combo', 100000], how: 'Free flight: make a 100,000 point combo' },
+  { name: 'Sunset', c: [0xffe9a0, 0xf08a70, 0xb0506a, 0x5a4a86], fire: true, need: ['points', 1000000], how: 'Score 1,000,000 points altogether' },
 ]
 const count = k => saved.tally?.[k] ?? 0
 export const got = l => !l?.need || count(l.need[0]) >= l.need[1]
-export const progress = l => got(l) ? '' : l.need[1] > 1 && l.need[0] !== 'mult' && l.need[0] !== 'wave' ? ` (${Math.min(count(l.need[0]), l.need[1]).toLocaleString('en')} of ${l.need[1].toLocaleString('en')})` : ''
+export const progress = l => got(l) ? '' : l.need[1] > 1 && !['mult', 'wave', 'flee'].includes(l.need[0]) ? ` (${Math.min(count(l.need[0]), l.need[1]).toLocaleString('en')} of ${l.need[1].toLocaleString('en')})` : ''
 export const worn = () => [got(PAINTS[saved.paint]) ? saved.paint ?? 0 : 0, got(TRAILS[saved.trail]) ? saved.trail ?? 0 : 0]
 let dirty = false
 export function feat(k, n = 1, best = false) { // best: keep the highest instead of adding up. Returns what it unlocked

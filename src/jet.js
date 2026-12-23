@@ -13,6 +13,10 @@ const PATTERN = `
   else if(kind==5.)m=tip?1.+step(.5,fract((P.x+P.z+P.y)*.55)):0.;
   else if(kind==6.){float e=P.z+2.6*abs(fract(P.x*.9+P.y*.6+.25)-.5);m=e<-2.6?2.:e<-.6?1.:0.;}
   else if(kind==7.)m=float(bayer(gl_FragCoord.xy)<(P.z+4.5)/9.);
+  else if(kind==8.)m=tip?floor(mod((P.x+P.z+P.y)*1.1,3.)):0.;
+  else if(kind==9.){float e=abs(a-.9-1.1*abs(fract(P.z*.4)-.5)*2.);m=e<.2?1.:e<.42?2.:0.;}
+  else if(kind==10.)m=P.z>-1.8&&P.z<1.6?1.:P.z>1.6&&P.z<2.1?2.:0.;
+  else if(kind==11.){vec2 e=abs(fract(vec2(P.x+P.y,P.z)*.62)-.5);m=e.x*1.4+e.y<.26?1.+step(.5,fract(floor((P.x+P.y)*.62)*.5+floor(P.z*.62)*.5)):0.;}
   if(vSkin.w>2.5)m=m==2.&&kind!=5.?0.:2.;
   diffuseColor.rgb=diffuse*(m<.5?paintA:m<1.5?paintB:paintC)*clamp(dot(vColor.rgb,vec3(.3,.6,.1))/lit,.32,1.1);}
 #endif

@@ -94,7 +94,7 @@ body:not(.room) #m-room,body:not(.room) #m-share{display:none!important}
 @media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
 @media(orientation:portrait){#t-pick fieldset{max-height:56dvh}}
 @media(max-height:460px){#t-shop label{height:34px}#t-shop legend{padding-bottom:3px}#t-shop fieldset{margin-bottom:5px}#t-shop p{font-size:13px;margin-bottom:4px}}
-@media(max-height:350px){#title #t-pick div{gap:4px}#title #t-pick button{padding:0 7px;font-size:14px}#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
+@media(max-height:350px){#t-shop{width:350px}#t-shop fieldset{grid-template-columns:repeat(9,1fr);gap:4px}#t-shop label{padding:2px}#title #t-pick div{gap:4px}#title #t-pick button{padding:0 7px;font-size:14px}#t-pick label{width:236px;gap:8px;line-height:1.1}#t-pick canvas{width:36px;height:36px}#t-pick small{font-size:11px}#t-pick b{font-size:14px}}
 /* The pause menu is one more cockpit panel: the ammo panel's frame, the picker's cards, and levers for switches */
 :is(#menu,#end){width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 12px);box-sizing:border-box;overflow:auto;padding:16px 20px;color:#f3e4cf;background:#39395a;border:4px solid #110f1c;border-radius:4px;box-shadow:inset 0 0 0 2px #55597a,inset 0 0 0 4px #242133;font:15px/1.35 ui-monospace,Menlo,monospace}
 :is(#menu,#end)[open]{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
