@@ -1,7 +1,7 @@
 // Storms: when they come, the rain, the lightning and the rough air. All of it follows from the shared time, so a room needs no messages.
 import * as THREE from 'three'
 import { scene, camera, clock } from './render.js'
-import { sky } from './clouds.js'
+import { sky, stepHoles } from './clouds.js'
 import { hash, height } from './height.js'
 import * as sfx from './audio.js'
 import { spark } from './fx.js'
@@ -62,7 +62,7 @@ export function calm() { hit = null; clock.storm = 0; rain.visible = bolt.visibl
 export function stepStorm(now, dt, f, level, planes = []) {
   for (const { p, o } of planes) if (o.cut > 0) { if (!o.strike) o.cut -= dt; if (Math.random() < .5) crackle(p) } // the player's own jet counts down in flight.js
   const s = clock.storm = weather.hold ?? stormAt(now), jump = Math.abs(now - was) > 2; was = now
-  sky.drift = now * 7
+  sky.drift = now * 7; stepHoles(dt, planes)
   if (s < .02) return calm()
   const l = strikeNear(now, f.pos, weather.strike)
   if (jump) heard = struck = l.n // no thunder left over from before joining
