@@ -3,7 +3,7 @@ import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
 import { season } from './season.js'
 import { missileMesh, TIPS } from './jet.js'
 import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast, detail } from './world.js'
-import { topple, stepRubble } from './rubble.js'
+import { topple, stepRubble, clearRubble } from './rubble.js'
 import { fling, stepFling } from './fling.js'
 import { wear, stepWear } from './wear.js'
 import { FALL, COUNT, GAP } from './bombs.js'
@@ -455,6 +455,13 @@ function stepRibbons(f, alive, cam, ribbons, look) {
   }
 }
 export function clearRibbons() { for (const r of ribbons) for (const p of r.pts) p.a = 0 }
+
+// The black box plays in the real world: whatever is in the air waits, and what the replay stirred up is gone afterwards
+export function clearAir() { for (const p of [chunksPool, glow, puffs]) for (const e of p.v) e.life = 0; for (const e of shots) e.life = 0; for (const e of shells) e.o.visible = false; embers.length = 0; clearRubble(); clearRibbons(); shake = 0 }
+export function holdFire() {
+  const kept = flying.filter(e => e.life > 0).map(e => [e, e.life]), left = sticks.splice(0), look = wearing.trail; for (const [e] of kept) { e.life = 0; e.o.visible = false } clearAir()
+  return () => { clearAir(); wearing.trail = look; for (const [e, l] of kept) { e.life = l; e.o.visible = true } sticks.push(...left) }
+}
 
 export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); news.t -= dt

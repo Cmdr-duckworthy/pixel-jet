@@ -1,5 +1,5 @@
 // The highway network: which towns are joined, and where each road runs. Worked out from the land alone, like height.js, so every game has the same roads and nothing is sent.
-import { height, hash, cityDist, baseDist, strip, clamp, ss, cityAt, CITIES, FLAK } from './height.js'
+import { plain as height, hash, cityDist, baseDist, strip, clamp, ss, cityAt, CITIES, FLAK } from './height.js'
 
 const SIZE = 480, REACH = 3800 // size of a chunk, and the longest road between two towns. With this every town can be reached from every other
 export const STEP = 12, HALF = 11.4, RING = 23, GRADE = .07 // distance between two points of a road, half its width, outer radius of a roundabout, steepest climb

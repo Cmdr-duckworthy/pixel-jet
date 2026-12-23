@@ -14,7 +14,7 @@ import { packHeat, unpackHeat, reported } from './heat.js'
 import { packRush, unpackRush, friendScored } from './rush.js'
 import { wreckage } from './wear.js'
 import { pilotModel, abandon } from './eject.js'
-import { blast, redo, resetWorld, turnSeason } from './world.js'
+import { blast, redo, resetWorld, turnSeason, journal } from './world.js'
 import { seasonCode } from './season.js'
 import { saved } from './touch.js'
 
@@ -60,7 +60,7 @@ addEventListener('pagehide', () => ws?.close())
 
 function welcome(m, code) {
   clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2), endless: !!(rules & 4) }); turnSeason(rules >> 3 & 7); war.me = m.you; host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
-  resetWorld(); for (const e of m.log) damage(e)
+  resetWorld(); journal.off = true; for (const e of m.log) damage(e); journal.off = false
   m.players.forEach(add); net.changed()
 }
 function clear() { for (const p of net.players.values()) hide(p, true); net.players.clear(); out = []; hitAge = 99 }
@@ -96,7 +96,7 @@ function state(p, s) {
 const at = new THREE.Vector3(), way = new THREE.Quaternion()
 function event(p, e) {
   if (e[0] === 'x') { at.set(e[1], e[2], e[3]); fx.explode(at.clone(), Math.min(e[4], 90), !!e[5], 'net') }
-  else if (e[0] === 'b' || e[0] === 't') damage(e, fx.ghostFall)
+  else if ('btuv'.includes(e[0])) damage(e, fx.ghostFall)
   else if (e[0] === 'f') {
     const lock = e[12] === net.id ? 'me' : e[12] > 9 ? enemy(e[12] - 10) : net.players.get(e[12]);
     fx.ghostFire({ pos: at.set(e[2], e[3], e[4]), q: way.set(e[5], e[6], e[7], e[8]).normalize(), vel: p.v, spec: p.f.spec ?? {}, tank: p.ground, live: p.f }, e[1], new THREE.Vector3(e[9], e[10], e[11]), lock)
@@ -137,7 +137,8 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     p.last = g.down; if (g.down === 3) { for (const o of p.rides) if (o) o.o.visible = false; (p.pilot ??= pilotModel()).pose(g.pos, p.v, t, dt); continue }
     if (p.pilot) p.pilot.o.visible = false
     const m = p.rides[p.ride] ??= p.ground ? tankModel(p.ride - 2) : jetModel(p.ride, PAINT[p.id - 1])
-    if (m.look !== p.look) { m.look = p.look; paint(m, PAINTS[p.look & 31] ?? PAINTS[0], PAINT[p.id - 1]) }
+    if (m.look !== p.look) { m.look = p.look; p.coat = PAINTS[p.look & 31] ?? PAINTS[0]; p.plain = PAINT[p.id - 1]; paint(m, PAINTS[p.look & 31] ?? PAINTS[0], PAINT[p.id - 1]) }
+    p.make = p.ground ? ['tank', p.ride - 2] : ['jet', p.ride]
     const trail = TRAILS[p.look >> 5] ?? TRAILS[0]; if (p.ground) fx.dust(Object.assign(g, { speed: p.v.length() * .6, v: 1 }), trail); fx.stepTrail(p, trail, g, !p.ground)
     p.rides.forEach(o => { if (o) o.o.visible = o === m }); m.pose(g, p.input, no, t, 0, 0); rock(g, m.o); g.smoke = trail.name === 'Vapour' ? [PAINT[p.id - 1]] : trail.c; if (g.down) fx.trail(g.pos, true); fx.showWear(m, p, p.hull, p.v)
     if (p.firing) for (p.heat += dt; p.heat > 0; p.heat -= .08) fx.showShot(g.mount, p.v); else p.heat = 0

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { scene, DEEP, NOISE, skyTime, clock, skyUniform } from './render.js'
 import { season, setSeason } from './season.js'
-import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, clamp, ss } from './height.js'
+import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, VOLCANO, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
 import { railNear } from './rail.js'
 import { sites, planted, cleared } from './farms.js'
@@ -209,19 +209,40 @@ const key = (cx, cz) => cx + ',' + cz
 // Only the few chunks with a tunnel's mouth in them pay for looking whether a pixel is inside it
 const holed = groundMat.clone(), mouth = BORES.map(t => `{vec3 q=vW-vec3(${[t.a[0], t.a[2], t.a[1]].map(v => v.toFixed(1))}),d=vec3(${t.dx.toFixed(5)},0.,${t.dz.toFixed(5)});float s=dot(q,d);if(s>0.&&s<${t.len.toFixed(1)}&&length(q-d*s)<${(BORE - .5).toFixed(1)})discard;}`).join('')
 holed.onBeforeCompile = s => { groundMat.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('vec3 p=vW,', mouth + 'vec3 p=vW,') }; holed.customProgramCacheKey = () => 'holed'
+// The same for the volcano: ash, a lake of lava and the streams that run down when it erupts
+export const lava = { value: new THREE.Vector2() } // how far the streams have come, 0 to 1, and how hot they are; set by volcano.js
+const burnt = groundMat.clone(), near = (x, z) => Math.hypot((x + .5) * SIZE - VOLCANO.x, (z + .5) * SIZE - VOLCANO.z) < VOLCANO.r + 340
+burnt.onBeforeCompile = s => {
+  groundMat.onBeforeCompile(s); s.uniforms.lava = lava
+  s.fragmentShader = s.fragmentShader.replace('uniform float time;', 'uniform float time;uniform vec2 lava;').replace('c=mix(c,hex(0x33283f)*(1.+g)', `
+  vec2 vq=p.xz-vec2(${VOLCANO.x}.,${VOLCANO.z}.);float vd=length(vq);
+  c=mix(c,mix(hex(0x333045),hex(0x5f5562),smoothstep(.35,.62,stroke))*(1.+g*.2),smoothstep(430.,250.,vd+(b-.5)*190.));
+  float melt=0.,crust=vn(p.xz/9.+time*.12)*.6+vn(p.xz/3.7-time*.2)*.4;
+  if(vd<${VOLCANO.rim}.)melt=smoothstep(${VOLCANO.lake + 5}.,${VOLCANO.lake + 2}.,h);
+  else if(lava.y>0.){ // four streams that wind down the gullies, thinner and cooler the further they get
+    float turn=atan(vq.y,vq.x)*.6366+sin(vd*.021)*.09+sin(vd*.057+2.)*.035,lane=abs(fract(turn)-.5)*vd*1.57,far2=(vd-${VOLCANO.rim}.)/(300.+130.*hs(vec2(floor(turn),4.)));
+    melt=smoothstep(1.,.55,lane/(13.-6.*far2))*step(far2,lava.x)*lava.y;
+  }
+  if(melt>0.){c=mix(c,hex(0x482c28),min(1.,melt*2.));totalEmissiveRadiance+=mix(hex(0xc4402f),mix(hex(0xf08a50),hex(0xffe9a0),smoothstep(.55,.7,crust)),smoothstep(.36,.5,crust))*melt*1.25;}
+  c=mix(c,hex(0x33283f)*(1.+g)`)
+}
+burnt.customProgramCacheKey = () => 'burnt'
 const mouths = new Set(BORES.flatMap(t => [t.a, t.b].flatMap(([x, z]) => [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => key(Math.floor((x + i * 90) / SIZE), Math.floor((z + j * 90) / SIZE)))))))
 export const chunks = new Map(), edits = new Map() // edits outlive chunks, so damage persists for the session
 const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), qt = new THREE.Quaternion(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0)
 let lastX, lastZ, lastC // most lookups in a row land in the same chunk
 const chunkAt = (x, z) => { x = Math.floor(x / SIZE); z = Math.floor(z / SIZE); if (x !== lastX || z !== lastZ || !lastC) { lastX = x; lastZ = z; lastC = chunks.get(key(x, z)) } return lastC }
+// What changed in the world lately, newest last, so the black box can take it back and let it happen again. Damage nobody saw is left out
+export const journal = Object.assign([], { off: false })
+const note = (k, c, o) => { if (!journal.off) journal.push({ k, c, u: time.value, ...o }) }
 const editOf = k => { let e = edits.get(k); if (!e) edits.set(k, e = { craters: [], blocks: new Map(), trees: new Map() }); return e }
 
-function dent(c, k) { // apply one crater to a chunk's height grid
+function dent(c, k, dir = 1) { // apply one crater to a chunk's height grid, or with -1 fill it in again
   for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) {
     const d = Math.hypot(c.x + i * CELL - k.x, c.z + j * CELL - k.z) / k.r
     if (d > 1.7) continue
-    c.H[at2(i, j)] += d < 1 ? -k.depth * (1 - d * d) : k.depth * .22 * (1 - Math.abs(d - 1.3) / .4)
-    if (i >= 0 && j >= 0 && i < N1 && j < N1) { const n = (j * N1 + i) * 4 + 1; c.extra[n] = Math.min(1, c.extra[n] + clamp(1.7 - d, 0, 1)) }
+    c.H[at2(i, j)] += dir * (d < 1 ? -k.depth * (1 - d * d) : k.depth * .22 * (1 - Math.abs(d - 1.3) / .4))
+    if (dir > 0 && i >= 0 && j >= 0 && i < N1 && j < N1) { const n = (j * N1 + i) * 4 + 1; c.extra[n] = Math.min(1, c.extra[n] + clamp(1.7 - d, 0, 1)) }
   }
 }
 function refreshGround(c) {
@@ -250,6 +271,7 @@ function placeTree(c, i, fall = 0) {
 }
 const q2 = new THREE.Quaternion()
 
+const tintBlock = (c, b, n) => c.blockMesh.setColorAt(b.base + n, col.set(b.tone).multiplyScalar(.92 + hash(b.base + n, c.cx, c.cz) * .12))
 function placeBlock(c, b, n) {
   const i = n % b.nx, j = Math.floor(n / b.nx) % b.nz, k = Math.floor(n / b.nx / b.nz), v = c.edit?.blocks.get(b.base + n)
   // Dead ground-floor blocks stay as low, scorched rubble.
@@ -272,7 +294,7 @@ function build(cx, cz) {
   c.edit?.craters.forEach(e => dent(c, e))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('extra', new THREE.BufferAttribute(c.extra, 4)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N1 * N1 * 3), 3)); g.setIndex(groundIdx)
-  c.ground = new THREE.Mesh(g, mouths.has(k) ? holed : groundMat); c.ground.receiveShadow = true; refreshGround(c); g.computeBoundingSphere()
+  c.ground = new THREE.Mesh(g, mouths.has(k) ? holed : near(cx, cz) ? burnt : groundMat); c.ground.receiveShadow = true; refreshGround(c); g.computeBoundingSphere()
   c.group = new THREE.Group(); c.group.position.set(c.x, 0, c.z); c.group.add(c.ground)
   chunks.set(k, c)
 
@@ -287,7 +309,7 @@ function build(cx, cz) {
     if (!park && r > (f > .5 ? .74 : f > .46 ? .12 : .02)) continue
     if (baseDist(x, z) < 30 || railNear(x, z)?.d < 17 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19 || cleared(c.sites, x, z)) continue
     const y = at(x, z)
-    if (y < 8 || y > 270 || bored(x, y + 5, z) || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
+    if (y < 8 || y > (near(cx, cz) ? 110 : 270) || bored(x, y + 5, z) || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })
   }
   if (c.trees.length) {
@@ -312,14 +334,13 @@ function build(cx, cz) {
   if (n) {
     c.blockMesh = new THREE.InstancedMesh(blockGeo, blockMat, n); c.blockMesh.castShadow = c.blockMesh.receiveShadow = true; c.blockMesh.customDepthMaterial = DEEP
     for (const b of c.buildings) for (let i = 0, t = b.nx * b.nz * b.ny; i < t; i++) {
-      const s = .92 + hash(b.base + i, cx, cz) * .12; c.blockMesh.setColorAt(b.base + i, col.set(b.tone).multiplyScalar(s))
-      placeBlock(c, b, i); if (c.edit?.blocks.has(b.base + i)) b.alive--
+      tintBlock(c, b, i); placeBlock(c, b, i); if (c.edit?.blocks.has(b.base + i)) b.alive--
     }
     for (const b of c.buildings) if (c.edit?.glass?.has(b.base)) smash(c, b)
     c.blockMesh.computeBoundingSphere(); c.group.add(c.blockMesh)
   }
   shade(c); scene.add(c.group); c.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false }) // the land never moves
-  const due = later.get(k); later.delete(k); due?.forEach(f => f())
+  const due = later.get(k); later.delete(k); journal.off = true; due?.forEach(f => f()); journal.off = false
 }
 const AIRBASE = [[130, -200, 4, 3, 1, 0x8a9a45], [130, -130, 4, 3, 1, 0x8a9a45], [130, -60, 4, 3, 1, 0x8a9a45], [160, 20, 1, 1, 4, 0xf4f1e4], [130, 60, 3, 2, 2, 0xc9c9c6], [130, 120, 4, 3, 1, 0x7d7b85], [130, 180, 2, 2, 1, 0xd9a090]]
 function lot(lx, lz) {
@@ -357,15 +378,15 @@ export function treeAt(x, y, z, pad = 0) {
 export const solid = (x, y, z) => y < surface(x, z, y) || !!blockAt(x, y, z) || !!lifeAt(x, y, z)
 
 const falling = []
-export function fellTree({ c, i }, dx, dz, wait = 0) { const dir = Math.atan2(-dz, -dx); const e = c.edit = editOf(c.k); if (e.trees.has(i)) return; e.trees.set(i, dir); falling.push({ c, i, a: 0, w: wait ? 1.6 : .4, wait }) }
+export function fellTree({ c, i }, dx, dz, wait = 0) { const dir = Math.atan2(-dz, -dx); const e = c.edit = editOf(c.k); if (e.trees.has(i)) return; e.trees.set(i, dir); note('t', c.k, { i, dir }); falling.push({ c, i, a: 0, w: wait ? 1.6 : .4, wait }) }
 
 // Kill blocks (n: one or a list), then bring down everything above a storey that is mostly gone or no longer holds up the middle.
 // Which blocks end up gone never depends on the order of the hits, so rooms stay the same for everyone.
 export function killBlock({ c, b, n }, onFall, all = false, from = null) {
-  const e = c.edit = editOf(c.k), per = b.nx * b.nz, hit = [], fall = [], cx = (b.x + b.x1) / 2, cz = (b.z + b.z1) / 2
+  const e = c.edit = editOf(c.k), per = b.nx * b.nz, hit = [], fall = [], ids = [], cx = (b.x + b.x1) / 2, cz = (b.z + b.z1) / 2
   const kill = (m, list) => {
     if (e.blocks.has(b.base + m)) return
-    e.blocks.set(b.base + m, Math.random()); b.alive--; placeBlock(c, b, m)
+    e.blocks.set(b.base + m, Math.random()); b.alive--; placeBlock(c, b, m); ids.push(b.base + m)
     list.push({ x: b.x + (m % b.nx + .5) * BW, y: b.y + (Math.floor(m / per) + .5) * BH, z: b.z + (Math.floor(m / b.nx) % b.nz + .5) * BW })
   }
   if (!all) for (const m of [n].flat()) kill(m, hit)
@@ -377,8 +398,38 @@ export function killBlock({ c, b, n }, onFall, all = false, from = null) {
     down = alive / per < .4 || x0 >= b.nx / 2 || x1 <= b.nx / 2 || z0 >= b.nz / 2 || z1 <= b.nz / 2
     if (down) { y = b.y + (k + .6) * BH; sway = alive ? { x: -sx, z: -sz } : from && { x: from.x - cx, z: from.z - cz }; if (sway && Math.hypot(sway.x, sway.z) < (alive ? .1 : 5)) sway = null } // it goes over the side that is missing
   }
-  onFall({ b, hit, fall, sway, y, from })
+  ;(e.hit ??= new Map()).set(b.base, time.value); if (ids.length) note('b', c.k, { ids, hit: hit.length, sway, y, from }); onFall({ b, hit, fall, sway, y, from })
   c.blockMesh.instanceMatrix.needsUpdate = true; c.blockMesh.instanceColor.needsUpdate = true
+}
+
+// Builders put blocks back. What is sent is always everything still missing from the building, so games that saw things in another order agree again after the next block
+export const missing = (c, b) => { const out = []; for (let n = 0, t = b.nx * b.nz * b.ny; n < t; n++) if (c.edit?.blocks.has(b.base + n)) out.push(n); return out }
+export function rebuildTo(c, b, dead) { // dead: the blocks that are still gone
+  const e = c.edit = editOf(c.k), gone = new Set(dead), ids = []
+  for (let n = 0, t = b.nx * b.nz * b.ny; n < t; n++) {
+    const id = b.base + n, was = e.blocks.has(id); if (was === gone.has(n)) continue
+    if (was) { ids.push(id); e.blocks.delete(id); b.alive++; tintBlock(c, b, n); if (b.hits) b.hits[n] = 0 } else { e.blocks.set(id, .5); b.alive-- }
+    placeBlock(c, b, n)
+  }
+  if (ids.length) note('r', c.k, { ids })
+  if (!gone.size && e.glass?.delete(b.base)) { b.smashed = false; for (let n = 0, t = b.nx * b.nz * b.ny; n < t; n++) tintBlock(c, b, n) }
+  c.blockMesh.instanceMatrix.needsUpdate = c.blockMesh.instanceColor.needsUpdate = true
+}
+const BITS = 45 // to a number: three of them hold the biggest building
+export const packMissing = list => { const m = [0, 0, 0]; for (const n of list) m[n / BITS | 0] += 2 ** (n % BITS); return m }
+const unpackMissing = m => m.flatMap((v, i) => Array.from({ length: BITS }, (_, k) => Math.floor(v / 2 ** k) % 2 ? i * BITS + k : -1).filter(n => n >= 0))
+export const site = { built: () => {} } // rebuild.js listens in to put up a crane
+export function fillCrater(x, z, only) {
+  for (let i = Math.floor((x - 130) / SIZE); i <= Math.floor((x + 130) / SIZE); i++) for (let j = Math.floor((z - 130) / SIZE); j <= Math.floor((z + 130) / SIZE); j++) {
+    const k = key(i, j), c = chunks.get(k); if (only && only !== k) continue
+    if (!c) { wait(k, () => fillCrater(x, z, k)); continue }
+    const list = c.edit?.craters ?? [], n = list.findIndex(q => Math.abs(q.x - x) < .01 && Math.abs(q.z - z) < .01); if (n < 0) continue
+    const q = list.splice(n, 1)[0]; note('f', k, { q }); dent(c, q, -1); soot(c); refreshGround(c)
+  }
+}
+function soot(c) { // what is left of the burn marks
+  for (let n = 1; n < c.extra.length; n += 4) c.extra[n] = 0
+  const H = c.H; c.H = H.slice(); for (const k of c.edit.craters) dent(c, k); c.H = H
 }
 
 function smash(c, b) { // only for show, so nobody else is told
@@ -398,11 +449,40 @@ export function smashWindows(p, r, shards) { // every building this close loses 
 // Damage to ground that is not loaded waits for it
 const later = new Map(), quiet = () => {}
 const wait = (k, f) => { if (!later.has(k)) later.set(k, []); later.get(k).push(f) }
-export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = 0; life.roads.reset() }
+export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = journal.length = 0; life.roads.reset() }
 export function redo(e, onFall) { // a block or tree another player destroyed: ['b', cx, cz, block, whole building] or ['t', cx, cz, tree, direction]
+  if (e[0] === 'v') return fillCrater(e[1], e[2]) // ['v', x, z]: a crater filled in
   const [kind, cx, cz, n, a] = e, k = key(cx, cz), c = chunks.get(k); if (!c) return wait(k, () => redo(e, quiet))
   if (kind === 't') { if (c.trees[n]) fellTree({ c, i: n }, -Math.cos(a), -Math.sin(a)); return }
-  const b = c.buildings.find(b => n >= b.base && n < b.base + b.nx * b.nz * b.ny); if (b) killBlock({ c, b, n: n - b.base }, onFall, !!a)
+  const b = c.buildings.find(b => n >= b.base && n < b.base + b.nx * b.nz * b.ny); if (!b) return
+  if (kind === 'u') { rebuildTo(c, b, unpackMissing(e.slice(4))); return site.built(c, b) } // ['u', cx, cz, first block, what is still missing]
+  killBlock({ c, b, n: n - b.base }, onFall, !!a)
+}
+// For the black box: takes one entry of the journal back, or lets it happen again. show: what to do with a building that comes down
+export function replayEdit({ k, c: at, ids, hit, sway, y, from, q, i, dir }, done, show) {
+  const c = chunks.get(at), e = editOf(at); if (k === 'r' || k === 'f') done = !done; if (c) c.edit = e
+  if (k === 't') { if (done) e.trees.set(i, dir); else e.trees.delete(i); if (!c) return; if (done && show) falling.push({ c, i, a: 0, w: .4, wait: 0 }); else { for (let n = falling.length; n--;) if (falling[n].c === c && falling[n].i === i) falling.splice(n, 1); placeTree(c, i, 1.5) } }
+  else if (q) {
+    const n = e.craters.findIndex(o => o.x === q.x && o.z === q.z); if (done === n >= 0) return
+    if (done) e.craters.push(q); else e.craters.splice(n, 1)
+    if (c) { dent(c, q, done ? 1 : -1); if (!done) soot(c); refreshGround(c) }
+  } else {
+    const b = c?.buildings.find(b => ids[0] >= b.base && ids[0] < b.base + b.nx * b.nz * b.ny), list = []
+    for (const id of ids) {
+      if (e.blocks.has(id) === done) continue
+      if (done) e.blocks.set(id, .5); else e.blocks.delete(id); if (!b) continue
+      const n = id - b.base; b.alive += done ? -1 : 1; if (!done) tintBlock(c, b, n); placeBlock(c, b, n); list.push({ x: b.x + (n % b.nx + .5) * BW, y: b.y + (Math.floor(n / b.nx / b.nz) + .5) * BH, z: b.z + (Math.floor(n / b.nx) % b.nz + .5) * BW })
+    }
+    if (!list.length) return
+    c.blockMesh.instanceMatrix.needsUpdate = c.blockMesh.instanceColor.needsUpdate = true; if (done && show && k === 'b') show({ b, hit: list.slice(0, hit), fall: list.slice(hit), sway, y, from })
+  }
+}
+const r2 = v => Math.round(v * 100) / 100
+export const packWorld = near => [...edits].filter(([k]) => near((+k.split(',')[0] + .5) * SIZE, (+k.split(',')[1] + .5) * SIZE)).map(([k, e]) => [k, [...e.blocks].map(([i, v]) => [i, r2(v)]), [...e.trees].map(([i, v]) => [i, r2(v)]), e.craters.map(({ x, z, r, depth }) => ({ x, z, r, depth })), [...e.glass ?? []]])
+export function swapWorld(w) { // another world with other damage, from packWorld. Returns the way back
+  const old = [...edits], due = [...later], clean = () => { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = 0 }
+  clean(); for (const [k, b, t, c, g] of w) edits.set(k, { blocks: new Map(b), trees: new Map(t), craters: c.map(q => ({ ...q })), glass: new Set(g) }); journal.off = true
+  return () => { clean(); for (const [k, e] of old) edits.set(k, e); for (const [k, f] of due) later.set(k, f); journal.off = false }
 }
 const shaped = (x, z) => grade(pointsNear(Math.floor(x / SIZE), Math.floor(z / SIZE)), x, z, height(x, z)) // the untouched ground, with its roads
 export function blast(p, r, onFall, only) {
@@ -413,7 +493,7 @@ export function blast(p, r, onFall, only) {
   if (!only) life.roads.hit(p, r)
   if (p.y - shaped(p.x, p.z) < r * .5) { // the untouched height, so the order of blasts never matters
     const k = { x: p.x, z: p.z, r: r * .62, depth: r * .26 }
-    for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); dent(c, k); refreshGround(c) }
+    for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); note('c', c.k, { q: k }); dent(c, k); refreshGround(c) }
   }
   for (const c of near) {
     for (const b of c.buildings) {

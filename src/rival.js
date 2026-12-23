@@ -24,7 +24,7 @@ export const duel = {
   find(f) {
     if (f.tank || f.landed || f.pos.y - surface(f.pos.x, f.pos.z) < 60) return
     const e = spawn(f, 500), n = Math.min(8, past().won); if (!e) return; wait()
-    Object.assign(e, { wing: true, name: NAME, hp: 22 + n * 7, turn: 1.1 + n * .09, quick: 1 + n * .05, ace: { pace: 1 + n * .13, burst: 4 + (n >> 1) } }); e.full = e.hp; paint(e.jet, LOOK); flares = 1 + (n + 1 >> 1); gap = 0; begun = false; ace = e
+    Object.assign(e, { wing: true, name: NAME, hp: 22 + n * 7, turn: 1.1 + n * .09, quick: 1 + n * .05, ace: { pace: 1 + n * .13, burst: 4 + (n >> 1) } }); e.full = e.hp; paint(e.jet, e.coat = LOOK); flares = 1 + (n + 1 >> 1); gap = 0; begun = false; ace = e
     e.p.copy(f.pos).addScaledVector(f.vel, -1.6).setY(f.pos.y + 50); e.v.copy(f.vel); e.o.quaternion.copy(f.q); return { name: NAME, p: e.p }
   },
   step(dt, t, f, on, left, alive) {

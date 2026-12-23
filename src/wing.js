@@ -24,7 +24,7 @@ const behind = (m, f) => { // out of the player's sight, already on the way
 export function callWing(f) { // one, then the other, then both go home
   const m = men.find(m => !m.state && m.wait <= 0)
   if (wing.up < 2 && m) {
-    const kind = f.spec.prop ? 8 : [1, 4][m.i]; m.jet = m.jets[kind] ??= jetModel(kind, 0xffffff); m.o = m.jet.o; paint(m.jet, LOOKS[m.i]); m.hp = FULL; m.state = 'up'; m.t = m.gap = m.away = m.burst = 0; m.cool = 1; behind(m, f); m.o.visible = true; mates.push(m); say(m.name + ' JOINING UP')
+    const kind = f.spec.prop ? 8 : [1, 4][m.i]; m.make = ['jet', kind]; m.coat = LOOKS[m.i]; m.jet = m.jets[kind] ??= jetModel(kind, 0xffffff); m.o = m.jet.o; paint(m.jet, LOOKS[m.i]); m.hp = FULL; m.state = 'up'; m.t = m.gap = m.away = m.burst = 0; m.cool = 1; behind(m, f); m.o.visible = true; mates.push(m); say(m.name + ' JOINING UP')
   } else if (wing.up === 2) { for (const m of men) if (m.state === 'up') { drop(m); m.state = 'home'; m.t = 0 } say('WINGMEN GOING HOME') }
   else { sfx.dry(); return say('NO ONE FREE YET') }
   sfx.beep(700, .05, .06); setTimeout(sfx.beep, 80, 930, .07, .06); buzz(20)

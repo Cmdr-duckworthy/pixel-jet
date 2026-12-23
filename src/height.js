@@ -47,7 +47,16 @@ function land(x, z) {
   const cw = 1 - ss(CITY.r, CITY.r + 260, cityDist(x, z)); if (cw > 0) h += (cityAt(x, z).h - h) * cw
   return h
 }
-export function height(x, z) {
+// Volcano island, far out at sea. top: height of the rim, rim: radius of the crater, lake: height of the lava in it
+export const VOLCANO = { x: 4200, z: -4100, r: 660, top: 400, rim: 88, lake: 352 }
+const volcano = (x, z) => {
+  const a = x - VOLCANO.x, b = z - VOLCANO.z, d = Math.sqrt(a * a + b * b) + (fbm(x / 170, z / 170, 210, 3) - .5) * 90 * ss(VOLCANO.rim, 330, Math.sqrt(a * a + b * b))
+  if (d > VOLCANO.r) return -30
+  if (d < VOLCANO.rim) return VOLCANO.top - (VOLCANO.top - VOLCANO.lake + 4) * (1 - ss(48, VOLCANO.rim, d))
+  const u = (d - VOLCANO.rim) / (VOLCANO.r - VOLCANO.rim); return (VOLCANO.top + 34) * (1 - u) ** 2.1 - 34 * u ** .5 + noise(x / 46, z / 46, 214) * 26 * ss(0, .12, u) * (1 - u)
+}
+export const height = (x, z) => Math.abs(x - VOLCANO.x) < 800 && Math.abs(z - VOLCANO.z) < 800 ? Math.max(plain(x, z), volcano(x, z)) : plain(x, z)
+export function plain(x, z) { // without the volcano, for the roads: they were laid before it rose
   let h = land(x, z); const s = strip(x, z), H = stripHeight(s)
   if (s.x !== BASE.x || s.z !== BASE.z) { // hills give way around a strip, most of all along the approach
     const dx = Math.max(Math.abs(x - s.x - 40) - 170, 0), dz = Math.max(Math.abs(z - s.z) - 540, 0)
