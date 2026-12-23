@@ -171,6 +171,7 @@ An Xbox or PlayStation controller works too. Press any button on it to connect.
 | --- | --- | --- |
 | Left stick | Left stick | Pitch and roll |
 | RT / LT | R2 / L2 | Throttle up / down |
+| Double tap RT / LT | Double tap R2 / L2 | Full throttle / throttle shut |
 | LB / RB | L1 / R1 | Swap ammo |
 | A | Cross | Guns |
 | X | Square | Fire missile |
