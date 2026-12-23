@@ -4,6 +4,7 @@ import { scene, NOISE, skyTime, clock } from './render.js'
 import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
 import { railNear } from './rail.js'
+import { sites, planted, cleared } from './farms.js'
 import { hamlet, pointsNear, grade, clear, ready } from './roads.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
@@ -55,6 +56,9 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     c=fh<.25?hex(0xcf9a5c):fh<.5?hex(0xceb084):fh<.75?hex(0x7d8a4a):hex(0xb0a45c);
     c*=1.-.18*far*step(.5,fract(q.y*9.));
     if(max(fe.x,fe.y)>.475)c=hex(0x5a6b3f);
+  }
+  if(vE.x<-.35){ // a farm's own field, in rows
+    float kind=hs(floor(p.xz/480.)+3.);c=mix(kind<.4?hex(0xcf9a5c):kind<.7?hex(0x7d8a4a):hex(0x906752),kind<.4?hex(0xe7c499):kind<.7?hex(0xb0a45c):hex(0x78605b),mix(.5,step(.5,fract(p.x/4.)),far));
   }
   float spot=vn(p.xz/17.),clump=smoothstep(.35,.7,spot);
   vec3 wood=leafCol(clamp(vE.z+(vn(p.xz/27.+5.)-.5)*.55,0.,1.));
@@ -160,13 +164,25 @@ function windows(lit) {
 export const blockMat = new THREE.MeshLambertMaterial({ map: windows(false), emissiveMap: windows(true), emissive: 0xffffff })
 const SMASHED = 8 // added to the red of a block whose windows are out
 blockMat.onBeforeCompile = s => {
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nfloat shard(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}')
+  s.uniforms.time = skyTime
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nflat varying vec4 vRoom;varying vec3 vFar;').replace('#include <project_vertex>', `#include <project_vertex>
+    vFar=mvPosition.xyz;vRoom=vec4(0.);
+    #ifdef USE_INSTANCING
+      vec3 at=(modelMatrix*instanceMatrix*vec4(0.,.5,0.,1.)).xyz;vRoom=vec4(floor(at/vec3(${BW}.,${BH}.,${BW}.)+.01),normal.x*17.+normal.z*31.);
+    #endif`)
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time;flat varying vec4 vRoom;varying vec3 vFar;\nfloat rnd(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}\nfloat shard(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}')
     .replace('#include <color_fragment>', `#ifdef USE_COLOR
       bool smashed=vColor.r>${SMASHED / 2}.;
       if(smashed&&sampledDiffuseColor.r<.35)diffuseColor.rgb=shard(vMapUv*64.)>.8?vec3(.5,.6,.7):vec3(.012,.01,.022);
       else diffuseColor.rgb*=vec3(smashed?vColor.r-${SMASHED}.:vColor.r,vColor.gb);
     #endif`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    if(sky[12].x>.02){ // after dark people come home, switch lamps on and off and go to bed, each room in its own time
+      vec2 w=vMapUv*vec2(4.,2.),q=fract(w)*vec2(8.,16.);float pane=step(2.,q.x)*step(q.x,6.)*step(4.,q.y)*step(q.y,12.)*step(.02,vMapUv.x),near=1.-smoothstep(260.,620.,length(vFar));
+      vec3 id=vec3(vRoom.x*4.+floor(w.x)+vRoom.w,vRoom.y*2.+floor(w.y),vRoom.z*4.+floor(w.x)*2.);float h=rnd(id),turn=floor(time/(22.+h*50.)+h*9.),on=step(rnd(id+turn*7.),.34);
+      vec3 lamp=h<.55?vec3(.75,.35,.08):h<.85?vec3(.9,.72,.3):vec3(.28,.5,.6);float block=rnd(vRoom.xyz+floor(time/40.+vRoom.x*.37)*5.);
+      totalEmissiveRadiance=mix(totalEmissiveRadiance,mix(totalEmissiveRadiance*(block*1.6+.25),lamp*pane*on*1.15,near),min(1.,sky[12].x*1.4));
+    }
     #ifdef USE_COLOR
       if(vColor.r>${SMASHED / 2}.)totalEmissiveRadiance*=.12;
     #endif`)
@@ -232,6 +248,7 @@ function build(cx, cz) {
   }
   for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) { const x = c.x + i * CELL, z = c.z + j * CELL, h = height(x, z); c.H[at2(i, j)] = roads.length ? grade(roads, x, z, h) : h }
   const base = c.H.slice()
+  c.sites = sites(cx, cz, roads, (x, z) => sample(base, x - c.x, z - c.z)); if (c.sites.farm) for (let j = 0, n = 0; j < N1; j++) for (let i = 0; i < N1; i++, n++) if (planted(c.sites, c.x + i * CELL, c.z + j * CELL)) c.extra[n * 4] = -1
   c.edit?.craters.forEach(e => dent(c, e))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('extra', new THREE.BufferAttribute(c.extra, 4)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N1 * N1 * 3), 3)); g.setIndex(groundIdx)
@@ -248,7 +265,7 @@ function build(cx, cz) {
     let park = false
     if (cd < CITY.r + 60) { const lx = Math.floor(x / 60), lz = Math.floor(z / 60), mx = x - lx * 60, mz = z - lz * 60; if (lot(lx, lz) || mx < 17 || mz < 17) continue; park = r < .8 }
     if (!park && r > (f > .5 ? .74 : f > .46 ? .12 : .02)) continue
-    if (baseDist(x, z) < 30 || railNear(x, z)?.d < 17 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19) continue
+    if (baseDist(x, z) < 30 || railNear(x, z)?.d < 17 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19 || cleared(c.sites, x, z)) continue
     const y = at(x, z)
     if (y < 8 || y > 270 || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })

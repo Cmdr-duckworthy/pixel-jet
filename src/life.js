@@ -24,7 +24,7 @@ export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is n
   m[k] = c; m[k + 1] = 0; m[k + 2] = n; m[k + 4] = -n * st; m[k + 5] = s * ct; m[k + 6] = c * st; m[k + 8] = -n * ct; m[k + 9] = -s * st; m[k + 10] = c * ct; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
 }
 const pose = { x: 0, y: 0, z: 0, a: 0, tip: 0, s: 1 }
-export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null, rescue: null, alarm: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js, roads by traffic.js, rescue by rescue.js and alarm by folk.js
+export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null, rescue: null, alarm: null, things: [] } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js, roads by traffic.js, rescue by rescue.js and alarm by folk.js. things: whatever else can be hit, listed anew every step by skies.js and country.js
 export const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
 
 // Cars, laid out for the first city and moved to whichever is closest: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
@@ -152,6 +152,7 @@ const solids = [...SHIPS.map((_, i) => ({ k: 's' + i, kind: 'ship', w: 10, l: 64
 const reach = (e, x, z) => { const dx = x - e.x, dz = z - e.z, c = Math.cos(e.a), s = Math.sin(e.a); return Math.hypot(Math.max(Math.abs(dx * c + dz * s) - e.w, 0), Math.max(Math.abs(dz * c - dx * s) - e.l, 0)) }
 export function lifeAt(x, y, z) {
   const b = life.roads.at(x, y, z); if (b) return b
+  for (const o of life.things) if (Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.w && y > o.y && y < o.y + o.h && Math.hypot(x - o.x, z - o.z) < o.w) return o
   if (y > 200) return null
   if (x > 1500) { const w = y < 62 && life.fleet.at(x, y, z); if (w) return w; if (z < -6000) return life.odd(x, y, z); if (y < 26) for (let i = 0; i < SHIPS.length; i++) { const e = solids[i]; if (e.on && y < e.y1 && Math.abs(x - e.x) < 70 && Math.abs(z - e.z) < 70 && !reach(e, x, z)) return e } return null }
   const r = railNear(x, z); if (!r || r.d > 16) return null
@@ -177,6 +178,7 @@ export function strikeLife(p, r) {
     life.dead.set(e.k, life.t + (e.kind === 'ship' ? 100 : 75)); let first = e.kind // named once, on its first piece
     for (const o of solids) if (o.k === e.k) { o.on = false; for (const n of o.kind === 'ship' ? [-.7, -.2, .3, .8] : [0]) out.push({ x: o.x - Math.sin(o.a) * o.l * n, y: o.y + 8, z: o.z + Math.cos(o.a) * o.l * n, r: 24, first }), first = '' }
   }
+  for (const o of life.things) if (!gone(o.k) && Math.abs(p.y - o.y - o.h / 2) < r * .7 + o.h / 2 && Math.hypot(p.x - o.x, p.z - o.z) < r * .7 + o.w) { life.dead.set(o.k, life.t + o.back); out.push({ x: o.x, y: o.y + o.h * .6, z: o.z, r: o.boom, first: o.kind }) }
   life.fleet.strike(p, r, out); life.roads.strike(p, r, out); life.rescue.strike(p, r, out); return out
 }
 

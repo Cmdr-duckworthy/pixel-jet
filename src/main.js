@@ -28,6 +28,9 @@ import { fleet } from './fleet.js'
 import { stepNature, nature } from './nature.js'
 import { stepFolk, folk } from './folk.js'
 import { stepRescue, rescue } from './rescue.js'
+import { stepCountry, country } from './country.js'
+import { stepSkies, skies } from './skies.js'
+import { stepNightlife, nightlife } from './nightlife.js'
 import { stepWash } from './wash.js'
 import { stepOdd, odd } from './odd.js'
 import { stepSonic } from './sonic.js'
@@ -37,7 +40,7 @@ import { gp, pollGamepad } from './gamepad.js'
 import { photo, openPhoto, closePhoto, turnPhoto, zoomPhoto, stepPhoto, placePhoto, savePhoto } from './photo.js'
 import { replay, record, mark as best, startReplay, stopReplay, skipReplay, stepReplay, drawReplay, clearReplay } from './replay.js'
 import { signal, rock, stepEmotes, stopEmotes } from './emotes.js'
-import { rush, startRush, stopRush, endRush, stepRush, favourite } from './rush.js'
+import { rush, startRush, stopRush, endRush, stepRush, stepFree, favourite } from './rush.js'
 import { drawRush } from './rushhud.js'
 import { quest, offer, answer, stepQuests } from './quests.js'
 import { drawComms } from './comms.js'
@@ -191,7 +194,7 @@ function shotDown(hit = true) { goDown(f, hit); dead = 1; died(); if (hit) { pun
 function bail() {
   if (!down.on) shotDown(false)
   if (!eject(f)) return
-  punch(8); fx.jolt(.6); fx.buzz(60, 1); if (rush.on) fx.hooks.score?.('EJECTED')
+  punch(8); fx.jolt(.6); fx.buzz(60, 1); fx.hooks.score?.('EJECTED')
 }
 function plunge() {
   const flip = pad.flip ? -1 : 1, s = pad.on && !gp.name ? steer() : { x: 0, lift: 0 }, { clamp } = THREE.MathUtils
@@ -294,6 +297,7 @@ function findAim() { // first solid thing along the nose or the gun
   for (; d < 1800; d += f.tank ? 4 : 8) { aim.copy(f.mount.pos).addScaledVector(fwd, d); if (solid(aim.x, aim.y, aim.z)) break }
 }
 const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
+const hits = p => { const h = lifeAt(p.x, p.y, p.z); if (h?.kind !== 'balloon') return h; fx.explode(p.clone(), 12, false); f.vel.multiplyScalar(.9) } // a balloon only bursts
 const TIPS = [[0, 0, -6.2], [0, 0, 4.5], [-4.7, 0, 2], [4.7, 0, 2]]
 function collide() {
   if (f.landed && surface(f.pos.x, f.pos.z) < 1) return crash()
@@ -301,7 +305,7 @@ function collide() {
   const slack = f.gear === 1 && !f.tank ? 2.1 - f.spec.stand : 0 // short legs still land on slopes: the tail and wingtips may brush the ground
   for (const p of TIPS) {
     o.set(...p).applyQuaternion(f.q).add(f.pos)
-    if (!f.landed && (o.y < surface(o.x, o.z) - slack || lifeAt(o.x, o.y, o.z))) return crash()
+    if (!f.landed && (o.y < surface(o.x, o.z) - slack || hits(o))) return crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.landed && f.v < 25) { f.v = f.v < 0 ? 0 : -8; f.throttle = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing: roll back so there is room to turn
     if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); fx.breakBlock(h, true); f.vel.multiplyScalar(.8); f.v *= .8 }
@@ -432,7 +436,7 @@ export function step() {
     if (!dead && fx.player.hp <= 0) f.tank || f.landed ? crash() : shotDown() }
   stepStorm(net.on ? Date.now() / 1000 : t, DT, f, detail.level, [
     ...(dead || f.tank || f.landed ? [] : [{ k: net.id, p: f.pos, o: f }]), ...net.others().filter(o => !o.tank && !o.down).map(o => ({ k: o.id, p: o.pos, o })), // numbered as in net.js: players first, then everyone the computer flies
-    ...craft().filter(e => !e.ground && e.hp > 0).map(e => ({ k: e.slot + 10, p: e.p, o: e }))])
+    ...craft().filter(e => !e.ground && e.hp > 0).map(e => ({ k: e.slot + 10, p: e.p, o: e })), ...skies.flying])
   if (dark !== f.cut > 0) { dark = !dark; if (dark) { fx.say('POWER OUT'); sfx.snap(); punch(7); fx.jolt(.9); fx.buzz(120, 1) } else if (!dead) { sfx.clunk(); fx.buzz(30) } }
   setClock(net.on ? Date.now() / 1000 : clock.t + DT) // shortcut: friends share the time of day through their own clocks; send it with the room if a wrong clock ever matters
   stepLife(net.on ? Date.now() / 1000 : t, f.pos, detail.level); updateWorld(f.pos, DT)
@@ -448,13 +452,14 @@ export function step() {
   if (unlocked.length && (shown -= DT) <= 0) { const l = unlocked.shift(); fx.say(`${l.name} ${PAINTS.includes(l) ? 'PAINT' : 'TRAIL'} UNLOCKED`.toUpperCase()); shown = 2.2 } // one after another
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
   const T = [{ f, alive: !dead && !parked() }, ...net.others().map(f => ({ f, alive: !f.down && !parked(f) }))] // nobody attacks you while you are parked at an airstrip
-  if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 } setStep(TICK * rush.rate) }
+  if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } setStep(TICK * rush.rate) } else stepFree(DT, f, !dead)
+  if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 }
   rock(f, body); stepEmotes(DT, fx.wearing.trail.name === 'Vapour' ? PAINTS[worn()[0]].c : fx.wearing.trail.c)
   if (rush.on && !rush.over) { const foes = craft(); record(DT, f, !dead && firing(), [...turrets(ride.model), ...foes.flatMap(e => turrets(e.jet ?? e.m)), ...fx.flying.map(m => m.o)], foes) }
   moveCamera(); body.visible = !dead && view < .8 || down.jet
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, !dead && firing())
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets)
-    const about = [...(dead ? [] : [f]), ...flying()]; stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) }
+    const about = [...(dead ? [] : [f]), ...flying()]; stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepNightlife(now, DT, f.pos, about); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) }
   stepHeat(DT, t, T, !!dead, !rush.on && (!net.on || net.enemies)); stepFoes(DT, T); stepQuests(DT, t, f, !dead, !rush.on && !net.on)
   stepSonic(DT, dead ? null : f, net.others(), view > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, rush.on ? !rush.over : heat.stars > 3, f, !dead && !f.tank && !f.landed)
@@ -497,5 +502,5 @@ function loop(now) {
   while (acc >= TICK - 1e-6) { acc -= TICK; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { surface, quest, offer, answer, nature, folk, rescue, gust, stops: STOPS.map(railAt), odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, gust, stops: STOPS.map(railAt), odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

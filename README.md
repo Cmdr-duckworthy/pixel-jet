@@ -72,6 +72,8 @@ Three warships patrol the open sea further out. Each hull is five sections that 
 
 People walk the pavements and the towns and wait on the station platforms. They wave when you fly past and run when you come too close (`src/folk.js`). Any explosion near a street or a highway calls out two fire engines and an ambulance, which drive there, put the fire out and go home (`src/rescue.js`). Down low a jet throws up spray, sand, dust or leaves, and the trees bend away from it (`src/wash.js`). `node town.mjs` checks them.
 
+Farms with a tractor and a herd of cows that bolts from low jets, and rows of wind turbines on the hills (`src/farms.js` picks the places, `src/country.js` draws them). Hot air balloons by day, small propeller planes, and now and then an airliner high up with its trail (`src/skies.js`). After dark windows go on and off, neon signs light up, and searchlights look for you while you are wanted (`src/nightlife.js`). `node country.mjs` checks all of that.
+
 Smaller things: flocks of birds that scatter when a jet comes close, a deck crew that waves at whoever flies past the carrier, and whales. There are also three secrets. `node nature.mjs` checks them.
 
 **Photo mode** is in the pause menu. Alone, the world stands still; in a room it carries on and your jet circles by itself. Move with WASD (E and Q for up and down, Shift for faster), the touch stick or the left stick, look round by dragging or with the right stick, zoom with the wheel or a pinch. Save picture keeps it without instruments. `node photo.mjs` checks it.
@@ -170,6 +172,8 @@ Put your thumb anywhere on the left and pull. The jet banks, turns and climbs th
 ## Put it on an iPhone Home Screen
 
 Open the game in Safari, tap Share, then Add to Home Screen. Opened from there it fills the whole screen.
+
+**In free flight** the points, multiplier and bonuses are there too, without waves, slow motion or a score to beat. A combo starts with the first thing you wreck, every 500 points of damage or enemy shot down raises the multiplier, and when it runs dry or you crash it is added up. `node combos.mjs` checks it.
 
 ## The police
 
