@@ -258,7 +258,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     wheels.visible = f.gear > 0; wheels.scale.y = f.gear // folds up into the belly
     if (swing) for (const l of flames) { const a = fan * 1.5, r = F[0][1] - swing; l.rotation.x = a; l.position.set(0, low - Math.sin(a) * r, swing + Math.cos(a) * r) } // follows the nozzle down
     const ab = Math.max(0, f.throttle - .75) * 4
-    for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x))))
+    for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + f.throttle * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
   }
   for (const m of pylons) m.userData.arm = true
   return primed({ o, pose, park, stand, rails: rails.map(m => m.home), material: m }, ...TONES[kind])

@@ -55,4 +55,9 @@ for (const p of all) await p.g(() => { game.setHeat(0); put(0, 400, 1500) }); aw
   const h = await both(() => [game.heat.stars, Math.round(game.heat.points)]); ok('a crime by one gives everyone the star', h[0][0] >= 1 && h.every(x => x[0] === h[0][0]), h)
   for (let i = 0; i < 8; i++) { await guest.g(() => put(0, 300, -1200)); await host.g(() => put(60, 300, -1200)); await together(90) }
   const c = await both(() => game.fx.foes.filter(e => e.cop).map(e => e.slot).join()); ok('and the same police', c[0] === c[1] && c[0] !== '', c); await guest.shot('police') }
+// A storm: a strike on one player or on the computer's jet is the same strike in every game
+for (const p of all) await p.g(i => { game.setHeat(0); game.weather.hold = 1; game.weather.odds = 0; put(i * 90, 420, 1500) }, all.indexOf(p)); await together(10); const runs = (await modes()).indexOf('host'); await all[runs].g(() => { game.war.fierce = .1; game.spawn(game.f, 700) }); await together(30)
+for (const p of all) await p.g(() => { game.weather.odds = 1; window.out = new Set(); const step = game.step; window.run = n => { for (let i = 0; i < n; i++) { step(); if (game.f.cut > 0) out.add(game.net.id); for (const o of game.net.others()) if (o.cut > 0) out.add(o.id); for (const e of game.craft()) if (e.cut > 0) out.add(e.slot + 10) } } })
+for (let i = 0; i < 14; i++) { for (const p of all) await p.g(i => { if (game.f.pos.y < 300 || game.dead) put(i * 90, 420, 1500) }, all.indexOf(p)); await together(60) }
+const zaps = await Promise.all(all.map(p => p.g(() => [...out].sort((a, b) => a - b).join()))); ok('lightning strikes the same planes in every game', zaps[0].split(',').length > 2 && new Set(zaps).size === 1, zaps)
 console.log('failures', fail); await b.close(); web.close()

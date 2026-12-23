@@ -30,7 +30,13 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0 })
+  }
+  // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
+  strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
+  power(throttle) {
+    if (!(this.cut > 0)) return this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
+    this.lever = clamp(this.lever + throttle * 0.6 * DT, 0, 1); this.cut = Math.max(0, this.cut - DT); this.throttle = this.cut ? 0 : this.lever
   }
   startBarrel(dir) { if (this.barrel <= 0 && !this.landed && !this.hovering) { this.barrel = ROLL_T; this.barrelDir = dir } }
   // Hovering: held up by the lift fan instead of the wings, from the switch until there is enough speed to fly again
@@ -44,8 +50,9 @@ export class Flight {
   }
   // pitch -1 = forwards, roll = turn, yaw = slide sideways, throttle = up and down; hands off holds it still
   float({ pitch, roll, yaw, throttle }) {
+    const dead = this.cut > 0; if (dead) this.power(0)
     f.set(0, 0, -1).applyQuaternion(this.q); const heading = Math.atan2(f.x, -f.z) + roll * 1.2 * DT, sin = Math.sin(heading), cos = Math.cos(heading), { vel } = this
-    const go = this.hover ? -pitch * (pitch < 0 ? 55 : 28) : 140, slide = this.hover ? yaw * 28 : 0, climb = this.hover ? this.rise > 0 ? 14 : throttle * 24 : 5
+    const go = this.hover ? -pitch * (pitch < 0 ? 55 : 28) : 140, slide = this.hover ? yaw * 28 : 0, climb = dead ? -14 : this.hover ? this.rise > 0 ? 14 : throttle * 24 : 5
     this.rise -= DT
     this.fan = clamp(this.fan + (this.hover && this.speed < 125 ? 1 : this.hover ? 0 : -.4) * DT, this.hover ? 0 : .05, 1)
     const ahead = vel.x * sin - vel.z * cos, across = vel.x * cos + vel.z * sin, most = (this.hover ? ahead > 70 ? 42 : 26 : 45 * this.spec.thrust) * DT
@@ -54,14 +61,13 @@ export class Flight {
     this.pos.addScaledVector(vel, DT); this.speed = vel.length()
     const nose = this.hover ? clamp(pitch * .24, -.24, .14) + clamp((ahead - 60) / 400, 0, .2) : .05
     this.q.slerp(iq.setFromEuler(angles.set(nose, -heading, -(roll * .22 + yaw * .28), 'YXZ')), 1 - Math.exp(-4 * DT))
-    const want = this.hover ? .5 + throttle * .5 : 1; this.throttle += (want - this.throttle) * .2
+    const want = this.hover ? .5 + throttle * .5 : 1; this.throttle = dead ? 0 : this.throttle + (want - this.throttle) * .2
     this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0 })
   }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
   step({ pitch, roll, yaw, throttle, load: want }) {
     if (this.hovering) return this.float({ pitch, roll, yaw, throttle })
-    this.fan = Math.max(0, this.fan - DT)
-    this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
+    this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q)
     const v = Math.max(this.vel.length(), 1)
     lv.copy(this.vel).applyQuaternion(iq.copy(this.q).invert())
@@ -136,8 +142,7 @@ export class Flight {
   }
   // Rolling on the wheels: throttle up to go, right down to brake, pull back to lift off
   taxi({ pitch, roll, yaw, throttle }, ground) {
-    const { pos, vel, spec } = this; this.fan = Math.max(0, this.fan - DT)
-    this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
+    const { pos, vel, spec } = this; this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     const a = this.heading += clamp(roll + yaw, -1, 1) * Math.min(Math.abs(this.v) / 9, .9 / (1 + Math.abs(this.v) / 40)) * DT // the nose wheel only steers while it rolls
     const sin = Math.sin(a), cos = Math.cos(a)
     const at = (r, n) => ground(pos.x + cos * r + sin * n, pos.z + sin * r - cos * n)
