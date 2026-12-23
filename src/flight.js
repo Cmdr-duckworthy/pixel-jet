@@ -15,15 +15,16 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // The jets by vehicle number (2 and 3 are the tanks). vector: how much its nozzles help when slow. They tilt, so it still turns when slow, and can swing its nose right past the way it is flying; stealth: hard to lock on to;
 // slow: how fast its air is compared to a jet's, so a propeller plane stalls, turns and lands at that share of a jet's speeds, in as much smaller circles. fixed: its wheels stay out; sit: how far back it leans on its tail wheel
 // steady: a big plane that flies itself level. The stick sets how far it banks and climbs, no rolls or loops, and it never pulls more g than this
+// tip: where the right wingtip is, for its trail
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
 export const JETS = {
-  0: { stand: 1.6 }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8 },
-  4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true },
-  5: { stand: 1.55, thrust: 1.05, pitch: .95, vector: .6, stovl: true },
-  6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420 },
-  7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16 }, // crop duster
-  8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15 }, // old warbird
-  9: { stand: 2, thrust: .85, slow: .65, prop: true, steady: 2.2 }, // gunner plane
+  0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
+  4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true, tip: [4.8, 0, 2.7] },
+  5: { stand: 1.55, thrust: 1.05, pitch: .95, vector: .6, stovl: true, tip: [4.7, .2, 3.2] },
+  6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420, tip: [3.7, 0, 2.7] },
+  7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16, tip: [4.75, 1.5, -.8] }, // crop duster
+  8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15, tip: [4.7, -.1, -1] }, // old warbird
+  9: { stand: 2, thrust: .85, slow: .65, prop: true, steady: 2.2, tip: [6.4, .3, -.8] }, // gunner plane
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then

@@ -42,7 +42,7 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | Delta jet | Quickest roll |
 | F-22 Raptor | Enemies have to come close to lock on, and it keeps turning hard when slow |
 | F-35B Lightning II | Hovers, lands and lifts off on the spot, and turns a little better than most when slow |
-| Comet | Hypersonic, about 2,400 knots low down and more up high. An original design in the spirit of the SR-72 idea |
+| Comet | Hypersonic, about 2,400 knots low down and more up high. Shaped after the published SR-72 concept, with windows and copper edges of our own |
 | Old warbird | A piston fighter with small turning circles, about 500 knots flat out |
 | Gunner plane | Slow, tough and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
 | Crop duster | A biplane that cruises at about 210 knots, slow enough to skim the trees |

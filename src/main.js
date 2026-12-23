@@ -74,7 +74,7 @@ const RIDES = [
   { f: new Flight(JETS[6]), model: jetModel(6), span: 10.4, show: 13, tough: 1.4 },
   { f: new Flight(JETS[7]), model: jetModel(7), span: 10.4, show: 11, tough: 1.1 },
   { f: new Flight(JETS[8]), model: jetModel(8), span: 10.4, show: 11, tough: 1.1 },
-  { f: new Flight(JETS[9]), model: jetModel(9), span: 12, show: 13.5, tough: .75 },
+  { f: new Flight(JETS[9]), model: jetModel(9), span: 13.2, show: 14.5, tough: .75 },
 ]
 RIDES.forEach((r, i) => { r.f.ride = i }) // picks the cockpit
 let ride = RIDES[0], f = ride.f, body = ride.model.o
