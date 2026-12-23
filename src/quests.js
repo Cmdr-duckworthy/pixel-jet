@@ -13,6 +13,7 @@ import { explode, puff, fire, buzz, jolt } from './fx.js'
 import * as sfx from './audio.js'
 
 const NAMES = ['FERNWICK', 'OAKHOLLOW', 'MAPLETON', 'EMBERLY', 'REDCOMBE', 'ASHFORD', 'BRACKEN', 'THISTLEBY', 'LOWMOOR', 'AMBERDALE', 'HAZELTON', 'WINDLEY', 'CINDERTON', 'LARKFIELD']
+export const nameOf = (x, z) => NAMES[Math.floor(hash(Math.floor((x + 45) / SIZE), Math.floor((z + 45) / SIZE), 75) * NAMES.length)]
 const RING = 30, LIMIT = { attack: 150, parcel: 150, wreck: 240 } // seconds to answer, and to get there or get it done
 const HOOK = 48, DROP = 140 // how close the jet passes to catch the parcel, and to let it go
 // stage: null, 'ring', 'go' once answered, or 'bye' for the last words. mark: where the marker points. left: seconds before they give up
@@ -29,7 +30,7 @@ function findTown(from, near, far, byRoad, not) {
   const cx = Math.floor(from.x / SIZE), cz = Math.floor(from.z / SIZE), n = Math.ceil(far / SIZE), list = []
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
     const h = hamlet(cx + i, cz + j); if (!h || h.houses.length < 5 || edits.get(h.k)?.blocks.size) continue // in ruins: nobody left to call
-    const t = { ...h, x: h.x + 45, z: h.z + 45, name: NAMES[Math.floor(hash(cx + i, cz + j, 75) * NAMES.length)] }, d = flat(t, from)
+    const t = { ...h, x: h.x + 45, z: h.z + 45, name: nameOf(h.x, h.z) }, d = flat(t, from)
     if (d > near && d < far && t.name !== not && h.houses.every(b => height(b.x, b.z) > 7) && !(byRoad && !dry(from, t))) list.push(t)
   }
   return list[Math.floor(Math.random() * list.length)]

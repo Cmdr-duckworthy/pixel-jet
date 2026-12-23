@@ -8,6 +8,7 @@ import { SIZE, surface } from './world.js'
 import { CITY, cityAt, cityDist, hash, clamp } from './height.js'
 import { hamlet } from './roads.js'
 import { STOPS, STATION, at, slope } from './rail.js'
+import { fairs } from './fairs.js'
 
 const MOST = 320, RANGE = 380, BLOCK = 60, INK = 0x4a4a68, SKIN = 0xf3e4cf
 const mat = makeMat(0xffffff), outline = mat.onBeforeCompile
@@ -38,6 +39,7 @@ function city(i, k) { // one block of a city: along all four sides of it, more p
   return out
 }
 const village = h => h.houses.flatMap((b, i) => [0, 1].map(j => { const id = hash(b.x | 0, i * 2 + j, 123), s = id < .5 ? -2.4 : 16.4; return j ? person(b.x + s, b.z, 0, 1, 14, 1.2 + id, id, { room: 18 }) : person(b.x, b.z + s, 1, 0, 14, 1.2 + id, id, { room: 18 }) }))
+const visitors = h => Array.from({ length: 44 }, (_, i) => { const id = hash(h.x | 0, i, 199), a = i / 44 * 6.2832 + id, r = 25 + hash(i, h.z | 0, 200) * 17; return person(h.x + 45 + Math.cos(a) * r, h.z + 45 + Math.sin(a) * r, -Math.sin(a), Math.cos(a), id < .4 ? 9 : 0, 1.1, id, { room: 18, turn: 1, late: true }) }) // at a fair, facing the middle
 const platform = n => { // they wait for the train, most of them on the spot
   const [x, y, z] = at(STOPS[n]), [u, w, up] = slope(STOPS[n]), long = STATION * 48 - 14
   return Array.from({ length: 36 }, (_, i) => { const id = hash(i, n, 124), s = i % 2 ? 1 : -1, o = s * (10.6 + hash(i, n, 125) * 2.6), a = (hash(i, n, 126) - .5) * long; return person(x - w * o + u * a, z + u * o + w * a, u, w, id < .3 ? 14 : 0, 1.4, id, { room: 30, y: y + 1.6, up, x0: a, half: long / 2, turn: s }) })
@@ -55,7 +57,7 @@ export function stepFolk(t, dt, p, riders, level) { // riders: every jet and tan
   const near = level > 1 ? 240 : RANGE, c = cityAt(p.x, p.z), i0 = Math.floor(p.x / BLOCK), k0 = Math.floor(p.z / BLOCK), here = []; beat++
   if (p.y - surface(p.x, p.z) < near) {
     if (Math.hypot(p.x - c.x, p.z - c.z) < CITY.r + near) for (const [i, k] of tiles) { const x = i0 + i, z = k0 + k; if (Math.hypot(i, k) * BLOCK < near && cityDist(x * BLOCK + 36, z * BLOCK + 36) < CITY.r - 20) here.push(load(x + ',' + z, () => city(x, z))) }
-    for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const h = hamlet(Math.floor(p.x / SIZE) + i, Math.floor(p.z / SIZE) + k); if (h && Math.hypot(h.x - p.x, h.z - p.z) < near + 90) here.push(load('v' + h.k, () => village(h))) }
+    for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) { const h = hamlet(Math.floor(p.x / SIZE) + i, Math.floor(p.z / SIZE) + k); if (h && Math.hypot(h.x - p.x, h.z - p.z) < near + 90) { here.push(load('v' + h.k, () => village(h))); if (fairs.on(h)) here.push(load('f' + h.k, () => visitors(h))) } }
     for (let n = 0; n < STOPS.length; n++) { const s = at(STOPS[n]); if (Math.hypot(s[0] - p.x, s[2] - p.z) < near + 90) here.unshift(load('s' + n, () => platform(n))) }
   }
   for (const [k, g] of groups) if (g.seen !== beat) groups.delete(k)
@@ -63,7 +65,7 @@ export function stepFolk(t, dt, p, riders, level) { // riders: every jet and tan
   let n = 0; const m = crowd.instanceMatrix.array, mo = moods.array, cols = crowd.instanceColor.array
   for (const list of here) for (const o of list) {
     if (o.gone > 0) { o.gone -= dt; continue }
-    if (n >= MOST || o.id * 7 % 1 > about) continue
+    if (n >= MOST || !o.late && o.id * 7 % 1 > about) continue
     // Who is the closest, and is that too close?
     let best = 1e9, who = null; for (const r of riders) { const d = Math.hypot(r.pos.x - o.px, r.pos.y - o.py, r.pos.z - o.pz); if (d < best) { best = d; who = r } }
     if (who) { const v = who.vel.length(); if (best < (who.tank ? v > 4 ? 26 : 0 : v > 222 ? 170 : v > 40 ? 70 + o.id * 35 : 25)) scare(o, who.pos, 2 + o.id * 3) }

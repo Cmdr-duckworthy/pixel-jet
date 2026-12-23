@@ -157,6 +157,7 @@ life.roads = {
   },
   at: (x, y, z) => decks.size ? under(x, z, y, (deck, side, half, i, ahead, p) => { side = Math.abs(side); return y < deck + 1 && y > deck - SLAB - .6 && side < half + .6 || y < deck && i % BAY === 0 && Math.abs(ahead) < 1.8 && Math.abs(side - half * .5) < 1.8 && p.kind[i] === BRIDGE ? SOLID : null }) : null,
   deck: (x, z, y) => under(x, z, y, (deck, side, half) => y > deck - 4 && Math.abs(side) < half ? deck : null), // for tanks: the road under the tracks, if they are up there
+  over: (x, z, y) => under(x, z, y, (deck, side, half) => y < deck - SLAB && Math.abs(side) < half ? deck : null), // the bridge overhead
   hit(p, r) { const h = { x: p.x, y: p.y, z: p.z, r }; holes.push(h); struck = p; fallen = []; for (const o of shown.values()) wreck(o, h, fallen) },
   near(p, r) { for (const o of shown.values()) if (o.d < 1700) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i); if (Math.abs(c.x - p.x) < r && Math.abs(c.z - p.z) < r && Math.abs(c.y - p.y) < r + 4 && Math.hypot(c.x - p.x, c.z - p.z) < r && free(o, c) > .5 && !gone(name(o.l, l, i))) return { x: c.x, y: c.y, z: c.z } } return null },
   strike(p, r, out) {
