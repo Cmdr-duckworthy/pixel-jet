@@ -224,23 +224,24 @@ function lightning(mat) {
   return { body, surf, pylons: inside(), flames: [[0, 5.25, 1.3]], swing: 4.7 }
 }
 // Comet: after Lockheed's published SR-72 concept. A long flat dart whose sharp sides run straight into small cranked wings, two engines side by side in flat boxes under the body, one tail fin and a spike behind.
-// The windows and the copper edges are ours: the concept has nobody in it
+// Black all over. The windows are ours: the concept has nobody in it
 function comet(mat) {
-  const LIT = 0xb9bdc6, MID = 0x8b909e, LOW = 0x474c60, COPPER = 0xc8743c, LINE = 0x5a5f72, HOLE = 0x1d1a2c, surf = []
+  const LIT = 0x343640, MID = 0x2a2c36, LOW = 0x20212a, EDGE = 0x787c8a, LINE = 0x50535f, HOLE = 0x1d1a2c, surf = []
+  mat.emissive.setHex(0x1c1c24) // the usual glow would turn black into purple
   const body = new Build()
     .loft([[-8.8, .03, -.05, -.11], [-7, .42, .3, -.14], [-5, .72, .58, -.18], [-3, .85, .74, -.2], [0, .8, .66, -.2], [3, .7, .45, -.2], [5.2, .5, .15, -.2]], LIT, LOW)
     .loft([[-6.5, .12, .4, .2], [-5.8, .33, .64, .25], [-5.1, .33, .7, .3], [-4.2, .2, .66, .3]], 0x4d7792, 0x2f3f5c).loft([[-5.86, .05, .68, .3], [-5.05, .05, .76, .3]], LINE)
     .loft([[4.8, .24, .2, -.18], [6.95, .02, .02, -.04]], MID, LINE)
   const fin = ([a, y, z]) => [y, .4 + a, z]
-  body.slab([[0, 1.3], [1.2, 2.95], [1.2, 3.5], [0, 4.2]], 0, .15, LIT, MID, fin).slab([[.95, 2.6], [1.24, 2.97], [1.24, 3.52], [.95, 3.66]], 0, .19, COPPER, COPPER, fin)
+  body.slab([[0, 1.3], [1.2, 2.95], [1.2, 3.5], [0, 4.2]], 0, .15, LIT, MID, fin).slab([[.95, 2.6], [1.24, 2.97], [1.24, 3.52], [.95, 3.66]], 0, .19, EDGE, EDGE, fin)
   surf.push({ m: pivot(new Build().slab([[.05, 4.2], [1.2, 3.53], [1.2, 4], [.05, 4.95]], 0, .12, MID, MID, fin).mesh(mat), 0, 0, 3.9), yaw: .45 })
   for (const s of [-1, 1]) {
     const rim = [[.04, -8.85], [1.2, -4.27], [1.78, -2.27], [2, -.93], [3.7, 1.5]]
-    body.slab(flip([[.05, 5.2], ...rim, [3.7, 2.3], [1.9, 3.2], [1.9, 4.1], [1.1, 5.2]], s), 0, .13, LIT, LOW).edge(flip(rim, s), .24, .01, .15, COPPER, LINE)
+    body.slab(flip([[.05, 5.2], ...rim, [3.7, 2.3], [1.9, 3.2], [1.9, 4.1], [1.1, 5.2]], s), 0, .13, LIT, LOW).edge(flip(rim, s), .24, .01, .15, EDGE, LINE)
       .slab(flip([[2.05, -.4], [2.13, -.3], [2.13, 3], [2.05, 3.05]], s), .07, .06, LINE)
       .loft([[-2.3, .06, .1, 0], [-.6, .42, .4, 0], [2.6, .56, .42, -.1], [5.2, .5, .12, -.2]], LIT, MID, s * .85) // the engines show through the back
       // A ramp, then a flat box whose floor starts further back than its roof, and a wide slot for the exhaust
-      .loft([[-3.2, .16, -.08, -.12], [-1.9, .46, -.08, -.2]], COPPER, LINE, s * .74)
+      .loft([[-3.2, .16, -.08, -.12], [-1.9, .46, -.08, -.2]], EDGE, LINE, s * .74)
       .loft([[-2.2, .5, -.06, -.48, .9], [0, .56, -.06, -.62], [4, .56, -.06, -.6], [5.25, .5, -.04, -.44]], MID, LINE, s * .74)
       .loft([[-2.26, .42, -.13, -.42, .82], [-2.1, .42, -.13, -.42, .82]], HOLE, HOLE, s * .74).loft([[5.2, .42, -.1, -.38], [5.31, .42, -.1, -.38]], HOLE, HOLE, s * .74)
     surf.push({ m: pivot(new Build().slab(flip([[1.92, 3.22], [3.68, 2.32], [3.68, 2.7], [1.92, 4.05]], s), 0, .11, MID, LOW).mesh(mat), 0, 0, 2.9), pitch: -.35, roll: s * .4 })
@@ -342,7 +343,7 @@ function gunship(mat) {
 }
 const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
-  4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0xb9bdc6, 0x8b909e, 0x474c60], [0xc8743c]],
+  4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
   9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]],
 }
