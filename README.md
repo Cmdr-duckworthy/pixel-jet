@@ -62,7 +62,9 @@ The heavy tank drives through buildings. The light tank is faster and reloads so
 
 ### The world
 
-Cars fill the city streets, two trains run on a viaduct around the city and cargo ships cross the eastern sea. All of them can be destroyed (a ship takes two good hits) and are back after a minute or two. In a room everyone sees them in the same place. With enemies on, six anti-air guns around the city and on the coast fire at jets that come near.
+Cars fill the city streets, twelve trains run both ways between four big cities and cargo ships cross the eastern sea. All of them can be destroyed (a ship takes two good hits) and are back after a minute or two. In a room everyone sees them in the same place. With enemies on, six anti-air guns around the city and on the coast fire at jets that come near.
+
+The railway is a loop through the cities in `CITIES` (`src/height.js`), with a station at each. Its line is worked out ahead of time: run `node plan-rail.mjs` again after changing the land, the cities or the highways. `src/rail.js` holds the timetable and `node trains.mjs` checks it all.
 
 Highways join every town and the city. `src/roads.js` works them out from the land alone, so everyone in a room has the same ones: two towns are joined when no third is closer to both, and each road looks for the cheapest way round hills, water and airstrips, bends gently and never climbs more than 7%. Small hills are cut through, dips are filled, and the rest is bridges and tunnels, with a roundabout in every town. `src/traffic.js` draws them and drives the cars. Bombs leave holes and bring bridges down, and you can fly under a bridge or drive a tank over it. `node roads.mjs` checks all of this.
 
