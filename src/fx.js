@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
+import { season } from './season.js'
 import { missileMesh, TIPS } from './jet.js'
 import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast, detail } from './world.js'
 import { topple, stepRubble } from './rubble.js'
@@ -92,7 +93,7 @@ class Puffs extends Pool {
           c=vC*(l>.62?vec3(1.):l>.38?vec3(.72,.62,.74):vec3(.42,.36,.52))*sky[12].y;
           if(b>(1.-t)*1.7-smoothstep(.7,1.,r)*.35)discard;
         }
-        float d=length(vP);gl_FragColor=vec4(mix(c,skyCol(vP/d),smoothstep(500.,2750.,d)),1.);
+        float d=length(vP);gl_FragColor=vec4(bank(mix(c,skyCol(vP/d),smoothstep(500.,2750.,d)),vP/d,d),1.);
       }`,
     }))
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh)
@@ -261,7 +262,7 @@ function hitShot(p, foe, f, alive) {
 export const breakBlock = (h, all = false, fall = onFall) => { tell('b', h.c.cx, h.c.cz, h.b.base + h.n, +all); killBlock(h, fall, all) }
 export function felled(h, p, dir) {
   tell('t', h.c.cx, h.c.cz, h.i, Math.atan2(-dir.z, -dir.x)); fellTree(h, dir.x, dir.z); sfx.snap(p)
-  for (let i = 0; i < 5; i++) chunksPool.add(h.t.x, h.t.y + 8, h.t.z, R(9), 6 + R(6), R(9), { size: 1 + Math.random(), life: 1.8, color: i % 2 ? 0xcc5a2c : 0xc99232, g: 26 })
+  for (let i = 0; i < 5; i++) chunksPool.add(h.t.x, h.t.y + 8, h.t.z, R(9), 6 + R(6), R(9), { size: 1 + Math.random(), life: 1.8, color: season.now === 2 ? i % 2 ? 0xcc5a2c : 0xc99232 : season.bits[i % 4], g: 26 })
 }
 
 // Missiles

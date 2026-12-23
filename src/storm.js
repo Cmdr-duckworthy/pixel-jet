@@ -5,6 +5,7 @@ import { sky, stepHoles } from './clouds.js'
 import { hash, height } from './height.js'
 import * as sfx from './audio.js'
 import { spark } from './fx.js'
+import { season } from './season.js'
 
 const EVERY = 420, LASTS = 130, BOLTS = 7, CELL = 3600 // seconds, and how much land gets a strike of its own
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
@@ -77,9 +78,10 @@ export function stepStorm(now, dt, f, level, planes = []) {
   const u = rain.material.uniforms, wet = s * (1 - ease((camera.position.y - 480) / 260)) // it falls out of the clouds, so above them it is dry
   rain.visible = wet > .03; rain.geometry.setDrawRange(0, level > 1 ? DROPS : DROPS * 2)
   const m = v => (v % BOX + BOX) % BOX, c = camera.position
-  u.shift.value.set(m(now * 9 % BOX - c.x), m(-now * 62 % BOX - c.y), m(-c.z))
-  u.tail.value.set(9, -62, 0).addScaledVector(f.vel, -1).multiplyScalar(.022); u.k.value = wet * .5
-  u.tint.value.setRGB(.5, .56, .68).multiplyScalar(1 - clock.dark * .6)
+  const fall = season.snow ? 13 : 62 // in winter it snows
+  u.shift.value.set(m(now * 9 % BOX - c.x), m(-now * fall % BOX - c.y), m(-c.z))
+  u.tail.value.set(9, -fall, 0).addScaledVector(f.vel, -1).multiplyScalar(season.snow ? .009 : .022); if (season.snow && u.tail.value.length() < .5) u.tail.value.setLength(.5); u.k.value = wet * (season.snow ? .95 : .5)
+  u.tint.value.setRGB(...season.snow ? [.88, .9, .95] : [.5, .56, .68]).multiplyScalar(1 - clock.dark * .6)
 }
 export function rough(f, t, dt, up) { // bumps and a slight rock that average out to nothing, and never near the ground. Returns how hard this moment is
   const k = clock.storm * ease((up - 90) / 160); if (k < .02) return 0

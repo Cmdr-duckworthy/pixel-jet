@@ -26,7 +26,7 @@ export class Room extends DurableObject {
     const no = make && this.open ? 4009 : !make && !this.open ? 4004 : others.length >= MAX ? 4008 : 0 // taken, no such room, full
     if (no) { ws.send(JSON.stringify({ no })); ws.close(no) }
     else {
-      if (make) { this.open = true; this.rules = url.searchParams.has('rules') ? url.searchParams.get('rules') & 7 : 2; await this.ctx.storage.put({ open: true, rules: this.rules }) } // 1 enemies, 2 PvP, 4 endless
+      if (make) { this.open = true; this.rules = url.searchParams.has('rules') ? url.searchParams.get('rules') & 63 : 2; await this.ctx.storage.put({ open: true, rules: this.rules }) } // 1 enemies, 2 PvP, 4 endless, and 8 times the season, see season.js
       const used = others.map(o => o.id), id = [1, 2, 3, 4, 5, 6, 7, 8].find(i => !used.includes(i))
       const name = (url.searchParams.get('name') ?? '').toUpperCase().replace(/[^A-Z0-9 ]/g, '').trim().slice(0, 10) || 'PILOT ' + id
       ws.serializeAttachment({ id, name })

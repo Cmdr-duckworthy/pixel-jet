@@ -23,18 +23,31 @@ const TIMES = [ // when, look, height of the sun and of the moon
   [0, 'golden', .19, -.4], [100, 'golden', .1, -.4], [150, 'sunset', .03, -.4], [200, 'dusk', -.06, -.05], [250, 'night', -.4, .13], [450, 'night', -.4, .2],
   [500, 'dawn', .05, .05], [560, 'day', .42, -.4], [650, 'day', .42, -.4], [DAY, 'golden', .19, -.4],
 ]
-const skyNow = new Float32Array(39) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, storm]
+const skyNow = new Float32Array(57) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, storm]. After that, [snow, blossom, green] from the season, and from wild.js [northern lights, is there fog, how thick] and the four mounds of a fog bank: x, z, radius
 for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.sky = { value: skyNow } // every fogged material shares this one array
 export const skyUniform = { value: skyNow }
+export const FOG = 125 // how high a fog bank reaches
 // Sky colour doubles as fog colour, so terrain melts into the sky behind it.
 export const SKY = /* glsl */`
-uniform vec3 sky[13];
+uniform vec3 sky[19];
 vec3 skyCol(vec3 d){
   float y=max(d.y,0.), s=max(dot(normalize(d.xz+1e-5),normalize(vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),0.);
   vec3 c=mix(sky[0],sky[1],s*s);
   c=mix(c,mix(sky[2],sky[3],s*s*s),smoothstep(.02,.3,y));
   c=mix(c,sky[4],smoothstep(.2,.75,y));
   return pow(c,vec3(2.2));
+}
+vec3 bank(vec3 c,vec3 d,float far){ // a colour that far away along d, seen through the fog bank: exact sums through four flat, soft mounds lying on the sea
+  if(sky[14].y<.5)return c;
+  float sum=0.;
+  for(int i=15;i<19;i++){
+    vec3 r=vec3(1./sky[i].z,1./${FOG}.,1./sky[i].z),o=(cameraPosition-vec3(sky[i].x,0.,sky[i].y))*r,e=d*r;
+    float a=dot(e,e),b=dot(o,e)/a,q=(dot(o,o)-1.)/a,h=b*b-q;if(h<=0.)continue;
+    h=sqrt(h);float s=max(-b-h,0.),t=min(h-b,far);if(t<=s)continue;
+    vec3 p=cameraPosition+d*s; // wisps: thicker and thinner by where the look goes in
+    sum+=a*((s-t)*q+(s*s-t*t)*b+(s*s*s-t*t*t)/3.)*(1.+.55*sin(p.x*.013+p.y*.05)*sin(p.z*.017-p.y*.03)+.3*sin(p.x*.041+p.z*.029));
+  }
+  return mix(c,pow(mix(sky[0],sky[6],.65),vec3(2.2)),1.-exp(-sum*sky[14].z));
 }`
 THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogP;\n#endif'
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogP=transpose(mat3(viewMatrix))*mvPosition.xyz;\n#endif'
@@ -42,7 +55,7 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\nuniform vec3 fogColor;uni
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 float fogD=length(vFogP);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,sky[5],smoothstep(300.,1900.,fogD)*.42); // violet air before the sky takes over
-gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD));
+gl_FragColor.rgb=bank(mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD)),vFogP/fogD,fogD);
 #endif`
 
 // Sampled from the reference art, plus a few saturated leaf, sea and fire tones
@@ -51,7 +64,8 @@ const PALETTE = `f9f4f3 dbd2d0 e9c49b cfada1 6e9eab d18f67 a1c0c6 906752 9f8178 
 f3e4cf f5d6a1 cbd5db eecd9a e7c499 e6c8b2 d5b19f dfb893 d7b5ad ceb084 9eb6bc cea9a8 c19da5 bfa873 c48661 b295a7 b4998e a79071 a089a4 9d8887 7197a5 9380a1 9f7960 b16152
 958076 857695 8c6555 6f6e84 507392 55597a 425f85 964748 743a45 4e4e6a 34507a 3b436d 273663 2a3d6b 202f5b 1c2850 181d39
 c4402f d9542f 8f2a30 e08a35 d9a93c 7d8a4a 5a6b3f 3d5443 2e4a48 4fa0ae 7cc7c4 2f6f96 b0a45c e0603c f08a50 ffe9a0 fffdf5 c5cad6 8f95ab 5d6280
-fcc566 f8b552 f2a24c f6d08c eebb7a e8a566 dc9058`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
+fcc566 f8b552 f2a24c f6d08c eebb7a e8a566 dc9058
+5a7a40 6d8a45 7d9a4a 8fae56 e89aae f2bcc6 5fd8a0 3f9a80 2c5f62 6a4a9a`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
 const LUT = 48 // nearest-palette lookup cube, so the screen pass costs one texture read
 const cube = new Uint8Array(LUT ** 3 * 4)
 for (let b = 0, n = 0; b < LUT; b++) for (let g = 0; g < LUT; g++) for (let r = 0; r < LUT; r++, n += 4) {
@@ -114,6 +128,13 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
       vec2 g=n.xz/(n.y+.35)*95.;float h=hs(floor(g));
       if(h>.955&&length(fract(g)-.5)<.24)c=mix(c,mix(hex(0x7197a5),hex(0xfffdf5),step(.985,h)),dark*smoothstep(.02,.2,n.y));
     }
+    if(sky[14].x*dark>.01&&n.y>.02){ // northern lights: three curtains of rays, opposite where the sun went down
+      float az=atan(n.x*${LOW.y.toFixed(4)}-n.z*${LOW.x.toFixed(4)},-dot(n.xz,vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),show=sky[14].x*dark*smoothstep(2.6,1.3,abs(az));
+      if(show>0.)for(int i=0;i<3;i++){
+        float k=float(i),w=az*(1.6+k*.5)+k*2.1,y=n.y-(.05+.06*k+.03*sin(w*2.+time*.06+k)+.04*vn(vec2(w*4.,time*.09+k*7.)));
+        c+=mix(hex(0x5fd8a0),hex(0x6a4a9a),smoothstep(.03,.2,y))*show*1.25*smoothstep(-.012,.015,y)*exp(-max(y,0.)*(8.-k))*(.25+.75*vn(vec2(w*34.-time*.3,k*5.+time*.15)));
+      }
+    }
     // Brushed cirrus: noise stretched along one wind direction on a flat cloud deck
     vec2 p=n.xz/(max(n.y,0.)+.1);p=mat2(.88,.47,-.47,.88)*p;p.x+=time*.004;
     float a=vn(vec2(p.x*.5,p.y*5.))*.55+vn(vec2(p.x*1.1+7.,p.y*13.))*.3+vn(vec2(p.x*2.6,p.y*31.))*.15;
@@ -127,7 +148,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
     if(mo>.9986&&n.y>0.)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
     if(s>.9938&&n.y>0.)c=n.y>.128?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
-    gl_FragColor=vec4(mix(c,skyCol(n),sky[12].z*.95),1.);}`, // a storm hides the sun and everything else up there
+    gl_FragColor=vec4(bank(mix(c,skyCol(n),sky[12].z*.95),n,3000.),1.);}`, // a storm hides the sun and everything else up there
 }))
 sky.renderOrder = -10
 sky.frustumCulled = false

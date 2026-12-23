@@ -14,7 +14,9 @@ import { packHeat, unpackHeat, reported } from './heat.js'
 import { packRush, unpackRush, friendScored } from './rush.js'
 import { wreckage } from './wear.js'
 import { pilotModel, abandon } from './eject.js'
-import { blast, redo, resetWorld } from './world.js'
+import { blast, redo, resetWorld, turnSeason } from './world.js'
+import { seasonCode } from './season.js'
+import { saved } from './touch.js'
 
 const SERVER = import.meta.env.VITE_ROOMS, FULL = 1000, HIT = 4 // hull points a gun round costs
 const PAINT = [0x9fb8e8, 0xe8b070, 0x8fd0a0, 0xe08a9a, 0xc0a0e0, 0xe8dc80, 0x80d0d8, 0xe0a0c8]
@@ -40,7 +42,7 @@ function open(code, make, rules) { // settles once the room answers
 export async function join(name, code, want = {}) { // no code: make a room
   my = name; leave()
   for (let i = 0; i < 4; i++) {
-    try { return await open(code || newCode(), !code, want.waves ? 5 : (want.police ? 1 : 0) + (want.pvp === false ? 0 : 2)) } catch (e) { if (e.code !== 4009) throw Error(WHY[e.code] ?? 'Could not reach the room server. Try again in a moment.') }
+    try { return await open(code || newCode(), !code, (want.waves ? 5 : (want.police ? 1 : 0) + (want.pvp === false ? 0 : 2)) + seasonCode(saved.season) * 8) } catch (e) { if (e.code !== 4009) throw Error(WHY[e.code] ?? 'Could not reach the room server. Try again in a moment.') }
   }
   throw Error('Could not make a room. Try again.')
 }
@@ -53,11 +55,11 @@ async function retry(code) {
   if (!net.on || ws) return
   leave(true); fx.say('ROOM CONNECTION LOST')
 }
-export function leave(keep) { if (net.on && !keep) resetWorld(); const s = ws; ws = null; s?.close(); clear(); Object.assign(net, { on: false, code: '', id: 0, endless: false }); setMode('solo'); fx.share.to = null; net.changed() }
+export function leave(keep) { if (net.on && !keep) resetWorld(); const s = ws; ws = null; s?.close(); clear(); Object.assign(net, { on: false, code: '', id: 0, endless: false }); setMode('solo'); fx.share.to = null; turnSeason(seasonCode(saved.season)); net.changed() }
 addEventListener('pagehide', () => ws?.close())
 
 function welcome(m, code) {
-  clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2), endless: !!(rules & 4) }); war.me = m.you; host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
+  clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2), endless: !!(rules & 4) }); turnSeason(rules >> 3 & 7); war.me = m.you; host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
   resetWorld(); for (const e of m.log) damage(e)
   m.players.forEach(add); net.changed()
 }

@@ -1,3 +1,4 @@
+import { SEASONS, isSouth, seasonCode, seasonOf } from './src/season.js'
 import assert from 'node:assert'
 import { Vector3 } from 'three'
 import { JETS, Flight } from './src/flight.js'
@@ -106,4 +107,12 @@ for (const i of [0, 1, 4, 5, 6]) {
 {
   const f = new Flight(JETS[5]), still = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }; f.pos.y = 200; f.toggleHover(); for (let n = 0; n < 900; n++) f.step(still)
   const y = f.pos.y; f.strike(2.8); for (let n = 0; n < 400; n++) f.step(still); assert(y - f.pos.y > 20 && y - f.pos.y < 60 && Math.abs(f.vel.y) < 1, `hover drop ${y - f.pos.y}`); console.log('lightning ok')
+}
+
+// The season goes by the date and by which half of the world the player is in, and one that was picked stays put
+{
+  const day = (m, d = 23) => new Date(Date.UTC(2026, m - 1, d)), name = (zone, m) => SEASONS[seasonOf(seasonCode(undefined, zone), day(m))]
+  for (const [m, north, south] of [[1, 'winter', 'summer'], [3, 'spring', 'autumn'], [6, 'summer', 'winter'], [9, 'autumn', 'spring'], [12, 'winter', 'summer']]) assert(name('Europe/London', m) === north && name('Australia/Sydney', m) === south, `season in month ${m}`)
+  assert(['Pacific/Auckland', 'America/Sao_Paulo', 'Africa/Johannesburg', 'America/Argentina/Salta'].every(isSouth) && !['America/New_York', 'Asia/Tokyo', 'Pacific/Honolulu', ''].some(isSouth), 'halves')
+  SEASONS.forEach((s, i) => assert(seasonOf(seasonCode(s, 'Australia/Sydney'), day(12)) === i, s)); console.log('seasons ok')
 }

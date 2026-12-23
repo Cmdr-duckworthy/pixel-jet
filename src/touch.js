@@ -1,6 +1,8 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
 import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
+import { seasonCode } from './season.js'
+import { turnSeason } from './world.js'
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 export const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
@@ -58,7 +60,7 @@ async function askPage() { // the artifact page has its own permission; allowing
 const slot = () => opts.ride > 3 ? opts.ride + 1 : opts.ride // where a ride keeps its best score: 4 is the one with friends
 let room = { on: false }
 export function roomUi() { // the pause menu's room line and buttons
-  document.body.classList.toggle('room', room.on); $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
+  document.body.classList.toggle('room', room.on); $('m-season').disabled = room.on; $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
   const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
   $('m-games').hidden = !room.on || room.endless; $('m-games').disabled = n < 2; for (const id of ['m-tag', 'm-race', 'm-outlaw']) $(id).hidden = room.party?.on; $('m-stop').hidden = !room.party?.on; $('m-alone').hidden = n > 1
   const best = saved.best?.[slot()]
@@ -176,6 +178,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   $('m-action').checked = opts.action
   $('m-action').onchange = e => { opts.action = saved.action = e.target.checked; save() }
   $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }
+  for (const el of document.querySelectorAll('[name=season]')) { el.checked = el.value === (saved.season ?? 'date'); el.onchange = () => { saved.season = el.value; save(); turnSeason(seasonCode(saved.season)) } }
   if (saved.direct) $('s-direct').checked = true
   for (const id of ['s-stick', 's-direct']) $(id).onchange = () => { saved.direct = id === 's-direct'; useStick(); note('') }
   $('s-tilt').onclick = () => { if (!pad.tilting) startTilt() }

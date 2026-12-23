@@ -141,7 +141,7 @@ const show = new THREE.Mesh(march.geometry, new THREE.ShaderMaterial({
     vec3 k=mix(dim*.62,dim,smoothstep(.1,.45,l));k=mix(k,lit,smoothstep(.45,.8,l));k=mix(k,mix(lit,vec3(1.),.45*(1.-dark)),smoothstep(.85,1.05,l));
     k*=mix(vec3(1.),vec3(.78,.8,.86),storm);k+=vec3(.75,.8,1.)*n.a;
     k=mix(k,skyCol(d),smoothstep(900.,2650.,n.z)*.85);
-    gl_FragColor=vec4(k,1.);
+    gl_FragColor=vec4(bank(k,d,n.z),1.);
     float z=n.z*dot(d,ahead);gl_FragDepth=clamp((deep.x*z-deep.y)/z*.5+.5,0.,1.);
   }`,
 }))

@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import { W, H } from './render.js'
 import { net } from './net.js'
 import { hooks, say, tell, buzz, jolt, player } from './fx.js'
-import { surface } from './world.js'
+import { surface, ground } from './world.js'
 import { COURSES } from './racemap.js'
 import { race, grid, stopRace, time, plate } from './races.js'
 import { text, px, safe, scale } from './hud.js'
@@ -66,7 +66,11 @@ export function spot() {
   const p = new Vector3(m.x + Math.sin(a) * r, 0, m.z + Math.cos(a) * r); p.y = Math.max(surface(p.x, p.z) + 160, 300); return { p, heading: a }
 }
 const slot = () => { const k = ids().indexOf(net.id); return (k + 1 >> 1) * (k % 2 ? 1 : -1) }
-function line() { const a = grid(party.course, slot(), 900), b = grid(party.course, slot(), 900 + READY * 150), u = Math.max(0, -party.t / READY); a.p.lerp(b.p, u); return a } // a rolling start: everyone is flown up to the line side by side
+function line() { // a rolling start: everyone is flown up to the line side by side, over any hill on the way
+  const a = grid(party.course, slot(), 900), b = grid(party.course, slot(), 900 + READY * 150), u = Math.max(0, -party.t / READY); let y = 0
+  for (let k = 0; k <= 1; k += .06) { v.copy(a.p).lerp(b.p, k); y = Math.max(y, ground(v.x, v.z) + 60 - Math.abs(k - u) * READY * 75) }
+  a.p.lerp(b.p, u); a.p.y = Math.max(a.p.y, y); return a
+}
 
 export function stepParty(dt, f, alive) {
   if (party.end && (party.end.age += dt) > 12) party.end = null
