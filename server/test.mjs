@@ -1,5 +1,5 @@
 // Checks the room server: run `npx wrangler dev` here, then `node test.mjs`.
-const O='https://s1xinch.github.io', U='ws://127.0.0.1:8787/'
+const O='https://cmdr-duckworthy.github.io', U='ws://127.0.0.1:8787/'
 const open=(path,origin=O)=>new Promise(r=>{const w=new WebSocket(U+path,{headers:{Origin:origin}});w.got=[];w.onmessage=e=>w.got.push(JSON.parse(e.data));w.onopen=()=>setTimeout(()=>r(w),150);w.onerror=()=>r(null);w.onclose=()=>{w.shut=true}})
 const nap=n=>new Promise(r=>setTimeout(r,n)), ok=(n,v,x)=>console.log(v?'ok  ':'FAIL',n,x??'')
 ok('other sites are refused',await open('AAAAA?make','https://evil.example')===null)
