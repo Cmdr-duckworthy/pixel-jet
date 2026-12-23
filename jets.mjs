@@ -1,4 +1,4 @@
-// Checks for the F-22, the F-35B and the Comet in the built game. Saves staged pictures to ~/shots.
+// Checks for the F-22, the F-35B and the SR-72 in the built game. Saves staged pictures to ~/shots.
 import { createRequire } from 'module'
 import { writeFileSync } from 'fs'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
@@ -28,7 +28,7 @@ await g(() => { game.orbit.x = game.orbit.y = 0; game.fx.swapTo(2); run(60, 'Key
 await g(() => { game.f.pos.set(1800, 120, 900); game.f.vel.set(0, 0, 0); run(700, 'KeyQ') }); ok('sets down on open ground', ...await g(() => [game.f.landed && !game.dead, [game.f.pos.y, game.floor()]])); await g(() => { key('KeyH'); run(100); view(.8, -.1, -.9) }); await shot('liftoff'); ok('lifts straight up', ...await g(() => [!game.f.landed && game.f.pos.y - game.floor() > 12, game.f.pos.y - game.floor()]))
 await g(() => { game.orbit.x = game.orbit.y = 0; key('KeyH'); run(400) }); ok('flies off again', ...await g(() => [!game.dead && !game.f.hovering && game.f.speed > 110, game.f.speed]))
 ok('holds a hover in a full storm', ...await g(() => { game.weather.hold = 1; air(5, 1800, 500, 900); key('KeyH'); run(500); const y = game.f.pos.y; let off = 0; for (let i = 0; i < 600; i++) { run(1); off = Math.max(off, Math.abs(game.f.pos.y - y)) } const v = game.f.speed; game.weather.hold = 0; return [!game.dead && game.f.hover && off < 15 && v < 15, [off, v]] }))
-// Comet flat out
+// SR-72 flat out
 ok('one weapon, and it stays put', await g(() => { air(6, 1800, 700, 900); key('KeyX'); key('Digit3'); run(30); return game.fx.sel === 0 && game.fx.AMMO.length === 1 }))
 const T = await g(() => { const s = performance.now(); let worst = 0; for (let i = 0; i < 1500; i++) { const a = performance.now(); run(1, 'KeyE'); worst = Math.max(worst, performance.now() - a) } return { kt: game.f.speed * 3, dead: game.dead, ms: (performance.now() - s) / 1500, worst, ground: game.chunks.size } }); ok('Comet passes 2,300 knots with the world keeping up', T.kt > 2250 && !T.dead && T.ground > 90, T); await shot('fast')
 ok('its missile gets ahead of it', ...await g(() => { key('KeyF'); run(60); const m = game.fx.flying.find(m => m.life > 0); return [!!m && m.o.position.distanceTo(game.f.pos) > 40 && m.v.length() > game.f.speed, m && [m.v.length(), game.f.speed]] }))

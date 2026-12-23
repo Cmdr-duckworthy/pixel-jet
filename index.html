@@ -154,14 +154,15 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <h1><canvas id="t-name" role="img" aria-label="Pixel jet"></canvas></h1>
 <div id="t-home"><button id="t-start">Start</button><button id="t-endless">Endless mode</button><button id="t-race">Air races</button><button id="t-together" hidden>Play with friends</button><div id="t-row"><button id="t-album">Album</button><button id="t-settings">Settings</button></div></div>
 <form id="t-pick" hidden><fieldset><legend id="t-legend">Choose your ride</legend>
-<label><input type="radio" name="pick" value="0"><canvas aria-hidden="true"></canvas><span><b>Twin jet</b><small>Tightest turns</small><small>Special: carpet bombs</small></span></label>
-<label><input type="radio" name="pick" value="1"><canvas aria-hidden="true"></canvas><span><b>Delta jet</b><small>Quickest roll</small><small>Special: missile swarm</small></span></label>
+<label><input type="radio" name="pick" value="0"><canvas aria-hidden="true"></canvas><span><b>Su-27 Flanker</b><small>Tightest turns</small><small>Special: carpet bombs</small></span></label>
+<label><input type="radio" name="pick" value="1"><canvas aria-hidden="true"></canvas><span><b>JAS 39 Gripen</b><small>Quickest roll</small><small>Special: missile swarm</small></span></label>
 <label><input type="radio" name="pick" value="4"><canvas aria-hidden="true"></canvas><span><b>F-22 Raptor</b><small>Stealthy, turns when slow</small><small>Special: four-target salvo</small></span></label>
 <label><input type="radio" name="pick" value="5"><canvas aria-hidden="true"></canvas><span><b>F-35B Lightning II</b><small>Hovers, lands anywhere</small><small>Special: rocket ripple</small></span></label>
-<label><input type="radio" name="pick" value="6"><canvas aria-hidden="true"></canvas><span><b>Comet</b><small>Hypersonic: 2,400 knots</small><small>Guns and homing only</small></span></label>
-<label><input type="radio" name="pick" value="8"><canvas aria-hidden="true"></canvas><span><b>Old warbird</b><small>Piston fighter, small circles</small><small>Special: carpet bombs</small></span></label>
-<label><input type="radio" name="pick" value="9"><canvas aria-hidden="true"></canvas><span><b>Gunner plane</b><small>Slow, steady, own gunner</small><small>Homing and carpet bombs</small></span></label>
-<label><input type="radio" name="pick" value="7"><canvas aria-hidden="true"></canvas><span><b>Crop duster</b><small>Slow enough to skim trees</small><small>Special: crop spray</small></span></label>
+<label><input type="radio" name="pick" value="6"><canvas aria-hidden="true"></canvas><span><b>SR-72</b><small>Hypersonic: 2,400 knots</small><small>Guns and homing only</small></span></label>
+<label><input type="radio" name="pick" value="8"><canvas aria-hidden="true"></canvas><span><b>P-51D Mustang</b><small>Piston fighter, small circles</small><small>Special: carpet bombs</small></span></label>
+<label><input type="radio" name="pick" value="10"><canvas aria-hidden="true"></canvas><span><b>A-10 Warthog</b><small>Very tough, 30 mm Gatling gun</small><small>Special: carpet bombs</small></span></label>
+<label><input type="radio" name="pick" value="9"><canvas aria-hidden="true"></canvas><span><b>B-25 Mitchell</b><small>Tough, steady, own gunner</small><small>Homing and carpet bombs</small></span></label>
+<label><input type="radio" name="pick" value="7"><canvas aria-hidden="true"></canvas><span><b>Grumman Ag Cat</b><small>Slow enough to skim trees</small><small>Special: crop spray</small></span></label>
 <label><input type="radio" name="pick" value="2"><canvas aria-hidden="true"></canvas><span><b>Heavy tank</b><small>Drives through buildings</small><small>Special: rooftop mortar</small></span></label>
 <label><input type="radio" name="pick" value="3"><canvas aria-hidden="true"></canvas><span><b>Light tank</b><small>Fastest on the ground</small><small>Special: wall-piercing rail</small></span></label>
 </fieldset><div><button id="t-play">Play</button><button id="t-share" type="button" hidden>Share</button><button id="t-paint" type="button">Paint</button><button id="t-back" type="button">Back</button></div></form>
@@ -183,14 +184,15 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <p id="m-room"></p>
 <fieldset id="m-games" hidden><legend>Games<span id="m-alone"> (two players or more)</span></legend><button id="m-tag">Tag</button><button id="m-race">Race</button><button id="m-outlaw">Outlaw</button><button id="m-stop" hidden>Stop the game</button></fieldset>
 <fieldset id="m-ride"><legend>Play as</legend>
-<label><input type="radio" name="ride" value="0"><canvas aria-hidden="true"></canvas>Twin jet</label>
-<label><input type="radio" name="ride" value="1"><canvas aria-hidden="true"></canvas>Delta jet</label>
+<label><input type="radio" name="ride" value="0"><canvas aria-hidden="true"></canvas>Su-27</label>
+<label><input type="radio" name="ride" value="1"><canvas aria-hidden="true"></canvas>Gripen</label>
 <label><input type="radio" name="ride" value="4"><canvas aria-hidden="true"></canvas>F-22</label>
 <label><input type="radio" name="ride" value="5"><canvas aria-hidden="true"></canvas>F-35B</label>
-<label><input type="radio" name="ride" value="6"><canvas aria-hidden="true"></canvas>Comet</label>
-<label><input type="radio" name="ride" value="8"><canvas aria-hidden="true"></canvas>Warbird</label>
-<label><input type="radio" name="ride" value="9"><canvas aria-hidden="true"></canvas>Gunner</label>
-<label><input type="radio" name="ride" value="7"><canvas aria-hidden="true"></canvas>Duster</label>
+<label><input type="radio" name="ride" value="6"><canvas aria-hidden="true"></canvas>SR-72</label>
+<label><input type="radio" name="ride" value="8"><canvas aria-hidden="true"></canvas>P-51D</label>
+<label><input type="radio" name="ride" value="10"><canvas aria-hidden="true"></canvas>A-10</label>
+<label><input type="radio" name="ride" value="9"><canvas aria-hidden="true"></canvas>B-25</label>
+<label><input type="radio" name="ride" value="7"><canvas aria-hidden="true"></canvas>Ag Cat</label>
 <label><input type="radio" name="ride" value="2"><canvas aria-hidden="true"></canvas>Heavy tank</label>
 <label><input type="radio" name="ride" value="3"><canvas aria-hidden="true"></canvas>Light tank</label></fieldset>
 <label><input type="checkbox" id="m-action">Action camera</label>

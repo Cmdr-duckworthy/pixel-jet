@@ -3,7 +3,7 @@ import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
 import { season } from './season.js'
 import { missileMesh, TIPS } from './jet.js'
 import { vapour } from './flight.js'
-import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast, detail } from './world.js'
+import { surface, ground, solid, blockAt, BH, treeAt, killBlock, fellTree, blast, detail } from './world.js'
 import { topple, stepRubble, clearRubble } from './rubble.js'
 import { fling, stepFling } from './fling.js'
 import { wear, stepWear } from './wear.js'
@@ -225,36 +225,38 @@ const flash = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasi
 let next = 0, side = 1, heat = 0
 function shoot(f) {
   const e = shots[next = (next + 1) % SHOTS]; side = -side; e.foe = e.ghost = false
-  sfx.gun()
-  e.p.set(side * .9, .1, -5).applyQuaternion(f.q).add(f.pos)
+  const { power = 1, gatling } = f.spec; e.power = power; e.big = gatling
+  if (gatling) { sfx.brrt(); jolt(.13); if (next % 4 === 0) rumble(150, .7) } else sfx.gun()
+  e.p.set(gatling ? 0 : side * .9, gatling ? -.36 : .1, gatling ? -9 : -5).applyQuaternion(f.q).add(f.pos)
   e.v.set(R(.004), R(.004), -1).applyQuaternion(f.q).multiplyScalar(SPEED).add(f.vel); e.life = 1.7
+  if (gatling && next % 2) smoke(e.p.x, e.p.y, e.p.z, 1.6, .5, 0xdbd2d0, 1)
 }
 export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's round, which can only hurt this player
   if (!ghost) tell('g', ...o.p, ...o.d)
-  const e = shots[next = (next + 1) % SHOTS]; e.foe = true; e.ghost = ghost; e.life = 1.6; sfx.foeGun(o.p)
+  const e = shots[next = (next + 1) % SHOTS]; e.foe = true; e.ghost = ghost; e.big = false; e.life = 1.6; sfx.foeGun(o.p)
   e.p.copy(o.p).addScaledVector(o.d, 7); e.v.copy(o.d).add(v.set(R(.016), R(.016), R(.016))).multiplyScalar(620)
 }
-export function showShot(m, vel, own = false) { // another player's round: only for show, their own game decides what it hits
-  const e = shots[next = (next + 1) % SHOTS]; e.foe = !own; e.ghost = true; e.life = 1.7; sfx.foeGun(m.pos)
-  e.p.set(0, 0, -7).applyQuaternion(m.q).add(m.pos); e.v.set(0, 0, -SPEED).applyQuaternion(m.q).add(vel)
+export function showShot(m, vel, own = false, big = false) { // another player's round: only for show, their own game decides what it hits
+  const e = shots[next = (next + 1) % SHOTS]; e.foe = !own; e.ghost = true; e.big = big; e.life = 1.7; big ? sfx.brrt(m.pos) : sfx.foeGun(m.pos)
+  e.p.set(0, big ? -.36 : 0, -7).applyQuaternion(m.q).add(m.pos); e.v.set(0, 0, -SPEED).applyQuaternion(m.q).add(vel)
 }
-export function crewShoot(from, dir, vel, show) { // a gunner's round: hurts enemies and nothing else, so nobody is blamed for stray ones. show: not even that
-  const e = shots[next = (next + 1) % SHOTS]; e.foe = false; e.ghost = show || 'crew'; e.life = 1.1; sfx.foeGun(from)
+export function crewShoot(from, dir, vel, show, power = 1) { // a gunner's round: hurts enemies and nothing else, so nobody is blamed for stray ones. show: not even that
+  const e = shots[next = (next + 1) % SHOTS]; e.foe = false; e.ghost = show || 'crew'; e.power = power; e.big = false; e.life = 1.1; sfx.foeGun(from)
   e.p.copy(from).addScaledVector(dir, 2); e.v.copy(dir).multiplyScalar(SPEED).add(vel)
 }
-const winged = p => { for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true } }
+const winged = (p, n) => { for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp -= n; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true } }
 const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }
-function hitShot(p, foe, f, alive) {
+function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts for
   if (foe) {
     if (struck(p, f, alive)) return true
     const o = mates.find(o => p.distanceToSquared(o.p) < 81); if (o) { mark(o, p); o.hp -= 9; for (let i = 0; i < 3; i++) ember(p.x, p.y, p.z, 14); return true }
-  } else if (winged(p)) return true
+  } else if (winged(p, n)) return true
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
     sfx.impact(p)
-    // Two or three rounds chip one block off
-    const e = h.b, k = h.n; e.hits ??= {}; e.hits[k] = (e.hits[k] || 0) + 1
-    if (e.hits[k] >= 3) { mine = !foe; breakBlock(h); mine = true }
+    // Three rounds chip one block off. One of the A-10's takes it out with the ones above and below
+    const e = h.b, k = h.n; e.hits ??= {}; e.hits[k] = (e.hits[k] || 0) + (foe ? 1 : n)
+    if (e.hits[k] >= 3) { mine = !foe; breakBlock(h); if (!foe && n > 3) for (const y of [BH, -BH]) { const next = blockAt(p.x, p.y + y, p.z); if (next) breakBlock(next) } mine = true }
     for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: h.b.tone, g: 34 })
     ember(p.x, p.y, p.z, 14); return true
   }
@@ -289,7 +291,7 @@ const ARMS = [
   { name: 'ROCKET', r: 22, tip: 1, icon: 8, hit: 24, rockets: 12, cool: 1.2 },
   { name: 'SPRAY', r: 0, tip: 3, icon: 9, spray: 110, cool: 2.3 }, // does no harm at all
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light, F-22, F-35B, Comet, crop duster, warbird, gunner plane
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
@@ -473,15 +475,15 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   player.flash = Math.max(0, player.flash - dt * 2.5)
   heat -= dt; cool = Math.max(0, cool - dt)
   const on = alive && firing
-  if (on) while (heat <= 0) { shoot(gun); heat += f.tank ? .075 : .05 } else heat = Math.max(heat, 0)
+  if (on) while (heat <= 0) { shoot(gun); heat += f.tank ? .075 : f.spec.gatling ? 1 / 30 : .05 } else heat = Math.max(heat, 0)
   flash.visible = on && Math.random() < .7
-  if (flash.visible) { flash.position.set(side * .9, .1, -6).applyQuaternion(gun.q).add(gun.pos); flash.quaternion.copy(gun.q); flash.scale.set(.6 + Math.random() * .5, .6 + Math.random() * .5, 1.6 + Math.random()).multiplyScalar(cam.distanceToSquared(gun.pos) < 100 ? .22 : 1) } // small from the cockpit
+  if (flash.visible) { const big = f.spec.gatling; flash.position.set(big ? 0 : side * .9, big ? -.36 : .1, -6).applyQuaternion(gun.q).add(gun.pos); flash.quaternion.copy(gun.q); flash.scale.set(.6 + Math.random() * .5, .6 + Math.random() * .5, 1.6 + Math.random()).multiplyScalar((cam.distanceToSquared(gun.pos) < 100 ? .22 : 1) * (big ? 1.7 : 1)) } // small from the cockpit
   let n = 0
   for (const e of shots) {
     if (e.life <= 0) continue
     e.life -= dt
-    for (let i = 0; i < 3 && e.life > 0; i++) { e.p.addScaledVector(e.v, dt / 3); if (e.ghost ? (e.ghost === 'ai' && struck(e.p, f, alive)) || (e.ghost === 'crew' && winged(e.p)) || solid(e.p.x, e.p.y, e.p.z) : hitShot(e.p, e.foe, f, alive)) e.life = 0 }
-    if (e.life > 0) tracers.setColorAt(n, c.set(e.foe ? 0xff6040 : 0xffe9a0)), tracers.setMatrixAt(n++, m.compose(e.p, q.setFromUnitVectors(Z, v.copy(e.v).normalize()), s.set(1, 1, 1)))
+    for (let i = 0; i < 3 && e.life > 0; i++) { e.p.addScaledVector(e.v, dt / 3); if (e.ghost ? (e.ghost === 'ai' && struck(e.p, f, alive)) || (e.ghost === 'crew' && winged(e.p, e.power)) || solid(e.p.x, e.p.y, e.p.z) : hitShot(e.p, e.foe, f, alive, e.power)) { e.life = 0; if (e.big) { fire(e.p.x, e.p.y + 1, e.p.z, 3, 6, .4); smoke(e.p.x, e.p.y + 2, e.p.z, 7, 1.3, 0x8b8396) } } }
+    if (e.life > 0) tracers.setColorAt(n, c.set(e.foe ? 0xff6040 : 0xffe9a0)), tracers.setMatrixAt(n++, m.compose(e.p, q.setFromUnitVectors(Z, v.copy(e.v).normalize()), e.big ? s.set(1.3, 1.3, 1.5) : s.set(1, 1, 1)))
   }
   tracers.count = n; upload(n, tracers.instanceMatrix, tracers.instanceColor)
 

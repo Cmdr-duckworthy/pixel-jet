@@ -74,7 +74,8 @@ const RIDES = [
   { f: new Flight(JETS[6]), model: jetModel(6), span: 10.4, show: 13, tough: 1.4 },
   { f: new Flight(JETS[7]), model: jetModel(7), span: 10.4, show: 11, tough: 1.1 },
   { f: new Flight(JETS[8]), model: jetModel(8), span: 10.4, show: 11, tough: 1.1 },
-  { f: new Flight(JETS[9]), model: jetModel(9), span: 13.2, show: 14.5, tough: .75 },
+  { f: new Flight(JETS[9]), model: jetModel(9), span: 13.2, show: 14.5, tough: .5 },
+  { f: new Flight(JETS[10]), model: jetModel(10), span: 12, show: 12.5, tough: .45 },
 ]
 RIDES.forEach((r, i) => { r.f.ride = i }) // picks the cockpit
 let ride = RIDES[0], f = ride.f, body = ride.model.o
@@ -277,7 +278,7 @@ function moveCamera() {
   const u = f.barrel > 0 ? Math.sin(Math.PI * (1 - f.barrel / 1.1)) * f.barrelDir * act : 0
   pull(swing, -u * .75, 60, 12); pull(dip, -Math.abs(u) * .42, 60, 12); pull(kick, Math.abs(u) * 14, 90, 14)
   pull(lean, u * .55 + act * clamp(Math.sin(f.bank) * Math.max(0, Math.abs(f.g) - 1.5) * .07, -.4, .4), 45, 11)
-  if (!f.tank && !f.spec.prop && burn(f) > .75 !== burner) { burner = !burner; if (burner) { punch(f.kick > 0 ? 11 : 6); if (act) fx.jolt(f.kick > 0 ? .7 : .4); if (f.kick > 0) { sfx.whoosh(); fx.buzz(40) } } }
+  if (!f.tank && !f.spec.prop && !f.spec.dry && burn(f) > .75 !== burner) { burner = !burner; if (burner) { punch(f.kick > 0 ? 11 : 6); if (act) fx.jolt(f.kick > 0 ? .7 : .4); if (f.kick > 0) { sfx.whoosh(); fx.buzz(40) } } }
   if (act && !dead && !f.tank && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 45 && f.speed > 150) fx.jolt(.16) // rattle when low and fast
 
   peer += ((bombing() || down.on && down.out === null ? 1 : down.on && down.flat === null ? .7 : 0) - peer) * (snap ? 1 : .055)

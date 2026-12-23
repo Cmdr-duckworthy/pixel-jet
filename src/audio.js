@@ -60,7 +60,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
     set(loops.rumble.f, beat + r * 34 + f.speed * .06); set(loops.rumble.g, run * (.07 + r * .08) * k); set(loops.roar.f, (150 + r * 260) * k); set(loops.roar.g, run * (.08 + r * .13)); set(loops.burner.g, 0); set(loops.whine.g, 0)
     const v = clamp(f.speed / f.spec.slow / 240, 0, 1.3); set(loops.wind.f, 240 + v * 300); set(loops.wind.g, on * v * v * .14); set(loops.buffet.f, 100); set(loops.buffet.g, on * (f.stalled ? .7 : clamp((Math.abs(f.g) - 3) / 6, 0, .7))); return
   }
-  const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, t = burn(f), ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
+  const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, t = f.spec.dry ? f.throttle * .7 : burn(f), ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
   set(loops.roar.f, (220 + t * 480) * hull); set(loops.roar.g, run * (.12 + t * .24) * hull)
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)
   set(loops.rumble.f, 42 + t * 34); set(loops.rumble.g, run * (.025 + t * .035))
@@ -94,6 +94,23 @@ function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack 
 const every = (k, s) => { if (!ctx || ctx.currentTime - (last[k] ?? -9) < s) return false; last[k] = ctx.currentTime; return true }
 
 export const gun = () => hit({ vol: .3, dur: .085, f0: 3400, f1: 500, thump: 170 })
+// The A-10's gun: 65 rounds a second run together into one long tearing growl. Called for every round, and rumbles away by itself after the last one
+const growl = {}
+export function brrt(p) { // p: somebody else's, heard from there
+  if (!ctx || silent()) return
+  const k = p ? 'far' : 'me', t = ctx.currentTime, rate = ctx.sampleRate
+  if (!growl.wave) {
+    const a = (growl.wave = ctx.createBuffer(1, rate, rate)).getChannelData(0), gap = rate / 65
+    for (let i = 0; i < 65; i++) { const at = Math.floor(i * gap + Math.random() * gap * .08), loud = .8 + Math.random() * .2; for (let j = 0; j < gap * 1.6; j++) { const s = j / rate; a[(at + j) % rate] += loud * ((Math.random() * 2 - 1) * 1.5 * Math.exp(-s / .0045) + Math.sin(s * 1130) * Math.exp(-s / .006) * .45) } }
+  }
+  const b = growl[k] ??= (() => {
+    const s = ctx.createBufferSource(), f = filter('lowpass', 3400), g = gain(0), pan = ctx.createStereoPanner(); s.buffer = growl.wave; s.loop = true
+    chain(s, f, g, pan, out); s.start(); s.onended = () => { delete growl[k]; pan.disconnect() }; return { s, f: f.frequency, g: g.gain, pan: pan.pan }
+  })()
+  let v = 1.1; if (p) { d.subVectors(p, ear); const far = d.length(); v /= 1 + (far / 420) ** 1.5; b.pan.value = clamp(d.dot(right) / (far + 40), -.8, .8) }
+  for (const [o, on, off, fade] of [[b.g, v, 0, .2], [b.f, 3400, 380, .1]]) { o.cancelScheduledValues(t); o.setTargetAtTime(on, t, .012); o.setTargetAtTime(off, t + .1, fade) }
+  b.s.stop(t + 1.8)
+}
 export const impact = p => every('impact', .06) && hit({ p, vol: .4, dur: .12, f0: 2600, f1: 600, range: 160 })
 export const launch = () => { hit({ vol: 1.6, dur: 1.5, f0: 2400, f1: 260, type: 'bandpass', q: .8, attack: .12 }); hit({ vol: .6, dur: .2, f0: 900, f1: 150, thump: 120 }) }
 export const boom = (p, r) => {

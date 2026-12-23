@@ -1,4 +1,4 @@
-// The gunner plane in a room: its gunner hurts another player where the rules allow it, never where they don't, and the other player sees it turn and fire. Needs the local server and dist-rooms, see rooms.mjs
+// The B-25 in a room: its gunner hurts another player where the rules allow it, never where they don't, and the other player sees it turn and fire. Needs the local server and dist-rooms, see rooms.mjs
 import { createRequire } from 'module'
 import { createServer } from 'http'
 import { readFileSync } from 'fs'

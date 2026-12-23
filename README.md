@@ -38,20 +38,21 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 
 | Plane | What it is good at |
 | --- | --- |
-| Twin jet | Tightest turns at medium speed |
-| Delta jet | Quickest roll |
+| Su-27 Flanker | Tightest turns at medium speed |
+| JAS 39 Gripen | Quickest roll |
 | F-22 Raptor | Enemies have to come close to lock on, and it keeps turning hard when slow |
 | F-35B Lightning II | Hovers, lands and lifts off on the spot, and turns a little better than most when slow |
-| Comet | Hypersonic, about 2,400 knots low down and more up high. Shaped after the published SR-72 concept, black, with windows of our own |
-| Old warbird | A piston fighter with small turning circles, about 500 knots flat out |
-| Gunner plane | Slow, tough and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
-| Crop duster | A biplane that cruises at about 210 knots, slow enough to skim the trees |
+| SR-72 | Hypersonic, about 2,400 knots low down and more up high. Shaped after the published SR-72 concept, black, with windows of our own |
+| P-51D Mustang | A piston fighter with small turning circles, about 500 knots flat out |
+| A-10 Warthog | The strongest gun by far, and it takes the least damage. Turns tightly and flies slowly, about 500 knots flat out |
+| B-25 Mitchell | Guns twice as hard as most, and nearly as tough as the A-10. Slow and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
+| Grumman Ag Cat | A crop duster: a biplane that cruises at about 210 knots, slow enough to skim the trees |
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
 
 The nozzles of the F-22 and the F-35B tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. In a hard pull or a flip both jets go white with vapour over the wings, and two thin vortices come off the nose. `node nozzles.mjs` checks it.
 
-Every jet's afterburner kicks for about a second when you throttle up from shut in the air. From a standstill that is a shove to about 300 knots. It stays quiet on takeoff, and for small touches of power on the way in to land. The propeller planes don't have one.
+Every jet's afterburner kicks for about a second when you throttle up from shut in the air. From a standstill that is a shove to about 300 knots. It stays quiet on takeoff, and for small touches of power on the way in to land. The propeller planes and the A-10 don't have one.
 
 ### Wingmen
 
@@ -104,20 +105,23 @@ Smaller things: flocks of birds that scatter when a jet comes close, a deck crew
 
 ### Weapons
 
-Everything but the Comet and the gunner plane carries three weapons besides its guns, and the third is special to it.
+Everything but the SR-72 and the B-25 carries three weapons besides its guns, and the third is special to it.
 
 | Vehicle | 1 | 2 | 3 |
 | --- | --- | --- | --- |
-| Twin jet | Homing missile | Strike missile | Carpet bomb: a stick of eight |
-| Delta jet | Homing missile | Strike missile | Swarm: six small missiles |
+| Su-27 Flanker | Homing missile | Strike missile | Carpet bomb: a stick of eight |
+| JAS 39 Gripen | Homing missile | Strike missile | Swarm: six small missiles |
 | F-22 Raptor | Homing missile | Strike missile | Salvo: four homing missiles, one each for up to four enemies ahead |
 | F-35B Lightning II | Homing missile | Strike missile | Rockets: twelve in a ripple |
-| Comet | Homing missile | | |
-| Old warbird | Homing missile | Rockets | Carpet bomb |
-| Gunner plane | Homing missile | Carpet bomb | |
-| Crop duster | Homing missile | Rockets | Spray: harmless powder |
+| SR-72 | Homing missile | | |
+| P-51D Mustang | Homing missile | Rockets | Carpet bomb |
+| A-10 Warthog | Homing missile | Strike missile | Carpet bomb |
+| B-25 Mitchell | Homing missile | Carpet bomb | |
+| Grumman Ag Cat | Homing missile | Rockets | Spray: harmless powder |
 | Heavy tank | Guided missile | Shell | Mortar: over the rooftops with a big blast |
 | Light tank | Guided missile | Shell | Rail shot: straight through walls and armour |
+
+The A-10's gun fires 30 rounds a second, each worth four of another plane's. One round takes out a block of a building with the ones above and below it. `node a10.mjs` checks it.
 
 With the carpet bomb chosen the camera tilts down and a target on the ground shows where the bombs will land and how far the blasts reach.
 
@@ -214,7 +218,7 @@ While the lamps on the plate flash, someone can see you. Out of sight the stars 
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `fling.mjs` (cars thrown by rockets), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and SR-72), `looks.mjs` (paint jobs and trails), `fling.mjs` (cars thrown by rockets), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

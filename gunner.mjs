@@ -1,4 +1,4 @@
-// The gunner plane: its gunner finds and shoots enemies alone, leaves the innocent be, the carpet bomb lands on its mark, and it stays steady under a thumb. Saves pictures to ~/shots
+// The B-25: its gunner finds and shoots enemies alone, leaves the innocent be, the carpet bomb lands on its mark, and it stays steady under a thumb. Saves pictures to ~/shots
 import { createRequire } from 'module'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })

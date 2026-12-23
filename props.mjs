@@ -1,4 +1,4 @@
-// The crop duster and the old warbird: parked, flown, landed, and what they carry. Saves pictures to ~/shots
+// The Ag Cat and the P-51D: parked, flown, landed, and what they carry. Saves pictures to ~/shots
 import { createRequire } from 'module'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })

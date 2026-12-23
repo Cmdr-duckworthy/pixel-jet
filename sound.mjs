@@ -6,6 +6,7 @@ const S = {
   idle: () => { game.f.throttle = .1 }, cruise: () => {}, afterburner: () => { game.f.throttle = 1 },
   cockpit: () => { game.cockpit = true }, hardturn: () => { game.keys.add('KeyS') },
   cockpitguns: () => { game.cockpit = true; game.keys.add('Space') }, cockpitcombo: () => { game.cockpit = true; game.f.throttle = 0; game.sfx.alarm() },
+  brrt: () => { game.setRide(10); game.airborne(); game.keys.add('Space') },
   guns: () => { game.keys.add('Space') },
   missile: () => { game.fx.fireMissile(game.f, game.aim) },
   near: () => { game.fx.explode(game.f.pos.clone().add({ x: 80, y: -40, z: -100 }), 62, false) },

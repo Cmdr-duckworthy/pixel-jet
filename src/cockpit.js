@@ -1,4 +1,4 @@
-// One cockpit per jet, each after a real one: the Twin after the Su-27, the Delta after the Gripen, the F-22, the F-35B, the Comet after the SR-71 and X-15, the crop duster after the Ag Cat, the warbird after the P-51, the gunner plane after the B-25.
+// One cockpit per plane, each after the real one: the Su-27, the Gripen, the F-22, the F-35B, the SR-72 after the SR-71 and X-15, the Ag Cat, the P-51, the B-25, the A-10.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
 import { Vector3 } from 'three'
 import { hudParts, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
@@ -179,6 +179,14 @@ export const COCKPITS = {
     consoles(switches); switches(527, 3); switches(604, 3); panel(116, 298, 398)
     text('RPM', 155, 301, T.label, 1); text('OIL', 207, 301, T.label, 1)
     return [throttle(), revs(141, 325), revs(169, 325, 1), heat(197, 325), heat(225, 325, 1), speed(268, 329, 400, [['1', .25], ['2', .5], ['3', .75]]), horizon(322, 329, 20, 20), altitude(376, 329), magnetic(430, 329), warnings(456, 306), sideless(), stick(484, 330)]
+  } },
+  // Plain grey, two of every engine dial, a wide glass and a list of what hangs under the wings
+  10: { T: { panel: '#565d64', edge: '#838b92', deep: '#262a31', label: '#c3c9c6' }, ramp: GREENS, glass: [222, 76, 419], arch: u => 12 * u ** 6, draw() {
+    coaming(281, 19, '#8a9299'); bows(8, '#8a9299'); rim(this)
+    consoles(switches); switches(527, 3); switches(604, 3); panel(116, 296, 80); panel(200, 299, 196); panel(400, 294, 114)
+    px(118, 298, 76, 60, '#1d1a2c'); px(120, 300, 72, 56, INK)
+    text('RPM', 418, 299, T.label, 1); text('ITT', 418, 334, T.label, 1)
+    return [throttle(), stores(120, 303, GREEN, 72), speed(226, 329, 600, [['1', .167], ['2', .333], ['4', .667], ['5', .833]]), horizon(277, 329, 20, 20), altitude(328, 329), revs(417, 317), revs(446, 317, 1), heat(417, 351), heat(446, 351, 1), warnings(482, 306, 0, 13), stick(372, 334), sideless()]
   } },
 }
 const magnetic = (x, y) => { disc(x, y, 24, T.edge); disc(x, y, 23, INK); return compass(x, y, 21, CREAM) }

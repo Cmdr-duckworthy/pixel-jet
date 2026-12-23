@@ -129,7 +129,7 @@ for (const i of [7, 8]) {
 }
 console.log('propellers ok')
 
-// The gunner plane: whatever the stick does it stays the right way up, never pulls hard, and comes back to level by itself
+// The B-25: whatever the stick does it stays the right way up, never pulls hard, and comes back to level by itself
 {
   const at = () => { const j = new Flight(JETS[9]); j.throttle = .6; return j }
   let j = at(), most = 0, lean = 0; run(j, {}, 20); log('gunner level', j); assert(Math.abs(j.pos.y - 230) < 25 && !j.stalled && j.speed > 70, 'flies level hands off')

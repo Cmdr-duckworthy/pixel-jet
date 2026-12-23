@@ -99,7 +99,7 @@ export const missileMesh = () => new Build()
 const pivot = (mesh, x, y, z) => { mesh.geometry.translate(-x, -y, -z); mesh.position.set(x, y, z); return mesh }
 
 const LIT = 0xe6e9f2, MID = 0xa4abc2, LOW = 0x6a7092, LINE = 0x474a68
-// Twin: after a three-view drawing of the Su-27. Drooping nose, a hooded canopy, wings that flow out of the body, two engines slung underneath and a sting between them
+// Su-27: after a three-view drawing of the Su-27. Drooping nose, a hooded canopy, wings that flow out of the body, two engines slung underneath and a sting between them
 function fighter(mat) {
   const surf = [], pylons = []
   const body = new Build()
@@ -138,7 +138,7 @@ const flameMat = new THREE.ShaderMaterial({
   void main(){float f=abs(dot(normalize(n),normalize(e)))-k*.12;if(bayer(gl_FragCoord.xy)>(3.6-k)*.75)discard;
   gl_FragColor=vec4(f>.52?hex(0xfffdf5):f>.22?hex(0xffe9a0):hex(0xf08a50),1.);}`,
 })
-// Delta: after a three-view drawing of the Saab Gripen. One engine, box intakes beside the seat with the canards on their shoulders, a notch in the wing's front edge and rails on the tips.
+// Gripen: after a three-view drawing. One engine, box intakes beside the seat with the canards on their shoulders, a notch in the wing's front edge and rails on the tips.
 // Faster in a straight line and quicker to roll, but wider in the turn
 function delta(mat) {
   const LIT = 0xb4c6d8, MID = 0x7d94b4, LOW = 0x4d5f84, LINE = 0x36405e, GOLD = 0xe8b050, surf = [], pylons = []
@@ -223,7 +223,7 @@ function lightning(mat) {
   surf.push({ m: pivot(new Build().loft([[4.6, .62, .5, -.56], [5.35, .45, .37, -.43]], LINE, 0x303048).loft([[5.31, .36, .28, -.34], [5.38, .36, .28, -.34]], HOLE).mesh(mat), 0, 0, 4.7), fan: 1.5, aim: true })
   return { body, surf, pylons: inside(), flames: [[0, 5.25, 1.3]], swing: 4.7 }
 }
-// Comet: after Lockheed's published SR-72 concept. A long flat dart whose sharp sides run straight into small cranked wings, two engines side by side in flat boxes under the body, one tail fin and a spike behind.
+// SR-72: after Lockheed's published SR-72 concept. A long flat dart whose sharp sides run straight into small cranked wings, two engines side by side in flat boxes under the body, one tail fin and a spike behind.
 // Black all over. The windows are ours: the concept has nobody in it
 function comet(mat) {
   const LIT = 0x343640, MID = 0x2a2c36, LOW = 0x20212a, EDGE = 0x787c8a, LINE = 0x50535f, HOLE = 0x1d1a2c, surf = []
@@ -250,7 +250,7 @@ function comet(mat) {
 }
 // A bar between two points of a side view, [y, z] each, at x
 const strut = (b, x, [y, z], [Y, Z], c) => b.slab([[y, z - .055], [Y, Z - .055], [Y, Z + .055], [y, z + .055]], x, .1, c, c, ([a, t, l]) => [t, a, l])
-// Crop duster: after photos of the Grumman Ag Cat. A short deep body, a bare round engine, the seat perched high behind the hopper, square wings with the top one set forward, and a tall fin
+// Grumman Ag Cat, a crop duster: after photos. A short deep body, a bare round engine, the seat perched high behind the hopper, square wings with the top one set forward, and a tall fin
 function duster(mat) {
   const LIT = 0xf0b850, MID = 0xd0922f, LOW = 0x9a6428, RED = 0xd9482f, LINE = 0x5a3f38, STEEL = 0x8a8894, surf = [], pylons = []
   const body = new Build()
@@ -276,7 +276,7 @@ function duster(mat) {
   surf.push({ m: pivot(new Build().slab([[-.1, 3.2], [1.42, 3.2], [1.38, 3.6], [1.1, 3.8], [0, 3.75]], 0, .11, MID, MID, fin).mesh(mat), 0, 0, 3.2), yaw: .45 })
   return { body, surf, pylons, flames: [], prop: propeller(mat, -3.05, 1.2, 2) }
 }
-// Old warbird: after the maker's own drawing of the P-51D. A long nose, a bubble canopy, a scoop under the belly, broad square-cut wings and stripes round them
+// P-51D: after the maker's own drawing. A long nose, a bubble canopy, a scoop under the belly, broad square-cut wings and stripes round them
 function warbird(mat) {
   const LIT = 0x8a9460, MID = 0x68724a, LOW = 0xb4bcc0, LINE = 0x3f4634, RED = 0xd9482f, surf = [], pylons = []
   const body = new Build()
@@ -302,7 +302,7 @@ function warbird(mat) {
   surf.push({ m: pivot(new Build().slab([[-.3, 3.35], [1.14, 3.32], [1.1, 3.68], [.1, 3.88], [-.3, 3.78]], 0, .1, MID, MID, fin).mesh(mat), 0, 0, 3.3), yaw: .45 })
   return { body, surf, pylons, flames: [], prop: propeller(mat, -3.95, 1.43, 4) }
 }
-// Gunner plane: after a drawing of the B-25 Mitchell, the early kind with its gunner behind the wing, here in an open ring. Glass nose, wings that rise to the engines and level off, two tail fins. The body is a little wider than the real one's, to seat them
+// B-25 Mitchell: after a drawing, the early kind with its gunner behind the wing, here in an open ring. Glass nose, wings that rise to the engines and level off, two tail fins. The body is a little wider than the real one's, to seat them
 const block = (b, x, y, z, w, h, d, c, side = c) => b.slab([[x - w / 2, z - d / 2], [x + w / 2, z - d / 2], [x + w / 2, z + d / 2], [x - w / 2, z + d / 2]], y, h, c, side)
 function crewman(mat) { // faces -z. head: turns with the ring, gun: tips up and down with the arms on it
   const head = new THREE.Group(), body = new Build(), arms = new Build(), Z = -.35, SKIN = 0xf0c8a0, COAT = 0xa8683c, CAP = 0x7a4a30, VEST = 0xf0c040
@@ -341,13 +341,47 @@ function gunship(mat) {
   const crew = crewman(mat); crew.head.position.set(0, .48, 1.4); crew.head.scale.setScalar(1)
   return { body, surf, pylons, flames: [], crew, prop: [-1, 1].map(s => { const p = propeller(mat, -2.7, 1.18, 3, -.03); p.m.position.x = s * 1.9; return p }) }
 }
+// A-10: after a three-view drawing of the A-10A. Straight thick wings with the wheels in pods, two big fans high behind them, two square fins, and the gun sticking out of a shark's face
+function warthog(mat) {
+  const LIT = 0xa6acaf, MID = 0x7f878e, LOW = 0x656d77, EDGE = 0xc6cac6, LINE = 0x474d56, HOLE = 0x1d1a2c, WHITE = 0xfffdf5, surf = [], pylons = []
+  const hull = [[-4.65, .1, -.02, -.24], [-4.2, .27, .19, -.4], [-3.5, .39, .41, -.43], [-2.6, .43, .6, -.43], [-1, .44, .62, -.42], [1.5, .42, .53, -.28], [2.6, .28, .43, -.24], [3.8, .2, .26, -.22], [4.9, .17, .22, -.08], [5.2, .03, .1, .03]]
+  const body = new Build().loft(hull, LIT, LOW)
+    .loft([[-3.8, .17, .37, .3], [-3.2, .27, .9, .4], [-2.9, .28, .95, .4], [-2.45, .25, .83, .4], [-1.75, .14, .61, .4]], 0x9fc4cc, 0x4d7792).loft([[-3.26, .28, .87, .4], [-3.12, .285, .94, .4]], LINE)
+    .loft([[-5.05, .12, -.24, -.48], [-4.3, .13, -.23, -.49]], LINE, HOLE).loft([[-5.07, .07, -.29, -.43], [-5.04, .07, -.29, -.43]], HOLE)
+  // A point on the side of the nose: v runs from its widest line, 0, down to 1 and up to -1
+  const at = (s, z, v) => { const i = hull.findIndex((h, i) => z <= hull[i + 1][0]), [a, b] = [hull[i], hull[i + 1]], u = (z - a[0]) / (b[0] - a[0]), [, w, t, l] = a.map((k, n) => k + (b[n] - k) * u), m = (t + l) / 2; return [s * (w * (1 - Math.abs(v) * (v > 0 ? .4 : .5)) + .02), v > 0 ? m + (l - m) * v : m - (t - m) * v, z] }
+  for (const s of [-1, 1]) {
+    const lip = [[-4.55, .1, .5], [-4.2, .1, .85], [-3.85, 0, .85], [-3.4, -.25, .3], [-3.25, -.3, -.2]], jaw = z => { const i = lip.findIndex((h, i) => z <= lip[i + 1][0]), [a, b] = [lip[i], lip[i + 1]], u = (z - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u] }
+    for (let i = 1; i < lip.length; i++) { const [a, b] = [lip[i - 1], lip[i]]; body.poly([at(s, a[0], a[1]), at(s, b[0], b[1]), at(s, b[0], b[2]), at(s, a[0], a[2])], 0xb83a2e) }
+    for (let i = 0; i < 6; i++) { const z = -4.5 + i * .19, Z = z + .17, m = z + .085, [a, b] = jaw(z), [c, d] = jaw(Z), [e, f] = jaw(m), out = p => { p[0] += s * .02; return p }; body.poly([[z, a], [Z, c], [m, e + (f - e) * .5]].map(p => out(at(s, ...p))), WHITE).poly([[z, b], [Z, d], [m, f - (f - e) * .4]].map(p => out(at(s, ...p))), WHITE) }
+    body.poly([[-4.15, -.35], [-3.8, -.45], [-3.85, -.8], [-4.05, -.75]].map(p => at(s, ...p)), WHITE).poly([[-4.05, -.42], [-3.92, -.45], [-3.92, -.68], [-4.05, -.65]].map(p => { const k = at(s, ...p); k[0] += s * .02; return k }), HOLE)
+    const up = ([x, y, z]) => [x, y + Math.max(0, Math.abs(x) - 1.71) * .12, z] // level to the wheel pods, then tilted up
+    body.slab(flip([[.3, -.56], [1.71, -.56], [1.71, 1.34], [.3, 1.34]], s), -.15, .26, LIT, LOW)
+      .slab(flip([[1.71, -.5], [5.1, -.16], [5.4, .3], [5.4, .56], [3.12, .6], [3.12, 1.28], [1.71, 1.34]], s), -.15, .2, LIT, LOW, up).slab(flip([[4.93, .56], [5.4, .56], [5.4, 1.1], [4.93, 1.13]], s), -.15, .2, LIT, LOW, up)
+      .edge(flip([[1.76, -.52], [5.1, -.18], [5.42, .28]], s), .22, -.145, .22, EDGE, MID, up)
+      .slab(flip([[1.8, .84], [3.08, .8], [3.08, .87], [1.8, .91]], s), -.04, .03, LINE, LINE, up)
+      .loft([[-1.19, .03, -.28, -.34], [-.9, .17, -.1, -.46], [-.3, .21, 0, -.54], [.9, .19, -.03, -.5], [1.42, .04, -.2, -.32]], LIT, LOW, s * 1.58)
+      .slab(Array.from({ length: 8 }, (_, i) => [-.42 + Math.sin(i * Math.PI / 4) * .28, .1 + Math.cos(i * Math.PI / 4) * .28]), s * 1.58, .2, HOLE, 0x303048, ([x, y, z]) => [y, x, z]) // the wheels never go all the way in
+      .slab(flip([[.2, 1.45], [.7, 1.45], [.7, 2.9], [.2, 2.7]], s), .46, .16, LIT, LOW)
+      .loft([[1.13, .4, .97, .13], [1.32, .49, 1.05, .05], [2.2, .49, 1.05, .05], [2.9, .41, .97, .13], [3.16, .34, .9, .2]], LIT, MID, s * .91).loft([[1.1, .37, .94, .16], [1.15, .37, .94, .16]], HOLE, HOLE, s * .91).loft([[1.0, .02, .57, .53], [1.12, .13, .68, .42]], EDGE, MID, s * .91)
+      .loft([[2.88, .42, .98, .12], [2.96, .41, .97, .13]], LINE, LINE, s * .91).loft([[3.14, .27, .83, .27], [3.38, .22, .77, .33]], LINE, HOLE, s * .91).loft([[3.36, .18, .73, .37], [3.4, .18, .73, .37]], HOLE, HOLE, s * .91)
+      .slab(flip([[0, 3.86], [1.79, 3.86], [1.79, 4.6], [0, 4.6]], s), .1, .13, LIT, LOW)
+    const fin = ([a, y, z]) => [s * 1.79 + y, a, z]
+    body.slab([[-.35, 3.88], [-.1, 3.72], [1.3, 3.93], [1.42, 4.05], [1.42, 4.5], [-.3, 4.62]], 0, .14, LIT, MID, fin).slab([[1.12, 3.89], [1.32, 3.92], [1.45, 4.04], [1.45, 4.52], [1.12, 4.54]], 0, .18, EDGE, EDGE, fin)
+    surf.push({ m: pivot(new Build().slab([[-.25, 4.62], [1.42, 4.5], [1.42, 4.8], [0, 5.05], [-.2, 5]], 0, .11, MID, MID, fin).mesh(mat), s * 1.79, 0, 4.55), yaw: .45 })
+    surf.push({ m: pivot(new Build().slab(flip([[.12, 4.6], [1.7, 4.6], [1.7, 5.04], [.12, 5.04]], s), .1, .1, MID, LOW).mesh(mat), 0, .1, 4.6), pitch: -.35 })
+    surf.push({ m: pivot(new Build().slab(flip([[3.14, .6], [4.91, .56], [4.91, 1.13], [3.14, 1.28]], s), -.15, .14, MID, LOW, up).mesh(mat), 0, .1, .58), roll: s * .5 })
+    for (const x of [2.4, 3.2, 4]) { const m = missileMesh(); m.scale.setScalar(.75); m.position.set(s * x, -.5 + (x - 1.71) * .12, .2); pylons.push(m); body.slab([[s * x - .04, -.1], [s * x + .04, -.1], [s * x + .04, .7], [s * x - .04, .7]], -.3 + (x - 1.71) * .12, .22, LINE) }
+  }
+  return { body, surf, pylons, flames: [] }
+}
 const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
-  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]],
+  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -358,6 +392,7 @@ const GEAR = {
   7: [[0, 3.1, .2, .16, 0, 0, 0, -.48], [.8, -1.5, .46, .24, .3, 0, 0, .25]], // sits back on a tail wheel
   8: [[0, 2.4, .18, .14, 0, 0, 0, -.36], [1.52, -2, .4, .22, 0, 0, 0, .3]],
   9: [[0, -3.8, .3, .18, 0, .12], [1.9, -.85, .46, .3]], // under the engines
+  10: [[0, -2.9, .24, .16], [1.58, .1, .32, .22]], // out of the pods
 }
 // Vapour: in a hard pull the air over the wing roots and the back goes white and tears off behind. One small dithered mesh, only drawn while it shows.
 // It leaves the ink outline's marks in the picture alone, or every speck of it would get a black edge

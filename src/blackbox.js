@@ -118,7 +118,7 @@ function stage(dt) {
     m.o.scale.setScalar(r[j + 31]); if (a.own) { tape.f = g; if (!focus) { eye.copy(g.pos); focus = true } }
     if (!dt) continue
     if (a.kind !== 'bird') showWear(m, a.wear, life, g.vel); if (a.state === 2) trail(g.pos, true); if (g.tank && g.speed > 2) dust(g, rec.trail)
-    if (r[j + 16]) for (a.heat += dt; a.heat > 0; a.heat -= g.tank ? .075 : a.own ? .05 : .1) showShot(g.mount, g.vel, a.own); else a.heat = 0
+    if (r[j + 16]) for (a.heat += dt; a.heat > 0; a.heat -= g.tank ? .075 : a.own ? g.spec.gatling ? 1 / 30 : .05 : .1) showShot(g.mount, g.vel, a.own, g.spec.gatling); else a.heat = 0
   }
   if (!focus) eye.fromArray(k.at)
   for (const e of flying) e.o.visible = false // only borrowed: holdFire keeps the real ones

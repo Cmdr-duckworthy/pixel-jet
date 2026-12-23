@@ -20,7 +20,7 @@ export function record(dt, f, firing, parts, live) {
   clock += dt; if (half = !half) return
   const list = parts.filter(o => o.visible), pose = new Float32Array((list.length) * N)
   list.forEach((o, i) => { o.position.toArray(pose, i * N); o.quaternion.toArray(pose, i * N + 3); o.scale.toArray(pose, i * N + 7) })
-  frames.push({ t: clock, list, pose, live: new Set(live), p: f.pos.clone(), v: f.vel.clone(), q: f.mount.q.clone(), at: f.mount.pos.clone(), firing, tips: flying.filter(m => m.o.visible).map(m => m.o.material) })
+  frames.push({ t: clock, list, pose, live: new Set(live), p: f.pos.clone(), v: f.vel.clone(), q: f.mount.q.clone(), at: f.mount.pos.clone(), firing, big: f.spec.gatling, tips: flying.filter(m => m.o.visible).map(m => m.o.material) })
   while (frames[0].t < clock - KEEP) frames.shift()
   const b = replay.best; if (b && !b.frames && clock > b.t + AFTER) cut(b)
 }
@@ -58,7 +58,7 @@ export function stepReplay(dt) {
   if (!replay.blown && replay.u >= B.t) { replay.blown = true; if (!e.k) { e.v.copy(B.v); blowUp(e) } }
   if (replay.blown && k.list.includes(o) && !e.k) { V.copy(o.position); trail(o.position, true) }
   for (; replay.boom < B.booms.length && B.booms[replay.boom].t <= replay.u; replay.boom++) { const x = B.booms[replay.boom]; bang(x.p.clone(), x.r, x.damage) }
-  if (k.firing) for (gun += d; gun > 0; gun -= .05) showShot({ pos: a.lerpVectors(k.at, n.at, u), q: k.q }, k.v, true)
+  if (k.firing) for (gun += d; gun > 0; gun -= k.big ? 1 / 30 : .05) showShot({ pos: a.lerpVectors(k.at, n.at, u), q: k.q }, k.v, true, k.big)
   // First over the player's shoulder with both in the picture, then cut to a spot beside the target
   if (replay.u < B.t - .8) {
     way.subVectors(P, V).setY(0).normalize(); a.copy(P).addScaledVector(way, 26).add(b.set(-way.z * 9, 7, way.x * 9)); look.copy(P).lerp(V, .4); cam = null

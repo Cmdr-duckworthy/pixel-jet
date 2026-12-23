@@ -1,4 +1,4 @@
-// The gunner in the back of the gunner plane: finds, follows and shoots at enemies without being told. They can't aim down past the plane's own back, so low is where it is open.
+// The gunner in the back of the B-25: finds, follows and shoots at enemies without being told. They can't aim down past the plane's own back, so low is where it is open.
 import { Vector3, Quaternion } from 'three'
 import { crewShoot } from './fx.js'
 import { open } from './foes.js'
@@ -19,7 +19,7 @@ export function stepGunner(dt, t, c, f, targets, show = false) {
   if (!on || Math.abs(off) + Math.abs(up - s.up) > .1) s.burst = 0; else if ((s.cool -= dt) <= 0) { s.burst = 9; s.cool = 1.7 }
   if (s.burst > 0 && (s.gap -= dt) <= 0) {
     s.gap = .08; s.burst--; s.kick = .16; dir.set(-Math.sin(s.yaw) * Math.cos(s.up) + R(), Math.sin(s.up) + R(), -Math.cos(s.yaw) * Math.cos(s.up) + R()).applyQuaternion(f.q)
-    crewShoot(at, dir, f.vel, show)
+    crewShoot(at, dir, f.vel, show, f.spec.power)
   }
   s.kick *= .8; head.rotation.y = s.yaw; gun.rotation.x = s.up; gun.position.z = c.z + s.kick
   return s.burst > 0
