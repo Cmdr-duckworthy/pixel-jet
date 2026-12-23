@@ -29,8 +29,8 @@ const late = await g(() => { let n = 0; while (Q.stage === 'go' && n++ < 60 * 20
 ok('one at a time, with a pause in between', await g(() => { let n = 0; put(1800, 900, 900); while (Q.stage) run(1); while (!Q.stage && n++ < 9999) { if (n % 900 === 0) put(1800, 900, 900); run(1) } return n > 58 * 60 }))
 
 // Attack
-const fight = await g(() => { call('attack'); const t = Q.town; put(t.x, 330, t.z + 900); run(200); return [game.war.on, game.fx.foes.length, Q.count, Math.round(Math.max(...game.fx.foes.map(e => Math.hypot(e.p.x - t.x, e.p.z - t.z))))] })
-ok('attackers are at the town although enemies are off', !fight[0] && fight[1] === fight[2] && fight[1] > 1, fight); await shot('attack')
+const fight = await g(() => { call('attack'); const t = Q.town; put(t.x, 330, t.z + 900); run(200); return [game.heat.stars > 0, game.fx.foes.length, Q.count, Math.round(Math.max(...game.fx.foes.map(e => Math.hypot(e.p.x - t.x, e.p.z - t.z))))] })
+ok('attackers are at the town although nobody is wanted', !fight[0] && fight[1] === fight[2] && fight[1] > 1, fight); await shot('attack')
 const saved = await g(() => { for (const e of [...game.fx.foes]) e.hp = 0; run(3); return [Q.stage, Q.text, game.fx.foes.length] }); ok('all shot down: saved', saved[0] === 'bye' && /THANK/.test(saved[1]), saved)
 const lost = await g(() => { put(1800, 500, 900); call('attack'); const t = Q.town; let n = 0; while (Q.stage === 'go' && n++ < 60 * 200) { if (n % 200 === 1) { put(t.x, 700, t.z + 700); game.fx.player.hp = 100 } run(1) } return [n / 60, Q.text, game.fx.foes.length] }); ok('left to it, the town is lost, not at once', lost[0] > 50 && /GONE/.test(lost[1]), lost)
 const away = await g(() => { let n = 0; const { x, z } = game.f.pos; while (game.fx.foes.some(e => !e.ground) && n++ < 60 * 60) { if (n % 200 === 1) { put(x, 900, z); game.fx.player.hp = 100 } run(1) } return [n / 60, game.fx.foes.map(e => !!e.ground)] }); ok('the jets leave afterwards', away[0] < 59, away)

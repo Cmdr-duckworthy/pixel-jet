@@ -22,7 +22,7 @@ const together = async (n, ...k) => { for (let i = 0; i < n; i += 5) { await Pro
 const A = await player(); await A.shot('home'); await A.click('#t-together'); await A.shot('friends')
 await A.fill('#t-code', 'zzzzz'); await A.click('#t-join'); await A.waitForTimeout(500); ok('a wrong code is explained', (await A.textContent('#t-status')).startsWith('No room'), await A.textContent('#t-status'))
 await A.fill('#t-code', 'zz'); await A.click('#t-join'); ok('a short code is explained', (await A.textContent('#t-status')).includes('5 letters'))
-await A.fill('#t-name-in', 'Ace'); await A.click('#t-create'); await A.waitForSelector('#t-pick:not([hidden])')
+await A.fill('#t-name-in', 'Ace'); await A.uncheck('#t-police'); await A.click('#t-create'); await A.waitForSelector('#t-pick:not([hidden])')
 const code = await A.g(() => game.net.code); ok('creates a room', /^[A-Z2-9]{5}$/.test(code), code); await A.shot('pick'); await A.click('#t-play'); all.push(A)
 await A.g(() => { run(5); game.f.reset(game.f.pos.clone().set(67, 90, -2300), 0); game.fx.explode(game.f.pos.clone().set(67 + 40, 30, -2700), 60); game.fx.explode(game.f.pos.clone().set(400, 40, 300), 46); run(5) }); await A.waitForTimeout(200)
 const B = await player(home + '#' + code); ok('the link opens the room page with the code filled in', await B.inputValue('#t-code') === code); await B.fill('#t-name-in', 'b<i>!2'); await B.click('#t-join'); await B.waitForSelector('#t-pick:not([hidden])'); await B.locator('#t-pick label').nth(1).click(); await B.click('#t-play'); all.push(B)
@@ -72,7 +72,7 @@ await C.g(() => game.f.reset(game.f.pos.clone().set(67, 14, -2200), 0)); for (co
 await C.g(() => { game.f.aimYaw = .35; game.f.aimPitch = .02 }); await together(60); for (const p of [A, B]) await p.g(i => game.f.reset(game.f.pos.clone().set(60 + i * 30, 110, -1960), 0), all.indexOf(p)); await together(10); await C.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))); await together(5); await A.shot('tank'); await together(60, [], [], ['Space', 'KeyW'])
 for (const p of [A, B]) await p.g(() => { game.f.reset(game.f.pos.clone().set(67, 300, -1700), 0) }); await together(30)
 const cuts = await Promise.all(all.map(p => p.g(() => [cut(), pit()]))); ok('everyone has the same broken buildings', cuts.every(c => c[0] === cuts[0][0]) && cuts[0][0] !== ca[0], cuts.map(c => [c[0].length, c[1]]))
-await C.g(() => { game.draw(); game.f.v = 0 }); await C.tap('#b-menu'); await C.waitForTimeout(100); ok('pause menu shows the room', (await C.textContent('#m-room')).includes(code + ', 3 players')); ok('no computer enemies in a room', !await C.locator('#m-war').isVisible()); await C.shot('phone-menu')
+await C.g(() => { game.draw(); game.f.v = 0 }); await C.tap('#b-menu'); await C.waitForTimeout(100); ok('pause menu shows the room', (await C.textContent('#m-room')).includes(code + ', 3 players')); await C.shot('phone-menu')
 await C.tap('#m-main'); await together(5); ok('leaving takes them out for everyone', await A.g(() => game.net.players.size) === 1 && await C.g(() => game.title && !game.net.on && !game.edits.size), await C.g(() => [game.title, game.net.on, game.edits.size]))
 // The connection drops
 all.length = 0; all.push(A, B); await B.g(() => game.net.drop()); await together(10); ok('a dropped player goes away', await A.g(() => game.net.players.size) === 0); await B.waitForTimeout(4500); await together(20)

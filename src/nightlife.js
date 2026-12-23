@@ -1,4 +1,4 @@
-// Cities after dark: neon signs, red lamps on the towers, and searchlights while something hostile is in the air. The windows are done in world.js.
+// Cities after dark: neon signs, red lamps on the towers, and searchlights while the police are after somebody, or in endless mode. The windows are done in world.js.
 import * as THREE from 'three'
 import { scene, clock, NOISE } from './render.js'
 import { Build } from './jet.js'
@@ -8,6 +8,7 @@ import { CITY, cityAt, cityDist, hash } from './height.js'
 import { pointsNear, clear } from './roads.js'
 import { railNear } from './rail.js'
 import { foes } from './fx.js'
+import { heat } from './heat.js'
 import { hudParts, text } from './hud.js'
 
 const SIGNS = 170, NAMES = [['HOTEL', '#ff8a70'], ['CAFE', '#7cc7c4'], ['BAR', '#ffe9a0'], ['CINEMA', '#f08a50'], ['DINER', '#86f0a8'], ['JAZZ', '#cbe8ff'], ['RADIO', '#ff5a40'], ['PIZZA', '#ffe9a0']]
@@ -50,13 +51,13 @@ export function stepNightlife(t, dt, p, riders) {
   if (tick++ % 30 === 0) near ? hang(p) : signs.visible = false
   if (near) { for (let i = 0; i < count; i++) which.setY(i, broken[i] && (t * .7 + i * .37) % 3 < .35 ? 0 : 1); which.needsUpdate = true } // a few have a loose contact
   beacons.visible = near && clock.dark > .3 && tops.length > 0; if (beacons.visible) { beacons.count = tops.length; tops.forEach(([x, y, z], i) => put(beacons, i, x, y, z, 0, (t * .5 + i * .3) % 1 < .5 ? Math.max(1, Math.hypot(x - p.x, z - p.z) / 420) : 0)); beacons.instanceMatrix.needsUpdate = true }
-  const wanted = near && clock.dark > .3 && foes.some(e => !e.friend && e.hp > 0); alert += ((wanted ? 1 : 0) - alert) * Math.min(1, dt * 1.5); beams.visible = alert > .03; lamps.visible = near
+  const wanted = near && clock.dark > .3 && (heat.on ? heat.stars > 0 : foes.some(e => !e.friend && e.hp > 0)); alert += ((wanted ? 1 : 0) - alert) * Math.min(1, dt * 1.5); beams.visible = alert > .03; lamps.visible = near
   if (near && c !== town && chunks.size > 20) place(c)
   if (!beams.visible) return
   beams.material.uniforms.k.value = alert
-  spots.forEach((s, i) => { // they sweep the sky until somebody is close, then try to hold on
+  spots.forEach((s, i) => { // they point to where the police last saw somebody, and sweep around there once that is a while ago
     let who = null, best = 1100; for (const r of riders) if (!r.tank) { const d = r.pos.distanceTo(s); if (d < best) { best = d; who = r } }
-    if (who) dir.subVectors(who.pos, s).normalize(); else dir.set(Math.cos(t * .35 + i * 2) * .5, 1, Math.sin(t * .27 + i * 3) * .5).normalize()
+    if (heat.stars) { const lost = Math.min(150, heat.lost * 30); dir.set(heat.at.x + Math.sin(t * .8 + i * 2) * lost, Math.max(heat.at.y, s.y + 60) + lost * .4, heat.at.z + Math.cos(t * .6 + i * 3) * lost).sub(s).normalize() } else if (who) dir.subVectors(who.pos, s).normalize(); else dir.set(Math.cos(t * .35 + i * 2) * .5, 1, Math.sin(t * .27 + i * 3) * .5).normalize()
     if (dir.y < .12) dir.setY(.12).normalize(); aim[i].lerp(dir, Math.min(1, dt * 1.6)).normalize(); beams.setMatrixAt(i, M.compose(dir.copy(s).setY(s.y + 5), Q.setFromUnitVectors(UP, aim[i]), ONE))
   }); beams.instanceMatrix.needsUpdate = true
 }

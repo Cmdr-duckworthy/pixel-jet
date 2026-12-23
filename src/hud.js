@@ -4,6 +4,7 @@ import { surface } from './world.js'
 import { strip, CARRIER } from './height.js'
 import { threat } from './threat.js'
 import { quest } from './quests.js'
+import { heat } from './heat.js'
 import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
 import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW } from './fx.js'
 
@@ -124,6 +125,27 @@ function drawReel(inside, touch) { // beside the glass in the cockpit, top right
   for (const X of [x, x + w - 3]) for (let i = 0; i < 6; i++) { const Y = y + ((i * 9 - reel.pos * 26) % 54 + 54) % 54 - 4; px(X, Y, 3, 4, '#a5a3b8') } // sprocket teeth
   g.restore()
 }
+// Wanted: a tin plate that slides out from under the reel, with a hole for each star. They are punched on, work loose while nobody can see you, and drop off
+const STAR = ['     #     ', '    +##    ', '    +##    ', '+++++######', ' +++++###- ', '  ++####-  ', '   +###-   ', '  +####--  ', '  ##- ##-  ', ' #-     #- ']
+function drawHeat(touch, t) {
+  if (heat.plate < .01) return
+  const s = touch ? 2 : 1, w = 96, h = 18, y = Math.round((h + 5) * (heat.plate - 1)), beat = Math.floor(t * 5) % 2
+  const aside = touch && W > H && box.x > W / 2 ? Math.max(0, box.x + (w + 3) * s - (safe.r - 178)) * Math.max(0, quest.rise) : 0 // makes room for the phone
+  g.save(); g.translate(Math.round(box.x - aside), Math.round(box.y + box.h)); g.scale(s, s)
+  g.save(); g.beginPath(); g.rect(-20, 3, w + 40, 60); g.clip(); g.translate(0, y + 5)
+  for (const x of [10, w - 13]) px(x, -4, 3, 5, INK) // two straps up to the reel
+  px(-3, 0, w + 6, h, INK); px(-2, 1, w + 4, h - 2, EDGE); px(-1, 2, w + 2, h - 3, PANEL); px(-1, h - 2, w + 2, 1, DEEP)
+  for (const [x, on, c, hi] of [[1, beat, RED, '#ffb09a'], [w - 7, !beat, '#4f8cff', '#cfe0ff']]) { const lit = heat.seen && on; px(x, 4, 6, 10, INK); px(x + 1, 5, 4, 8, lit ? c : DEEP); if (lit) px(x + 1, 5, 2, 3, hi) }
+  heat.pegs.forEach((_, i) => star(11 + i * 15, 4, () => INK))
+  g.restore(); g.translate(0, y + 5)
+  heat.pegs.forEach((p, i) => {
+    if (!p.on && !p.fall) return
+    const loose = p.on && i === heat.stars - 1 ? heat.slip : 0, x = 11 + i * 15 + Math.round(Math.sin(t * 31) * loose * 1.4)
+    star(x, 3 + Math.round(p.y + loose * 3), c => c === '+' ? '#ffe9a0' : c === '-' ? '#a8702c' : AMBER)
+  })
+  g.restore()
+}
+const star = (x, y, c) => STAR.forEach((r, j) => { for (let i = 0; i < 11; i++) if (r[i] !== ' ') px(x + i, y + j, 1, 1, c(r[i])) })
 const cs = new Vector3(), home = { p: new Vector3(), tag: 'REPAIR' }
 const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
 function bracket(q, r, a, k, c) { // four corners round a target
@@ -131,7 +153,7 @@ function bracket(q, r, a, k, c) { // four corners round a target
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
 }
 function drawTargets(f, seeker, inside, t) {
-  const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.friend ? CREAM : RED])
+  const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.friend ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
   if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   for (const [e, RED] of marks) {
@@ -164,7 +186,7 @@ function drawThreat(f, inside, touch, controller) {
   cs.copy(from).applyMatrix4(camera.matrixWorldInverse); const a = Math.atan2(-cs.y, cs.x), R = Math.min(W, H) * .27, X = W / 2 + Math.cos(a) * R, Y = cy + Math.sin(a) * R, size = hot ? 17 : 10
   for (const [k, col] of [[1, INK], [0, on ? '#ffe9a0' : c]]) for (let i = 0; i < size; i++) { const s = (size - i) * .7; line(X + Math.cos(a) * i - Math.sin(a) * s + k, Y + Math.sin(a) * i + Math.cos(a) * s + k, X + Math.cos(a) * i + Math.sin(a) * s + k, Y + Math.sin(a) * i - Math.cos(a) * s + k, col) }
   const q = project(from); if (hot && cs.z < 0 && q.ok) for (const [u, w] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { px(q.x + u * 9 - (u < 0 ? 0 : 4), q.y + w * 9, 5, 2, c); px(q.x + u * 9, q.y + w * 9 - (w < 0 ? 0 : 4), 2, 5, c) }
-  const s = hot ? 'MISSILE ' + Math.round(T.dist) : 'LOCKED ON', y = cy - R - 24, w = s.length * 6 + 9
+  const s = hot ? 'MISSILE ' + Math.round(T.dist) : 'LOCKED ON', y = Math.max(cy - R - 24, touch && !inside && W > H && heat.plate > .5 ? box.y + box.h + 54 : 0), w = s.length * 6 + 9
   px(W / 2 - w / 2, y - 4, w, 15, INK); big(s, W / 2 + 1, y, on || !hot ? (hot ? '#ffe9a0' : AMBER) : RED, 1, false)
   if (hot && chaff.ready >= 1 && !touch) { const h = `${controller ? 'D-PAD UP' : 'V'} FOR ${word}`; px(W / 2 - h.length * 2 - 4, y + 13, h.length * 4 + 7, 9, INK); text(h, W / 2 + 1, y + 15, CREAM, 1) }
 }
@@ -215,14 +237,16 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     big(pad(kt, 3) + ' KT', 10, 10, CREAM); big(pad(ft, 4) + ' FT', 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
-  const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 : inside ? OY + 58 : 58
+  const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : 58
   if (alive) {
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
     if (p.ok && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
     if (f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
     else if (f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
-  if (alive) { drawReel(inside, touch); drawTargets(f, seeker, inside, t); drawThreat(f, inside, touch, controller) }
+  if (alive) drawReel(inside, touch)
+  drawHeat(touch, t)
+  if (alive) { drawTargets(f, seeker, inside, t); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (going) { big('EJECT', mid, top, blink ? RED : '#ffe9a0', 1); if (!touch) text(controller ? controller[0] === 'P' ? 'CROSS' : 'A' : 'SPACE', mid, top + 11, CREAM, 1, true) }
