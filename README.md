@@ -52,6 +52,12 @@ In the F-35B press H (d-pad down on a controller, the Hover button on a phone) t
 
 Magpie and Finch fly in formation with you and take on the police, who then go after them instead of you. One who is shot down is replaced after a little over a minute. Press G, d-pad down on a controller (in the F-35B that is hover, so use the pause menu), or the Wing button on a phone. Free flight by yourself only. `src/wing.js` flies them and `node wing.mjs` checks them.
 
+### Photo album and black box
+
+Pictures saved in photo mode are also stuck in the album when one of its subjects is well in view. A better picture replaces an older one. The Album button is in the main menu and in photo mode. `src/album.js` holds the list and `node album.mjs` checks it.
+
+The black box keeps the last 30 seconds of a flight. Black box in the pause menu flies them again while you drag to look from any side, pinch or scroll to come closer, and jump with the arrow keys or the slider. Up to 12 flights can be saved in the album. In a room it saves the flight, to be watched later from the main menu. `src/blackbox.js`, checked by `node blackbox.mjs`.
+
 ### Tanks
 
 | Key | Action |
@@ -68,6 +74,8 @@ Magpie and Finch fly in formation with you and take on the police, who then go a
 The heavy tank drives through buildings. The light tank is faster and reloads sooner.
 
 ### The world
+
+Towns are slowly put up again: two minutes after the last hit, cranes come and set one block after another. `src/rebuild.js`, checked by `node rebuild.mjs` and, for a room, `node rebuildroom.mjs`. Far out at sea lies a volcano that rumbles, smokes and now and then erupts, at the same moment for everyone in a room (`src/volcano.js`).
 
 Cars fill the city streets, twelve trains run both ways between four big cities and cargo ships cross the eastern sea. All of them can be destroyed (a ship takes two good hits) and are back after a minute or two. In a room everyone sees them in the same place. At four stars, six anti-air guns around the city and on the coast fire at jets that come near.
 
