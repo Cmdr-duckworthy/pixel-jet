@@ -24,10 +24,10 @@ const ash = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 18, 26, true).tra
     vec3 v=vP/vD,c=mix(mix(hex(0x817275),hex(0xb39ca5),step(.5,puff+(b-.5)*.3)),mix(hex(0x333045),hex(0x686077),step(.5,puff+(b-.5)*.3)),k)*sky[12].y;
     c=mix(c,hex(0xe0603c),k*smoothstep(.16,0.,vU.y)*step(.42,puff));
     gl_FragColor=vec4(bank(mix(c,skyCol(v),smoothstep(700.,9500.,vD)*.8),v,vD),1.);}` }))
-// The mountain itself from further away than land is drawn, so there is something under the smoke
+// The mountain itself from further away than land is drawn, so there is something under the smoke. Its foot melts into the haze, like the sea around it
 const cone = new THREE.Mesh(new THREE.LatheGeometry([[640, -20], [430, 30], [290, 105], [190, 205], [120, 305], [80, 385], [60, 360]].map(q => new THREE.Vector2(...q)), 20), new THREE.ShaderMaterial({ uniforms,
   vertexShader: `varying vec3 vP;varying float vD,vY;void main(){vY=position.y;vec3 p=position+vec3(${V.x}.,0.,${V.z}.);${far}}`,
-  fragmentShader: `varying vec3 vP;varying float vD,vY;${NOISE}${SKY}void main(){vec3 v=vP/vD;gl_FragColor=vec4(bank(mix(sky[5]*.8,skyCol(v),max(smoothstep(2000.,9500.,vD)*.6+.4,smoothstep(170.,10.,vY)*smoothstep(2700.,3600.,vD))),v,vD),1.);}` // its foot melts into the haze, like the sea around it }))
+  fragmentShader: `varying vec3 vP;varying float vD,vY;${NOISE}${SKY}void main(){vec3 v=vP/vD;gl_FragColor=vec4(bank(mix(sky[5]*.8,skyCol(v),max(smoothstep(2000.,9500.,vD)*.6+.4,smoothstep(170.,10.,vY)*smoothstep(2700.,3600.,vD))),v,vD),1.);}` }))
 for (const o of [ash, cone]) { o.frustumCulled = o.visible = false; scene.add(o) }
 
 let beat = 0, burn = 0
