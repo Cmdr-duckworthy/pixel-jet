@@ -36,5 +36,17 @@ const wild = spots.filter(s => s[0]); ok("lands on open ground away from the str
 await g(() => { game.setRide(0); game.f.reset(game.f.pos.clone().set(5200, 300, 5000), 0); run(30); game.fx.hurt(60); run(60) }); await shot('l-far')
 await g(() => { game.f.reset(game.f.pos.clone().set(5200, 10, 5000), 0); run(400) }); s = await g(() => at()); ok('a crash restarts at the nearest strip', s.x === 6000 && s.z === 5930 && s.landed && s.hp === 100, s); await shot('l-strip2')
 await g(() => { game.f.reset(game.f.pos.clone().set(6000, 500, 7400), 0); run(20) }); await shot('l-strip2air')
+// The airstrip closest to where you go down is as new when you start again; other damage stays
+await g(() => { window.near = (x, z) => [...game.edits.values()].reduce((n, e) => n + e.craters.filter(q => Math.hypot(q.x - x, q.z - z) < 700).length, 0); window.flat = () => { let d = 0; for (let z = -900; z < -80; z += 8) for (let x = -20; x <= 20; x += 8) d = Math.max(d, Math.abs(game.surface(x, z) - 16)); return +d.toFixed(2) }
+  window.broken = () => { let n = 0; for (const c of game.chunks.values()) for (const b of c.buildings) if (Math.abs(b.x - 150) < 60 && Math.abs(b.z + 500) < 300 && (b.smashed || b.alive < b.nx * b.nz * b.ny)) n++; return n }
+  window.bomb = () => { game.setRide(0); game.airborne(); const V = game.f.pos.constructor; for (const z of [-90, -72, -300, -480, -700]) game.fx.explode(new V(3, 16, z), 40); game.fx.explode(new V(150, 20, -560), 50); game.fx.explode(new V(1500, game.surface(1500, 300), 300), 40); run(200) } })
+const die = [['a crash', () => game.crash()], ['a crash on the runway itself', () => { game.f.reset(game.f.pos.clone().set(0, 17, -500), 0); game.crash() }], ['being shot down', () => { game.f.reset(game.f.pos.clone().set(900, 200, -300), 0); game.fx.player.hp = 0; run(1) }]]
+for (const [how, f] of die) {
+  await g(() => bomb()); const was = await g(() => [near(0, -500), flat(), broken()]); if (how === 'a crash') await shot('l-bombed')
+  await g(f); await g(() => { let n = 0; while (game.dead && n++ < 3000) run(1) }); s = await g(() => [near(0, -500), flat(), broken(), near(1500, 300), at()]); if (how === 'a crash') await shot('l-mended')
+  ok('the runway is as new after ' + how, was[0] > 4 && was[1] > 2 && was[2] > 0 && !s[0] && !s[1] && !s[2] && s[3] > 0 && s[4].landed && !s[4].dead, [was, s])
+}
+await g(() => { bomb(); game.keys.clear(); game.setRide(1); run(30) }); ok('and stays broken as long as you live', await g(() => near(0, -500) > 4 && flat() > 2))
+await g(() => { game.f.reset(game.f.pos.clone().set(6000, 500, 7400), 0); run(20) })
 for (const i of [2, 3]) { await g(i => { game.setRide(i); run(60) }, i); s = await g(() => at()); ok('tank starts beside the airstrip', !s.dead && s.x === 5940, s); await shot('l-tank' + i); await g(() => { game.fx.player.hp = 30; run(120) }); s = await g(() => at()); ok('tank repairs there', s.hp > 60, s) }
 console.log('failures', fail); await b.close()

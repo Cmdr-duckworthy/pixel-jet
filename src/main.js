@@ -40,7 +40,7 @@ import { stepSkies, skies } from './skies.js'
 import { fairs, stepFairs } from './fairs.js'
 import { radio, hear, stepRadio, drawRadio } from './radio.js'
 import { stepNightlife, nightlife } from './nightlife.js'
-import { stepRebuild, rebuild } from './rebuild.js'
+import { stepRebuild, rebuild, mendStrip } from './rebuild.js'
 import { stepWash } from './wash.js'
 import { stepOdd, odd } from './odd.js'
 import { stepSonic } from './sonic.js'
@@ -178,7 +178,7 @@ function begin(from = f.pos) {
   const at = spot(); if (at) { updateWorld(at.p, 0, 999); return reset(at.p, at.heading) } // a game with friends
   if (race.home >= 0 && !rush.on && !f.tank) { const s = grid(race.home); race.last = null; updateWorld(s.p, 0, 999); return reset(s.p, s.heading) } // racing: back to the start line
   const s = strip(from.x, from.z), n = Math.max(0, net.id - 1), p = f.tank ? new THREE.Vector3(s.x - 60 - n * 12, 0, s.z + 300) : new THREE.Vector3(s.x + (net.on ? n % 2 * 24 - 12 : 0), 0, s.z + 430 - (n >> 1) * 40) // friends line up side by side
-  updateWorld(p, 0, 999); p.y = ground(p.x, p.z) + (f.tank ? 0 : f.spec.stand); reset(p, 0); if (!f.tank) f.settle(0)
+  updateWorld(p, 0, 999); patch(); p.y = ground(p.x, p.z) + (f.tank ? 0 : f.spec.stand); reset(p, 0); if (!f.tank) f.settle(0)
 }
 const parked = (o = f) => (baseDist(o.pos.x, o.pos.z) === 0 || deck(o.pos.x, o.pos.z) > 0) && o.vel.length() < 4 && (o.tank || o.landed !== false) && !party.on
 // Main menu: the world stands still while the chosen vehicle waits outside the hangar
@@ -207,6 +207,7 @@ function rejoin() {
   const d = o.vel.clone().setY(0).normalize(), p = o.pos.clone().addScaledVector(d, -70); p.x -= d.z * 25 * net.id; p.z += d.x * 25 * net.id; p.y = Math.max(p.y + 30, surface(p.x, p.z) + 150); reset(p, Math.atan2(d.x, -d.z))
 }
 function showTitle() {
+  patch()
   if (!title) shelf.last = snapshot(rideName()) ?? shelf.last; clearTape()
   closePhoto(); clearReplay(); stopEmotes(); leaveGame(); leaveRace(); stepRace(0, f, false, false); signals(false); stepQuests(0, t, f, false, false); stepWing(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; view = 0; keys.clear(); calm(); calmWild(); calmVolcano(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
@@ -246,9 +247,11 @@ for (const [i, k] of ['tag', 'race', 'outlaw'].entries()) document.getElementByI
 document.getElementById('m-stop').onclick = () => { menu.close(); stopGame() }
 net.safe = () => !!dead || !!title || parked()
 let held = 0 // the climb or dive kept for a while once the thumb lets go
-function reset(pos, heading) { stopDown(); dark = false; f.reset(pos, heading); dead = held = 0; pad.auto = true; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(); snap = true }
+let fell = null // where the vehicle that was lost is, until its player starts again
+const patch = () => { if (fell) mendStrip(fell, net.others()); fell = null }
+function reset(pos, heading) { patch(); stopDown(); dark = false; f.reset(pos, heading); dead = held = 0; pad.auto = true; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(); snap = true }
 // Hull gone in the air: the jet falls burning, and there is time to get out
-function shotDown(hit = true) { goDown(f, hit); dead = 1; died(); if (hit) { punch(9); fx.jolt(1); fx.buzz(120, 1) } }
+function shotDown(hit = true) { goDown(f, hit); fell = f.pos; dead = 1; died(); if (hit) { punch(9); fx.jolt(1); fx.buzz(120, 1) } }
 function bail() {
   if (!down.on) shotDown(false)
   if (!eject(f)) return
@@ -262,7 +265,7 @@ function plunge() {
   else if (end === 'home' && !rush.on) begin()
 }
 function crash() {
-  stopDown(); dead = 2.4; died(); wreckage(ride.model, f.vel); body.visible = false; fx.explode(f.pos.clone(), f.tank ? 40 : 60)
+  stopDown(); fell = f.pos; dead = 2.4; died(); wreckage(ride.model, f.vel); body.visible = false; fx.explode(f.pos.clone(), f.tank ? 40 : 60)
   f.vel.set(0, 0, 0)
 }
 

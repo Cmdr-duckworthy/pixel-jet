@@ -3,8 +3,8 @@
 import * as THREE from 'three'
 import { Build } from './jet.js'
 import { box, many, put, gone } from './life.js'
-import { chunks, missing, rebuildTo, packMissing, fillCrater, surface, site, BW, BH } from './world.js'
-import { CITY, cityDist, ss } from './height.js'
+import { chunks, edits, missing, rebuildTo, packMissing, fillCrater, surface, site, BW, BH, SIZE } from './world.js'
+import { CITY, cityDist, strip, baseDist, ss } from './height.js'
 import { skyTime } from './render.js'
 import { tell, puff } from './fx.js'
 import { war } from './foes.js'
@@ -41,15 +41,23 @@ function look(p, mine) { // which buildings this game takes care of
     tell('v', q.x, q.z); return fillCrater(q.x, q.z)
   }
 }
+const inside = (b, all) => all.some(o => o.pos.x > b.x - 9 && o.pos.x < b.x1 + 9 && o.pos.z > b.z - 9 && o.pos.z < b.z1 + 9 && o.pos.y < b.y + b.ny * BH + 12)
+// Whoever goes down gets the airstrip closest to them back as new, hangars included
+export function mendStrip(p, others) {
+  const s = strip(p.x, p.z), on = (x, z, r) => { const o = strip(x, z); return o.x === s.x && o.z === s.z && baseDist(x, z) <= r }
+  const holes = [...edits].flatMap(([k, e]) => e.craters.filter(q => k === Math.floor(q.x / SIZE) + ',' + Math.floor(q.z / SIZE) && on(q.x, q.z, q.r * 1.7))) // a crater is listed in every chunk it touches: count it once
+  for (const q of holes) { tell('v', q.x, q.z); fillCrater(q.x, q.z) }
+  for (const c of chunks.values()) if (c.edit) for (const b of c.buildings) if (on(b.x, b.z, 0) && (b.smashed || missing(c, b).length) && !inside(b, others)) { rebuildTo(c, b, []); tell('u', c.cx, c.cz, b.base, 0, 0, 0) }
+}
 let tick = 0
 export function stepRebuild(dt, f, others, on, things) { // on: not in endless mode, where the ruins are part of the run
-  const p = f.pos, inside = b => [f, ...others].some(o => o.pos.x > b.x - 9 && o.pos.x < b.x1 + 9 && o.pos.z > b.z - 9 && o.pos.z < b.z1 + 9 && o.pos.y < b.y + b.ny * BH + 12)
+  const p = f.pos, all = [f, ...others]
   // The nearest player's game does the work. Each sees the others a little off from where they are, so when it is close the lower number has it
   if (tick++ % 60 === 0) { if (on) look(p, (x, z) => { const d = Math.hypot(x - p.x, z - p.z); return others.every(o => Math.hypot(x - o.pos.x, z - o.pos.z) > d + (war.me < o.id ? -100 : 100)) }); else rebuild.jobs.clear() }
   let n = 0, m = 0
   for (const j of rebuild.jobs.values()) {
     const { c, b } = j; j.next ??= missing(c, b)[0]; if (j.next === undefined) continue
-    if (j.t < rebuild.STEP || !j.mine) j.t += dt; else if (!inside(b)) { const left = missing(c, b).slice(1); rebuildTo(c, b, left); tell('u', c.cx, c.cz, b.base, ...packMissing(left)); j.t = 0; placed(j); if (j.next === undefined) continue }
+    if (j.t < rebuild.STEP || !j.mine) j.t += dt; else if (!inside(b, all)) { const left = missing(c, b).slice(1); rebuildTo(c, b, left); tell('u', c.cx, c.cz, b.base, ...packMissing(left)); j.t = 0; placed(j); if (j.next === undefined) continue }
     const d = Math.hypot(b.x - p.x, b.z - p.z); if (n >= SHOWN || d > 2200) continue
     const x = b.x - 4, z = b.z - 4, y = surface(x, z), big = b.nx * b.nz * b.ny > 1, u = Math.min(1, j.t / rebuild.STEP)
     if (d < 520) for (let i = 0; i < CREW; i++) { const a = i * 2.4 + b.x, w = b.x - 3 + (i % 2) * (b.x1 - b.x + 6), v = b.z + 3 + (Math.sin(skyTime.value * .35 + a) * .5 + .5) * (b.z1 - b.z - 6), hop = i % 2 ? Math.abs(Math.sin(skyTime.value * 5 + i)) * .35 : 0; put(crew, m++, w, surface(w, v) + hop, v, i % 2 ? (i > 1 ? Math.PI / 2 : -Math.PI / 2) : Math.cos(skyTime.value * .35 + a) > 0 ? Math.PI : 0) }
