@@ -138,7 +138,7 @@ A day lasts 12 minutes, from sunset through night, dawn and day. The runway, str
 
 ### Clouds and storms
 
-The clouds are real volumes: fly over, under or through them. `src/clouds.js` marches rays through a small block of repeating noise at half the game's resolution or less, and steps down with the level of detail on slow phones. About every seven minutes a storm builds for two minutes, with rain, lightning and rough air (`src/storm.js`). It is only weather: lightning never hits anyone. Everything follows the shared time, so everyone in a room has the same sky.
+The clouds are real volumes: fly over, under or through them. `src/clouds.js` marches rays through a small block of repeating noise at half the game's resolution or less, and steps down with the level of detail on slow phones. About every seven minutes a storm builds for two minutes, with rain, lightning and rough air (`src/storm.js`). It is only weather: lightning never hits anyone. Everything follows the shared time, so everyone in a room has the same sky. Jets leave tunnels in the clouds and explosions blow round holes; both close over in about ten seconds. Phones work the clouds out every other frame and shift the last result in between, which saves battery.
 
 ### Controllers
 
@@ -187,7 +187,7 @@ While the lamps on the plate flash, someone can see you. Out of sight the stars 
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 
