@@ -1,7 +1,7 @@
 import { SEASONS, isSouth, seasonCode, seasonOf } from './src/season.js'
 import assert from 'node:assert'
 import { Vector3 } from 'three'
-import { JETS, Flight } from './src/flight.js'
+import { JETS, Flight, vapour } from './src/flight.js'
 const idle = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
 const run = (j, input, sec) => { for (let i = 0; i < sec * 60; i++) j.step({ ...idle, ...input }) }
 const log = (n, j) => console.log(n, 'v', j.speed.toFixed(0), 'alt', j.pos.y.toFixed(0), 'bank', (j.bank * 57.3).toFixed(0), 'g', j.g.toFixed(1), 'aoa', (j.aoa * 57.3).toFixed(1))
@@ -164,3 +164,10 @@ console.log('nozzles ok')
   const p = slow(8); run(p, { throttle: 1 }, .5); assert(!p.kick, 'propellers')
 }
 console.log('kick ok')
+
+// Vapour shows in a hard pull and a flip, for the two jets with nozzles that tilt, and never in level flight
+{
+  const most = (n, i, throttle = .55) => { const f = new Flight(JETS[n]); f.pos.y = 700; f.throttle = throttle; let k = 0; for (let t = 0; t < 90; t++) { f.step({ ...idle, ...i }); k = Math.max(k, vapour(f)) } return k }
+  for (const n of [4, 5]) assert(most(n, {}) === 0 && most(n, { pitch: .3 }) < .3 && most(n, { pitch: 1 }) > .6 && most(n, { pitch: 1, throttle: -1 }, 0) > .6, `vapour ${n}`)
+  assert(most(0, { pitch: 1 }) === 0 && vapour({ g: 9, vel: new Vector3(0, 0, -200) }) === 0, 'only those two'); console.log('vapour ok')
+}

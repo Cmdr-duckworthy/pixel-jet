@@ -48,7 +48,7 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
 
-The nozzles of the F-22 and the F-35B tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. `node nozzles.mjs` checks it.
+The nozzles of the F-22 and the F-35B tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. In a hard pull or a flip both jets go white with vapour over the wings, and two thin vortices come off the nose. `node nozzles.mjs` checks it.
 
 Every jet's afterburner kicks for about a second when you throttle up from shut in the air. From a standstill that is a shove to about 300 knots. It stays quiet on takeoff, and for small touches of power on the way in to land. The propeller planes don't have one.
 

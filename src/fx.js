@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
 import { season } from './season.js'
 import { missileMesh, TIPS } from './jet.js'
+import { vapour } from './flight.js'
 import { surface, ground, solid, blockAt, treeAt, killBlock, fellTree, blast, detail } from './world.js'
 import { topple, stepRubble, clearRubble } from './rubble.js'
 import { fling, stepFling } from './fling.js'
@@ -416,18 +417,17 @@ function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight block
 export const missileCount = () => loaded.filter(Boolean).length
 export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; player.flash = chaff.t = 0; clouds.length = 0 }
 
-// Wingtip vortices: two camera-facing ribbons, 2 s of history each
-const LEN = 120
+// Vortices: camera-facing ribbons in pairs, 2 s of history off the wingtips and a short thin pair off the nose
 const tint = new Map(), tints = look => { if (!tint.has(look)) tint.set(look, look.c.map(h => new THREE.Color(h))); return tint.get(look) }
-const pair = () => [-1, 1].map(side => {
+const pair = (LEN = 120, at = [4.8, 0, 2.7], wide = 1) => [-1, 1].map(side => {
   const g = new THREE.BufferGeometry(), idx = []
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LEN * 6), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(LEN * 8).fill(1), 4))
   for (let i = 0; i < LEN - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
   g.setIndex(idx)
-  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); o.frustumCulled = o.visible = false; scene.add(o)
-  return { side, o, pts: Array.from({ length: LEN }, () => ({ p: new THREE.Vector3(), a: 0, n: 0 })) }
+  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })); o.frustumCulled = o.visible = false; scene.add(o)
+  return { at: new THREE.Vector3(side * at[0], at[1], at[2]), wide, o, pts: Array.from({ length: LEN }, () => ({ p: new THREE.Vector3(), a: 0, n: 0 })) }
 })
-const ribbons = pair(); let laid = 0
+const ribbons = pair(), tip = pair(28, [.26, .05, -6.4], .45); let laid = 0
 const VAPOUR = { name: 'Vapour', c: [0xffffff] }
 export const wearing = { trail: VAPOUR }
 export function stepTrail(o, look, f, on, cam = ear) { // a friend's: only made once they wear one
@@ -435,18 +435,17 @@ export function stepTrail(o, look, f, on, cam = ear) { // a friend's: only made 
   stepRibbons(f, on && look.name !== 'Vapour', cam, o.ribbons ??= pair(), look)
 }
 export function dropTrail(o) { for (const r of o.ribbons ?? []) { r.o.removeFromParent(); r.o.geometry.dispose(); r.o.material.dispose() } o.ribbons = null }
-function stepRibbons(f, alive, cam, ribbons, look) {
+function stepRibbons(f, alive, cam, ribbons, look, pull = alive && !f.landed ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0) {
   const plain = look.name === 'Vapour', cols = tints(look); laid++
-  const pull = alive && !f.landed ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0
   for (const r of ribbons) {
-    const head = r.pts.pop(); r.pts.unshift(head)
-    head.p.set(r.side * 4.8, 0, 2.7).applyQuaternion(f.q).add(f.pos); head.a = pull; head.n = Math.floor(laid / 3)
+    const LEN = r.pts.length, head = r.pts.pop(); r.pts.unshift(head)
+    head.p.copy(r.at).applyQuaternion(f.q).add(f.pos); head.a = pull; head.n = Math.floor(laid / 3)
     if (!(r.o.visible = r.pts.some(p => p.a > 0))) continue
     const pa = r.o.geometry.attributes.position, ca = r.o.geometry.attributes.color
     for (let i = 0; i < LEN; i++) {
       const e = r.pts[i], n = r.pts[Math.min(i + 1, LEN - 1)], b = r.pts[Math.max(i - 1, 0)], t = i / LEN
       v.subVectors(b.p, n.p); w.subVectors(cam, e.p); v.cross(w)
-      const l = v.length(); v.multiplyScalar(l > 1e-4 ? (plain ? .13 + t * .3 : .26 + t * .5) / l : 0)
+      const l = v.length(); v.multiplyScalar(l > 1e-4 ? (plain ? .13 + t * .3 : .26 + t * .5) * r.wide / l : 0)
       pa.setXYZ(i * 2, e.p.x + v.x, e.p.y + v.y, e.p.z + v.z); pa.setXYZ(i * 2 + 1, e.p.x - v.x, e.p.y - v.y, e.p.z - v.z)
       const a = e.a * (1 - t) ** 1.2 * .85; const k = cols[look.fire ? Math.min(cols.length - 1, i >> 2) : e.n % cols.length]
       ca.setXYZW(i * 2, k.r, k.g, k.b, a); ca.setXYZW(i * 2 + 1, k.r, k.g, k.b, a)
@@ -454,7 +453,7 @@ function stepRibbons(f, alive, cam, ribbons, look) {
     pa.needsUpdate = ca.needsUpdate = true
   }
 }
-export function clearRibbons() { for (const r of ribbons) for (const p of r.pts) p.a = 0 }
+export function clearRibbons() { for (const r of [...ribbons, ...tip]) for (const p of r.pts) p.a = 0 }
 
 // The black box plays in the real world: whatever is in the air waits, and what the replay stirred up is gone afterwards
 export function clearAir() { for (const p of [chunksPool, glow, puffs]) for (const e of p.v) e.life = 0; for (const e of shots) e.life = 0; for (const e of shells) e.o.visible = false; embers.length = 0; clearRubble(); clearRibbons(); shake = 0 }
@@ -535,5 +534,5 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (Math.random() < .3) smoke(e.p.x + R(8), e.p.y + 6, e.p.z + R(8), 6, 4.5, 0x5a5070, 16)
   }
   stepRubble(dt); stepFling(dt, smoke); stepWaves(dt); stepWear(dt, smoke, fire)
-  chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); stepRibbons(f, alive && !f.tank, cam, ribbons, wearing.trail)
+  chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); stepRibbons(f, alive && !f.tank, cam, ribbons, wearing.trail); stepRibbons(f, alive, cam, tip, VAPOUR, alive && !f.tank && cam.distanceTo(f.pos) > 5 ? vapour(f) : 0) // not from the seat, they would run through the pilot's head
 }
