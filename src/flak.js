@@ -1,4 +1,4 @@
-// Anti-air guns around the city and on the coast, and the turrets of the warships. They only wake while enemies are on.
+// Anti-air guns around the city and on the coast, and the turrets of the warships. They only wake for the most wanted, and in endless mode.
 // shortcut: every game works out the fire at its own player only, so in a room you don't see the bursts around friends; send them if that is ever missed
 import { Vector3, Quaternion } from 'three'
 import { Build, makeMat } from './jet.js'

@@ -88,7 +88,7 @@ body.title #m-photo,body.title #m-ride,body.title #m-restart,body.title #m-main{
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
 #t-friends fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends label:has(:disabled){opacity:.45}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
 #t-friends input:not([type=checkbox]){width:100%;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;color:#f3e4cf;background:#242133;border:2px solid #a5a3b8;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;text-transform:uppercase;-webkit-user-select:text;user-select:text}
-body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){display:none!important}
+body:not(.room) #m-room,body:not(.room) #m-share{display:none!important}
 @media(min-height:640px) and (min-width:900px){#t-pick label{width:340px;padding:5px 14px}#t-pick canvas{width:66px;height:66px}#t-pick b{font-size:17px}#t-pick small{font-size:13px}}
 @media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}#t-pick label{width:290px;padding:2px 10px}#t-pick legend{padding-bottom:4px}#t-pick fieldset{gap:4px;margin-bottom:6px;max-height:calc(100dvh - 150px)}#title #t-pick button{min-height:44px}}
 @media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
@@ -129,7 +129,7 @@ body:not(.room) #m-room,body:not(.room) #m-share,body.room label:has(#m-war){dis
 body.gamepad :focus,body.gamepad label:has(:focus){outline:3px solid #ffe9a0;outline-offset:1px}
 #end{text-align:center;width:min(440px,calc(100vw - 20px))}#end #e-title,#end #e-score{image-rendering:pixelated;max-width:100%}#end #e-score{height:40px}#end #e-again{background:#e8b050}#end div{justify-content:center}
 #end p{font-size:15px}#end #e-best{font-weight:700;color:#e8b050}#end dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#end dl span{background:#242133;border:2px solid #55597a;border-radius:4px;padding:6px 4px}#end dt{font-size:12px;color:#dbd2d0}#end dd{margin:0;font-weight:700;font-size:18px}
-body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:none!important}
+body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 </style>
 </head>
 <body>
@@ -158,7 +158,7 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <form id="t-shop" hidden><fieldset id="t-paints"><legend>Paint</legend></fieldset><fieldset id="t-trails"><legend>Trail</legend></fieldset><p id="t-look" role="status"></p><button id="t-done">Done</button></form>
 <form id="t-friends" hidden autocomplete="off">
 <label>Your name (optional)<input id="t-name-in" maxlength="10" autocapitalize="characters" spellcheck="false"></label>
-<fieldset><legend>New room</legend><label><input id="t-enemies" type="checkbox">Enemies</label><label><input id="t-pvp" type="checkbox">PvP</label><label><input id="t-waves" type="checkbox">Endless</label></fieldset>
+<fieldset><legend>New room</legend><label><input id="t-police" type="checkbox">Police</label><label><input id="t-pvp" type="checkbox">PvP</label><label><input id="t-waves" type="checkbox">Endless</label></fieldset>
 <button id="t-create" type="button">Create a room</button>
 <label>Or enter a room code<span><input id="t-code" maxlength="5" autocapitalize="characters" spellcheck="false"><button id="t-join">Join</button></span></label>
 <p id="t-status" role="status"></p><button id="t-home-again" type="button">Back</button></form>
@@ -174,7 +174,6 @@ body.rush label:has(#m-war),body.rush #m-ride,body.rush.room #m-restart{display:
 <label><input type="radio" name="ride" value="6"><canvas aria-hidden="true"></canvas>Comet</label>
 <label><input type="radio" name="ride" value="2"><canvas aria-hidden="true"></canvas>Heavy tank</label>
 <label><input type="radio" name="ride" value="3"><canvas aria-hidden="true"></canvas>Light tank</label></fieldset>
-<label><input type="checkbox" id="m-war">Enemies</label>
 <label><input type="checkbox" id="m-action">Action camera</label>
 <label><input type="checkbox" id="m-flip">Flip up and down</label>
 <label><input type="checkbox" id="m-sound" checked>Sound</label>

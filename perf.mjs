@@ -5,7 +5,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle','--use-angle=swiftshad
 const c = await b.newContext({ viewport:{width:874,height:402}, hasTouch:true, isMobile:true, deviceScaleFactor:3 }), p = await c.newPage(); p.on('pageerror',e=>console.log(e.message))
 await p.goto(`file://${process.env.HOME}/jet/${process.argv[2]||'dist'}/index.html`); await p.waitForTimeout(800)
 const cdp = await c.newCDPSession(p); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval',{interval:200}); 
-await p.evaluate(()=>{game.play(0);game.airborne();game.auto=false;game.setWar(true)})
+await p.evaluate(()=>{game.play(0);game.airborne();game.auto=false;game.setHeat(3)})
 await cdp.send('Profiler.start')
 const r = await p.evaluate(()=>{ // stub gl draw calls so only the game's own work is timed
   const gl=game.renderer.getContext(); let bytes=0,ups=0; for(const n of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])gl[n]=()=>{}

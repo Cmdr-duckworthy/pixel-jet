@@ -4,7 +4,7 @@ import { DurableObject } from 'cloudflare:workers'
 
 const MAX = 8, KEEP = 10 * 60e3, LOG = 4000, FAST = 30, SAVE = 6e3 // players, how long an empty room stays open, damage remembered, messages a second, how often damage is saved
 const SITES = /^(https:\/\/s1xinch\.github\.io|https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/
-const KINDS = { x: 1, b: 1, t: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0, l: 0, m: 0, s: 0, p: 0, w: 0, e: 0 } // events, and whether they change the world for good
+const KINDS = { x: 1, b: 1, t: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0, l: 0, m: 0, s: 0, p: 0, w: 0, e: 0, q: 0 } // events, and whether they change the world for good
 
 export default {
   async fetch(request, env) {
