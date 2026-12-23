@@ -152,7 +152,7 @@ export const share = { to: null }, tell = (...e) => share.to?.(e) // in an onlin
 export const hooks = { score: null, fallen: null, feat: () => {}, crime: null } // endless mode listens in: score(what, how much, where) and fallen(enemy). crime(how bad, where): heat.js
 let cause = 'CHAIN', mine = true // which weapon is doing the damage, and whether it is the player's
 const blame = (what, f) => { cause = what; f(); cause = 'CHAIN' }
-const wreck = (o, n, light) => { if (o.hp > 0) o.by = cause; o.hp = o.boss ? o.hp - (light ? 12 : n * .25) : o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
+const wreck = (o, n, light) => { if (o.hp > 0) o.by = cause; o.hp = o.boss || o.ace ? o.hp - (light ? 12 : n * .25) : o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
 export const LOW = 50 // hull level that puts the airstrip marker up
 export const player = { hp: 100, flash: 0, tough: 1, side: 1, z: 1 }
 // Which side of a jet or tank was hit, and how far along, so the damage shows there

@@ -21,7 +21,7 @@ const all = () => [...pool.slice(0, 3), ...armour.slice(0, 3), ...pool.slice(3),
 export const clearFoes = () => all().forEach(remove)
 const RED = { name: 'Factory', c: [0, 0, 0] }, POLICE = { name: 'Police', c: [0xe6e9f2, 0x2b3a68, 0x3f6fc0], kind: 5 }
 const dress = (e, cop) => { e.cop = cop; e.quit = false; if (!e.bird) paint(e.jet ?? e.m, cop ? POLICE : RED, e.ground ? 0xc8606c : 0xb0506a) }
-const plain = e => { e.prey = null; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
+const plain = e => { e.prey = e.ace = null; e.wing = false; e.turn = e.quick = 1; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
 const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
 const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) downed(e); foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
@@ -48,7 +48,7 @@ function menace(e, dt, f, alive, dist, sees, dir) {
   if ((e.aims += dt) < 1.6) return
   e.aims = 0; e.next = (12 + Math.random() * 8) / pace(e); send('m', e.slot, f.id ?? war.me, ...dir); foeMissile(e.p, dir, f.id ? f.owner : 'me')
 }
-const pace = e => war.fierce * (e.boss ? 1.6 : 1)
+const pace = e => war.fierce * (e.boss ? 1.6 : e.ace?.pace ?? 1)
 const ready = () => ({ next: 3 + Math.random() * 4, aims: 0 })
 const fight = () => ({ ...ready(), cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 })
 all().forEach((e, slot) => Object.assign(e, { slot, to: V(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(), age: 0, sent: 0 }))
@@ -152,6 +152,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
       if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > 9) { explode(e.p.clone(), 38, true, war.mode !== 'solo'); remove(e) }
       continue
     }
+    if (e.wing) continue // the rival, still only flying alongside: rival.js moves it
     showWear(e.jet, e, e.hp / e.full, e.v)
     rel.subVectors(f.pos, e.p); const dist = rel.length()
     if (dist > 3400) { remove(e); continue }
@@ -171,15 +172,15 @@ export function stepFoes(dt, T) { // T: the players, this one first
     if (e.chased > 0) { e.chased -= dt; side.crossVectors(e.d, UP).normalize(); goal.copy(e.d).addScaledVector(side, Math.sin(e.t * 1.7) * 1.5).normalize() } // weave when a missile is on it
     const look1 = Math.max(surface(e.p.x + e.d.x * 260, e.p.z + e.d.z * 260), surface(e.p.x + e.d.x * 90, e.p.z + e.d.z * 90))
     if (e.p.y < look1 + 80 || solid(e.p.x + e.d.x * 150, e.p.y + e.d.y * 150 - 12, e.p.z + e.d.z * 150)) { goal.y = Math.max(goal.y, 0) + 1.1; goal.normalize() }
-    const angle = e.d.angleTo(goal)
+    const angle = e.d.angleTo(goal), keen = e.ace ? !(e.away > 0) : !e.away // shortcut: away ends just below 0, so ordinary jets hold their guns after their first pass. The police are tuned around that, so only the ace gets it right
     side.copy(goal).addScaledVector(e.d, -goal.dot(e.d)) // direction of the turn, which is where the canopy points
-    if (angle > .001) e.d.lerp(goal, Math.min(1, .95 * dt / angle)).normalize()
+    if (angle > .001) e.d.lerp(goal, Math.min(1, .95 * e.turn * dt / angle)).normalize()
     e.up.lerp(rel.copy(UP).multiplyScalar(.5).addScaledVector(side, 1.6), 3 * dt).normalize()
-    e.v.copy(e.d).multiplyScalar(dark ? Math.max(90, e.v.length() - 25 * dt) : !e.away && dist > 500 ? 290 : 150); e.p.addScaledVector(e.v, dt)
+    e.v.copy(e.d).multiplyScalar(dark ? Math.max(90, e.v.length() - 25 * dt) : e.ace && keen ? Math.min(330, Math.max(150, f.vel.length() * (dist > 260 ? 1.25 : .95)) * e.quick) : keen && dist > 500 ? 290 : 150 * e.quick); e.p.addScaledVector(e.v, dt)
     e.o.position.copy(e.p); e.o.quaternion.slerp(q.setFromRotationMatrix(look.lookAt(O, e.d, e.up)), .2)
     if (solid(e.p.x, e.p.y, e.p.z)) { e.hp = 0; continue }
     e.cool -= dt; menace(e, dt, f, hunt, dist, angle < .35, e.d)
-    if (hunt && !e.away && dist < 620 && angle < .09 && e.cool <= 0) { e.burst = e.boss ? 14 : 7; e.cool = 2.6 / pace(e) }
+    if (hunt && keen && dist < 620 && angle < .09 && e.cool <= 0) { e.burst = e.boss ? 14 : e.ace?.burst ?? 7; e.cool = 2.6 / pace(e) }
     if (e.burst > 0 && (e.gap = (e.gap ?? 0) - dt) <= 0) { e.gap = .1; e.burst--; foeShoot(e) }
   }
 }

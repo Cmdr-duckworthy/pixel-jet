@@ -85,7 +85,7 @@ function map(x, y, ramp, title = true) { // x, y: its top left corner, 82 wide, 
     hudParts.g.drawImage(radar, x, y + 8)
     for (let i = -17; i <= 17; i++) for (const r of [23, 43]) { const [u, v] = polar(X, Y, i * .05, r); px(u, v, 1, 1, i % 2 ? ramp[4] : ramp[2]) }
     line(X, Y - 1, ...polar(X, Y, fan[beam].a, 42), ramp[3]); line(X, Y - 1, X, Y - 42, ramp[4], 2); px(X - 1, Y - 3, 3, 2, CREAM)
-    for (const e of foes) { const dx = e.p.x - s.f.pos.x, dz = e.p.z - s.f.pos.z, r = Math.hypot(dx, dz) / 42, b = Math.atan2(dx, -dz) - s.az, k = Math.atan2(Math.sin(b), Math.cos(b)); if (r < 42 && Math.abs(k) < .85) { const [u, v] = polar(X, Y, k, r); px(u - 1, v - 1, 3, 3, e.friend ? CREAM : RED) } }
+    for (const e of foes) { const dx = e.p.x - s.f.pos.x, dz = e.p.z - s.f.pos.z, r = Math.hypot(dx, dz) / 42, b = Math.atan2(dx, -dz) - s.az, k = Math.atan2(Math.sin(b), Math.cos(b)); if (r < 42 && Math.abs(k) < .85) { const [u, v] = polar(X, Y, k, r); px(u - 1, v - 1, 3, 3, e.friend || e.wing ? CREAM : RED) } }
   }
 }
 const bar = (x, y, w, v, c) => { px(x, y, w, 4, '#242133'); px(x, y, w * Math.max(0, Math.min(1, v)), 4, c) }
