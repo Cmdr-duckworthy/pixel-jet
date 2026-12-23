@@ -60,6 +60,10 @@ export class Tank {
 }
 
 // A battleship: aimed like a tank, but it needs way on to turn and its hull must stay in deep water. w: sea(x, z) -> false where there is none
+export function offHull(p, f) { // how far a point is from a ship: the long hull, and the tower in the middle of it
+  n.subVectors(p, f.pos).applyQuaternion(q.copy(f.q).invert()); const z = Math.abs(n.z), { wide, len, high } = f.spec
+  return Math.hypot(Math.max(0, Math.abs(n.x) - wide), Math.max(0, n.y - (z < len * .3 ? high : 14), -4 - n.y), Math.max(0, z - len))
+}
 export class Ship extends Tank {
   t = 0; down = 0
   constructor(spec) { super(spec); this.mount.muzzles = () => this.muzzles(); this.mount.rails = [-1, 1].flatMap(s => [0, 6, 12].map(z => new Vector3(s * 4, -10, z))) }
@@ -84,5 +88,5 @@ export class Ship extends Tank {
     const a = wrap(this.tYaw - this.yaw)
     return this.spec.turrets.filter(([, , faces, blind]) => Math.abs(wrap(a - faces)) < blind).map(([y, z]) => new Vector3(0, y, z).applyQuaternion(this.q).add(this.pos))
   }
-  off(p) { n.subVectors(p, this.pos).applyQuaternion(q.copy(this.q).invert()); return Math.hypot(Math.max(0, Math.abs(n.x) - this.spec.wide), Math.max(0, n.y - 14, -4 - n.y), Math.max(0, Math.abs(n.z) - this.spec.len)) } // how far a point is from the hull
+  off(p) { return offHull(p, this) }
 }

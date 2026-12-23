@@ -3,6 +3,7 @@ import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
 import { season } from './season.js'
 import { missileMesh, TIPS } from './jet.js'
 import { vapour } from './flight.js'
+import { offHull } from './tank.js'
 import { surface, ground, solid, blockAt, BH, treeAt, killBlock, fellTree, blast, detail } from './world.js'
 import { topple, stepRubble, clearRubble } from './rubble.js'
 import { fling, stepFling } from './fling.js'
@@ -180,7 +181,7 @@ function burst(d, wet) { // a car, a wagon or a piece of a ship goes up in flame
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
   mine = !byFoe; if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
-  if (!byFoe) for (const e of foes) if (!e.ship && e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
+  if (!byFoe) for (const e of foes) if (!e.ship && gap(p, e) * (e.size ?? 1) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
     if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
@@ -245,7 +246,8 @@ export function crewShoot(from, dir, vel, show, power = 1) { // a gunner's round
   const e = shots[next = (next + 1) % SHOTS]; e.foe = false; e.ghost = show || 'crew'; e.power = power; e.big = false; e.life = 1.1; sfx.foeGun(from)
   e.p.copy(from).addScaledVector(dir, 2); e.v.copy(dir).multiplyScalar(SPEED).add(vel)
 }
-const winged = (p, n) => { for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp -= n; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true } }
+const gap = (p, o) => o.f?.spec?.ship ? offHull(p, o.f) : p.distanceTo(o.p) / (o.size ?? 1) // to an enemy: another player's ship is hit anywhere along its hull
+const winged = (p, n) => { for (const o of foes) if (!o.friend && gap(p, o) < 9.5) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp -= n; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true } }
 const off = (p, f) => f.off ? f.off(p) + 5 : p.distanceTo(f.pos) // from this player: a ship is hit anywhere along its hull
 const struck = (p, f, alive) => { if (!alive || off(p, f) >= 9) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }
 function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts for
@@ -501,7 +503,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       e.v.y -= e.g * dt; let hit = null
       for (let i = 0; i < 6 && !hit; i++) {
         p.addScaledVector(e.v, dt / 6)
-        if (e.ghost === true) {} else if (e.foe) { if (alive && off(p, f) < 7) hit = f } else hit = foes.find(o => !o.friend && p.distanceTo(o.p) < (o.ground ? 8 : 10) * (o.size ?? 1))
+        if (e.ghost === true) {} else if (e.foe) { if (alive && off(p, f) < 7) hit = f } else hit = foes.find(o => !o.friend && gap(p, o) < (o.ground ? 8 : 10))
         if (e.A.rail) { hit = pierce(e, p, hit); if (i % 2) puffs.add(p.x, p.y, p.z, R(1), R(1), R(1), { size: 1.6, end: .5, life: .5, color: 0xcbe8ff, spin: 0 }) }
         else hit ||= solid(p.x, p.y, p.z)
       }

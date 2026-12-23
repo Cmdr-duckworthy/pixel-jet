@@ -5,7 +5,7 @@ import { Build, makeMat, primed } from './jet.js'
 import { KIT } from './fleet.js'
 
 const K = .75, MAIN = KIT.GUNS.filter(g => g[5]), SIDE = KIT.GUNS.filter(g => !g[5]), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
-export const SHIP = { ship: true, size: 3.5, max: 46, accel: 5, turn: .3, slew: .8, len: 90, wide: 12, high: 36, gun: 18, cool: 2.4, blast: 1.05, power: 2, eye: 16, turrets: MAIN.map(([, , y, z, faces]) => [(y + 3) * K, z * K, faces, 2.3]) }
+export const SHIP = { ship: true, max: 46, accel: 5, turn: .3, slew: .8, len: 90, wide: 12, high: 36, gun: 18, cool: 2.4, blast: 1.05, power: 2, eye: 16, turrets: MAIN.map(([, , y, z, faces]) => [(y + 3) * K, z * K, faces, 2.3]) }
 const put = (b, k, x = 0, y = 0, z = 0) => { for (let i = 0; i < k.p.length; i += 3) b.p.push(k.p[i] + x, k.p[i + 1] + y, k.p[i + 2] + z); b.c.push(...k.c); return b }
 export function shipModel(m = makeMat(0xffffff)) {
   const o = new THREE.Group(), s = new THREE.Group(), hull = new Build(), foam = KIT.foam.mesh(m); for (const b of KIT.whole) put(hull, b); s.scale.setScalar(K); s.add(hull.mesh(m), foam); o.add(s)
