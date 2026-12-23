@@ -144,7 +144,7 @@ export function stepFree(dt, f, alive) {
   tick(dt, f, alive)
   if (alive) style(dt, f)
   if (rush.heat <= 0) return
-  if (!alive || (rush.heat -= dt / (13 - rush.mult * .24)) <= 0 && rush.mult === 1) { // that was it
+  if (!alive || (rush.heat -= fade(dt, f)) <= 0 && rush.mult === 1) { // that was it
     if (rush.best > 2) call('COMBO +' + rush.score.toLocaleString('en'), 'cyan', 2, 2.4)
     if (rush.mult > 1) sfx.drain(); Object.assign(rush, { heat: 0, fill: 0, score: 0, shown: 0, mult: 1, best: 1 }); return
   }
@@ -158,6 +158,7 @@ function tick(dt, f, alive) { // what is on the screen
   if (rush.feed && (rush.feed.t -= dt) <= 0) rush.feed = null
   for (const l of [rush.calls, rush.pops]) for (let i = l.length; i--;) if (l === rush.calls && i) continue; else if ((l[i].t -= dt) <= 0) l.splice(i, 1)
 }
+const fade = (dt, f) => f.cut > 0 ? 0 : dt / (13 - rush.mult * .24) // it waits while lightning has your guns out
 function runWaves(dt, f, alive, T, team) {
   if (!leading) { leading = true; mine = new Set(foes.filter(e => e.slot >= 0 && e.hp > 0)); for (const e of mine) e.kind = e.boss ? 'boss' : e.ground ? 'tank' : 'jet'; queue = Array.from({ length: rush.left ?? 0 }, anyone) } // whoever ran the waves has gone: carry on from here
   if (!team) { if (rush.coop && (gone += dt) > 2.4) rush.done = true; return } gone = 0
@@ -169,7 +170,7 @@ function runWaves(dt, f, alive, T, team) {
     open = false; wait = 0; cleared(); apply(400 + rush.wave * 100, 0, 1, 1); sfx.combo(rush.mult, 4)
   } else if (out.length && (wait += dt) > (rush.wave ? 3 : 1.5)) nextWave(team)
   // The multiplier holds between waves, then drains, faster the higher it is
-  if (busy && rush.mult > 1 && (rush.heat -= dt / (13 - rush.mult * .24)) <= 0) { setMult(rush.mult - 1); rush.heat = rush.mult > 1 ? .22 : 0 }
+  if (busy && rush.mult > 1 && (rush.heat -= fade(dt, f)) <= 0) { setMult(rush.mult - 1); rush.heat = rush.mult > 1 ? .22 : 0 }
 }
 function style(dt, f) {
   if (f.tank || f.landed || f.wheels) { low = 0; return }

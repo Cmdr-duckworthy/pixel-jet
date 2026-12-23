@@ -46,4 +46,9 @@ await g(() => { const s = game.nightlife.signs; let i = 0, b = 1e9; for (let n =
 const lit = await g(() => { const n = game.nightlife; return [n.signs.count, n.beacons.count, n.spots.length, n.beams.visible] }); ok('signs, tower lamps and searchlights are ready', lit[0] > 40 && lit[2] >= 3 && !lit[3], lit)
 const beam = await g(() => { hold(100, 190, -2450, 5); game.setHeat(2); game.heat.at.set(100, 190, -2450); for (let i = 0; i < 150; i++) game.stepNightlife(i / 60, 1 / 60, V(100, 190, -2450), [game.f]); const v = game.nightlife.beams.visible; look(100, 60, -1950, 100, 170, -2600, 70); game.setHeat(0); return v }); await shot('beams'); ok('searchlights come on when you are wanted', beam)
 await g(() => { game.setClock(0); run(2) })
+const bolt = await g(() => {
+  game.setHeat(0); let c = null; for (let i = -6; i < 7 && !c; i++) for (let j = -6; j < 7 && !c; j++) c = game.skies.circle(i, j)
+  const near = () => go(c.x, c.y + 60, c.z); near(); game.weather.hold = 1; game.weather.odds = 1; let cut = 0, low = 0, n = 0; while (!(c.cut > 0) && n++ < 1200) { if (n % 200 === 0) near(); run(1) }
+  cut = c.cut; for (let i = 0; i < 160; i++) { run(1); low = Math.max(low, c.low) } game.weather.odds = 0; for (let i = 0; i < 6; i++) { near(); run(100) } const after = c.low; game.weather.hold = 0
+  return { cut, low, after, numbers: new Set(game.skies.flying.map(f => f.k)).size === game.skies.flying.length, over: c.y - game.floor() } }); ok('lightning takes the power of a propeller plane, which sinks and recovers', bolt.cut > 2.5 && bolt.low > 12 && bolt.after < 2 && bolt.numbers, bolt)
 console.log('failures', fail); await b.close()

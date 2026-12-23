@@ -27,6 +27,7 @@ export function flyChopper(e, dt, f) { // circles whoever it is after, nose towa
   let floor = 0; for (const s of [0, 1, 2.2]) floor = Math.max(floor, surface(p.x + v.x * s, p.z + v.z * s))
   const wall = [.6, 1.3, 2.2].some(s => solid(p.x + v.x * s, p.y - 6, p.z + v.z * s))
   to.y = wall ? 42 : clamp((Math.max(floor + 45, Math.min(f.pos.y + 25, floor + 420)) - p.y) * .8, -22, 32); if (wall) { to.x *= .25; to.z *= .25 }
+  if (e.cut > 0 && !wall) to.set(v.x, p.y > floor + 35 ? -16 : 0, v.z) // no power: it sinks on its spinning rotor
   v.lerp(to, Math.min(1, (wall ? 2.6 : 1.1) * dt)); p.addScaledVector(v, dt)
   if (solid(p.x, p.y - 2, p.z)) { p.y += 30 * dt; v.x *= .8; v.z *= .8 }
   const want = away ? Math.atan2(v.x, -v.z) : Math.atan2(f.pos.x - p.x, p.z - f.pos.z), turn = Math.atan2(Math.sin(want - e.yaw), Math.cos(want - e.yaw)); e.yaw += clamp(turn, -1.6 * dt, 1.6 * dt)

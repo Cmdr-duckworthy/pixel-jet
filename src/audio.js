@@ -52,11 +52,11 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
     set(loops.rumble.f, 34 + r * 34); set(loops.rumble.g, on * (.07 + r * .08)); set(loops.whine.f, 420 + f.slew * 260); set(loops.whine.g, on * f.slew * .02)
     set(loops.buffet.f, 90 + f.speed * 2); set(loops.buffet.g, on * clamp(f.speed / 70, 0, 1) * .45); return
   }
-  const on = alive ? 1 : 0, t = f.throttle, ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
-  set(loops.roar.f, (220 + t * 480) * hull); set(loops.roar.g, on * (.12 + t * .24) * hull)
+  const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, t = f.throttle, ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
+  set(loops.roar.f, (220 + t * 480) * hull); set(loops.roar.g, run * (.12 + t * .24) * hull)
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)
-  set(loops.rumble.f, 42 + t * 34); set(loops.rumble.g, on * (.025 + t * .035))
-  set(loops.whine.f, 260 + t * 240 + v * 40); set(loops.whine.g, on * (.012 + t * .008) * (cockpit ? 1.5 : 1)) // a hum: anything higher is tiring on a phone's speaker
+  set(loops.rumble.f, 42 + t * 34); set(loops.rumble.g, run * (.025 + t * .035))
+  set(loops.whine.f, 260 + t * 240 + v * 40); set(loops.whine.g, run * (.012 + t * .008) * (cockpit ? 1.5 : 1)) // a hum: anything higher is tiring on a phone's speaker
   set(loops.wind.f, 260 + v * 420); set(loops.wind.g, on * v * v * (cockpit ? .24 : .16))
   const strain = clamp((Math.abs(f.g) - 4) / 11, 0, 1) + (f.stalled ? .7 : 0)
   set(loops.buffet.f, 130 + strain * 160); set(loops.buffet.g, on * clamp(strain, 0, 1) * .9)

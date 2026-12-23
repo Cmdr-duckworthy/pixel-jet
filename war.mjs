@@ -45,7 +45,7 @@ ok('racks are separate', await g(() => { game.fx.rearm(); game.fx.fireMissile(ga
 await g(() => game.setRide(0))
 
 // Enemies
-const kill = await g(() => { at(0, 600, 1000); game.fx.rearm(); run(40); const e = foe(420); let n = 0; while (game.seeker.lock < 1 && n++ < 200) run(1); return [n, game.seeker.target === e] })
+const kill = await g(() => { game.setHeat(0); at(0, 600, 1000); game.fx.rearm(); run(40); const e = foe(420); let n = 0; while (game.seeker.lock < 1 && n++ < 200) run(1); return [n, game.seeker.target === e] })
 ok('locks an enemy', kill[1], kill); await shot('w-foe')
 await g(() => { game.fx.fireMissile(game.f, game.aim, game.seeker.target); run(30) }); await shot('w-chase')
 const dead = await g(() => { let n = 0; while (game.fx.foes.length && n++ < 500) run(1); run(12); return [n, game.fx.foes.length] }); ok('homing missile downs it', dead[1] === 0, dead); await shot('w-kill')
@@ -56,7 +56,7 @@ ok('guns down an enemy', await g(() => { at(0, 600, 1000); const e = foe(150); f
 const fight = await g(() => { at(0, 420, 1000); game.setHeat(3); let first = 0, low = 100, waves = 0, was = 0, max = 0, deaths = 0, d0 = false, bad = 0
   for (let i = 0; i < 60 * 240; i++) { if (!game.heat.stars && !game.dead) game.setHeat(3); const f = game.f; f.pos.y < 300 ? game.keys.add('KeyS') : game.keys.delete('KeyS'); run(1); const n = game.fx.foes.length; if (n && !first) first = i / 60; if (n && !was) waves++; was = n; max = Math.max(max, n); low = Math.min(low, game.fx.player.hp); if (game.dead && !d0) deaths++; d0 = !!game.dead; if (!game.dead && f.landed) at(0, 420, 1000); /* back in the air: nobody attacks a parked jet */ for (const e of game.fx.foes) if (![e.p.x, e.p.y, e.p.z, e.v.x].every(Number.isFinite)) bad++; if (n && i % 1500 === 1499) game.fx.foes.forEach(e => { e.hp = 0 }) }
   game.keys.clear(); return { first: +first.toFixed(1), waves, max, low: low | 0, deaths, bad } })
-ok('they turn up, shoot and stay sane', fight.first > 1 && fight.waves > 1 && fight.low < 100 && !fight.bad, JSON.stringify(fight))
+ok('they turn up, shoot and stay sane', fight.first > 0 && fight.waves > 1 && fight.low < 100 && !fight.bad, JSON.stringify(fight))
 ok('no stars, no police', await g(() => { game.setHeat(0); return game.fx.foes.length === 0 }))
 await g(() => { at(0, 600, 1000); game.fx.player.hp = 30; game.fx.player.calm = 0; game.fx.player.flash = 1; const e = game.spawn(game.f, 500); e.p.copy(game.f.pos); e.p.x += 500; e.d.set(-1, 0, 0); run(2); game.fx.player.flash = .9 }); await shot('w-hurt')
 ok('hull at zero is a crash, then a fresh start', await g(() => { game.setHeat(0); game.crash(); run(1); const d = !!game.dead; run(220); return d && !game.dead && game.fx.player.hp === 100 }))

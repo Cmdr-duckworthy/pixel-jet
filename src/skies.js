@@ -20,7 +20,7 @@ balloons.setColorAt(0, col.set(0))
 // Propeller planes on a wide circle, high enough for the hills under it
 const PLANES = 9, WIDE = 2900, prop = new Build().loft([[-4.6, .7, .7, -.6], [-1.5, 1, 1.1, -.9], [1.5, .8, 1, -.7], [6, .2, .5, 0]], 0xffffff, 0xdbd2d0); box(prop, 0, 1, -.6, 1.3, .9, 2, 0x303048); box(prop, 0, 2, -.6, 14, .3, 2.4, 0xffffff); for (const s of [-1, 1]) { box(prop, s * 5.8, 1.98, -.6, 1.6, .4, 2.5, 0xd9482f); box(prop, s * 3, .3, -.4, .2, 1.8, .2, 0x303048); box(prop, s * 1.1, -1.6, -1.2, .4, 1.2, 1.2, 0x303048) } box(prop, 0, .3, 5.4, 5, .25, 1.5, 0xffffff); prop.poly([[0, .4, 4.4], [0, 2.8, 5.8], [0, 2.8, 6.8], [0, .3, 6.6]], 0xd9482f)
 const planes = many(prop, PLANES), spin = many(box(box(new Build(), 0, -2, 0, .35, 4, .15, 0x303048), 0, -.3, 0, .7, .7, .5, 0xd9482f), PLANES); planes.setColorAt(0, col.set(0)); spin.castShadow = false
-const circle = memo((a, b) => { if (hash(a, b, 160) > .62) return null; const x = (a + .3 + hash(a, b, 161) * .4) * WIDE, z = (b + .3 + hash(a, b, 162) * .4) * WIDE, r = 420 + hash(a, b, 163) * 330; let g = 0; for (let i = 0; i < 24; i++) g = Math.max(g, height(x + Math.sin(i / 24 * TAU) * r, z - Math.cos(i / 24 * TAU) * r)); return g > 330 ? null : { k: `p${a},${b}`, x, z, r, y: g + 85 + hash(a, b, 164) * 70, id: hash(a, b, 165), way: hash(a, b, 166) < .5 ? -1 : 1 } })
+const circle = memo((a, b) => { if (hash(a, b, 160) > .62) return null; const x = (a + .3 + hash(a, b, 161) * .4) * WIDE, z = (b + .3 + hash(a, b, 162) * .4) * WIDE, r = 420 + hash(a, b, 163) * 330; let g = 0; for (let i = 0; i < 24; i++) g = Math.max(g, height(x + Math.sin(i / 24 * TAU) * r, z - Math.cos(i / 24 * TAU) * r)); return g > 330 ? null : { k: `p${a},${b}`, x, z, r, y: g + 85 + hash(a, b, 164) * 70, id: hash(a, b, 165), n: 100 + Math.floor(hash(a, b, 165) * 1e6), p: new THREE.Vector3(), low: 0, way: hash(a, b, 166) < .5 ? -1 : 1 } })
 
 // The airliner: one to every stretch of a lane, so there is something up there about a third of the time
 const LANE = 5800, APART = 20000, HIGH = 1350, V = 130, TRAIL = 2400
@@ -30,9 +30,12 @@ const strip = new THREE.PlaneGeometry(1, TRAIL, 1, 1).rotateX(-Math.PI / 2).tran
   vertexShader: `varying vec2 q;varying float d;void main(){q=vec2(position.x*2.,position.z/${TRAIL}.);vec3 p=position;p.x=p.x*(5.+q.y*24.)+(instanceMatrix[3].x>0.?1.:-1.)*11.;p.z+=8.;vec4 m=modelViewMatrix*vec4(p,1.);d=length(m.xyz);gl_Position=projectionMatrix*m;}`,
   fragmentShader: `varying vec2 q;varying float d;${NOISE}${SKY}\nvoid main(){if(bayer(gl_FragCoord.xy)>(1.-q.y)*(1.-q.x*q.x*.7)*(1.-smoothstep(2600.,3700.,d)))discard;gl_FragColor=vec4(mix(pow(sky[7],vec3(2.2)),vec3(1.),.6*sky[12].y),1.);}` }), 2)
 trail.setMatrixAt(0, M.makeTranslation(1, 0, 0)); trail.setMatrixAt(1, M.makeTranslation(-1, 0, 0)); trail.frustumCulled = false; trail.renderOrder = 1; liner.add(trail)
-export const skies = { balloons, planes, liner, group, circle, HIGH }
+export const skies = { flying: [], balloons, planes, liner, group, circle, HIGH }
 
+let was = 0
+// flying: the propeller planes, for storm.js to strike. Without power the propeller stops and the plane sinks, then climbs back to its circle
 export function stepSkies(t, p, things) {
+  const ease = 1 - Math.exp(-Math.max(0, Math.min(.1, t - was)) * .9); was = t; skies.flying.length = 0
   let n = 0; const up = 1 - ss(.45, .65, clock.dark) * 1, calm = 1 - ss(.3, .6, clock.storm) // down before dark and before a storm
   if (up * calm > .02) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of group(Math.floor(p.x / CELL) + i, Math.floor(p.z / CELL) + j)) {
     if (n >= BALLOONS || gone(o.k)) continue
@@ -42,9 +45,10 @@ export function stepSkies(t, p, things) {
   let m = 0
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     const o = circle(Math.floor(p.x / WIDE) + i, Math.floor(p.z / WIDE) + j); if (!o || gone(o.k)) continue
-    const a = t * 46 / o.r * o.way + o.id * TAU, x = o.x + Math.sin(a) * o.r, z = o.z - Math.cos(a) * o.r, y = o.y + Math.sin(t * .3 + o.id * 20) * 6, h = a + o.way * Math.PI / 2; if (Math.hypot(x - p.x, z - p.z) > 2600) continue
-    M.makeRotationY(-h).multiply(T.makeRotationZ(-o.way * .22)).setPosition(x, y, z); planes.setMatrixAt(m, M); planes.setColorAt(m, col.set([0xf0b850, 0xf9f4f3, 0x7cc7c4, 0xf08a50][o.id * 40 % 4 | 0]))
-    spin.setMatrixAt(m++, M.multiply(T.makeRotationZ(t * 41 % TAU).setPosition(0, 0, -4.8))); things.push({ k: o.k, kind: 'plane', x, y: y - 2, z, w: 5, h: 5, back: 100, boom: 14, frail: true })
+    const out = o.cut > 0; o.low += ((out ? 26 : 0) - o.low) * ease
+    const a = t * 46 / o.r * o.way + o.id * TAU, x = o.x + Math.sin(a) * o.r, z = o.z - Math.cos(a) * o.r, y = o.y + Math.sin(t * .3 + o.id * 20) * 6 - o.low, h = a + o.way * Math.PI / 2; if (Math.hypot(x - p.x, z - p.z) > 2600) continue
+    M.makeRotationY(-h).multiply(T.makeRotationZ(-o.way * .22)); if (out) M.multiply(T.makeRotationX(-.13)); M.setPosition(x, y, z); planes.setMatrixAt(m, M); planes.setColorAt(m, col.set([0xf0b850, 0xf9f4f3, 0x7cc7c4, 0xf08a50][o.id * 40 % 4 | 0]))
+    spin.setMatrixAt(m++, M.multiply(T.makeRotationZ(out ? .5 : t * 41 % TAU).setPosition(0, 0, -4.8))); skies.flying.push({ k: o.n, p: o.p.set(x, y, z), o }); things.push({ k: o.k, kind: 'plane', x, y: y - 2, z, w: 5, h: 5, back: 100, boom: 14, frail: true })
   }
   for (const [o, k] of [[balloons, n], [planes, m], [spin, m]]) { o.count = k; o.visible = k > 0; o.instanceMatrix.needsUpdate = k > 0; if (o.instanceColor) o.instanceColor.needsUpdate = k > 0 }
   const l = Math.round(p.z / LANE), way = l % 2 ? -1 : 1, s = t * V * way + hash(l, 3, 167) * APART, x = s + Math.round((p.x - s) / APART) * APART, k = 'a' + l
