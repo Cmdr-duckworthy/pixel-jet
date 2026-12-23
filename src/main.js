@@ -1,12 +1,14 @@
 import * as THREE from 'three'
 import { sky, holes } from './clouds.js'
 import { stepStorm, stormAt, strikeNear, weather, rough, calm } from './storm.js'
+import { wild, stepWild, calmWild, swirl, spoutAt, fogAt, lightsAt } from './wild.js'
 import { scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
 import { Flight, JETS, DT, TICK, G, setStep, sweet } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
-import { gust, updateWorld, surface, ground, blockAt, treeAt, solid, chunks, edits, detail, setDetail, killBlock, resetWorld } from './world.js'
+import { gust, updateWorld, surface, ground, blockAt, treeAt, solid, chunks, edits, detail, setDetail, killBlock, resetWorld, turnSeason } from './world.js'
+import { season } from './season.js'
 import * as fx from './fx.js'
 import { aimBombs, sight } from './bombs.js'
 import { wreckage, mend } from './wear.js'
@@ -175,7 +177,7 @@ function rejoin() {
   const d = o.vel.clone().setY(0).normalize(), p = o.pos.clone().addScaledVector(d, -70); p.x -= d.z * 25 * net.id; p.z += d.x * 25 * net.id; p.y = Math.max(p.y + 30, surface(p.x, p.z) + 150); reset(p, Math.atan2(d.x, -d.z))
 }
 function showTitle() {
-  closePhoto(); clearReplay(); stopEmotes(); signals(false); stepQuests(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; view = 0; keys.clear(); calm(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
+  closePhoto(); clearReplay(); stopEmotes(); signals(false); stepQuests(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; view = 0; keys.clear(); calm(); calmWild(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
 function play(i = opts.ride, run = false) {
   title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true; document.body.classList.toggle('rush', run); if (run) endless(!net.on)
@@ -340,7 +342,7 @@ const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !(f.
 function fly() {
   wasAt.copy(f.pos)
   if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
-  const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z)); if (bump) fx.jolt(bump * .3); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z) < 30) fx.dust(f)
+  const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z) < 30) fx.dust(f)
   if (f.touch(ground)) { fx.hooks.feat('land'); if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
@@ -440,6 +442,7 @@ export function step() {
   stepStorm(net.on ? Date.now() / 1000 : t, DT, f, detail.level, [
     ...(dead || f.tank || f.landed ? [] : [{ k: net.id, p: f.pos, o: f }]), ...net.others().filter(o => !o.tank && !o.down).map(o => ({ k: o.id, p: o.pos, o })), // numbered as in net.js: players first, then everyone the computer flies
     ...craft().filter(e => !e.ground && e.hp > 0).map(e => ({ k: e.slot + 10, p: e.p, o: e })), ...skies.flying])
+  stepWild(net.on ? Date.now() / 1000 : t, DT, f.pos)
   if (dark !== f.cut > 0) { dark = !dark; if (dark) { fx.say('POWER OUT'); sfx.snap(); punch(7); fx.jolt(.9); fx.buzz(120, 1) } else if (!dead) { sfx.clunk(); fx.buzz(30); fx.hooks.feat('bolt') } }
   setClock(net.on ? Date.now() / 1000 : clock.t + DT) // shortcut: friends share the time of day through their own clocks; send it with the room if a wrong clock ever matters
   stepLife(net.on ? Date.now() / 1000 : t, f.pos, detail.level); updateWorld(f.pos, DT)
@@ -467,7 +470,7 @@ export function step() {
   stepHeat(DT, t, T, !!dead, !rush.on && (!net.on || net.enemies)); stepFoes(DT, T); stepQuests(DT, t, f, !dead, !rush.on && !net.on)
   stepSonic(DT, dead ? null : f, net.others(), view > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, rush.on ? !rush.over : heat.stars > 3, f, !dead && !f.tank && !f.landed)
-  sfx.update(f, camera, !dead || down.on && down.out === null, cockpit, clock.storm)
+  sfx.update(f, camera, !dead || down.on && down.out === null, cockpit, Math.max(clock.storm, wild.near * 3))
   fx.stepFx(DT, f, !dead, firing(), camera.position)
 }
 export function draw() {
@@ -507,5 +510,5 @@ function loop(now) {
   while (acc >= TICK - 1e-6) { acc -= TICK; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { wild, spoutAt, fogAt, lightsAt, season, turnSeason, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

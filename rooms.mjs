@@ -22,7 +22,7 @@ const together = async (n, ...k) => { for (let i = 0; i < n; i += 5) { await Pro
 const A = await player(); await A.shot('home'); await A.click('#t-together'); await A.shot('friends')
 await A.fill('#t-code', 'zzzzz'); await A.click('#t-join'); await A.waitForTimeout(500); ok('a wrong code is explained', (await A.textContent('#t-status')).startsWith('No room'), await A.textContent('#t-status'))
 await A.fill('#t-code', 'zz'); await A.click('#t-join'); ok('a short code is explained', (await A.textContent('#t-status')).includes('5 letters'))
-await A.fill('#t-name-in', 'Ace'); await A.uncheck('#t-police'); await A.click('#t-create'); await A.waitForSelector('#t-pick:not([hidden])')
+await A.g(() => { document.querySelector('[name=season][value=winter]').click() }); await A.fill('#t-name-in', 'Ace'); await A.uncheck('#t-police'); await A.click('#t-create'); await A.waitForSelector('#t-pick:not([hidden])')
 const code = await A.g(() => game.net.code); ok('creates a room', /^[A-Z2-9]{5}$/.test(code), code); await A.shot('pick'); await A.click('#t-play'); all.push(A)
 await A.g(() => { run(5); game.f.reset(game.f.pos.clone().set(67, 90, -2300), 0); game.fx.explode(game.f.pos.clone().set(67 + 40, 30, -2700), 60); game.fx.explode(game.f.pos.clone().set(400, 40, 300), 46); run(5) }); await A.waitForTimeout(200)
 const B = await player(home + '#' + code); ok('the link opens the room page with the code filled in', await B.inputValue('#t-code') === code); await B.fill('#t-name-in', 'b<i>!2'); await B.click('#t-join'); await B.waitForSelector('#t-pick:not([hidden])'); await B.locator('#t-pick label').nth(1).click(); await B.click('#t-play'); all.push(B)
@@ -42,6 +42,7 @@ const err = await B.g(() => game.f.pos.toArray()).then(async t => { const s = aw
 await B.g(() => game.keys.add('KeyD')); await together(20); await B.g(() => game.keys.delete('KeyD')); await A.shot('bank'); await together(5)
 // Special weapons and the time of day look the same to both
 const hours = await Promise.all(all.map(p => p.g(() => game.clock.t))); ok('both see the same time of day', Math.abs(hours[0] - hours[1]) < .5, hours)
+const seasons = await Promise.all(all.map(p => p.g(() => game.season.now))); ok('and the season of whoever made the room', seasons.join() === '3,3', seasons)
 for (const [ride, name, wait] of [[0, 'CARPET', 45], [1, 'SWARM', 20], [2, 'MORTAR', 30], [3, 'RAIL', 5], [4, 'SALVO', 20], [5, 'ROCKET', 40]]) {
   await A.g(i => { game.setRide(i); if (i < 2 || i > 3) game.f.reset(game.f.pos.clone().set(i ? 330 : 67, i ? 70 : 200, -2000), 0); else { game.f.reset(game.f.pos.clone().set(67, 0, -2200), 0); run(20); game.f.aimYaw = i === 2 ? .35 : -.35; game.f.aimPitch = .05 } game.fx.swapTo(2) }, ride); await B.g(() => game.f.reset(game.f.pos.clone().set(160, 260, -1900), 0)); await together(40)
   const was = await B.g(() => [cut(), pit()]); await A.g(() => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }))); await together(wait)

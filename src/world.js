@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { scene, DEEP, NOISE, skyTime, clock } from './render.js'
+import { scene, DEEP, NOISE, skyTime, clock, skyUniform } from './render.js'
+import { season, setSeason } from './season.js'
 import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
 import { railNear } from './rail.js'
@@ -51,18 +52,22 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   float fo=vE.x+g*.05;
   c=mix(hex(0x8f9150),hex(0xb9a55c),smoothstep(.3,.7,b+(dab-.5)*.5));
   c=mix(c,hex(0x6d7d48),smoothstep(.62,.7,dab)*.6);
+  if(sky[13].z>0.)c=mix(mix(hex(0x6d8a45),hex(0x8fae56),smoothstep(.3,.7,b+(dab-.5)*.5)),hex(0x5a7a40),smoothstep(.62,.7,dab)*.6);
   vec2 q=mat2(.92,.39,-.39,.92)*p.xz/vec2(120.,84.);float fh=hs(floor(q));vec2 fe=abs(fract(q)-.5);
   if(fo<.44&&up>.975&&h>10.&&h<70.&&hs(floor(q/3.)+9.)>.6){
     c=fh<.25?hex(0xcf9a5c):fh<.5?hex(0xceb084):fh<.75?hex(0x7d8a4a):hex(0xb0a45c);
     c*=1.-.18*far*step(.5,fract(q.y*9.));
+    if(sky[13].z>0.&&fh<.5)c=mix(c,sky[13].y>0.?hex(0x8fae56):hex(0xd9a93c),.55);
     if(max(fe.x,fe.y)>.475)c=hex(0x5a6b3f);
   }
   if(vE.x<-.35){ // a farm's own field, in rows
     float kind=hs(floor(p.xz/480.)+3.);c=mix(kind<.4?hex(0xcf9a5c):kind<.7?hex(0x7d8a4a):hex(0x906752),kind<.4?hex(0xe7c499):kind<.7?hex(0xb0a45c):hex(0x78605b),mix(.5,step(.5,fract(p.x/4.)),far));
   }
   float spot=vn(p.xz/17.),clump=smoothstep(.35,.7,spot);
-  vec3 wood=leafCol(clamp(vE.z+(vn(p.xz/27.+5.)-.5)*.55,0.,1.));
-  wood=mix(wood*.42,mix(wood,hex(0x4a3b53),.45),smoothstep(1300.,200.,dist))*(.65+.7*clump);
+  float hue=clamp(vE.z+(vn(p.xz/27.+5.)-.5)*.55,0.,1.);vec3 wood=leafCol(hue);
+  if(sky[13].z>0.)wood=mix(mix(hex(0x4d6340),hex(0x7d9a4a),smoothstep(.25,.75,hue)),hex(0xf2bcc6),sky[13].y*smoothstep(.56,.62,hue));
+  if(sky[13].x>0.)wood=mix(hex(0x5f5562),hex(0x3d5443),smoothstep(.4,.6,hue));
+  wood=mix(wood*.42,mix(wood,hex(0x4a3b53),.45-.33*sky[13].z),smoothstep(1300.,200.,dist))*(.65+.7*clump);
   c=mix(c,wood,smoothstep(.47,.51,fo));
   // Violet rock in broad brush strokes
   float stroke=vn(vec2(p.x/40.+p.y/18.,p.z/40.-p.y/30.))*.6+vn(vec2(p.x/13.-p.y/7.,p.z/13.+p.y/9.))*.4;
@@ -75,10 +80,14 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   c=mix(c,rock,smoothstep(200.,270.,h+b*70.));
   c=mix(c,hex(0xf3e4e0),smoothstep(400.,440.,h+b*80.+stroke*60.)*smoothstep(.55,.7,up+(stroke-.5)*.4));
   c=mix(c,mix(hex(0xecd3a8),hex(0xcfa590),smoothstep(1.6,.6,h)),smoothstep(5.,4.,h+dab*3.));
+  if(sky[13].x>0.){ // winter: snow on everything but steep rock and the beach, bluish in the hollows, thinner under the trees
+    float lie=smoothstep(.8,.9,up+(stroke-.5)*.25)*smoothstep(4.,9.,h+dab*3.)*(1.-.45*smoothstep(.47,.51,fo)*(1.-clump*.5));
+    c=mix(c,mix(hex(0xcbd5db),hex(0xf9f4f3),smoothstep(.3,.55,b*.6+dab*.4))*(1.+g*.06),lie*.93);
+  }
   float cd=${CITIES.reduce((s, c) => { const d = `length(p.xz-vec2(${c.x}.,${c.z}.))`; return s ? `min(${s},${d})` : d }, '')};
   if(cd<${CITY.r + 40}.&&h>4.){
     vec2 l=mod(p.xz,60.);bool rx=l.x<13.,rz=l.y<13.;
-    c=hex(0xa89aa8)*(1.+g*.2);
+    c=mix(hex(0xa89aa8)*(1.+g*.2),hex(0xf3f0f2),sky[13].x*smoothstep(.25,.45,b*.5+dab*.5));
     if(sky[12].x>0.){ // street lamps, at every other crossing and half way along
       vec2 q=mod(p.xz-6.5+15.,30.)-15.;float d=length(q);
       if(rx||rz)totalEmissiveRadiance+=hex(0xe08a35)*sky[12].x*(d<max(1.3,dist*.004)?1.6:.5*exp(-d*.16));
@@ -129,7 +138,8 @@ const treeGeo = mergeGeometries([trunk(), flat(blob(5.8, 6, 0, 0, .88, 1)), flat
 // Leaf dabs and a warm rim, both by world position, so crowns look painted rather than faceted
 const treeMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `#include <color_fragment>
   float leafy=vn(vW.xz/1.5+vW.y/1.3)*.6+vn(vW.xz/.6-vW.y/.7)*.4;
-  diffuseColor.rgb*=.72+.6*smoothstep(.35,.62,leafy);`)
+  diffuseColor.rgb*=.72+.6*smoothstep(.35,.62,leafy);
+  if(sky[13].x>0.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.92,.96),smoothstep(.15,.45,dot(normalize(vNormal),(viewMatrix*vec4(0.,1.,0.,0.)).xyz)+(leafy-.5)*.5));`)
 const rooted = treeMat.onBeforeCompile
 treeMat.onBeforeCompile = s => { // they lean out of the way of a low jet, and swing for a moment after it has gone
   rooted(s); s.uniforms.gust = gust
@@ -175,6 +185,7 @@ blockMat.onBeforeCompile = s => {
       bool smashed=vColor.r>${SMASHED / 2}.;
       if(smashed&&sampledDiffuseColor.r<.35)diffuseColor.rgb=shard(vMapUv*64.)>.8?vec3(.5,.6,.7):vec3(.012,.01,.022);
       else diffuseColor.rgb*=vec3(smashed?vColor.r-${SMASHED}.:vColor.r,vColor.gb);
+      if(sky[13].x>0.&&vRoom.w==0.)diffuseColor.rgb=vec3(.86,.89,.94); // snow on the roofs
     #endif`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
     if(sky[12].x>.02){ // after dark people come home, switch lamps on and off and go to bed, each room in its own time
@@ -218,8 +229,12 @@ function refreshGround(c) {
   p.needsUpdate = q.needsUpdate = e.needsUpdate = true
 }
 
-const LEAVES = [0x4d6340, 0x7d8a4a, 0xc99232, 0xd97a30, 0xd2552c, 0xb83a2e, 0x9a2c34].map(h => new THREE.Color(h))
-const leafColour = h => LEAVES[clamp(Math.floor(h * 7.6 - .3), 0, 6)]
+const leafColour = h => col.set(season.trees[clamp(Math.floor(h * 7.6 - .3), 0, 6)])
+const leaves = c => { c.trees.forEach((t, i) => c.treeMesh.setColorAt(i, leafColour(t.hue))); c.treeMesh.instanceColor.needsUpdate = true }
+export function turnSeason(code) { // code: see season.js
+  const turned = setSeason(code); skyUniform.value.set(season.glsl, 39)
+  if (turned) for (const c of chunks.values()) if (c.treeMesh) leaves(c)
+}
 function placeTree(c, i, fall = 0) {
   const t = c.trees[i], e = c.edit?.trees.get(i)
   qt.setFromAxisAngle(UP, t.rot)
@@ -273,7 +288,7 @@ function build(cx, cz) {
   if (c.trees.length) {
     c.treeMesh = new THREE.InstancedMesh(treeGeo, treeMat, c.trees.length)
     c.treeMesh.castShadow = c.treeMesh.receiveShadow = true; c.treeMesh.customDepthMaterial = DEEP
-    c.trees.forEach((t, i) => { placeTree(c, i, 1.5); c.treeMesh.setColorAt(i, leafColour(t.hue)) })
+    c.trees.forEach((t, i) => placeTree(c, i, 1.5)); leaves(c)
     c.treeMesh.computeBoundingSphere(); c.group.add(c.treeMesh)
   }
 
