@@ -48,6 +48,8 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
 
+The F-22's nozzles tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. `node nozzles.mjs` checks it.
+
 ### Wingmen
 
 Magpie and Finch fly in formation with you and take on the police, who then go after them instead of you. One who is shot down is replaced after a little over a minute. Press G, d-pad down on a controller (in the F-35B that is hover, so use the pause menu), or the Wing button on a phone. Free flight by yourself only. `src/wing.js` flies them and `node wing.mjs` checks them.

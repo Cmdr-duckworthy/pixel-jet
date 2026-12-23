@@ -128,3 +128,19 @@ for (const i of [7, 8]) {
   j = at(); j.pos.y = 45; n = 0; while (!j.landed && n++ < 2400) { j.step({ ...idle, throttle: j.speed > 88 * slow ? -1 : j.throttle < .4 ? 1 : 0, pitch: Math.max(-.5, Math.min(.5, (-7 - j.vel.y) * .06)) }); j.touch(() => 10) } log('prop lands', j); assert(j.landed, 'lands')
 }
 console.log('propellers ok')
+
+// The F-22's nozzles: throttle shut and a full pull swing the nose past the flight path, nobody else can, and it always flies again
+{
+  const start = (n, v = 140) => { const f = new Flight(JETS[n]); f.pos.y = 700; f.vel.set(0, 0, -v); f.throttle = 0; return f }, nose = f => new Vector3(0, 0, -1).applyQuaternion(f.q), off = f => nose(f).angleTo(f.vel) * 180 / Math.PI, STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
+  const pull = (f, s, i = {}) => { let most = 0; for (let k = 0; k < s * 60; k++) { f.step({ ...STILL, pitch: 1, throttle: -1, ...i }); most = Math.max(most, off(f)) } return most }
+  for (const n of [0, 1, 5, 6]) { const most = pull(start(n), 2); if (most > 35) throw Error(`plane ${n} flips ${most}`) }
+  const tap = pull(start(4), .25); if (tap > 30) throw Error(`a short pull flips it ${tap}`)
+  const powered = start(4); powered.throttle = .6; const normal = pull(powered, 2, { throttle: 0 }); if (normal > 35) throw Error(`flips with power on ${normal}`)
+  for (const v of [90, 140, 190]) for (const end of ['power', 'none', 'hold']) {
+    const f = start(4, v); let t = 0; while (nose(f).z < .8 && t++ < 240) f.step({ ...STILL, pitch: 1, throttle: -1 }); const at = off(f), left = f.speed, y0 = f.pos.y; let low = y0, back = 0
+    for (let k = 1; k < 900; k++) { f.step({ ...STILL, throttle: end === 'power' || k > 180 ? 1 : 0, pitch: end === 'hold' && k < 180 ? 1 : 0 }); low = Math.min(low, f.pos.y); if (!Number.isFinite(f.pos.y)) throw Error('lost'); if (!back && off(f) < 15 && f.speed > 90) back = k / 60 }
+    console.log('flip from', v, end.padEnd(5), 'pointing back after', (t / 60).toFixed(2), 's, off the path', at | 0, 'speed left', left | 0, 'flies again after', back.toFixed(1), 's, drops', (y0 - low) | 0, 'heads', (f.vel.z > 0 ? 'back' : 'on'))
+    if (v > 100 && (t > 130 || at < 90) || !back || back > 9) throw Error('flip')
+  }
+}
+console.log('nozzles ok')
