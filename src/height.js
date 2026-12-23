@@ -1,8 +1,10 @@
 // Seeded terrain: pure functions of world position, so chunks can be rebuilt at any time.
 const SEED = 1983
-export const CITY = { x: 100, z: -2900, r: 640, h: 14 }, BASE = { x: 0, z: -500, h: 16 }
+// The big cities, joined by the railway of rail.js. All sit the same way on the 60 unit street grid. h: height of the ground there
+export const CITIES = [{ x: 100, z: -2900, r: 640, h: 14 }, { x: -2600, z: 4600, r: 640, h: 43 }, { x: -7160, z: -1460, r: 640, h: 23 }, { x: -2360, z: -9260, r: 640, h: 21 }]
+export const CITY = CITIES[0], BASE = { x: 0, z: -500, h: 16 }
 // The aircraft carrier, long side north to south. y: deck, tower: middle, width and length of the island on its right side
-export const CARRIER = { x: 1850, z: -700, w: 78, l: 340, y: 22, tower: [29, 20, 13, 44] }, TRACK = 760 // radius of the railway around the city
+export const CARRIER = { x: 1850, z: -700, w: 78, l: 340, y: 22, tower: [29, 20, 13, 44] }
 export const deck = (x, z) => { const a = x - CARRIER.x, b = z - CARRIER.z, [i, j, w, l] = CARRIER.tower; return Math.abs(a) > CARRIER.w / 2 || Math.abs(b) > CARRIER.l / 2 ? 0 : Math.abs(a - i) < w / 2 && Math.abs(b - j) < l / 2 ? CARRIER.y + 23 : CARRIER.y }
 export const FLAK = [[-395, -3395], [595, -3395], [-395, -2405], [595, -2405], [900, -1650], [-560, -1700]] // anti-air guns
 export const deckNear = (x, z) => Math.abs(x - CARRIER.x) < 500 && Math.abs(z - CARRIER.z) < 900
@@ -19,7 +21,8 @@ export function noise(x, z, s) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
 export function fbm(x, z, s, o) { let r = 0, a = .5; for (let i = 0; i < o; i++) { r += a * noise(x, z, s + i); x *= 2.03; z *= 2.03; a *= .5 } return r / (1 - a * 2) }
-export const cityDist = (x, z) => Math.hypot(x - CITY.x, z - CITY.z)
+export function cityAt(x, z) { let m = 1e12, c; for (const t of CITIES) { const a = x - t.x, b = z - t.z, d = a * a + b * b; if (d < m) { m = d; c = t } } return c } // the closest one
+export const cityDist = (x, z) => { const c = cityAt(x, z), a = x - c.x, b = z - c.z; return Math.sqrt(a * a + b * b) }
 // The home airbase repeats on a wide grid, so an airstrip is never more than about 4000 units away
 export const SPAN = 6000
 const cell = (v, o) => Math.round((v - o) / SPAN)
@@ -41,7 +44,7 @@ function land(x, z) {
   let h = c < 0 ? Math.max(-30, c * 140) : Math.min(c, 1) * 22 + fbm(x / 420, z / 420, 20, 3) * 60 * ss(.08, .6, c)
   const m = ss(.8, 1.7, c + (noise(x / 1300, z / 1300, 30) - .5) * .7)
   if (m > 0) { const r = 1 - Math.abs(fbm(x / 900, z / 900, 40, 4) * 2 - 1); h += m * (r * r * r * 620 + 20) }
-  const cw = 1 - ss(CITY.r, CITY.r + 260, cityDist(x, z)); h += (CITY.h - h) * cw
+  const cw = 1 - ss(CITY.r, CITY.r + 260, cityDist(x, z)); if (cw > 0) h += (cityAt(x, z).h - h) * cw
   return h
 }
 export function height(x, z) {
