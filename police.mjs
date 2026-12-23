@@ -13,7 +13,7 @@ async function open(opt) {
     window.put = (x, y, z, h = 0) => { game.f.reset(game.f.pos.clone().set(x, y, z), h); game.f.throttle = .5; game.updateWorld(game.f.pos, 0, 999) }
     window.cops = () => game.fx.foes.filter(e => e.cop)
     window.kinds = () => ['bird', 'jet', 'tank'].map(k => cops().filter(e => k === (e.bird ? 'bird' : e.ground ? 'tank' : 'jet')).length)
-    window.hold = (s, x = 100, y = 260, z = -1300) => { for (let i = 0; i < s; i++) { if (i % 4 === 0 || game.dead) put(x, y, z); game.fx.player.hp = 100; run(60) } } // stays around the same place
+    window.hold = (s, x = 100, y = 260, z = -1300) => { for (let i = 0; i < s; i++) { if (i % 4 === 0 || game.dead) put(x, y, z); for (let k = 0; k < 6; k++) { game.fx.player.hp = 100; run(10) } } } // stays around the same place
     window.hide = () => { put(9000, 700, 9000); for (const e of cops()) e.eye = false } // far from everyone
   })
   return { p, g: (f, a) => p.evaluate(f, a), shot: async n => { await p.evaluate(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/pol-${n}.png` }) } }
@@ -25,9 +25,9 @@ const first = await g(() => { put(100, 300, -1300); const b = [...game.chunks.va
 await g(() => run(20)); await shot('one')
 const small = await g(() => { const r = []; put(100, 1000, -1300); run(5)
   let car = null, q; for (let i = 0; i < 400 && !car; i++) { q = game.f.pos.clone().set(100 + (i % 20 - 10) * 60, 0, -1300 + (Math.floor(i / 20) - 10) * 60); q.y = game.surface(q.x, q.z); car = game.carNear(q, 40) }
-  game.setHeat(0); game.fx.explode(q.set(car.x, car.y + 1, car.z), 9, false); r.push(H.stars)
+  for (const blast of [false, true]) { car = game.carNear(q, 400); game.setHeat(0); game.fx.explode(game.f.pos.clone().set(car.x, car.y + 1, car.z), blast ? 54 : 9, blast); r.push(H.stars) }
   put(1800, 500, 900); game.setHeat(0); const b = [...game.chunks.values()].filter(c => c.buildings.length > 3 && c.buildings.every(b => b.ny < 3))[0].buildings[0]; game.fx.explode(q.clone().set(b.x + 7, b.y + 6, b.z + 7), 14); r.push(H.stars); return r })
-ok('so does a single car, or a single house', small.join() === '1,1', small)
+ok('so does a single car, shot or hit by a missile that takes the road with it, or a single house', small.join() === '1,1,1', small)
 ok('someone else’s explosion does not', await g(() => { game.setHeat(0); const b = [...game.chunks.values()].flatMap(c => c.buildings).find(b => b.alive > 20); game.fx.explode(game.f.pos.clone().set(b.x + 7, b.y + 20, b.z + 7), 54, true, true); run(5); return H.points === 0 }))
 const teams = []; for (const n of [1, 2, 3, 4, 5]) teams.push(await g(n => { game.setHeat(0); put(100, 260, -1300); game.setHeat(n); let most = [0, 0, 0], low = 100, sum = 0; for (let i = 0; i < 30; i++) { hold(1); kinds().forEach((k, j) => { most[j] = Math.max(most[j], k) }) } return most }, n))
 ok('every star sends more', JSON.stringify(teams.map(t => t.reduce((a, b) => a + b))) === '[1,2,3,5,7]', teams)

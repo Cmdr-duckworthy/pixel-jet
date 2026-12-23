@@ -135,7 +135,8 @@ function under(x, z, y, f) { // the piece of bridge above or below a point: f(ro
 
 const [cars, beams] = carsOf(500), [trucks, truckBeams] = fill(box(box(box(new Build(), 0, .9, -6.2, 2.9, 3, 2.8, 0xffffff, 0xd0d0d8), 0, .5, 0, 2.4, .9, 14, INK), 0, 1.4, 1.6, 3.1, 3.7, 11.6, 0xf4f1e4, 0xdbd2d0), box(box(new Build(), 0, 1, -7.7, 2.6, .7, .3, 0xffe9a0), 0, 1, 7.5, 2.6, .7, .3, 0xe0402c), 120)
 for (const o of [cars, trucks]) { o.setColorAt(0, PAINT[0]); o.count = 0 }
-let struck = null, fallen = []
+let struck = null, fallen = [], caught = []
+const carsIn = (p, r) => { const out = []; for (const o of shown.values()) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i), k = name(o.l, l, i); if (Math.abs(c.x - p.x) < r && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < r * .8 && free(o, c) > .5 && !gone(k)) out.push({ k, x: c.x, y: c.y + 1, z: c.z, r: 8 }) } return out }
 const SOLID = { kind: 'road' }
 life.roads = {
   shown, carAt, under, free,
@@ -158,11 +159,11 @@ life.roads = {
   at: (x, y, z) => decks.size ? under(x, z, y, (deck, side, half, i, ahead, p) => { side = Math.abs(side); return y < deck + 1 && y > deck - SLAB - .6 && side < half + .6 || y < deck && i % BAY === 0 && Math.abs(ahead) < 1.8 && Math.abs(side - half * .5) < 1.8 && p.kind[i] === BRIDGE ? SOLID : null }) : null,
   deck: (x, z, y) => under(x, z, y, (deck, side, half) => y > deck - 4 && Math.abs(side) < half ? deck : null), // for tanks: the road under the tracks, if they are up there
   over: (x, z, y) => under(x, z, y, (deck, side, half) => y < deck - SLAB && Math.abs(side) < half ? deck : null), // the bridge overhead
-  hit(p, r) { const h = { x: p.x, y: p.y, z: p.z, r }; holes.push(h); struck = p; fallen = []; for (const o of shown.values()) wreck(o, h, fallen) },
+  hit(p, r) { const h = { x: p.x, y: p.y, z: p.z, r }; holes.push(h); struck = p; fallen = []; caught = carsIn(p, r); for (const o of shown.values()) wreck(o, h, fallen) },
   near(p, r) { for (const o of shown.values()) if (o.d < 1700) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i); if (Math.abs(c.x - p.x) < r && Math.abs(c.z - p.z) < r && Math.abs(c.y - p.y) < r + 4 && Math.hypot(c.x - p.x, c.z - p.z) < r && free(o, c) > .5 && !gone(name(o.l, l, i))) return { x: c.x, y: c.y, z: c.z } } return null },
   strike(p, r, out) {
-    if (struck === p) out.push(...fallen); struck = null
-    for (const o of shown.values()) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i); if (Math.abs(c.x - p.x) < r && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < r * .8 && free(o, c) > .5 && !gone(name(o.l, l, i))) { life.dead.set(name(o.l, l, i), life.t + 60); out.push({ x: c.x, y: c.y + 1, z: c.z, r: 8 }) } }
+    const same = struck === p; if (same) out.push(...fallen); struck = null
+    for (const c of same ? caught : carsIn(p, r)) { life.dead.set(c.k, life.t + 60); out.push(c) } // looked up before the blast broke the road under them
   },
   step(t, p, level) {
     let n = 0, m = 0; const a = cars.instanceColor.array, b = trucks.instanceColor.array
