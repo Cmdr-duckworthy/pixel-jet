@@ -9,6 +9,7 @@ import { lockedBy } from './threat.js'
 import { emote, rock } from './emotes.js'
 import { war, setMode, pack, unpack, wound, enemy } from './foes.js'
 import { paint } from './jet.js'
+import { stepGunner } from './gunner.js'
 import { PAINTS, TRAILS, worn } from './looks.js'
 import { packHeat, unpackHeat, reported } from './heat.js'
 import { packRush, unpackRush, friendScored } from './rush.js'
@@ -88,7 +89,7 @@ function heard(m) {
 function state(p, s) {
   const [ride, alive, x, y, z, a, b, c, d, vx, vy, vz, throttle, gear, firing, roll, pitch, e, g, h, k, left, right, hull = 100, look = 0] = s, f = p.f; p.look = look
   const back = p.age > 1 || !p.alive // seen again after a gap
-  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.hostile(p.id) || alive > 1, hot: net.marked(p.id), firing: !!firing, hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
+  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.hostile(p.id) || alive > 1, hot: net.marked(p.id), firing: !!(firing & 1), crew: !!(firing & 2), hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
   if (alive === 3 && f.down !== 3 && p.shown && p.rides[p.ride]) abandon(p.rides[p.ride], p.v)
   Object.assign(f, { down: alive > 1 ? alive : 0, throttle, gear, left, right, fan: p.ground ? 0 : left, tank: p.ground, spec: TANKS[p.ride - 2] ?? JETS[p.ride] }); p.input.roll = roll; p.input.pitch = pitch
   if (back || p.f.pos.distanceToSquared(p.to) > 22500) { f.pos.copy(p.to); f.q.copy(p.tq); f.mount.q.copy(p.tm) }
@@ -141,6 +142,7 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     p.make = p.ground ? ['tank', p.ride - 2] : ['jet', p.ride]
     const trail = TRAILS[p.look >> 5] ?? TRAILS[0]; if (p.ground) fx.dust(Object.assign(g, { speed: p.v.length() * .6, v: 1 }), trail); fx.stepTrail(p, trail, g, !p.ground)
     p.rides.forEach(o => { if (o) o.o.visible = o === m }); m.pose(g, p.input, no, t, 0, 0); rock(g, m.o); g.smoke = trail.name === 'Vapour' ? [PAINT[p.id - 1]] : trail.c; if (g.down) fx.trail(g.pos, true); fx.showWear(m, p, p.hull, p.v)
+    if (m.crew) stepGunner(dt, t, m.crew, g, p.crew ? [...fx.foes.filter(e => e !== p && !e.friend && e.hp > 0), ...net.hostile(p.id) && alive ? [{ p: f.pos, v: f.vel, hp: 1 }] : []] : [], true) // shortcut: this game guesses who a friend's gunner is after; send it if that ever looks wrong
     if (p.firing) for (p.heat += dt; p.heat > 0; p.heat -= .08) fx.showShot(g.mount, p.v); else p.heat = 0
   }
   hostAge += dt // take the enemies over once nobody has sent any for a while

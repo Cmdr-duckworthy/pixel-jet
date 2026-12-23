@@ -129,6 +129,18 @@ for (const i of [7, 8]) {
 }
 console.log('propellers ok')
 
+// The gunner plane: whatever the stick does it stays the right way up, never pulls hard, and comes back to level by itself
+{
+  const at = () => { const j = new Flight(JETS[9]); j.throttle = .6; return j }
+  let j = at(), most = 0, lean = 0; run(j, {}, 20); log('gunner level', j); assert(Math.abs(j.pos.y - 230) < 25 && !j.stalled && j.speed > 70, 'flies level hands off')
+  for (const k of [{ roll: 1 }, { pitch: 1 }, { roll: -1, pitch: -1 }, { roll: 1, pitch: 1 }]) { j = at(); j.pos.y = 900; for (let i = 0; i < 720; i++) { j.step({ ...idle, ...k, throttle: 1 }); most = Math.max(most, j.g); lean = Math.max(lean, Math.abs(j.bank)) } assert(!j.stalled, 'no stall'); run(j, {}, 8); log('gunner after ' + JSON.stringify(k), j); assert(Math.abs(j.bank) < .05 && Math.abs(j.vel.y) < 6, 'level again') }
+  console.log('gunner most g', most.toFixed(2), 'lean', lean.toFixed(2)); assert(most < 2.8 && lean < 1.15, 'gentle')
+  j = at(); run(j, { roll: 1 }, 2); const y = j.pos.y, h = heading(j); run(j, { roll: 1 }, 4); const rate = ((heading(j) - h + 360) % 360) / 4; console.log('gunner turns', rate.toFixed(1), 'deg/s, height', (j.pos.y - y).toFixed(1)); assert(rate > 8 && rate < 25 && Math.abs(j.pos.y - y) < 12, 'slow turns that hold their height')
+  j.startBarrel(1); assert(!j.barrel, 'no barrel rolls')
+  j = at(); j.settle(0); j.pos.y = 10 + j.spec.stand; let n = 0; while (j.landed && n++ < 1200) j.taxi({ ...idle, throttle: 1, pitch: j.v > 45 ? .5 : 0 }, () => 10); run(j, { throttle: 1 }, 5); console.log('gunner takes off after', n / 60); assert(!j.landed && j.pos.y > 20, 'takes off')
+  j = at(); j.pos.y = 45; n = 0; while (!j.landed && n++ < 2400) { j.step({ ...idle, throttle: j.speed > 57 ? -1 : j.throttle < .4 ? 1 : 0, pitch: Math.max(-.5, Math.min(.5, (-7 - j.vel.y) * .06)) }); j.touch(() => 10) } log('gunner lands', j); assert(j.landed, 'lands')
+}
+
 // The nozzles of the F-22 and F-35B: throttle shut and a full pull swing the nose past the flight path, nobody else can, and it always flies again
 {
   const start = (n, v = 140) => { const f = new Flight(JETS[n]); f.pos.y = 700; f.vel.set(0, 0, -v); f.throttle = 0; return f }, nose = f => new Vector3(0, 0, -1).applyQuaternion(f.q), off = f => nose(f).angleTo(f.vel) * 180 / Math.PI, STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }

@@ -44,6 +44,7 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | F-35B Lightning II | Hovers, lands and lifts off on the spot, and turns a little better than most when slow |
 | Comet | Hypersonic, about 2,400 knots low down and more up high. An original design in the spirit of the SR-72 idea |
 | Old warbird | A piston fighter with small turning circles, about 500 knots flat out |
+| Gunner plane | Slow, tough and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
 | Crop duster | A biplane that cruises at about 210 knots, slow enough to skim the trees |
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
@@ -103,7 +104,7 @@ Smaller things: flocks of birds that scatter when a jet comes close, a deck crew
 
 ### Weapons
 
-Everything but the Comet carries three weapons besides its guns, and the third is special to it.
+Everything but the Comet and the gunner plane carries three weapons besides its guns, and the third is special to it.
 
 | Vehicle | 1 | 2 | 3 |
 | --- | --- | --- | --- |
@@ -113,6 +114,7 @@ Everything but the Comet carries three weapons besides its guns, and the third i
 | F-35B Lightning II | Homing missile | Strike missile | Rockets: twelve in a ripple |
 | Comet | Homing missile | | |
 | Old warbird | Homing missile | Rockets | Carpet bomb |
+| Gunner plane | Homing missile | Carpet bomb | |
 | Crop duster | Homing missile | Rockets | Spray: harmless powder |
 | Heavy tank | Guided missile | Shell | Mortar: over the rooftops with a big blast |
 | Light tank | Guided missile | Shell | Rail shot: straight through walls and armour |

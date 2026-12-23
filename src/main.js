@@ -3,7 +3,7 @@ import { sky, holes } from './clouds.js'
 import { stepStorm, stormAt, strikeNear, weather, rough, calm } from './storm.js'
 import { wild, stepWild, calmWild, swirl, spoutAt, fogAt, lightsAt } from './wild.js'
 import { skyTime, scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
-import { Flight, JETS, burn, DT, TICK, G, setStep, sweet } from './flight.js'
+import { Flight, JETS, CLIMB, burn, DT, TICK, G, setStep, sweet } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
@@ -23,6 +23,7 @@ import { PAINTS, TRAILS, feat, worn } from './looks.js'
 import { net, join, leave, died, fired, stepNet } from './net.js'
 import { seeker, stepFoes, stepSeeker, war, spawn, spawnTank, terrain, craft } from './foes.js'
 import { heat, setHeat, stepHeat } from './heat.js'
+import { stepGunner } from './gunner.js'
 import { wing, callWing, stepWing } from './wing.js'
 import { baseDist, deck, strip, CARRIER } from './height.js'
 import { life, lifeAt, carNear, stepLife, stepCables, cables, resetLife } from './life.js'
@@ -73,6 +74,7 @@ const RIDES = [
   { f: new Flight(JETS[6]), model: jetModel(6), span: 10.4, show: 13, tough: 1.4 },
   { f: new Flight(JETS[7]), model: jetModel(7), span: 10.4, show: 11, tough: 1.1 },
   { f: new Flight(JETS[8]), model: jetModel(8), span: 10.4, show: 11, tough: 1.1 },
+  { f: new Flight(JETS[9]), model: jetModel(9), span: 12, show: 13.5, tough: .75 },
 ]
 RIDES.forEach((r, i) => { r.f.ride = i }) // picks the cockpit
 let ride = RIDES[0], f = ride.f, body = ride.model.o
@@ -203,7 +205,7 @@ function showTitle() {
 function play(i = opts.ride, run = false, course = -1) {
   race.home = course; race.last = null; clearTape()
   title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true; document.body.classList.toggle('rush', run); if (run) endless(!net.on)
-  if (net.on) fx.say('ROOM ' + net.code); else if (pad.on && !pad.point && !f.tank) fx.say('DOUBLE TAP STICK TO ROLL')
+  if (net.on) fx.say('ROOM ' + net.code); else if (pad.on && !pad.point && !f.tank && !f.spec.steady) fx.say('DOUBLE TAP STICK TO ROLL')
 }
 const dress = (p, t) => { for (const r of RIDES) paint(r.model, PAINTS[p]); fx.wearing.trail = TRAILS[t] }
 fx.hooks.feat = (k, n, best) => { for (const l of feat(k, n, best)) { unlocked.push(l); sfx.fanfare() } }
@@ -404,13 +406,14 @@ function flyTo(x, y) {
   const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
   if (x || y) mark = aimed.copy(f.pos).addScaledVector(go, 300).addScaledVector(side, x * 110).addScaledVector(over, y * 80)
   if (f.loose > .3 && y <= .92) { held = 0; mark = null; return } // an F-22 or F-35B with its nose off the flight path: hands off until it flies again
-  if (y > .92) { held = 0; input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop
+  if (y > .92 && !f.spec.steady) { held = 0; input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop
   held = f.wheels ? 0 : y ? clamp(go.y, -.5, .5) : held * Math.exp(-DT / 3) // drifts back to level over a few seconds
   let climb = y > 0 ? y * .95 : y * .85 || held
   if (!y && f.away > 0) climb = .22
   // Never flown into the ground: level off just above it, or settle gently once the wheels are down. Rolled past the vertical it needs longer to come round
   const slow = f.wheels ? 1.2 : 1.6 + clamp(Math.abs(f.bank) - .9, 0, 1.6) * .5
-  for (const s of race.active ? [.4, 1.2] : [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + 1.5 * !f.wheels - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
+  for (const s of f.spec.steady ? [1, 1.8, 3.5, 5] : race.active ? [.4, 1.2] : [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + (f.spec.steady ? 10 : 1.5) * !f.wheels - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
+  if (f.spec.steady) { input.roll = x; input.pitch = clamp(climb / CLIMB, -1, 1); return }
   // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
   // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
   const most = clamp(.0068 * air * air * k / G * (1 + .7 * sweet(air)), 1.2, (6.5 + 3 * sweet(air)) * k), turn = x * Math.abs(x) ** .3 * most // small pushes already turn
@@ -425,6 +428,7 @@ function flyTo(x, y) {
 // Let go near level and the wings settle; let go further over, or upside down, and it stays there. Low down, or with the wheels out, flyTo takes over
 let saving = 0 // seconds left of flyTo keeping the jet off the ground
 function flySeat(x, y) {
+  if (f.spec.steady) return flyTo(x, y)
   held = 0; const v = Math.max(f.speed, 40 * f.spec.slow), climb = f.vel.y / v, over = Math.abs(f.bank)
   if (!f.landed && !f.wheels) {
     // Room it takes to come round from here: roll upright, then pull out of the dive. Rising ground ahead counts as well
@@ -455,7 +459,7 @@ function autoThrottle(y, v, turn = 0) { // turn: how hard, to slow down for a ti
 const way = new THREE.Vector3(); let under = false
 const clampT = v => THREE.MathUtils.clamp(v, .05, 1), aimed = new THREE.Vector3()
 let notch = 0
-const turrets = m => m.turret ? [m.o, m.turret, ...m.turret.children] : [m.o]
+const turrets = m => m.turret ? [m.o, m.turret, ...m.turret.children] : m.crew ? [m.o, m.crew.head, m.crew.gun] : [m.o]
 export function step() {
   if (tape.on) return stepTape(TICK)
   if (replay.on) { if (net.on) stepNet(DT, t, f, RIDES.indexOf(ride), input, 0, false); return stepReplay(TICK) } // friends still need to hear that the run is over
@@ -469,7 +473,8 @@ export function step() {
     else if (pad.on) { // part way sideways holds a banked turn, all the way keeps rolling; letting go levels out
       const s = steer(); input.pitch += s.lift
       fwd.set(0, 0, -1).applyQuaternion(f.q)
-    if (Math.abs(s.x) < .45 * Math.abs(s.y)) {} // mostly up or down: a clean loop, wings left as they are
+    if (f.spec.steady) input.roll += s.x
+    else if (Math.abs(s.x) < .45 * Math.abs(s.y)) {} // mostly up or down: a clean loop, wings left as they are
     else if (Math.abs(s.x) > .85 || Math.abs(f.bank) > 1.6 || Math.abs(fwd.y) > .8) input.roll += s.x * Math.abs(s.x)
     else if (s.x) input.roll = THREE.MathUtils.clamp((s.x * 1.4 - f.bank) * 2.5, -1, 1)
     }
@@ -498,6 +503,7 @@ export function step() {
   if (!dead) findAim()
   stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0 && !(f.cut > 0), ticks++)
   if (!down.on) ride.model.pose(f, input, fx.loaded, t, fx.AMMO[fx.sel].tip, fx.swapping / .42)
+  const crew = ride.model.crew && stepGunner(DT, t, ride.model.crew, f, dead || parked() || photo.on ? [] : fx.foes.filter(e => !e.friend && !e.wing && !e.quit && e.hp > 0)) // the rival is not shot at before the duel
   if (!dead || down.jet) fx.showWear(ride.model, fx.player, fx.player.hp / 100, f.vel)
   fx.player.safe = parked(); stepThreat(DT, f, !dead)
   if (net.on && seeker.target?.net && net.hostile(seeker.target.id) && fx.sel === 0 && seeker.lock > .3 && ticks % 45 === 0) fx.tell('l', -1, seeker.target.id) // warn a friend who is being locked on to
@@ -513,7 +519,7 @@ export function step() {
   rock(f, body); stepEmotes(DT, fx.wearing.trail.name === 'Vapour' ? PAINTS[worn()[0]].c : fx.wearing.trail.c)
   if (rush.on && !rush.over) { const foes = craft(); record(DT, f, !dead && firing(), [...turrets(ride.model), ...foes.flatMap(e => turrets(e.jet ?? e.m)), ...fx.flying.map(m => m.o)], foes) }
   moveCamera(); body.visible = !dead && view < .8 || down.jet
-  stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, !dead && firing())
+  stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets)
     const about = [...(dead ? [] : [f]), ...flying()]; stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) }
   stepHeat(DT, t, T, !!dead, !rush.on && (!net.on || net.enemies)); stepFoes(DT, T); stepWing(DT, t, f, !dead && !f.tank && !f.landed, solo()); stepQuests(DT, t, f, !dead, solo())

@@ -238,12 +238,17 @@ export function showShot(m, vel, own = false) { // another player's round: only 
   const e = shots[next = (next + 1) % SHOTS]; e.foe = !own; e.ghost = true; e.life = 1.7; sfx.foeGun(m.pos)
   e.p.set(0, 0, -7).applyQuaternion(m.q).add(m.pos); e.v.set(0, 0, -SPEED).applyQuaternion(m.q).add(vel)
 }
+export function crewShoot(from, dir, vel, show) { // a gunner's round: hurts enemies and nothing else, so nobody is blamed for stray ones. show: not even that
+  const e = shots[next = (next + 1) % SHOTS]; e.foe = false; e.ghost = show || 'crew'; e.life = 1.1; sfx.foeGun(from)
+  e.p.copy(from).addScaledVector(dir, 2); e.v.copy(dir).multiplyScalar(SPEED).add(vel)
+}
+const winged = p => { for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true } }
 const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }
 function hitShot(p, foe, f, alive) {
   if (foe) {
     if (struck(p, f, alive)) return true
     const o = mates.find(o => p.distanceToSquared(o.p) < 81); if (o) { mark(o, p); o.hp -= 9; for (let i = 0; i < 3; i++) ember(p.x, p.y, p.z, 14); return true }
-  } else for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp--; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true }
+  } else if (winged(p)) return true
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
     sfx.impact(p)
@@ -284,7 +289,7 @@ const ARMS = [
   { name: 'ROCKET', r: 22, tip: 1, icon: 8, hit: 24, rockets: 12, cool: 1.2 },
   { name: 'SPRAY', r: 0, tip: 3, icon: 9, spray: 110, cool: 2.3 }, // does no harm at all
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light, F-22, F-35B, Comet, crop duster, warbird
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3]].map(l => l.map(i => ARMS[i])) // twin, delta, heavy, light, F-22, F-35B, Comet, crop duster, warbird, gunner plane
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
@@ -292,7 +297,7 @@ export let sel = 0, loaded = racks[0], swapping = 0
 export const reel = { pos: 0, v: 0, to: 0 }
 export function swapAmmo(dir) {
   if (AMMO.length < 2) return sfx.dry()
-  sel = (sel + dir + 3) % 3; loaded = racks[sel]; reel.to += dir; reel.v += dir * 9; swapping = SWAP; sfx.ratchet(); jolt(.12); buzz(12)
+  sel = (sel + dir + AMMO.length) % AMMO.length; loaded = racks[sel]; reel.to += dir; reel.v += dir * 9; swapping = SWAP; sfx.ratchet(); jolt(.12); buzz(12)
 }
 export const swapTo = i => { const d = (i - sel + 4) % 3 - 1; if (i !== sel && AMMO[i]) swapAmmo(d || 1) }
 export const buzz = (p, s = .35) => { rumble(p * 4, s); try { navigator.vibrate?.(p) } catch {} } // Android only; iPhones ignore it
@@ -474,7 +479,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   for (const e of shots) {
     if (e.life <= 0) continue
     e.life -= dt
-    for (let i = 0; i < 3 && e.life > 0; i++) { e.p.addScaledVector(e.v, dt / 3); if (e.ghost ? (e.ghost === 'ai' && struck(e.p, f, alive)) || solid(e.p.x, e.p.y, e.p.z) : hitShot(e.p, e.foe, f, alive)) e.life = 0 }
+    for (let i = 0; i < 3 && e.life > 0; i++) { e.p.addScaledVector(e.v, dt / 3); if (e.ghost ? (e.ghost === 'ai' && struck(e.p, f, alive)) || (e.ghost === 'crew' && winged(e.p)) || solid(e.p.x, e.p.y, e.p.z) : hitShot(e.p, e.foe, f, alive)) e.life = 0 }
     if (e.life > 0) tracers.setColorAt(n, c.set(e.foe ? 0xff6040 : 0xffe9a0)), tracers.setMatrixAt(n++, m.compose(e.p, q.setFromUnitVectors(Z, v.copy(e.v).normalize()), s.set(1, 1, 1)))
   }
   tracers.count = n; upload(n, tracers.instanceMatrix, tracers.instanceColor)

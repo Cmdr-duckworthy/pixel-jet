@@ -14,6 +14,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 
 // The jets by vehicle number (2 and 3 are the tanks). vector: how much its nozzles help when slow. They tilt, so it still turns when slow, and can swing its nose right past the way it is flying; stealth: hard to lock on to;
 // slow: how fast its air is compared to a jet's, so a propeller plane stalls, turns and lands at that share of a jet's speeds, in as much smaller circles. fixed: its wheels stay out; sit: how far back it leans on its tail wheel
+// steady: a big plane that flies itself level. The stick sets how far it banks and climbs, no rolls or loops, and it never pulls more g than this
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6 }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8 },
@@ -22,7 +23,9 @@ export const JETS = {
   6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420 },
   7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16 }, // crop duster
   8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15 }, // old warbird
+  9: { stand: 2, thrust: .85, slow: .65, prop: true, steady: 2.2 }, // gunner plane
 }
+export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
 export const burn = f => f.kick > 0 ? 1 : f.throttle
 // 0 to 1, how hard the pull is for the air around it to turn to mist: a tight turn, or the nose swung off the flight path
@@ -45,7 +48,7 @@ export class Flight {
     if (!(this.cut > 0)) return this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
     this.lever = clamp(this.lever + throttle * 0.6 * DT, 0, 1); this.cut = Math.max(0, this.cut - DT); this.throttle = this.cut ? 0 : this.lever
   }
-  startBarrel(dir) { if (this.barrel <= 0 && !this.landed && !this.hovering) { this.barrel = ROLL_T; this.barrelDir = dir } }
+  startBarrel(dir) { if (!this.spec.steady && this.barrel <= 0 && !this.landed && !this.hovering) { this.barrel = ROLL_T; this.barrelDir = dir } }
   // Hovering: held up by the lift fan instead of the wings, from the switch until there is enough speed to fly again
   get hovering() { return !this.landed && (this.hover || this.fan > 0 && this.speed < 95) }
   toggleHover() {
@@ -100,26 +103,29 @@ export class Flight {
     const auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
 
     const path = (lift - G * u.y) / (this.kick > 0 ? Math.max(v, 95) : v) // how fast the flight path itself is pitching
+    const { steady } = this.spec
     let pr
-    if (pitch) {
+    if (pitch && !steady) {
       pr = pitch * (pitch > 0 ? 1.5 + edge * .7 : 1.1) * auth * this.spec.pitch
       pr = clamp(pr, path - 6 * (aoa + 0.14), path + 6 * (0.27 * this.spec.pitch - aoa))
     } else {
       // Hold altitude through a bank, then ease the flight path level.
       let n = u.y > 0.3 ? 1 / u.y : u.y
-      if (want !== undefined) n = want
+      if (steady) n = clamp(1 + (n - 1) * .4 + clamp(((this.away > 0 ? .22 : pitch * CLIMB) - this.vel.y / v) * 4, -1.5, 3), -.5, steady) // the side of the hull holds up part of it in a bank
+      else if (want !== undefined) n = want
       else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * 4, -1.5, 3) // climbs out by itself after a takeoff
       pr = path + 4 * (clamp(n * G / k * A_STALL - A0, want === undefined ? -0.1 : -0.17, 0.24) - aoa)
     }
     if (a < V_STALL && !this.kick) pr -= (1 - a / V_STALL) * 2.5
     if (nozzles) pr += ((pitch > .1 ? pitch * 2.7 * ease((2.8 - round) / .4) : pitch < -.1 ? pitch * 2 : ease((this.throttle - .2) / .3) * 1.1 - 1.1) - pr) * nozzles
     let rr = roll ? roll * 3.3 * auth * this.spec.roll : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : 0
+    if (steady) rr = clamp((roll * BANK - this.bank) * 1.5, -.8, .8) * auth
     const yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5 * (1 - loose)
     const s = 1 - Math.exp(-8 * DT)
     this.pr += (pr - this.pr) * s; this.rr += (rr - this.rr) * s; this.yr += (yr - this.yr) * s
 
     // Pulling up hard with power on lights the burner and halves the climb's cost, so loops carry their speed over the top
-    const pull = pitch > .6 && this.throttle > .3 && f.y > .15 && u.y > -.95 && Math.abs(r.y) < .6 // not in a flat turn: there the throttle decides
+    const pull = !steady && pitch > .6 && this.throttle > .3 && f.y > .15 && u.y > -.95 && Math.abs(r.y) < .6 // not in a flat turn: there the throttle decides
     let grav = pull ? G * .5 : G
     if (this.barrel > 0) { // constant body-up pull while rolling traces a corkscrew and returns to the original path
       this.rr = this.barrelDir * 2 * Math.PI / ROLL_T; this.pr = 0
