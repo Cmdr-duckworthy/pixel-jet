@@ -1,13 +1,14 @@
-// Anti-air guns around the city and on the coast, and the turrets of the warships. They only wake for the most wanted, and in endless mode.
+// Anti-air guns around the city and on the coast, and the turrets of the warships. They only wake for the most wanted, and in endless mode. Ships also shoot, and send homing missiles, while their group is angry.
 // shortcut: every game works out the fire at its own player only, so in a room you don't see the bursts around friends; send them if that is ever missed
 import { Vector3, Quaternion } from 'three'
 import { Build, makeMat } from './jet.js'
 import { scene } from './render.js'
 import { solid } from './world.js'
 import { height, FLAK } from './height.js'
-import { foes, hooks, explode, flakShell, hurt, say } from './fx.js'
+import { foes, hooks, explode, flakShell, foeMissile, hurt, say } from './fx.js'
+import { lockedBy } from './threat.js'
 import { life } from './life.js'
-import { turrets, bearing, aim } from './fleet.js'
+import { fleet, turrets, bearing, aim, angry } from './fleet.js'
 import * as sfx from './audio.js'
 
 const SPEED = 520, still = new Vector3(), to = new Vector3(), jit = new Vector3(), R = n => (Math.random() - .5) * 2 * n
@@ -19,6 +20,7 @@ export const guns = FLAK.map(([x, z], i) => {
   g.o.add(g.top); scene.add(g.o); return g
 }).concat(turrets)
 const shells = [], face = new Quaternion(), look = new Vector3(), NORTH = new Vector3(0, 0, -1)
+let salvo = 6 // seconds until the next missile from an angry group
 const leave = g => { const i = foes.indexOf(g); if (i >= 0) foes.splice(i, 1); g.out = false }
 export function stepFlak(dt, on, f, target) { // target: this player is fair game: in the air, or on a battleship, which only the big guns of the warships go for
   const ship = f.spec.ship
@@ -27,9 +29,9 @@ export function stepFlak(dt, on, f, target) { // target: this player is fair gam
     if (dead && dead <= life.t) { life.dead.delete(g.k); dead = 0 }
     if (g.off) { if (g.out) { g.hp = 0; leave(g) } continue } // went with its part of the ship
     if (g.out && g.hp <= 0 && !dead) { life.dead.set(g.k, dead = life.t + g.back); explode(g.p.clone(), 30); if (hooks.fallen) hooks.fallen(g); else say('GUN DESTROYED') } // the blast tells everyone else
-    if (!g.ship) g.o.visible = !dead; const d = g.p.distanceTo(f.pos), near = on && !dead && d < g.range + 300
+    if (!g.ship) g.o.visible = !dead; const d = g.p.distanceTo(f.pos), near = (on || g.ship && angry(g.ship)) && !dead && d < g.range + 300
     if (near !== g.out) if (near) { g.hp = g.main ? 26 : 10; g.by = null; g.out = true; foes.push(g) } else leave(g)
-    if (!near || !target || d > g.range || (ship ? !g.main : f.pos.y < g.p.y + 25)) { g.left = 0; if (g.ship) aim(g, null, .02); continue }
+    if (!near || !target || d > g.range || (ship ? !g.ship : f.pos.y < g.p.y + 25)) { g.left = 0; if (g.ship) aim(g, null, .02); continue }
     const time = d / SPEED; to.copy(f.pos).addScaledVector(f.vel, time)
     look.subVectors(to, g.p).normalize(); if (g.ship) { aim(g, look, g.main ? .03 : .12); if (bearing(g, look) === null) { g.left = 0; continue } } else g.top.quaternion.slerp(face.setFromUnitVectors(NORTH, look), .12)
     if ((g.cool -= dt) > 0) continue
@@ -44,5 +46,8 @@ export function stepFlak(dt, on, f, target) { // target: this player is fair gam
     shells.push({ p: to.clone(), t: time, r: 20, hit: 6, big: 1 }); flakShell(g.p, to, time); sfx.foeGun(g.p)
   }
   for (let i = shells.length; i--;) { const s = shells[i]; if ((s.t -= dt) > 0) continue; shells.splice(i, 1); flakShell(null, s.p, 0, s.big); if (target && (f.off?.(s.p) ?? s.p.distanceTo(f.pos)) < (ship ? s.r / 3 : s.r)) hurt(s.hit, f, s.p) }
+  // One of the ships still afloat locks on for two seconds, then fires
+  const s = target && fleet.filter(s => s.on && angry(s) && s.far < 1500).sort((a, b) => a.far - b.far)[0]
+  if (!s) salvo = Math.max(salvo, 4); else { if ((salvo -= dt) < 2) lockedBy(look.set(s.x, 30, s.z)); if (salvo <= 0) { salvo = 11 + Math.random() * 6; jit.set(s.x, 34 * s.size, s.z); foeMissile(jit, look.subVectors(f.pos, jit).normalize().setY(Math.max(look.y, .5)).normalize(), 'me') } }
   life.fleet.burn(dt)
 }

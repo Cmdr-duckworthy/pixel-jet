@@ -62,7 +62,7 @@ let room = { on: false }
 export function roomUi() { // the pause menu's room line and buttons
   document.body.classList.toggle('room', room.on); $('m-season').disabled = room.on; $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
   const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
-  $('m-games').hidden = !room.on || room.endless; $('m-games').disabled = n < 2; for (const id of ['m-tag', 'm-race', 'm-outlaw']) $(id).hidden = room.party?.on; $('m-stop').hidden = !room.party?.on; $('m-alone').hidden = n > 1
+  $('m-games').hidden = !room.on || room.endless; $('m-games').disabled = n < 2; for (const id of ['m-tag', 'm-race', 'm-outlaw', 'm-sea']) $(id).hidden = room.party?.on; $('m-stop').hidden = !room.party?.on; $('m-alone').hidden = n > 1
   const best = saved.best?.[slot()]
   $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : course < 0 ? 'Choose your ride' : 'Choose your jet'
 }

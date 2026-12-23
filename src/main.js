@@ -176,7 +176,7 @@ for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e
 const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYaw + x * k); f.aimPitch = THREE.MathUtils.clamp(f.aimPitch + y * k, -.2, .62) } // finer through the sight
 const racer = r => !r?.f.tank && !r?.f.spec.heli // fast enough for games and races
 function setRide(i, at) { // at: { p, a } to be put there instead of at a starting place
-  if (party.on && !racer(RIDES[i])) i = 0
+  if (party.on) i = party.ship ? 11 : racer(RIDES[i]) ? i : 0
   const from = f.pos.clone(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
   document.body.classList.toggle('tank', !!f.tank); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
   if (at) { updateWorld(at.p, 0, 999); reset(at.p, at.a); if (!f.tank) { f.settle(at.a) } } else begin(from)
@@ -228,7 +228,7 @@ function rejoin() {
   const d = o.vel.clone().setY(0).normalize(), p = o.pos.clone().addScaledVector(d, -70); p.x -= d.z * 25 * net.id; p.z += d.x * 25 * net.id; p.y = Math.max(p.y + 30, surface(p.x, p.z) + 150); reset(p, Math.atan2(d.x, -d.z))
 }
 function showTitle() {
-  patch()
+  patch(); cabin = -1
   if (!title) shelf.last = snapshot(rideName()) ?? shelf.last; clearTape()
   closePhoto(); clearReplay(); stopEmotes(); leaveGame(); leaveRace(); stepRace(0, f, false, false); signals(false); stepQuests(0, t, f, false, false); stepWing(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; view = 0; keys.clear(); calm(); calmWild(); calmVolcano(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(stage, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
@@ -263,8 +263,10 @@ document.getElementById('x-save').onclick = keepFlight; document.getElementById(
 document.getElementById('p-save').onclick = () => act('Space'); document.getElementById('p-done').onclick = closePhoto
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 net.changed = () => { resetLife(); updateWorld(title ? stage : f.pos, 0, 999); roomUi() }
-party.place = () => { if (title) return; if (menu.open) menu.close(); closePhoto(); updateWorld(f.pos, 0, 999); if (party.on && !racer(ride)) setRide(0); else begin() }; party.changed = roomUi
-for (const [i, k] of ['tag', 'race', 'outlaw'].entries()) document.getElementById('m-' + k).onclick = () => startGame(i, f)
+party.place = () => { if (title) return; if (menu.open) menu.close(); closePhoto(); updateWorld(f.pos, 0, 999); if (party.ship) { cabin = RIDES.indexOf(ride); setRide(11) } else if (party.on && !racer(ride)) setRide(0); else begin() }
+let cabin = -1 // what the captain of a sea battle came in, and goes on in afterwards
+party.changed = roomUi
+for (const [i, k] of ['tag', 'race', 'outlaw', 'sea'].entries()) document.getElementById('m-' + k).onclick = () => startGame(i, f)
 document.getElementById('m-stop').onclick = () => { menu.close(); stopGame() }
 net.safe = () => !!dead || !!title || parked()
 let held = 0 // the climb or dive kept for a while once the thumb lets go
@@ -521,6 +523,7 @@ export function step() {
   if (tape.on) return stepTape(TICK)
   if (replay.on) { if (net.on) stepNet(DT, t, f, RIDES.indexOf(ride), input, 0, false); return stepReplay(TICK) } // friends still need to hear that the run is over
   t += DT; mark = null; input.load = undefined
+  if (cabin >= 0 && !party.on && !dead) { const i = cabin; cabin = -1; setRide(i) }
   if (photo.on) { input.pitch = input.roll = input.yaw = input.throttle = 0; if (f.tank) driveTank(); else if (!dead) { pad.auto = true; flyTo(f.landed ? 0 : .3, 0) } } // only in a room: nobody is at the controls
   else if (f.tank) driveTank()
   else {
@@ -580,7 +583,7 @@ export function step() {
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets)
     const about = [...(dead ? [] : [f]), ...flying()]; stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) }
-  stepHeat(DT, t, T, !!dead, !rush.on && (!net.on || net.enemies)); stepFoes(DT, T); stepWing(DT, t, f, !dead && racer(ride) && !f.landed, solo()); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !f.spec.ship) // a ship can't get to the towns that ring
+  stepHeat(DT, t, T, !!dead, !rush.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && racer(ride) && !f.landed, solo()); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !f.spec.ship) // a ship can't get to the towns that ring
   stepSonic(DT, dead ? null : f, net.others(), view > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, rush.on ? !rush.over : heat.stars > (f.spec.ship ? 0 : 3), f, !dead && (f.spec.ship || !f.tank && !f.landed)) // warships shoot back at a battleship straight away
   sfx.update(f, camera, !dead || down.on && down.out === null, cockpit, Math.max(clock.storm, wild.near * 3))
