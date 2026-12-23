@@ -3,7 +3,7 @@ import { sky, holes } from './clouds.js'
 import { stepStorm, stormAt, strikeNear, weather, rough, calm } from './storm.js'
 import { wild, stepWild, calmWild, swirl, spoutAt, fogAt, lightsAt } from './wild.js'
 import { skyTime, scene, camera, render, renderer, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
-import { Flight, JETS, DT, TICK, G, setStep, sweet } from './flight.js'
+import { Flight, JETS, burn, DT, TICK, G, setStep, sweet } from './flight.js'
 import { Tank, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
@@ -274,7 +274,7 @@ function moveCamera() {
   const u = f.barrel > 0 ? Math.sin(Math.PI * (1 - f.barrel / 1.1)) * f.barrelDir * act : 0
   pull(swing, -u * .75, 60, 12); pull(dip, -Math.abs(u) * .42, 60, 12); pull(kick, Math.abs(u) * 14, 90, 14)
   pull(lean, u * .55 + act * clamp(Math.sin(f.bank) * Math.max(0, Math.abs(f.g) - 1.5) * .07, -.4, .4), 45, 11)
-  if (!f.tank && !f.spec.prop && f.throttle > .75 !== burner) { burner = !burner; if (burner) { punch(6); if (act) fx.jolt(.4) } }
+  if (!f.tank && !f.spec.prop && burn(f) > .75 !== burner) { burner = !burner; if (burner) { punch(f.kick > 0 ? 11 : 6); if (act) fx.jolt(f.kick > 0 ? .7 : .4); if (f.kick > 0) { sfx.whoosh(); fx.buzz(40) } } }
   if (act && !dead && !f.tank && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 45 && f.speed > 150) fx.jolt(.16) // rattle when low and fast
 
   peer += ((bombing() || down.on && down.out === null ? 1 : down.on && down.flat === null ? .7 : 0) - peer) * (snap ? 1 : .055)

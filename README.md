@@ -50,6 +50,8 @@ In the F-35B press H (d-pad down on a controller, the Hover button on a phone) t
 
 The F-22's nozzles tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. `node nozzles.mjs` checks it.
 
+Every jet's afterburner kicks for about a second when you throttle up from shut in the air. From a standstill that is a shove to about 300 knots. It stays quiet on takeoff, and for small touches of power on the way in to land. The propeller planes don't have one.
+
 ### Wingmen
 
 Magpie and Finch fly in formation with you and take on the police, who then go after them instead of you. One who is shot down is replaced after a little over a minute. Press G, d-pad down on a controller (in the F-35B that is hover, so use the pause menu), or the Wing button on a phone. Free flight by yourself only. `src/wing.js` flies them and `node wing.mjs` checks them.

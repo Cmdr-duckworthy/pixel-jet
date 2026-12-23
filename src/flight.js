@@ -23,6 +23,8 @@ export const JETS = {
   7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16 }, // crop duster
   8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15 }, // old warbird
 }
+// What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
+export const burn = f => f.kick > 0 ? 1 : f.throttle
 const angles = new Euler(0, 0, 0, 'YXZ')
 
 export class Flight {
@@ -33,7 +35,7 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0 })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -65,13 +67,19 @@ export class Flight {
     const nose = this.hover ? clamp(pitch * .24, -.24, .14) + clamp((ahead - 60) / 400, 0, .2) : .05
     this.q.slerp(iq.setFromEuler(angles.set(nose, -heading, -(roll * .22 + yaw * .28), 'YXZ')), 1 - Math.exp(-4 * DT))
     const want = this.hover ? .5 + throttle * .5 : 1; this.throttle = dead ? 0 : this.throttle + (want - this.throttle) * .2
-    this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0 })
+    this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0, shut: false, kick: 0 })
   }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
   step({ pitch, roll, yaw, throttle, load: want }) {
     if (this.hovering) return this.float({ pitch, roll, yaw, throttle })
     this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q)
+    // Throttle up from shut in the air: a second of full burner, which from a standstill is a shove to about 300 knots.
+    // Unless it has all but stopped it takes half throttle, so small corrections on the way in to land don't set it off
+    if (this.spec.prop || this.cut > 0) { this.shut = false; this.kick = 0 }
+    else if (this.throttle < .04) { this.shut = true; this.kick = 0 }
+    else if (this.shut && this.throttle > (this.wheels || this.speed > 75 ? .5 : .12)) { this.shut = false; this.kick = .9 }
+    else this.kick = Math.max(0, this.kick - DT)
     const { slow } = this.spec, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
     lv.copy(this.vel).applyQuaternion(iq.copy(this.q).invert())
     const aoa = Math.atan2(-lv.y, -lv.z), slip = Math.atan2(lv.x, -lv.z)
@@ -89,7 +97,7 @@ export class Flight {
     this.stalled = (a < V_STALL || x > 1.15) && nozzles < .5
     const auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
 
-    const path = (lift - G * u.y) / v // how fast the flight path itself is pitching
+    const path = (lift - G * u.y) / (this.kick > 0 ? Math.max(v, 95) : v) // how fast the flight path itself is pitching
     let pr
     if (pitch) {
       pr = pitch * (pitch > 0 ? 1.5 + edge * .7 : 1.1) * auth * this.spec.pitch
@@ -101,7 +109,7 @@ export class Flight {
       else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * 4, -1.5, 3) // climbs out by itself after a takeoff
       pr = path + 4 * (clamp(n * G / k * A_STALL - A0, want === undefined ? -0.1 : -0.17, 0.24) - aoa)
     }
-    if (a < V_STALL) pr -= (1 - a / V_STALL) * 2.5
+    if (a < V_STALL && !this.kick) pr -= (1 - a / V_STALL) * 2.5
     if (nozzles) pr += ((pitch > .1 ? pitch * 2.7 * ease((2.8 - round) / .4) : pitch < -.1 ? pitch * 2 : ease((this.throttle - .2) / .3) * 1.1 - 1.1) - pr) * nozzles
     let rr = roll ? roll * 3.3 * auth * this.spec.roll : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : 0
     const yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5 * (1 - loose)
@@ -122,7 +130,7 @@ export class Flight {
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
     const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (x > 1 ? Math.min((x - 1) * 25, 55) : 0)) * slow
-    acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * slow * Math.pow(pull ? 1 : this.throttle, 1.4) * Math.min(1, air + 0.2))
+    acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * slow * Math.pow(pull ? 1 : burn(this), 1.4) * Math.min(1, air + 0.2) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
     this.pos.addScaledVector(this.vel, DT)
@@ -146,7 +154,7 @@ export class Flight {
   }
   settle(heading, v = 0) { // on the wheels, at rest unless told otherwise
     if (this.hover) this.throttle = 0
-    Object.assign(this, { landed: true, wheels: true, gear: 1, barrel: 0, hover: false, heading, v, wire: false })
+    Object.assign(this, { landed: true, wheels: true, gear: 1, barrel: 0, hover: false, heading, v, wire: false, shut: false, kick: 0 })
     if (!v) { this.throttle = this.speed = 0; this.vel.set(0, 0, 0) }
   }
   // Rolling on the wheels: throttle up to go, right down to brake, pull back to lift off

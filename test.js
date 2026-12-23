@@ -144,3 +144,19 @@ console.log('propellers ok')
   }
 }
 console.log('nozzles ok')
+
+// Throttle up from shut in the air: a short shove from the burner, to about 300 knots from a standstill. Never on a takeoff, a lightning strike or a propeller plane
+{
+  const slow = n => { const f = new Flight(JETS[n]); f.pos.y = 700; f.vel.set(0, 0, -5); f.throttle = 0; run(f, {}, 1 / 60); return f }
+  for (const n of [0, 1, 4, 5, 6]) {
+    const f = slow(n); run(f, { throttle: 1 }, 1.1); const kt = f.speed * 3; run(f, { throttle: 1 }, 3); console.log('kick', n, 'knots', kt | 0, 'then', f.speed * 3 | 0, 'alt', f.pos.y | 0)
+    assert(kt > 260 && kt < 400 && !f.kick && !f.stalled, `kick ${n} ${kt}`)
+    const g = new Flight(JETS[n]); g.throttle = .3; run(g, { throttle: 1 }, .5); assert(!g.kick, 'only from shut')
+    const s = slow(n); s.strike(1); run(s, { throttle: 1 }, 1.3); assert(!s.kick, 'not after lightning')
+    const t = new Flight(JETS[n]); t.pos.y = 10 + t.spec.stand; t.settle(0); let k = 0; while (k++ < 1200) { if (t.landed) t.taxi({ ...idle, throttle: 1, pitch: t.v > 60 ? .5 : 0 }, () => 10); else t.step({ ...idle, throttle: 1 }); assert(!t.kick, 'not on takeoff') } assert(!t.landed)
+    const c = slow(n); c.vel.setLength(90); c.speed = 90; run(c, { throttle: 1 }, .6); assert(!c.kick, 'nor on the way in'); run(c, { throttle: 1 }, .4); assert(c.kick, 'but a real push does it')
+    const w = slow(n); w.wheels = true; run(w, { throttle: 1 }, .6); assert(!w.kick, 'not for a touch of power while landing')
+  }
+  const p = slow(8); run(p, { throttle: 1 }, .5); assert(!p.kick, 'propellers')
+}
+console.log('kick ok')

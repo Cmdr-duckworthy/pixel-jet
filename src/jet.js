@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { scene, NOISE } from './render.js'
-import { JETS } from './flight.js'
+import { JETS, burn } from './flight.js'
 
 // Paint jobs: `skin` holds where a panel is on the vehicle, and w which part it is: 2 bodywork, 3 fins and tips. Anything without it keeps its own colour
 const PATTERN = `
@@ -320,7 +320,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     const g = JETS[kind].fixed ? 1 : f.gear; wheels.visible = g > 0; wheels.scale.y = g // folds up into the belly
     if (prop && prop.blur.visible && !(f.cut > 0)) prop.m.rotation.z = -t * (f.throttle > .02 || f.speed > 30 ? 23 : 5)
     if (swing) for (const l of flames) { const a = JETS[kind].vector ? n : fan * 1.5, r = F[0][1] - swing; l.rotation.x = a; l.position.y = low - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
-    const power = Math.max(f.throttle, (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
+    const power = Math.max(burn(f), (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
   }
   for (const m of pylons) m.userData.arm = true
