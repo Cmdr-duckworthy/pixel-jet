@@ -70,6 +70,8 @@ Highways join every town and the city. `src/roads.js` works them out from the la
 
 Three warships patrol the open sea further out. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. Their five turrets fire only while enemies are on, can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
 
+People walk the pavements and the towns and wait on the station platforms. They wave when you fly past and run when you come too close (`src/folk.js`). Any explosion near a street or a highway calls out two fire engines and an ambulance, which drive there, put the fire out and go home (`src/rescue.js`). Down low a jet throws up spray, sand, dust or leaves, and the trees bend away from it (`src/wash.js`). `node town.mjs` checks them.
+
 Smaller things: flocks of birds that scatter when a jet comes close, a deck crew that waves at whoever flies past the carrier, and whales. There are also three secrets. `node nature.mjs` checks them.
 
 **Photo mode** is in the pause menu. Alone, the world stands still; in a room it carries on and your jet circles by itself. Move with WASD (E and Q for up and down, Shift for faster), the touch stick or the left stick, look round by dragging or with the right stick, zoom with the wheel or a pinch. Save picture keeps it without instruments. `node photo.mjs` checks it.

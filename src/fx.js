@@ -105,6 +105,7 @@ chunksPool.mesh.castShadow = true
 const smoke = (x, y, z, size, life, color, vy = 5) => puffs.add(x, y, z, R(3), vy + R(2), R(3), { size: size * .35, end: size, life, color, drag: .6, spin: 0 })
 export const puff = smoke
 export const fire = (x, y, z, spread, size, life, delay = 0) => puffs.add(x, y, z, R(spread), Math.abs(R(spread)), R(spread), { size: size * .5, end: size, life, fire: true, drag: 2.5, delay, spin: 0 })
+export const spray = (...a) => puffs.add(...a), spraying = () => puffs.mesh.geometry.instanceCount
 export const spark = (...a) => glow.add(...a)
 export const trail = (p, burning) => { smoke(p.x, p.y, p.z, 7, 2.2, 0x5a5070, 4); if (burning && Math.random() < .5) fire(p.x, p.y, p.z, 3, 4.5, .5) }
 const ember = (x, y, z, spread) => glow.add(x, y, z, R(spread), Math.abs(R(spread)) + 5, R(spread), { size: .7 + Math.random() * 1.3, life: .8 + Math.random() * 1.4, color: Math.random() < .5 ? 0xf08a50 : 0xe08a35, g: 22 })
@@ -175,6 +176,7 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
     for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
     smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
   }
+  life.alarm(p, r); life.rescue.call(p, r)
   bang(p, r, damage); hooks.boom?.(p, r, damage)
 }
 export function bang(p, r, damage) { // only what it looks and sounds like

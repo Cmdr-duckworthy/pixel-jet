@@ -24,7 +24,7 @@ export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is n
   m[k] = c; m[k + 1] = 0; m[k + 2] = n; m[k + 4] = -n * st; m[k + 5] = s * ct; m[k + 6] = c * st; m[k + 8] = -n * ct; m[k + 9] = -s * st; m[k + 10] = c * ct; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
 }
 const pose = { x: 0, y: 0, z: 0, a: 0, tip: 0, s: 1 }
-export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js and roads by traffic.js
+export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null, rescue: null, alarm: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js, roads by traffic.js, rescue by rescue.js and alarm by folk.js
 export const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
 
 // Cars, laid out for the first city and moved to whichever is closest: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
@@ -160,6 +160,7 @@ export function lifeAt(x, y, z) {
   return null
 }
 export const carNear = (p, r) => { // the car closest to a point on the ground
+  const e = life.rescue.near(p, r); if (e) return e
   const t = cityAt(p.x, p.z); if (Math.abs(p.y - t.h) > r + 4 || Math.hypot(p.x - t.x, p.z - t.z) > R + r) return life.roads.near(p, r)
   for (let i = 0; i < CARS; i++) { const c = carAt(i, t); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r && !gone(plate(i, t))) return { i, x: c.x, y: t.h, z: c.z } }
   return null
@@ -176,7 +177,7 @@ export function strikeLife(p, r) {
     life.dead.set(e.k, life.t + (e.kind === 'ship' ? 100 : 75)); let first = e.kind // named once, on its first piece
     for (const o of solids) if (o.k === e.k) { o.on = false; for (const n of o.kind === 'ship' ? [-.7, -.2, .3, .8] : [0]) out.push({ x: o.x - Math.sin(o.a) * o.l * n, y: o.y + 8, z: o.z + Math.cos(o.a) * o.l * n, r: 24, first }), first = '' }
   }
-  life.fleet.strike(p, r, out); life.roads.strike(p, r, out); return out
+  life.fleet.strike(p, r, out); life.roads.strike(p, r, out); life.rescue.strike(p, r, out); return out
 }
 
 const SINK = 14
@@ -203,4 +204,4 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
   for (const o of [engine, wagons, windows, ships, shipLamps]) o.instanceMatrix.needsUpdate = true
   life.fleet.step(t, p); life.roads.step(t, p, level)
 }
-export const resetLife = () => { life.dead.clear(); life.fleet.reset(); for (const e of solids) e.hurt = 0 }
+export const resetLife = () => { life.dead.clear(); life.fleet.reset(); life.rescue.reset(); for (const e of solids) e.hurt = 0 }

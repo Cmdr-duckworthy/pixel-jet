@@ -8,6 +8,7 @@ import { hamlet, pointsNear, grade, clear, ready } from './roads.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
 export const BW = 14, BH = 12 // building block footprint and storey height
+export const gust = { value: [new THREE.Vector4(), new THREE.Vector4()] } // where this player's jet is and how strong its wind, then which way it flies and how far that is faded in; set by wash.js
 const time = skyTime, M = N1 + 2, at2 = (i, j) => (j + 1) * M + i + 1 // height grid has a one-vertex border for smooth normals
 const GLSL = NOISE + `
 vec3 leafCol(float h){vec3 c=mix(hex(0x5a6b3f),hex(0xc08a30),smoothstep(.24,.36,h));c=mix(c,hex(0xcc622c),smoothstep(.42,.52,h));return mix(c,hex(0xb0382e),smoothstep(.58,.7,h));}`
@@ -125,6 +126,20 @@ const treeGeo = mergeGeometries([trunk(), flat(blob(5.8, 6, 0, 0, .88, 1)), flat
 const treeMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `#include <color_fragment>
   float leafy=vn(vW.xz/1.5+vW.y/1.3)*.6+vn(vW.xz/.6-vW.y/.7)*.4;
   diffuseColor.rgb*=.72+.6*smoothstep(.35,.62,leafy);`)
+const rooted = treeMat.onBeforeCompile
+treeMat.onBeforeCompile = s => { // they lean out of the way of a low jet, and swing for a moment after it has gone
+  rooted(s); s.uniforms.gust = gust
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 gust[2];').replace('#include <project_vertex>', `#include <project_vertex>
+  #ifdef USE_INSTANCING
+  if(gust[1].w>.01){
+    vec3 root=(modelMatrix*instanceMatrix*vec4(0.,5.,0.,1.)).xyz-gust[0].xyz;float back=clamp(-dot(root,gust[1].xyz),0.,190.);vec3 off=root+gust[1].xyz*back;float near=1.-length(off)/58.;
+    if(near>0.){
+      float a=gust[1].w*gust[0].w*near*exp(-back*.009)*cos(back*.07),y=max(0.,position.y-1.);
+      vec3 lean=normalize(vec3(off.x,0.,off.z)+gust[1].xyz*14.)*a*y*y*.13;lean.y=-abs(a)*y*.3;mvPosition.xyz+=mat3(viewMatrix)*lean;gl_Position=projectionMatrix*mvPosition;
+    }
+  }
+  #endif`)
+}
 
 export const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0)
 { // top and bottom faces sample a plain texel instead of windows

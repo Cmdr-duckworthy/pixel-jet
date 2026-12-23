@@ -138,7 +138,7 @@ for (const o of [cars, trucks]) { o.setColorAt(0, PAINT[0]); o.count = 0 }
 let struck = null, fallen = []
 const SOLID = { kind: 'road' }
 life.roads = {
-  shown, carAt, under,
+  shown, carAt, under, free,
   load(p, budget) { // one slice of a new road a frame while flying
     const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE), k = cx + ',' + cz
     if (k !== here) { here = k; const s = new Set(); for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (i * i + j * j < 40) for (const l of roadsNear(cx + i, cz + j)) s.add(l); wanted = [...s] }
