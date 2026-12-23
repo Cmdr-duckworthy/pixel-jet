@@ -6,7 +6,7 @@ let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n,
 async function open(opt) {
   const p = await (await b.newContext(opt)).newPage(); p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && !/vibrate/.test(m.text()) && ok('no console error', false, m.text().slice(0, 600)))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1 }); await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
-  await p.evaluate(() => { game.play(0); game.auto = false; game.weather.hold = 0; game.weather.odds = 0; window.R = game.radio; window.F = game.fairs
+  await p.evaluate(() => { game.play(0); game.auto = false; game.weather.hold = 0; game.weather.odds = 0; window.R = game.radio; window.F = game.fairs; game.quest.hold = true
     window.run = n => { for (let i = 0; i < n; i++) game.step() }
     window.go = (x, y, z, h = 0) => { while (game.dead) run(1); game.f.reset(game.f.pos.clone().set(x, y, z), h); game.f.throttle = .6; game.updateWorld(game.f.pos, 0, 999); run(1) }
     window.hold = (x, y, z, n) => { for (let i = 0; i < n; i++) { game.f.pos.set(x, y, z); game.f.vel.set(0, 0, -100); game.step() } }

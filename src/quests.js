@@ -20,8 +20,8 @@ const JOBS = { escort, runaway, blaze, duel }
 const RING = 30, LIMIT = { attack: 150, parcel: 150, wreck: 240, sea: 180 } // seconds to answer, and to get there or get it done
 const HOOK = 48, DROP = 140 // how close the jet passes to catch the parcel, and to let it go
 // stage: null, 'ring', 'go' once answered, or 'bye' for the last words. mark: where the marker points. left: seconds before they give up
-// talk: how long the phone stays unfolded. rise, open, push: 0 to 1, how far the phone is up, unfolded and its key pressed
-export const quest = { stage: null, kind: '', town: null, to: null, mark: { p: new Vector3(), tag: '' }, left: 0, age: 0, text: '', said: 0, talk: 0, count: 0, rise: 0, open: 0, push: 0 }
+// hold: no calls by themselves, for tests. talk: how long the phone stays unfolded. rise, open, push: 0 to 1, how far the phone is up, unfolded and its key pressed
+export const quest = { hold: false, stage: null, kind: '', town: null, to: null, mark: { p: new Vector3(), tag: '' }, left: 0, age: 0, text: '', said: 0, talk: 0, count: 0, rise: 0, open: 0, push: 0 }
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), me = new Vector3()
 let next = 0, raiders = [], due = 0, shell = 0, tick = 0, parcel = 0, up = 0, lid = 0, kit = null, crates = null, raft = null // parcel: 0 waiting, 1 on board, 2 on its way down
 const wait = first => { next = first ? 40 + Math.random() * 50 : 60 + Math.random() * 90 }
@@ -132,7 +132,7 @@ export function stepQuests(dt, t, f, alive, on) { // on: free flight by yourself
   const q = quest; tick++; me.copy(f.pos); if (q.kind !== 'runaway' || !q.stage || q.stage === 'bye') runaway.rest(dt); duel.rest(dt, t)
   ;[q.rise, up] = spring(q.rise, up, q.stage ? 1 : 0, dt); [q.open, lid] = spring(q.open, lid, q.stage && q.talk > 0 ? 1 : 0, dt); q.push = Math.max(0, q.push - dt * 6)
   if (!on) { if (q.stage) clear(); wait(true); q.rise = q.open = up = lid = 0; return }
-  if (!q.stage) { if (heat.stars) return; if (!f.tank && duel.ripe(dt)) { if (!offer(f, 'duel')) duel.due = 20 } else if ((next -= dt) <= 0) offer(f); return }
+  if (!q.stage) { if (heat.stars || q.hold) return; if (!f.tank && duel.ripe(dt)) { if (!offer(f, 'duel')) duel.due = 20 } else if ((next -= dt) <= 0) offer(f); return }
   const was = q.age; q.age += dt; q.talk -= dt
   if (q.said < q.text.length) { const n = Math.floor(q.said / 3); q.said += dt * 24; if (Math.floor(q.said / 3) > n) sfx.beep(210 + Math.random() * 130, .03, .035) } // a voice too far away to make out
   const job = q.stage !== 'bye' && JOBS[q.kind]; let said

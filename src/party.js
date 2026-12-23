@@ -102,7 +102,7 @@ export function drawParty(view, touch) {
     if (kind === 1) { const all = ranks(), k = all.findIndex(([id]) => id === net.id) + 1; plate(view, touch, time(Math.max(0, finished || t)), finished ? GREEN : AMBER, `${k}/${all.length}`, `RING ${race.on < 0 ? COURSES[party.course].p.length : race.i}`) }
     else plate(view, touch, clock(Math.max(0, LIMIT[kind] - Math.max(0, t))), hot ? RED : AMBER, kind ? hot ? 'OUTLAW' : 'POLICE' : hot ? 'IT' : '', kind ? '' : 'IT ' + clock(-(party.score.get(net.id) ?? 0)))
   } else if (party.end?.rows.length && view >= 0) { // who came where
-    const k = touch ? 2 : 1, { rows } = party.end, w = 108, x = Math.round(W / 2 / k - w / 2), y = Math.round((W < H ? safe.t + 170 / scale : safe.t + 54) / k); plate.scaled(k, () => {
+    const k = touch ? 2 : 1, { rows } = party.end, w = 108, x = Math.round(W / 2 / k - w / 2), y = Math.round((W < H ? safe.t + 170 / scale : safe.t + 64) / k); plate.scaled(k, () => {
       px(x, y, w, rows.length * 10 + 6, INK); px(x + 1, y + 1, w - 2, rows.length * 10 + 4, '#242133')
       rows.forEach(([n, s], i) => { const c = n === 'YOU' ? AMBER : CREAM; text(`${i + 1} ${n}`, x + 6, y + 5 + i * 10, c); text(s, x + w - 6, y + 5 + i * 10, c, 2) })
     })
