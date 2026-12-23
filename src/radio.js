@@ -53,7 +53,7 @@ export function stepRadio(dt, f, alive, on) { // on: not in endless mode, where 
   if (heat.stars > stars) { if (heat.stars > 3) hear('many', 'POLICE'); else if (!stars) hear('one', 'POLICE') } else if (!heat.stars && stars && alive) away = 1.5
   stars = heat.stars; if (away > 0 && (away -= dt) <= 0 && alive && !stars) hear('away', 'POLICE')
   for (const q of skies.flying) { const cut = q.o.cut > 0; if (cut && !q.o.told && q.p.distanceTo(f.pos) < 1800) hear('cut', callsign(String(q.k))); q.o.told = cut }
-  const { x, y, z } = f.pos, v = f.vel.length(), quick = v > MACH; if (!alive || f.tank || f.landed || f.wheels) { low.city = low.town = 0; fast = quick; return }
+  const { x, y, z } = f.pos, v = f.vel.length(), quick = v > MACH; if (!alive || f.tank || f.landed) { low.city = low.town = 0; fast = quick; return }
   if (f.cut > 0 !== dark) { dark = !dark; if (dark) hear('struck') }
   const up = y - surface(x, z), town = up < 400 ? townAt(f.pos) : null, name = town && nameOf(town.x, town.z)
   if (quick && !fast && up < 700) { if (town) hear('sonic', name); else if (cityDist(x, z) < 900) hear('sonic') } fast = quick

@@ -175,6 +175,8 @@ Open the game in Safari, tap Share, then Add to Home Screen. Opened from there i
 
 **In free flight** the points, multiplier and bonuses are there too, without waves, slow motion or a score to beat. A combo starts with the first thing you wreck, every 500 points of damage or enemy shot down raises the multiplier, and when it runs dry or you crash it is added up. `node combos.mjs` checks it.
 
+**The radio** has remarks about what you just did: towers, towns, pilots and the police (`src/radio.js` holds the lines). Some nights there are fireworks over a city, and now and then a town has a fair (`src/fairs.js`). `node events.mjs` checks them.
+
 ## The police
 
 Wrecking things earns stars, up to five, on a plate under the weapon reel. Buildings, traffic, trains, ships and police all count. One star brings a helicopter, three bring jets, four bring tanks and wake the anti-air guns. Someone in a tank gets tanks sooner.

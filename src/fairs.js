@@ -11,8 +11,8 @@ import * as sfx from './audio.js'
 const TAU = Math.PI * 2, DYE = [0xf0603c, 0xffe9a0, 0x7cc7c4, 0xf4f1e4, 0xf0b850, 0xb48ad0].map(c => new THREE.Color(c))
 let day = 0, was = -1e9, tod = 0 // day: which one it is, the same in every game of a room
 
-// A shell every second and a half: up for one second, then two of falling sparks
-const SHELLS = 4, SPARKS = 90, GAP = 1.4, FROM = 285, UNTIL = 400, seeds = new Float32Array(SHELLS * SPARKS * 3), own = new Float32Array(SHELLS * SPARKS)
+// A shell about every second: up for one, then two of falling sparks
+const SHELLS = 5, SPARKS = 110, GAP = .9, FROM = 285, UNTIL = 400, seeds = new Float32Array(SHELLS * SPARKS * 3), own = new Float32Array(SHELLS * SPARKS)
 for (let i = 0; i < own.length; i++) { const u = 1 - 2 * ((i % SPARKS) + .5) / SPARKS, a = i * 2.39996, r = Math.sqrt(1 - u * u); seeds.set([Math.cos(a) * r, u, Math.sin(a) * r], i * 3); own[i] = i / SPARKS | 0 }
 const shells = Array.from({ length: SHELLS }, () => new THREE.Vector4(0, 0, 0, 99)), tints = Array.from({ length: SHELLS }, () => new THREE.Vector4()) // where it bursts and how long ago; its colour and size
 const works = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ uniforms: { shells: { value: shells }, tints: { value: tints } },
@@ -20,7 +20,7 @@ const works = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMater
     vec4 s=shells[int(own)],c=tints[int(own)];float t=s.w,k=fract(dot(position,vec3(17.3,31.7,11.9)));vec3 p=s.xyz;
     if(t<0.)p+=vec3(position.x*1.5,t*170.+t*t*50.-k*22.,position.z*1.5);else p+=position*c.w*(1.-exp(-t*2.6))*(.86+k*.14)-vec3(0.,t*t*9.,0.);
     tint=mix(c.rgb,vec3(1.,.96,.84),t<0.?.7:max(0.,.8-t*2.));vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;
-    gl_PointSize=clamp(1500./-m.z,1.,5.);if(t<-1.||t>1.3+k*.9||t<0.&&k>.25)gl_Position=vec4(9.);}`,
+    gl_PointSize=clamp(3600./-m.z,2.,6.);if(t<-1.||t>1.3+k*.9||t<0.&&k>.25)gl_Position=vec4(9.);}`,
   fragmentShader: 'varying vec3 tint;void main(){gl_FragColor=vec4(tint,1.);}' }))
 works.geometry.setAttribute('position', new THREE.BufferAttribute(seeds, 3)); works.geometry.setAttribute('own', new THREE.BufferAttribute(own, 1)); works.frustumCulled = works.visible = false; scene.add(works)
 let rung = -1
@@ -51,8 +51,8 @@ export function stepFairs(now, p) {
   works.visible = !!fairs.show
   if (fairs.show) for (let s = 0; s < SHELLS; s++) {
     const n = Math.floor(now / GAP) - s, k = n % 99991, late = now - n * GAP - 1 - hash(k, i, 192) * .3 // seconds since it burst
-    const o = shells[n % SHELLS], q = tints[n % SHELLS]; o.set(c.x + (hash(k, i, 193) - .5) * 620, c.h + 230 + hash(k, i, 194) * 130, c.z + (hash(k, i, 195) - .5) * 620, late)
-    const d = DYE[hash(k, i, 196) * DYE.length | 0]; q.set(d.r, d.g, d.b, 48 + hash(k, i, 197) * 42)
+    const o = shells[n % SHELLS], q = tints[n % SHELLS]; o.set(c.x + (hash(k, i, 193) - .5) * 620, c.h + 270 + hash(k, i, 194) * 160, c.z + (hash(k, i, 195) - .5) * 620, late)
+    const d = DYE[hash(k, i, 196) * DYE.length | 0]; q.set(d.r, d.g, d.b, 85 + hash(k, i, 197) * 70)
     if (late >= 0 && late < .1 && rung !== n) { rung = n; sfx.boom(o, 11) }
   }
   if (tick++ % 60 === 0) look(p)
