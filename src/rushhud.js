@@ -41,7 +41,7 @@ export function drawRush(view, touch, alive, watching) {
   // The latest kill, beside the action: it slams in, the bonuses follow one by one
   const f = rush.feed
   if (f && alive) {
-    const age = f.max - f.t, X = Math.round(safe.l + (up ? 8 : small ? 16 : 14)), Y = Math.round(up ? H * (quest.stage ? .42 : inside ? .32 : .3) : H * (inside ? small ? .32 : .3 : .27)), out = f.t < .2 ? (1 - f.t / .2) * -160 : 0, grow = age < .05 ? 4 : age < .1 ? 3 : 2
+    const age = f.max - f.t, X = Math.round(safe.l + (up ? 8 : small ? 94 : 14)), Y = Math.round(up ? H * (quest.stage ? .42 : inside ? .32 : .3) : H * (inside ? small ? .32 : .3 : .27)), out = f.t < .2 ? (1 - f.t / .2) * -160 : 0, grow = age < .05 ? 4 : age < .1 ? 3 : 2
     shout(f.head, X + out, Y, Math.min(grow, Math.max(2, Math.floor(W * .62 / f.head.length / 6))), f.tone, 0, 0)
     let row = 0; for (const [s, n] of f.lines) { const a = age - .14 - row * .11; if (a > 0) { shout(s, X + out + Math.max(0, .08 - a) * 500, Y + 21 + row * 11, 1, 'cyan'); shout('+' + n, X + out + s.length * 6 + 6 + Math.max(0, .08 - a) * 500, Y + 21 + row * 11, 1, 'cream') } row++ }
     if (age > .14 + row * .11) shout('+' + money(f.sum), X + out, Y + 23 + row * 11, age < .24 + row * .11 ? 3 : 2, 'gold')

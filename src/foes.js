@@ -52,7 +52,7 @@ function menace(e, dt, f, alive, dist, sees, dir) {
 }
 const pace = e => war.fierce * (e.boss ? 1.6 : e.ace?.pace ?? 1)
 const ready = () => ({ next: 3 + Math.random() * 4, aims: 0 })
-const fight = () => ({ ...ready(), cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 })
+export const fight = () => ({ ...ready(), cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 })
 all().forEach((e, slot) => Object.assign(e, { slot, to: V(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(), age: 0, sent: 0 }))
 export const terrain = { ground, blocked: (x, y, z) => !!blockAt(x, y, z) }
 export function spawnTank(f, near = f.tank ? 420 : 1000, cop = false) {
@@ -67,7 +67,7 @@ export function spawnTank(f, near = f.tank ? 420 : 1000, cop = false) {
     return e
   }
 }
-function stepArmour(e, dt, f, alive) { // alive: whether there is anyone to shoot at
+export function stepArmour(e, dt, f, alive) { // alive: whether there is anyone to shoot at. e.shot, e.shoot: how a tank on the player's side fires (cargo.js)
   const t = e.t
   if (e.hp <= 0) { // burnt-out hulk, left standing for a while
     if (!e.down) { blowUp(e); down(e); e.m.material.color.set(0x4a4252); t.aimPitch = -.14; explode(e.p.clone(), 24, false, war.mode !== 'solo') }
@@ -96,10 +96,10 @@ function stepArmour(e, dt, f, alive) { // alive: whether there is anyone to shoo
   const on = Math.abs(wrap(t.aimYaw - t.tYaw)) < .05 && Math.abs(t.aimPitch - t.gPitch) < .05
   e.cool -= dt; menace(e, dt, f, alive, dist, e.sees && dist > 300, side.subVectors(f.pos, e.p).normalize().setY(Math.max(side.y, .3)).normalize())
   if (alive && on && e.sees && e.cool <= 0 && dist < 700) {
-    if (f.tank) { e.cool = (3 + Math.random() * 1.4) / pace(e); e.m.fire(); foeShell(e, goal.add(side.set(Math.random() - .5, Math.random() * .3, Math.random() - .5).multiplyScalar(dist * .045))) }
+    if (f.tank) { e.cool = (3 + Math.random() * 1.4) / pace(e); e.m.fire(); (e.shot ?? foeShell)(e, goal.add(side.set(Math.random() - .5, Math.random() * .3, Math.random() - .5).multiplyScalar(dist * .045))) }
     else { e.cool = 2.8 / pace(e); e.burst = 6 }
   }
-  if (e.burst > 0 && (e.gap -= dt) <= 0) { e.gap = .11; e.burst--; foeShoot({ p: e.p, d: side.set(0, 0, -1).applyQuaternion(t.mount.q) }) }
+  if (e.burst > 0 && (e.gap -= dt) <= 0) { e.gap = .11; e.burst--; (e.shoot ?? foeShoot)({ p: e.p, d: side.set(0, 0, -1).applyQuaternion(t.mount.q) }) }
 }
 // A tank loses its turret, a jet the wing on the side that was hit
 export function blowUp(e) { if (e.ground) { wreckage(e.m, e.v); e.m.turret.visible = false } else tear(e.jet, e.side ?? 1, 1.5, e.v) }

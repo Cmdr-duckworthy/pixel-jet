@@ -7,6 +7,7 @@ import { box } from './life.js'
 import { SIZE, BH, chunks, edits, ground, surface } from './world.js'
 import { hamlet } from './roads.js'
 import { height, hash, strip, CARRIER } from './height.js'
+import { HIGH } from './flight.js'
 import { spawn, spawnTank } from './foes.js'
 import { heat } from './heat.js'
 import { escort, runaway, blaze } from './missions.js'
@@ -133,7 +134,7 @@ export function stepQuests(dt, t, f, alive, on) { // on: free flight by yourself
   const q = quest; tick++; me.copy(f.pos); if (q.kind !== 'runaway' || !q.stage || q.stage === 'bye') runaway.rest(dt); duel.rest(dt, t)
   ;[q.rise, up] = spring(q.rise, up, q.stage ? 1 : 0, dt); [q.open, lid] = spring(q.open, lid, q.stage && q.talk > 0 ? 1 : 0, dt); q.push = Math.max(0, q.push - dt * 6)
   if (!on) { if (q.stage) clear(); wait(true); q.rise = q.open = up = lid = 0; return }
-  if (!q.stage) { if (heat.stars || q.hold) return; if (!f.tank && !f.spec.heli && duel.ripe(dt)) { if (!offer(f, 'duel')) duel.due = 20 } else if ((next -= dt) <= 0) offer(f); return }
+  if (!q.stage) { if (heat.stars || q.hold || f.pos.y > HIGH) return; if (!f.tank && !f.spec.heli && duel.ripe(dt)) { if (!offer(f, 'duel')) duel.due = 20 } else if ((next -= dt) <= 0) offer(f); return }
   const was = q.age; q.age += dt; q.talk -= dt
   if (q.said < q.text.length) { const n = Math.floor(q.said / 3); q.said += dt * 24; if (Math.floor(q.said / 3) > n) sfx.beep(210 + Math.random() * 130, .03, .035) } // a voice too far away to make out
   const job = q.stage !== 'bye' && JOBS[q.kind]; let said

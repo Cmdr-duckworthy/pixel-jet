@@ -1,6 +1,6 @@
 # Pixel jet
 
-A small pixel-art game for the browser. Fly one of five jets, two old propeller planes or a rescue helicopter, drive one of two tanks or sail a battleship through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of five jets, two old propeller planes, a cargo plane or a rescue helicopter, drive one of two tanks or sail a battleship through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
 
 Play it at https://cmdr-duckworthy.github.io/pixel-jet/
 
@@ -43,11 +43,12 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | JAS 39 Gripen | Quickest roll |
 | F-22 Raptor | Enemies have to come close to lock on, and it keeps turning hard when slow |
 | F-35B Lightning II | Hovers, lands and lifts off on the spot, and turns a little better than most when slow |
-| SR-72 | Hypersonic, about 2,400 knots low down and more up high. Shaped after the published SR-72 concept, black, with windows of our own |
+| SR-72 | Hypersonic: climbs to the edge of space, cruises at Mach 6 and reaches Mach 10. Shaped after the published SR-72 concept, black, with windows of our own |
 | P-51D Mustang | A piston fighter with small turning circles, about 500 knots flat out |
 | A-10 Warthog | The strongest gun by far, and it takes the least damage. Turns tightly and flies slowly, about 500 knots flat out |
 | B-25 Mitchell | Guns twice as hard as most, and nearly as tough as the A-10. Slow and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
 | Grumman Ag Cat | A crop duster: a biplane that cruises at about 210 knots, slow enough to skim the trees |
+| C-130 Hercules | A big, steady cargo plane that drops tanks, supplies and skydivers out of the back |
 | MH-60T Jayhawk | A rescue helicopter: hovers, lands on rooftops and winches people out |
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
@@ -55,6 +56,14 @@ In the F-35B press H (d-pad down on a controller, the Hover button on a phone) t
 The nozzles of the F-22 and the F-35B tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. In a hard pull or a flip both jets go white with vapour over the wings, and two thin vortices come off the nose. `node nozzles.mjs` checks it.
 
 Every jet's afterburner kicks for about a second when you throttle up from shut in the air. From a standstill that is a shove to about 300 knots. It stays quiet on takeoff, and for small touches of power on the way in to land. The propeller planes and the A-10 don't have one.
+
+### The edge of space
+
+Point the SR-72 up with the throttle open and it is at 100,000 feet in about a minute: black sky, stars, and the Earth curving away below. Any other jet runs out of air long before. Coming back down fast, the air in front of it glows. `src/space.js` draws the sky, the Earth and the glow by height alone, and the flight model has no ceiling, so something that flies higher needs no new sky. `node space.mjs` checks it.
+
+### The minimap
+
+A round map in every kind of game, with the way you are going at the top. White triangle: you. Runways are airstrips (blue: the carrier). Red and blinking blue diamonds are enemies and police, green squares are friends, rings are where to go next, and in a territory war the squares are the places and who holds them. It zooms out with speed and height. `src/minimap.js` draws it and `node minimap.mjs` checks it.
 
 ### The helicopter
 
@@ -134,6 +143,7 @@ Everything but the SR-72 and the B-25 carries three weapons besides its guns, an
 | A-10 Warthog | Homing missile | Strike missile | Carpet bomb |
 | B-25 Mitchell | Homing missile | Carpet bomb | |
 | Grumman Ag Cat | Homing missile | Rockets | Spray: harmless powder |
+| C-130 Hercules | Tank: comes down by parachute and fights for you, three at most | Crate: scores when it reaches a town or city | Skydivers: six at a time, worth more on a roof or an airstrip |
 | Heavy tank | Guided missile | Shell | Mortar: over the rooftops with a big blast |
 | Light tank | Guided missile | Shell | Rail shot: straight through walls and armour |
 | Battleship | Guided missile | Shell from every turret that bears | Salvo: nine shells over a wide area |
@@ -241,7 +251,7 @@ While the lamps on the plate flash, someone can see you. Out of sight the stars 
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and SR-72), `looks.mjs` (paint jobs and trails), `fling.mjs` (cars thrown by rockets), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and SR-72), `cargo.mjs` (the C-130 and its drops), `space.mjs` (the edge of space), `minimap.mjs` (the minimap in every mode), `cargoroom.mjs` (a drop seen by a friend, set up like `rooms.mjs`), `looks.mjs` (paint jobs and trails), `fling.mjs` (cars thrown by rockets), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

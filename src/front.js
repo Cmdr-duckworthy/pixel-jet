@@ -11,13 +11,14 @@ import { war, spawn, spawnTank, craft } from './foes.js'
 import { say, hooks, fire, puff, spark, explode, buzz } from './fx.js'
 import { plate } from './races.js'
 import { safe } from './hud.js'
+import { minimap } from './minimap.js'
 import { W, H } from './render.js'
 import { saved, save } from './touch.js'
 import { front, stepWar, unpackWar, packWar, newWar, weaken, repel, open, count, gap } from './frontline.js'
 import * as sfx from './audio.js'
 
 const NEAR = 1500, SEEN = 2600, STORES = 5, WORTH = 17, KILL = 24, V = () => new THREE.Vector3() // NEAR: where the fighting starts. WORTH and KILL: what a wrecked store and a lost jet or tank cost a garrison
-Object.assign(front, { goal: null, here: null, mark: { p: V(), tag: '', quiet: true }, flak: false, ending: 0 }) // goal: the place picked on the map. here: the one being fought over around the player
+Object.assign(front, { goal: null, here: null, mark: { p: V(), tag: '' }, flak: false, ending: 0 }) // goal: the place picked on the map. here: the one being fought over around the player
 
 const YOURS = new THREE.Color(0x6fc7b8), THEIRS = new THREE.Color(0xd9402c), pole = many(box(new Build(), 0, 0, 0, 1.4, 58, 1.4, 0xe6e2da, 0xb8b0b8), front.nodes.length)
 const flag = many(new Build().slab([[0, 0], [26, 2], [22, 8], [26, 15], [0, 16]], 0, .6, 0xffffff, 0xd8d0d8, ([x, y, z]) => [z, y + 40, x]), front.nodes.length)
@@ -93,5 +94,5 @@ export function stepFront(t, dt, f, alive) {
 }
 export function drawFront(view, touch, shown) {
   if (!front.on || !shown) return; const n = front.here, hot = n && (n.own > 0 && n.raid)
-  plate(view, touch, `${count(1)}-${count(-1)}`, hot ? '#d9542f' : '#e8b050', '', n && (hot ? `ENEMY ${Math.ceil(n.raid.force)}` : `HOLD ${Math.ceil(n.hold)}`), hot ? '#d9542f' : '#f3e4cf', 12, view > .5 ? null : touch ? [safe.l + 14, safe.t + (W < H ? 136 : 74)] : [10, 54]) // under the speed: the points of a combo have the middle
+  plate(view, touch, `${count(1)}-${count(-1)}`, hot ? '#d9542f' : '#e8b050', '', n && (hot ? `ENEMY ${Math.ceil(n.raid.force)}` : `HOLD ${Math.ceil(n.hold)}`), hot ? '#d9542f' : '#f3e4cf', 12, view > .5 ? null : touch ? [safe.l + 14, minimap.y + minimap.r + 18] : [10, 54]) // under the speed or the little map: the points of a combo have the middle
 }

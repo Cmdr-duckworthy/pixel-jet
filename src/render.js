@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { EARTH } from './space.js'
+import { HIGH } from './flight.js'
 export let W = 640, H = 360 // the picture takes the shape of the screen: at least 640x360, or 360 wide on an upright phone
 export const SUN = new THREE.Vector3(-0.62, 0.46, -0.5).normalize()
 
@@ -29,13 +31,14 @@ export const skyUniform = { value: skyNow }
 export const FOG = 125 // how high a fog bank reaches
 // Sky colour doubles as fog colour, so terrain melts into the sky behind it.
 export const SKY = /* glsl */`
-uniform vec3 sky[19];
+uniform vec3 sky[19];${EARTH}
 vec3 skyCol(vec3 d){
-  float y=max(d.y,0.), s=max(dot(normalize(d.xz+1e-5),normalize(vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),0.);
-  vec3 c=mix(sky[0],sky[1],s*s);
+  float e=d.y+rise(),y=max(e,0.), s=max(dot(normalize(d.xz+1e-5),normalize(vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),0.);
+  vec3 c=mix(sky[0],sky[1],s*s*(e<0.?min(1.,dot(d.xz,d.xz)*1.3):1.)),low=c;
   c=mix(c,mix(sky[2],sky[3],s*s*s),smoothstep(.02,.3,y));
   c=mix(c,sky[4],smoothstep(.2,.75,y));
-  return pow(c,vec3(2.2));
+  c=pow(c,vec3(2.2));if(cameraPosition.y<1400.)return c;
+  return e<0.?earth(c,d):heavens(c,pow(low,vec3(2.2)),e);
 }
 vec3 bank(vec3 c,vec3 d,float far){ // a colour that far away along d, seen through the fog bank: exact sums through four flat, soft mounds lying on the sea
   if(sky[14].y<.5)return c;
@@ -123,10 +126,10 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
   uniforms: { time: skyTime, sky: skyUniform },
   fragmentShader: `varying vec3 d;uniform float time;${NOISE}${SKY}
   void main(){
-    vec3 n=normalize(d),c=skyCol(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x;
-    if(dark>.05&&n.y>.02){ // stars: one here and there in a grid, each about a pixel
-      vec2 g=n.xz/(n.y+.35)*95.;float h=hs(floor(g));
-      if(h>.955&&length(fract(g)-.5)<.24)c=mix(c,mix(hex(0x7197a5),hex(0xfffdf5),step(.985,h)),dark*smoothstep(.02,.2,n.y));
+    vec3 n=normalize(d),c=skyCol(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
+    if(night>.05&&E>.02){ // stars: one here and there in a grid, each about a pixel. Out there they show by day
+      vec3 m=abs(n);vec2 g=(m.y>max(m.x,m.z)?n.xz/n.y:m.x>m.z?n.yz/n.x+7.:n.xy/n.z+3.)*85.;float h=hs(floor(g));
+      if(h>.955&&length(fract(g)-.5)<.24)c=mix(c,mix(hex(0x7197a5),hex(0xfffdf5),step(.985,h)),night*smoothstep(.02,.2+away*.1,E));
     }
     if(sky[14].x*dark>.01&&n.y>.02){ // northern lights: three curtains of rays, opposite where the sun went down
       float az=atan(n.x*${LOW.y.toFixed(4)}-n.z*${LOW.x.toFixed(4)},-dot(n.xz,vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),show=sky[14].x*dark*smoothstep(2.6,1.3,abs(az));
@@ -138,16 +141,16 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
     // Brushed cirrus: noise stretched along one wind direction on a flat cloud deck
     vec2 p=n.xz/(max(n.y,0.)+.1);p=mat2(.88,.47,-.47,.88)*p;p.x+=time*.004;
     float a=vn(vec2(p.x*.5,p.y*5.))*.55+vn(vec2(p.x*1.1+7.,p.y*13.))*.3+vn(vec2(p.x*2.6,p.y*31.))*.15;
-    float m=vn(p*.55+3.)*.35,q=a+m-.17,up=smoothstep(.03,.16,n.y);
+    float m=vn(p*.55+3.)*.35,q=a+m-.17,up=smoothstep(.03,.16,n.y)*(1.-smoothstep(2500.,7000.,cameraPosition.y));
     vec3 lit=pow(mix(sky[6],sky[7],smoothstep(.2,.95,max(s,mo*dark))),vec3(2.2)),dim=pow(mix(sky[8],sky[9],smoothstep(.1,.9,s)),vec3(2.2));
     c=mix(c,dim,smoothstep(.47,.4,q)*up*.55);
     c=mix(c,lit,smoothstep(.54,.6,q)*up*.8);
     c=mix(c,mix(lit,hex(0xf3e4cf),.6*(1.-dark)),smoothstep(.66,.69,q)*up*.8);
-    float up2=smoothstep(-.02,.0,n.y);
+    float up2=smoothstep(-.02,.0,E);
     c=mix(c,hex(0x55597a),smoothstep(.985,.9985,mo)*.6*dark);
-    if(mo>.9986&&n.y>0.)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
+    if(mo>.9986&&E>0.)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
-    if(s>.9938&&n.y>0.)c=n.y>.128?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
+    if(s>.9938&&E>0.)c=n.y>.128||away>.5?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
     gl_FragColor=vec4(bank(mix(c,skyCol(n),sky[12].z*.95),n,3000.),1.);}`, // a storm hides the sun and everything else up there
 }))
 sky.renderOrder = -10
@@ -189,7 +192,7 @@ export const warm = () => { renderer.setRenderTarget(target); renderer.compile(s
 let odd = false
 renderer.shadowMap.autoUpdate = false
 export function render(level = 0) { // level: detail, 0 is full
-  odd = !odd; renderer.shadowMap.needsUpdate = level < 1 || odd // redrawing the shadows is about half of all the drawing, so phones do it every other frame
+  odd = !odd; renderer.shadowMap.needsUpdate = camera.position.y < HIGH && (level < 1 || odd) // redrawing the shadows is about half of all the drawing, so phones do it every other frame
   if (level > 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true }
   sky.position.copy(camera.position)
   for (const p of passes) p(level)

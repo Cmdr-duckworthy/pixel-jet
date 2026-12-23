@@ -193,3 +193,7 @@ for (const n of [4, 5]) for (const want of [0, .5, .9, 9]) { // how high the nos
   if (n === 5) { f.toggleHover(); for (let t = 0; t < 480; t++) f.step(idle); assert(Math.abs(f.vel.y) < 1, 'hover catches it') }
 }
 console.log('falls ok')
+
+// The SR-72 cruises at Mach 6 and tops out at Mach 10 where the air is thin; nothing else gets much out of its engine there. Mach 1 is 222
+{ const fast = (n, throttle, y = 24000) => { const f = new Flight(JETS[n]); f.pos.y = y; f.vel.set(0, 0, -900); for (let t = 0; t < 7200; t++) { f.pos.y = y; f.throttle = throttle; f.step(idle) } return f.vel.length() / 222 }
+  const cruise = fast(6, .43), top = fast(6, 1); console.log('hypersonic', cruise.toFixed(1), top.toFixed(1)); assert(cruise > 5.4 && cruise < 6.6 && top > 9.4 && top < 10.6, 'Mach 6 and Mach 10'); assert(fast(4, 1, 5000) < 5, 'an F-22 stays far behind') }

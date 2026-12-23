@@ -1,6 +1,7 @@
 // Clouds with real depth. A small pass marches rays through a repeating block of noise and keeps three numbers per pixel: how lit, how thick, how far.
 // A full-size quad inside the scene then colours them, breaks the edges into dither, and writes their distance, so jets, trails and smoke pass in front and behind like anything else.
 import * as THREE from 'three'
+import { HIGH } from './flight.js'
 import { scene, camera, renderer, clock, passes, skyUniform, NOISE, SKY, W, H } from './render.js'
 
 export const sky = { marches: 0, drift: 0, flash: new THREE.Vector4(0, 0, 0, 0) } // drift: how far the wind has carried them; flash: where lightning is lighting them up, and how much
@@ -150,6 +151,7 @@ show.frustumCulled = false; show.renderOrder = -5; scene.add(show)
 const LEVELS = [[2, 32], [2, 24], [3, 20], [4, 14]] // how much smaller than the picture, and how many steps, for each level of detail
 const then = new THREE.Matrix4(), shift = new THREE.Matrix4(), eyeThen = new THREE.Vector3(), aheadThen = new THREE.Vector3(), turnThen = new THREE.Quaternion(), turn = new THREE.Quaternion(); let age = 9 // pictures drawn since the last march
 passes.push(level => {
+  show.visible = camera.position.y < HIGH; if (!show.visible) return
   const [k, steps] = LEVELS[level], w = Math.ceil(W / k), h = Math.ceil(H / k), u = march.material.uniforms, v = show.material.uniforms, s = skyUniform.value, m = camera.projectionMatrix.elements
   camera.updateMatrixWorld(); camera.getWorldDirection(v.ahead.value); shared.storm.value = clock.storm
   v.size.value.set(W, H); v.deep.value.set(-m[10], -m[14])

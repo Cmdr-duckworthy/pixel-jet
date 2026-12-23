@@ -2,6 +2,7 @@ import { Vector3, Quaternion, Matrix4, Euler } from 'three'
 import { CARRIER, deck, deckNear } from './height.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
 export const TICK = 1 / 60, G = 20
+export const HIGH = 4700 // from here up the ground is only part of the sky (render.js), so the world below can stand still
 export let DT = TICK // shorter in slow motion, so it stays smooth
 export const setStep = d => { DT = d }
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
@@ -18,16 +19,18 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // tip: where the right wingtip is, for its trail
 // dry: jet engines without an afterburner. power: how many ordinary gun rounds one of its rounds is worth. gatling: one big gun in the nose, half as fast again
 // heli: held up by a rotor, so it hovers whenever it is off the ground and never flies on wings
-// stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
+// hyper: engines that go on breathing at the edge of space, and about how fast they get it there
+// stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds, dash: the same high up; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
   4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true, tip: [4.8, 0, 2.7] },
   5: { stand: 1.55, thrust: 1.05, pitch: .95, vector: .6, stovl: true, tip: [4.7, .2, 3.2] },
-  6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420, tip: [3.7, 0, 2.7] },
+  6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, hyper: 2330, cruise: 420, dash: 1332, tip: [3.7, 0, 2.7] },
   7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16, tip: [4.75, 1.5, -.8] }, // Ag Cat
   8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15, tip: [4.7, -.1, -1] }, // P-51D
   9: { stand: 2, thrust: .85, slow: .65, prop: true, steady: 2.2, power: 2, tip: [6.4, .3, -.8] }, // B-25
   10: { stand: 1.41, thrust: .85, roll: 1.05, slow: .75, dry: true, power: 4, gatling: true, tip: [5.4, .3, .7] }, // A-10
+  13: { stand: 1.35, thrust: .9, slow: .7, prop: true, steady: 1.9, tip: [8.4, .95, -.7] }, // C-130
   12: { stand: 1.45, thrust: .6, slow: .5, prop: true, heli: true, fixed: true, tip: [1.4, .3, 5.7] }, // MH-60T Jayhawk
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
@@ -93,7 +96,9 @@ export class Flight {
     const { slow } = this.spec, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
     lv.copy(this.vel).applyQuaternion(iq.copy(this.q).invert())
     const aoa = Math.atan2(-lv.y, -lv.z), slip = Math.atan2(lv.x, -lv.z)
-    const air = clamp(1.6 - this.pos.y / 2000, 0.15, 1)
+    // Thinner with height without end. An ordinary jet runs out of air to fly on and to burn at about 60,000 feet, the SR-72's engines go out between 120,000 and 180,000, and past that it is a stone somebody threw
+    const thin = this.pos.y > 2900 ? Math.exp((2900 - this.pos.y) / 9000) : 1, air = thin < 1 ? .15 * thin : clamp(1.6 - this.pos.y / 2000, 0.15, 1)
+    const { hyper } = this.spec, power = 45 * this.spec.thrust * this.spec.slow * (thin < 1 ? hyper ? (.35 + .3 * ease((this.pos.y - 2900) / 8000)) * ease((60000 - this.pos.y) / 20000) : .35 * thin : Math.min(1, air + 0.2))
     const x = (aoa + A0) / A_STALL
     const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -0.6)
     const { vector = 0, slick = 1 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
@@ -144,8 +149,8 @@ export class Flight {
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
     const wide = Math.max(x, loose * (round + A0) / A_STALL) // counts past straight backwards too
-    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow // broadside on, the air only holds a jet up once it is falling
-    acc.set(0, -grav, 0).addScaledVector(f, 45 * this.spec.thrust * slow * Math.pow(pull ? 1 : burn(this), 1.4) * Math.min(1, air + 0.2) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
+    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * (a / hyper) ** 3 : 0) // broadside on, the air only holds a jet up once it is falling
+    acc.set(0, -grav, 0).addScaledVector(f, power * Math.pow(pull ? 1 : burn(this), 1.4) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
     this.pos.addScaledVector(this.vel, DT)

@@ -65,7 +65,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)
   set(loops.rumble.f, 42 + t * 34); set(loops.rumble.g, run * (.025 + t * .035))
   set(loops.whine.f, 260 + t * 240 + v * 40); set(loops.whine.g, run * (.012 + t * .008) * (cockpit ? 1.5 : 1)) // a hum: anything higher is tiring on a phone's speaker
-  set(loops.wind.f, 260 + v * 420); set(loops.wind.g, on * v * v * (cockpit ? .24 : .16))
+  set(loops.wind.f, 260 + v * 420); set(loops.wind.g, on * v * v * (cockpit ? .24 : .16) * Math.min(1, Math.exp((2900 - f.pos.y) / 9000)))
   const strain = clamp((Math.abs(f.g) - 4) / 11, 0, 1) + (f.stalled ? .7 : 0)
   set(loops.buffet.f, 130 + strain * 160); set(loops.buffet.g, on * clamp(strain, 0, 1) * .9)
 }

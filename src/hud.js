@@ -9,6 +9,7 @@ import { threat } from './threat.js'
 import { heat } from './heat.js'
 import { quest } from './quests.js'
 import { race } from './races.js'
+import { drawMinimap } from './minimap.js'
 import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
 import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW } from './fx.js'
 
@@ -90,6 +91,9 @@ const ICON = [
   ['   ####+    ####', '                ', ' ####+          ', '######+++ ===== ', ' ####+          ', '                ', '   ####+    ####'], // salvo
   [' ###+ ###+ ###+ ', '                ', '###+ ###+ ###+  ', '                ', ' ###+ ###+ ###+ ', '                ', '###+ ###+ ###+  '], // rockets
   ['   ##   + + +   ', '######+ + + + + ', '######=+ + + + +', '######=+ + + + +', '######=+ + + + +', '######+ + + + + ', '   ##   + + +   '], // spray
+  ['     #####      ', '    ############', '    ######      ', ' ############## ', '++++++++++++++++', '+=+=+=+=+=+=+=+ ', ' +++++++++++++  '], // tank
+  ['  ############  ', '  #==#==#==#=#  ', '  ############  ', '  ##++++++++##  ', '  ##++++++++##  ', '  ############  ', '  #==#==#==#=#  '], // crate
+  ['    +++##+++    ', '  +++######+++  ', ' ++##########++ ', '  #    ##    #  ', '    #  ##  #    ', '      ####      ', '       ##       '], // parachute
 ]
 const TIP = [AMBER, RED, '#9eb6bc', '#a8c078']
 // Little plan of the hull with the turret on it, so you can tell which way you are facing
@@ -220,7 +224,7 @@ const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL R
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room }) {
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
-  const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = f.pos.y * 3, agl = (f.pos.y - floor) * 3
+  const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = f.pos.y * 3, quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = (f.pos.y - floor) * 3
   const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
   if (inside && !f.tank) sweep(f, az, t)
   if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive) drawTank(f, hd, touch) }
@@ -256,9 +260,9 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     g.restore(); g.restore()
   } else if (dark) {
   } else if (alive && touch) { // just the two numbers: the slider already shows the throttle
-    g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT', 7, 7, CREAM); big(pad(ft, 4) + ' FT', 7, 17, CREAM); g.restore()
+    g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT' + quick, 7, 7, CREAM); big(pad(ft, 4) + ' FT', 7, 17, CREAM); g.restore()
   } else if (alive) {
-    big(pad(kt, 3) + ' KT', 10, 10, CREAM); big(pad(ft, 4) + ' FT', 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
+    big(pad(kt, 3) + ' KT' + quick, 10, 10, CREAM); big(pad(ft, 4) + ' FT', 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
   const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
@@ -268,7 +272,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     if (f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
     else if (f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
-  if (alive) drawReel(inside, touch)
+  if (alive) { if (!dark) drawMinimap(f, inside, touch, t); drawReel(inside, touch) }
   drawHeat(touch, t)
   if (alive) { if (!dark) drawTargets(f, seeker, inside, t); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }

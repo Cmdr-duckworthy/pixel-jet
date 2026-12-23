@@ -1,0 +1,57 @@
+// The edge of space. All of it hangs on one number, how high the camera is: the sky darkens and the stars come out by day, and below lies the
+// Earth itself, drawn by the sky (render.js) and by the fog that far ground fades into, so the land melts into it without a seam.
+// EARTH is the shader half and needs nothing from the scene. The other half is the glow around a hull that comes back down fast
+import * as THREE from 'three'
+
+// The coasts below are the real ones: the same sums as land() in height.js. Detail too fine for a pixel fades out, and far off, where all
+// of that is gone, bigger continents take over. shortcut: near home the last few islands are missing
+export const EARTH = /* glsl */`
+const float GLOBE=900000.; // a small planet, so that it curves
+float rise(){float h=cameraPosition.y;return h<1400.?0.:sqrt(h*(2.*GLOBE+h))/(GLOBE+h)*smoothstep(1400.,2900.,h);} // how far the horizon has sunk
+float eh(int x,int z,int s){uint h=(uint(x)*374761393u)^(uint(z)*668265263u)^(uint(s+1983)*1274126177u);h=(h^(h>>13))*1103515245u;return float((h^(h>>16))>>8)/16777216.;}
+float en(vec2 p,int s){vec2 f=floor(p);int x=int(f.x),z=int(f.y);f=p-f;f=f*f*(3.-2.*f);return mix(mix(eh(x,z,s),eh(x+1,z,s),f.x),mix(eh(x,z+1,s),eh(x+1,z+1,s),f.x),f.y);}
+vec3 ec(int c){return pow(vec3((c>>16)&255,(c>>8)&255,c&255)/255.,vec3(2.2));}
+vec3 earth(vec3 c,vec3 d){ // c: the haze that hides it all from low down
+  float h=cameraPosition.y,b=(GLOBE+h)*d.y,q=b*b-h*(2.*GLOBE+h);if(q<=0.)return c;
+  q=sqrt(q);float t=-b-q,g=q/GLOBE,wide=t*.0024/max(g,.05);vec2 p=cameraPosition.xz+d.xz*t; // g: how steeply it is seen, wide: ground under a pixel
+  float a=.5,sum=0.,size=2600.;vec2 o=p/2600.;
+  for(int i=1;i<5;i++){float k=smoothstep(.55,.15,wide/size);sum+=a*(k>0.?mix(.5,en(o,i),k):.5);o*=2.03;size/=2.03;a*=.5;}
+  float home=1.-smoothstep(3200.,6200.,length(p-vec2(0.,-1500.))),lie=(sum/.9375-.42)*4.;lie+=((800.-p.x+420.*(en(vec2(p.y/620.,7.),9)-.5))/1300.-lie)*home;
+  lie+=((en(p/31000.,91)*.65+en(p/9700.,92)*.35)-.53)*8.*smoothstep(25.,400.,wide);
+  float wood=en(p/2300.,93)*.6+mix(en(p/700.,94),.5,smoothstep(100.,350.,wide))*.4,peak=smoothstep(.55,.85,en(p/3900.,100)*.75+wood*.25)*smoothstep(.5,1.3,lie),lit=1.-sky[12].x;
+  vec3 e;
+  if(lie<0.){e=mix(ec(0x34608e),ec(0x24396a),smoothstep(-.1,-.9,lie));e=mix(e,ec(0x86ccc4),smoothstep(-.12,-.02,lie));}
+  else{
+    e=mix(mix(ec(0xb9a55c),ec(0x5a6b3f),smoothstep(.3,.5,wood)),ec(0x3d5443),smoothstep(.55,.75,wood));if(sky[13].z>0.)e=mix(ec(0x8fae56),ec(0x5a7a40),smoothstep(.35,.65,wood));
+    e=mix(e,ec(0x686077),smoothstep(.1,.4,peak));e=mix(e,ec(0xf3e4e0),smoothstep(.55,.75,peak));
+    if(sky[13].x>0.)e=mix(e,ec(0xdbd2d0),.85*smoothstep(.62,.42,wood));
+  }
+  e*=mix(vec3(.12,.15,.3),mix(vec3(1.),pow(sky[6],vec3(2.2)),.35),lit);
+  if(lit<.7&&lie>.1){float w=max(170.,wide*2.),n=en(p/2100.,96);vec2 u=floor(p/w);if(eh(int(u.x),int(u.y),95)>1.18-n*.5)e+=ec(0xe08a35)*(1.-lit/.7);} // towns
+  float puffs=en(p/5200.,97)*.55+en(p/2100.,98)*.3+mix(en(p/760.,99),.5,smoothstep(100.,350.,wide))*.15+(en(p/23000.,101)-.62)*.45;
+  e=mix(e,mix(pow(sky[8],vec3(2.2)),mix(pow(sky[6],vec3(2.2)),vec3(1.)*lit,.5),smoothstep(.54,.62,puffs)),smoothstep(.53,.58,puffs)*.9);
+  vec3 air=mix(c,vec3(.25,.45,.8)*max(lit,.12),smoothstep(3000.,20000.,h)*.6);
+  return mix(c,mix(e,air,clamp(exp(-g*8.)+.05,0.,1.)),smoothstep(1400.,2900.,h));
+}
+vec3 heavens(vec3 c,vec3 low,float up){ // up: how far above the horizon. low: the colour down there, which is all that is left of the sky
+  float k=smoothstep(5000.,26000.,cameraPosition.y);if(k<=0.)return c;
+  vec3 s=low*exp(-up*40.)+vec3(.04,.15,.5)*(1.-.75*sky[12].x)*exp(-up*11.)+vec3(.006,.005,.012);
+  return mix(c,s,k);
+}`
+
+// Air too fast to get out of the way: a glowing sheath, brightest at the nose. Like the vapour in jet.js it leaves the ink outline's marks alone
+export const heatOf = f => { const v = f.speed; if (v < 900 || f.landed) return 0
+  const air = f.pos.y > 2900 ? .15 * Math.exp((2900 - f.pos.y) / 9000) : 1, k = Math.min(1, Math.max(0, (air * (v / 1000) ** 3 - .1) / .2)); return k * Math.min(1, (v - 900) / 200) }
+let sheath = null
+export function stepGlow(dt, f, o, NOISE) { // o: the plane's model. Returns how hot it is, 0 to 1
+  const hot = o ? heatOf(f) : 0
+  if (!sheath) { if (!hot) return 0
+    const g = new THREE.SphereGeometry(1, 20, 14), p = g.attributes.position
+    for (let i = 0; i < p.count; i++) { const z = p.getZ(i), u = (z + 1) / 2, w = Math.sqrt(u) * (z > 0 ? 1.15 : 1); const l = Math.hypot(p.getX(i), p.getY(i)) || 1; p.setXYZ(i, p.getX(i) / l * w * 4.4, p.getY(i) / l * w * 1.7, -8.4 + u * 20) }
+    sheath = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { k: { value: 0 }, t: { value: 0 } },
+      vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
+      fragmentShader: `uniform float k,t;varying vec3 p;${NOISE}\nvoid main(){float u=(p.z+8.4)/20.,a=atan(p.y*3.,p.x),n=vn(vec2(a*3.+9.,p.z*.35-t*26.))*.6+vn(vec2(a*9.,p.z*1.1-t*47.))*.4,h=k*(1.5-u*1.45)*(.3+n);if(bayer(gl_FragCoord.xy)>h*.62)discard;gl_FragColor=vec4(h>.72?hex(0xfffdf5):h>.5?hex(0xffe9a0):h>.3?hex(0xf08a50):hex(0xd9542f),1.);}` }))
+    sheath.frustumCulled = false; sheath.renderOrder = 3 }
+  const u = sheath.material.uniforms; u.k.value += (hot - u.k.value) * Math.min(1, dt * 3); u.t.value = (u.t.value + dt) % 100
+  if (o && sheath.parent !== o) o.add(sheath); sheath.visible = !!o && u.k.value > .03; return sheath.visible ? u.k.value : 0
+}

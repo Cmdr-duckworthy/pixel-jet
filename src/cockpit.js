@@ -1,4 +1,4 @@
-// One cockpit per plane, each after the real one: the Su-27, the Gripen, the F-22, the F-35B, the SR-72 after the SR-71 and X-15, the Ag Cat, the P-51, the B-25, the A-10.
+// One cockpit per plane, each after the real one: the Su-27, the Gripen, the F-22, the F-35B, the SR-72 after the SR-71 and X-15, the Ag Cat, the P-51, the B-25, the A-10, the C-130J.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
 import { Vector3 } from 'three'
 import { hudParts, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
@@ -148,9 +148,9 @@ export const COCKPITS = {
     coaming(283, 26, '#c8743c'); consoles(switches); switches(527, 3); switches(604, 3); panel(116, 300, 96); panel(216, 296, 208); panel(428, 300, 86)
     px(262, 278, 116, 19, T.edge); px(263, 279, 114, 18, INK); ['KT', 'ALT', 'MACH'].forEach((n, i) => text(n, [282, 318, 358][i], 280, T.label, 1))
     text('RPM', 137, 303, T.label, 1); text('SKIN C', 183, 303, T.label, 1)
-    return [throttle(), revs(137, 324), revs(137, 353, 1), small(183, 324, s => skin(s) / 1000, RED, skin), heat(183, 353),
+    return [throttle(), revs(137, 324), revs(137, 353, 1), small(183, 324, s => skin(s) / 1600, RED, skin), heat(183, 353),
       s => { big(pad(s.kt, 4), 271, 287, '#ff7a5c', 0, false); big(pad(s.ft, 5), 304, 287, '#ff7a5c', 0, false); big(mach(s).toFixed(2), 346, 287, '#ff7a5c', 0, false) },
-      speed(243, 330, 4, [['1', .25], ['2', .5], ['3', .75]], 'MACH', mach), horizon(320, 330, 24, 24), altitude(397, 330), map(430, 303, AMBERS), warnings(386, 286, 27), sideStick(),
+      speed(243, 330, 12, [['3', .25], ['6', .5], ['9', .75]], 'MACH', mach), horizon(320, 330, 24, 24), altitude(397, 330), map(430, 303, AMBERS), warnings(386, 286, 27), sideStick(),
       s => { const k = Math.tan(Math.max(-1.3, Math.min(1.3, Math.abs(s.f.bank) > Math.PI / 2 ? s.f.bank - Math.sign(s.f.bank) * Math.PI : s.f.bank))), y = 330 + Math.max(-20, Math.min(20, s.pitch * 30)); for (let x = 116; x < 514; x++) { const Y = y - (x - 320) * k; if (Y > 300 && Y < 360) px(x, Y, 1, 1, 'rgba(255,80,60,.6)') } }]
   } },
   // Looking out between two wings over a fat round engine. A cream panel with a handful of dials, and nothing electric at all
@@ -188,6 +188,16 @@ export const COCKPITS = {
     text('RPM', 418, 299, T.label, 1); text('ITT', 418, 334, T.label, 1)
     return [throttle(), stores(120, 303, GREEN, 72), speed(226, 329, 600, [['1', .167], ['2', .333], ['4', .667], ['5', .833]]), horizon(277, 329, 20, 20), altitude(328, 329), revs(417, 317), revs(446, 317, 1), heat(417, 351), heat(446, 351, 1), warnings(482, 306, 0, 13), stick(372, 334), sideless()]
   } },
+  // The flight deck of a C-130J: a wall of flat panes that reaches down past the panel, four square screens in a row, and one page that shows what is left in the hold
+  13: { T: { panel: '#4a5046', edge: '#747c6a', deep: '#262a28', label: '#bcc4a8' }, ramp: GREENS, glass: null, figures: false, draw() {
+    coaming(283, 13, '#98a088'); bows(9, '#98a088')
+    for (const [a, k, w] of [[62, .05, 6], [160, .13, 8]]) for (const s of [-1, 1]) for (let y = -FY; y < 286; y++) { const x = 320 + s * (a + y * k) - w / 2; px(x, y, w, 1, y % 44 === 22 ? T.edge : T.deep); px(x, y, 1, 1, '#98a088') }
+    px(-FX, -FY, 640 + FX * 2, FY + 30, T.panel); px(-FX, 30, 640 + FX * 2, 4, T.deep); px(-FX, 34, 640 + FX * 2, 1, '#98a088'); for (let x = 232; x < 410; x += 14) for (const y of [8, 19]) { px(x, y, 8, 7, INK); px(x + 2, y, 4, 4, (x + y) % 5 ? T.label : AMBER) }
+    consoles(switches); switches(527, 3); switches(604, 3); panel(116, 294, 398); for (const x of [124, 220, 316, 412]) screen(x, 299, 88, 61)
+    const flat = horizon(168, 332, 40, 26, false), m = map(319, 302, GREENS, false), four = [0, 1, 2, 3]
+    return [throttle(), s => { flat(s); text(pad(s.kt, 3), 127, 300, CREAM); text(pad(s.ft, 5), 192, 300, CREAM) }, s => { text('ENGINES', 264, 301, CREAM, 1); for (const i of four) { const v = rev(i)(s), x = 227 + i * 21; px(x, 313, 9, 34, '#242133'); px(x, 347 - v * 33, 9, v * 33, v > .85 ? AMBER : GREEN); text(pad(v * 100, 2), x + 1, 351, CREAM) } },
+      s => clip(316, 299, 88, 61, () => m(s)), () => { text(AMMO[sel].name, 457, 301, CREAM, 1); for (let i = 0; i < 6; i++) { const x = 419 + i % 3 * 26, y = 312 + (i / 3 | 0) * 23; px(x, y, 22, 19, T.edge); px(x + 1, y + 1, 20, 17, INK); if (i < missileCount()) { px(x + 4, y + 5, 14, 10, AMBER); px(x + 4, y + 9, 14, 1, '#8a5a28') } } }, warnings(240, 285, 134), stick(312, 340), sideless()]
+  } },
   // The right-hand seat behind a tall windscreen, with the post between the two halves off to the left, a switch panel overhead, three screens and the cable's length in feet
   12: { T: { panel: '#3a3c48', edge: '#646779', deep: '#20212b', label: '#b4b7c4' }, ramp: BLUES, glass: null, figures: false, draw() {
     coaming(284, 11, '#8a8ea0'); for (const [a, k] of [[136, -.05], [540, .16]]) for (let y = -FY; y < 286; y++) { const x = a + y * k; px(x, y, 9, 1, T.deep); px(x, y, 1, 1, '#8a8ea0') }
@@ -199,8 +209,8 @@ export const COCKPITS = {
   } },
 }
 const magnetic = (x, y) => { disc(x, y, 24, T.edge); disc(x, y, 23, INK); return compass(x, y, 21, CREAM) }
-const mach = s => s.kt / 640
-const skin = s => 20 + (s.kt / 2400) ** 2 * 780 // air rubbing on the hull
+const mach = s => s.f.speed / 222
+const skin = s => 20 + (mach(s) / 10) ** 2 * 1400 // air rubbing on the hull
 const sideless = () => { px(562, 316, 37, 44, T.panel); switches(565, 3); return () => {} } // stick in the middle: more switches where the side one would be
 const clip = (x, y, w, h, f) => { const g = hudParts.g; g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); f(); g.restore() }
 function lift(s, x, y) { // side view: the nozzle swings down and the fan spins up

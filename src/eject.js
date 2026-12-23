@@ -10,15 +10,18 @@ import * as sfx from './audio.js'
 // Going down: once the hull runs out a jet burns and falls, with a little control left, until it hits something.
 // Its pilot can leave at any time, float down under a parachute and starts again at the nearest airstrip.
 const paint = makeMat(0xffffff), CLOTH = [0xf3e4cf, 0xd9542f], N = 10, UP = new THREE.Vector3(0, 1, 0), O = new THREE.Vector3(), { clamp } = THREE.MathUtils
-export function pilotModel() { // the canopy is a child, so it can open and collapse by itself
-  const b = new Build(), c = new Build(), at = (i, r, y) => [Math.cos(i / N * Math.PI * 2) * r, y, Math.sin(i / N * Math.PI * 2) * r]
-  box(b, 0, -1, 0, 1.3, 1.5, .8, 0xa8a060, 0x7d7a48); box(b, 0, .5, 0, .9, .9, .9, 0xf3e4cf, 0x303048); for (const s of [-1, 1]) { box(b, s * .35, -2.4, 0, .5, 1.5, .6, 0x7d7a48); box(b, s * .85, .1, 0, .35, 1.5, .4, 0xa8a060) }
+export function canopy() {
+  const c = new Build(), at = (i, r, y) => [Math.cos(i / N * Math.PI * 2) * r, y, Math.sin(i / N * Math.PI * 2) * r]
   for (let i = 0; i < N; i++) {
     const col = CLOTH[i % 2], P = [[0, 9.6], [2.4, 9], [4.1, 7.6], [4.8, 5.8]]
     for (let k = 0; k < 3; k++) c.poly([at(i, ...P[k]), at(i + 1, ...P[k]), at(i + 1, ...P[k + 1]), at(i, ...P[k + 1])], col)
     if (i % 2) { const e = at(i, 4.8, 5.8); c.poly([[0, 0, 0], [.1, 0, .1], [e[0] + .12, e[1], e[2] + .12], e], 0xdbd2d0) }
   }
-  const o = b.mesh(paint), cloth = c.mesh(paint); o.add(cloth); o.renderOrder = cloth.renderOrder = 2; o.visible = false; scene.add(o); let open = 0
+  const cloth = c.mesh(paint); cloth.renderOrder = 2; return cloth
+}
+export function pilotModel() { // the canopy is a child, so it can open and collapse by itself
+  const b = new Build(); box(b, 0, -1, 0, 1.3, 1.5, .8, 0xa8a060, 0x7d7a48); box(b, 0, .5, 0, .9, .9, .9, 0xf3e4cf, 0x303048); for (const s of [-1, 1]) { box(b, s * .35, -2.4, 0, .5, 1.5, .6, 0x7d7a48); box(b, s * .85, .1, 0, .35, 1.5, .4, 0xa8a060) }
+  const o = b.mesh(paint), cloth = canopy(); o.add(cloth); o.renderOrder = 2; o.visible = false; scene.add(o); let open = 0
   return { o, pose(p, vel, t, dt, up = vel.y < 0, flat = false) { // flat: down, with the canopy sinking beside
     open += ((up && !flat ? 1 : .02) - open) * Math.min(1, dt * (flat ? 2.5 : 5)); o.visible = true; o.position.copy(p); o.position.y += 2.4
     o.rotation.set(flat ? 0 : Math.sin(t * 1.7) * .14, Math.atan2(-vel.x, -vel.z), flat ? 0 : Math.cos(t * 1.3) * .12); cloth.scale.set(open, .35 + .65 * open, open); cloth.visible = open > .05
@@ -56,13 +59,13 @@ export function stepDown(dt, t, f, body, x, y) {
     if (solid(p.x, p.y, p.z) || p.y < surface(p.x, p.z, p.y) + 1 || down.t > 16) { down.jet = false; explode(p.clone(), 60); end = 'jet' }
   }
   if (down.out !== null) {
-    me ??= pilotModel(); down.out += dt; const { pos, vel } = f
+    me ??= pilotModel(); down.out += dt; const { pos, vel } = f, drop = clamp((pos.y - 900) * .06, 0, 420) // from high up the pilot falls free, and the canopy waits for thicker air
     if (down.flat === null) {
       if (down.out < .45) puff(pos.x, pos.y, pos.z, 2.4, .9, 0xf3e4cf)
       if (vel.y > -4 && down.out < 3) { vel.y -= 42 * dt; vel.x *= 1 - .8 * dt; vel.z *= 1 - .8 * dt; if (vel.y <= -4) sfx.whoosh() }
       else { // canopy open: glides slowly the way it faces. Nose down sinks faster
         const a = Math.atan2(vel.x, -vel.z) + x * 1.1 * dt, go = Math.hypot(vel.x, vel.z), l = go + ((y < 0 ? 24 : 15) - go) * dt
-        vel.set(Math.sin(a) * l, vel.y + ((y < 0 ? -13 + y * 17 : -13 + y * 4) - vel.y) * 2.5 * dt, -Math.cos(a) * l)
+        vel.set(Math.sin(a) * l, vel.y + ((y < 0 ? -13 + y * 17 : -13 + y * 4) - drop - vel.y) * 2.5 * dt, -Math.cos(a) * l)
       }
       pos.addScaledVector(vel, dt); const floor = surface(pos.x, pos.z)
       if (pos.y < floor || solid(pos.x, pos.y, pos.z)) {
@@ -71,7 +74,7 @@ export function stepDown(dt, t, f, body, x, y) {
         else { if (on) { pos.x = x; pos.z = z } settle(pos, on); vel.multiplyScalar(.001); sfx.impact(pos); for (let i = 0; i < 5; i++) puff(pos.x, pos.y + 1, pos.z, 4, .8, floor > 0 ? 0xc4aa80 : 0xf3f8f8) }
       }
     } else { ride(pos); if ((down.flat += dt) > (down.spot ? 3.4 : 1.7)) end = 'home' }
-    f.speed = vel.length(); f.bank = 0; heading(f.q, aimed.copy(vel).setY(0), UP); me.pose(pos, vel, t, dt, vel.y < 0, down.flat !== null)
+    f.speed = vel.length(); f.bank = 0; heading(f.q, aimed.copy(vel).setY(0), UP); me.pose(pos, vel, t, dt, vel.y < 0 && drop < 20, down.flat !== null)
   }
   return end
 }

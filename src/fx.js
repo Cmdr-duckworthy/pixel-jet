@@ -295,8 +295,11 @@ const ARMS = [
   { name: 'ROCKET', r: 22, tip: 1, icon: 8, hit: 24, rockets: 12, cool: 1.2 },
   { name: 'SPRAY', r: 0, tip: 3, icon: 9, spray: 110, cool: 2.3 }, // does no harm at all
   { name: 'SALVO', r: 44, tip: 3, icon: 5, hit: 60, shell: 1, lob: true, cool: 5, each: 3, wide: 62 }, // every barrel that bears, over a wide area
+  { name: 'TANKS', r: 0, tip: 3, icon: 10, cargo: 'tank', cool: 3 }, // out of the back of the C-130, see cargo.js
+  { name: 'CRATES', r: 0, tip: 0, icon: 11, cargo: 'crate', cool: 1.2 },
+  { name: 'DIVERS', r: 0, tip: 1, icon: 12, cargo: 'diver', cool: 2.5 },
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
@@ -348,6 +351,7 @@ export function fireMissile(f, aim, lock) {
   const i = loaded.indexOf(true), A = AMMO[sel]
   if (cool > 0) return false
   if (i < 0 || swapping) { sfx.dry(); return false }
+  if (A.cargo) { if (f.landed) { sfx.dry(); return false } loaded[i] = false; cool = A.cool; hooks.drop(f, A, false); return true }
   if (A.shell) {
     loaded[i] = false; cool = A.cool ?? f.spec.cool; sfx.cannon(); jolt(.7 * f.spec.blast); buzz(30, 1)
     const e = onto(f, aim, A), to = e ? ahead(e, f.pos, flight(A, e.p.distanceTo(f.pos)), meet) : aim
@@ -394,6 +398,7 @@ function lured(e, p) { // true once a cloud has taken this missile
 }
 export function ghostFire(f, id, aim, lock) { // another player's missile or shell: flies the same way but only for show. lock: 'me' or a player
   const A = ARMS[id]; if (!A || (A.shell && !f.spec.gun)) return
+  if (A.cargo) return hooks.drop(f.live, A, true)
   if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs || A.rockets || A.spray) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }
 }
 // A stick of bombs leaves one by one along the way the jet is flying
@@ -449,7 +454,7 @@ export function stepTrail(o, look, f, on, cam = ear) { // a friend's: only made 
   stepRibbons(f, on && look.name !== 'Vapour', cam, o.ribbons ??= pair(), look)
 }
 export function dropTrail(o) { for (const r of o.ribbons ?? []) { r.o.removeFromParent(); r.o.geometry.dispose(); r.o.material.dispose() } o.ribbons = null }
-function stepRibbons(f, alive, cam, ribbons, look, pull = alive && !f.landed ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0) {
+function stepRibbons(f, alive, cam, ribbons, look, pull = alive && !f.landed && f.pos.y < 4e4 ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0) {
   const plain = look.name === 'Vapour', cols = tints(look), end = ribbons !== tip && f.spec?.tip; laid++
   if (end) ribbons.forEach((r, i) => r.at.set(i ? end[0] : -end[0], end[1], end[2]))
   for (const r of ribbons) {

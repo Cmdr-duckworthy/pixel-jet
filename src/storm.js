@@ -64,7 +64,8 @@ export function relight() { if (weather.strike.age < 1.6 && drawn === weather.st
 export function calm() { hit = null; clock.storm = 0; rain.visible = bolt.visible = false; sky.flash.w = 0; weather.strike.age = 99 }
 export function stepStorm(now, dt, f, level, planes = []) {
   for (const { p, o } of planes) if (o.cut > 0) { if (!o.strike) o.cut -= dt; if (Math.random() < .5) crackle(p) } // the player's own jet counts down in flight.js
-  const s = clock.storm = weather.hold ?? stormAt(now), jump = Math.abs(now - was) > 2; was = now
+  const s = clock.storm = (weather.hold ?? stormAt(now)) * (1 - ease((camera.position.y - 1500) / 2000)) // far above the clouds it is always fine
+  const jump = Math.abs(now - was) > 2; was = now
   sky.drift = now * 7; stepHoles(dt, planes)
   if (s < .02) return calm()
   const l = strikeNear(now, f.pos, weather.strike)
