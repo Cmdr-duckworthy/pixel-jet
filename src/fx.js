@@ -243,7 +243,7 @@ function hitShot(p, foe, f, alive) {
     for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: h.b.tone, g: 34 })
     ember(p.x, p.y, p.z, 14); return true
   }
-  if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if (h.kind === 'train' && !foe) explode(p.clone(), 14, false); return true }
+  if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if ((h.kind === 'train' || h.frail) && !foe) explode(p.clone(), 14, false); return true }
   if (h = treeAt(p.x, p.y, p.z)) { felled(h, p, v.set(R(), 0, R())); return true }
   const y = surface(p.x, p.z)
   if (p.y < y) {
