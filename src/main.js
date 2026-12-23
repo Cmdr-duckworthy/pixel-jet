@@ -536,8 +536,15 @@ export function draw() {
 }
 
 // Fixed 60 Hz steps; a frame is drawn only when the simulation moved.
-let last = 0, acc = 0, slow = 0, late = 0, before = 0, still = 0 // still: when a paused picture was last drawn
+let last = 0, acc = 0, slow = 0, late = 0, before = 0, still = 0, owed = 0 // still: when a paused picture was last drawn. owed: steps since the last picture
 if (pad.on) setDetail(1)
+// Little is moving: standing still with hands off, the results on show, or the end of a crash. Every other step gets a picture then, to save battery; any touch is back to 60 at once
+const idle = () => {
+  if (end.open && !net.on) return true
+  if (net.on || replay.on || down.on || fx.shake > 0) return false
+  if (dead) return dead < 1.6 // after the blast
+  return f.speed < 1 && (f.tank || f.landed && f.throttle < .05) && !keys.size && !touches.size && !orbit.drag && !pad.x && !pad.y && !pad.sliding && !(gp.name && (gp.fire || gp.x || gp.y || gp.lookX || gp.lookY)) && fx.swapping <= 0 && !heat.stars && !threat.missile && !fx.flying.some(m => m.life > 0)
+}
 function loop(now) {
   requestAnimationFrame(loop)
   if (!game.auto) return
@@ -545,16 +552,15 @@ function loop(now) {
   let dt = Math.min(.1, (now - last) / 1000); last = now
   if (Math.abs(dt - TICK) < .003) dt = TICK // lock to 60 Hz displays so frames never double or skip
   if (tape.on) { turnTape(gp.lookX * 500 * dt, gp.lookY * 400 * dt); zoomTape(gp.y * dt); for (acc += dt; acc >= TICK - 1e-6 && tape.on; acc -= TICK) step(); if (tape.on && stale(now)) draw(); slow = 0; return }
-  if (title) { if ((acc += dt) < TICK - 1e-6) return; t += acc; updateWorld(PARK, acc); acc = 0; draw(); return }
+  if (title) { if ((acc += dt) < TICK * 2 - 1e-6) return; t += acc; updateWorld(PARK, acc); acc = 0; draw(); return }
   if (photo.on) { stepPhoto(dt, f.pos); if (!net.on) { if ((acc += dt) >= TICK - 1e-6) { draw(); acc = 0 } slow = 0; return } }
   if (!net.on && (!active || menu.open)) { if (now - still > 250) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
   // Frames that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
   if (dt > .021) { slow++; late += dt } else if (slow) { late -= late / slow; slow-- }
   if (slow > 90 && before >= 0) { const each = late / slow; if (before && each > before * .95) { setDetail(detail.level - 1); before = -1 } else if (detail.level < 3) { before = each; setDetail(detail.level + 1) } slow = late = 0 }
   acc += dt
-  let moved = false
-  while (acc >= TICK - 1e-6) { acc -= TICK; step(); moved = true }
-  if (moved) { draw(); game.frames++ }
+  while (acc >= TICK - 1e-6) { acc -= TICK; step(); owed++ }
+  if (owed > (idle() ? 1 : 0)) { draw(); game.frames++; owed = 0 }
 }
 const game = window.game = { time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)
