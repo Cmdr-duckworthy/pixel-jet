@@ -168,7 +168,7 @@ function drawHeat(touch, t) {
 }
 const star = (x, y, c) => STAR.forEach((r, j) => runs(11, i => r[i] !== ' ' && r[i], (i, w, k) => px(x + i, y + j, w, 1, c(k))))
 const cs = new Vector3(), home = { p: new Vector3(), tag: 'REPAIR' }
-const name = (e, km, x, y, c) => e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true)
+const name = (e, km, x, y, c) => { if (e.plate) { const w = (e.tag + ' ' + km).length * 6; px(x - w / 2 - 3, y - 3, w + 4, 13, INK) } return e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true) } // plate: readable against any sky
 function bracket(q, r, a, k, c) { // four corners round a target
   const C = [0, 1, 2, 3].map(i => [q.x + Math.cos(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4, q.y + Math.sin(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4])
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
