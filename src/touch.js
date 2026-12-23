@@ -3,6 +3,7 @@ import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 import { seasonCode } from './season.js'
 import { turnSeason } from './world.js'
+import { front } from './frontline.js'
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 export const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
@@ -64,11 +65,11 @@ export function roomUi() { // the pause menu's room line and buttons
   const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
   $('m-games').hidden = !room.on || room.endless; $('m-games').disabled = n < 2; for (const id of ['m-tag', 'm-race', 'm-outlaw', 'm-sea']) $(id).hidden = room.party?.on; $('m-stop').hidden = !room.party?.on; $('m-alone').hidden = n > 1
   const best = saved.best?.[slot()]
-  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : course < 0 ? 'Choose your ride' : 'Choose your jet'
+  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : fight ? 'Territory war: choose your ride' : course < 0 ? 'Choose your ride' : 'Choose your jet'
 }
 const rules = () => room.endless ? 'Endless waves, one team' : `Police ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
 const link = () => location.href.split('#')[0] + '#' + room.code
-let endless = false, course = -1, pixelName // what Play starts
+let endless = false, course = -1, fight = false, pixelName // what Play starts
 export const end = $('end')
 // The results of an endless run. Returns through again() or home()
 export function showEnd(r, stunt, { again, home }) {
@@ -96,15 +97,15 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   }
   const visit = on => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(PAINTS, worn()[0]); (on ? shop.querySelector(':checked') : $('t-paint')).focus() }
   $('t-paint').onclick = () => visit(true); shop.onsubmit = e => { e.preventDefault(); visit(false) }
-  const choose = (run, c = -1) => { endless = run; course = c; roomUi(); page.classList.toggle('racing', c >= 0); if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
-  $('t-start').onclick = () => choose(false); $('t-endless').onclick = () => choose(true)
+  const choose = (run, c = -1, w = false) => { endless = run; course = c; fight = w; roomUi(); page.classList.toggle('racing', c >= 0); if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
+  $('t-start').onclick = () => choose(false); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
   // Air races: a course, then a jet
   $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
   races.onsubmit = e => { e.preventDefault(); choose(false, +races.querySelector(':checked').value) }; $('t-races-back').onclick = () => step(false)
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { endless = false; course = -1; page.classList.remove('racing'); home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { endless = fight = false; course = -1; page.classList.remove('racing'); home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
     saved.name = $('t-name-in').value.trim(); saved.police = $('t-police').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
@@ -118,7 +119,7 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
   addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !$('album').open && home.hidden) shop.hidden ? back() : visit(false) })
-  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course) }
+  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course, fight && !net.on) }
   return {
     picking: () => !pick.hidden || !shop.hidden,
     show() { page.hidden = false; dress(...worn()); document.body.classList.add('title'); for (const r of rides) r.checked = +r.value === opts.ride; step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
@@ -168,10 +169,10 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => act('KeyH'))
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
-  hold($('b-view'), () => act('KeyC')); hold($('b-comms'), () => act('KeyT')); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
+  hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), () => act('KeyT')); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
   openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
-  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album) button')) tick(12) }, true) // every lever and button clicks
+  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map) button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
   $('m-restart').onclick = () => { act('Again'); menu.close() }
   $('m-level').onclick = () => { level = lean; note('Level set.') }
@@ -218,6 +219,7 @@ let filled = ''
 export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch) { // board: what the button by a dock says, if it is there. winch: whether the helicopter's is down
   // wing: the wingmen, or false where there are none
   if ($('m-wing').hidden === !!wing) $('m-wing').hidden = !wing; if (wing) { const s = wing.up < 2 ? 'Call a wingman' : 'Send wingmen home'; if ($('m-wing').textContent !== s) $('m-wing').textContent = s }
+  if ($('m-map').hidden === front.on) $('m-map').hidden = $('b-map').hidden = !front.on
   if (!pad.on) return
   if ($('b-wing').hidden === !!wing) $('b-wing').hidden = !wing
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }

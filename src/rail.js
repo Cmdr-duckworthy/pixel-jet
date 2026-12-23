@@ -26,7 +26,7 @@ function run(t) {
 }
 export const loose = { n: -1, s: 0, long } // a runaway train (missions.js): its number, or -1, and how far along the line it is
 export const timetable = (t, n) => run((n % 2 ? -1 : 1) * t + (n >> 1) * LAP / (TRAINS / 2))
-export const armour = { on: false, n: 10 } // the train whose place an armoured one takes, see giants.js
+export const armour = { on: false, n: 11 } // the train whose place an armoured one takes, see giants.js
 const F = [0, 0, 0], B = [0, 0, 0]
 export function wagon(t, n, k, out) { // wagon k of train n, the engine is 0
   const dir = n % 2 ? -1 : 1, s = (n === loose.n ? loose.s : timetable(t, n)) + dir * ((WAGONS - 1) / 2 - k) * 25

@@ -75,7 +75,7 @@ export function stepWing(dt, t, f, flying, on) { // flying: the player is in the
       if (m.p.distanceTo(f.pos) > 3000) { drop(m); mates.push(m); behind(m, f) }
       if (m.foe && (m.foe.hp <= 0 || !m.foe.o.visible || m.foe.quit || m.foe.p.distanceTo(f.pos) > 2200)) { m.foe.prey = null; m.foe = null }
       if (!m.foe) { // whoever is closest to the player and not already taken
-        cops ??= craft().filter(e => e.cop && e.hp > 0 && !e.quit && e.p.distanceTo(f.pos) < 1500).sort((a, b) => a.p.distanceToSquared(f.pos) - b.p.distanceToSquared(f.pos))
+        cops ??= craft().filter(e => (e.cop || e.war) && e.hp > 0 && !e.quit && e.p.distanceTo(f.pos) < 1500).sort((a, b) => a.p.distanceToSquared(f.pos) - b.p.distanceToSquared(f.pos))
         m.foe = cops.find(e => !men.some(n => n.foe === e)) ?? null; if (m.foe) m.near = false
       }
       if (m.foe) hunt(m, dt); else if (flying) follow(m, f, dt); else circle(m, f, dt, t)

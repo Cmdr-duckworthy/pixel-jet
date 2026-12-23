@@ -1,6 +1,6 @@
 # Pixel jet
 
-A small pixel-art game for the browser. Fly one of five jets or two old propeller planes, drive one of two tanks or sail a battleship through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of five jets, two old propeller planes or a rescue helicopter, drive one of two tanks or sail a battleship through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
 
 Play it at https://cmdr-duckworthy.github.io/pixel-jet/
 
@@ -26,6 +26,7 @@ Press Start on the main menu and choose a plane, a tank or the battleship. You c
 | J | Eject |
 | G | Call a wingman, then a second one, then send both home |
 | T | Answer the phone (d-pad left on a controller, or tap it) |
+| B | The war map, in a territory war |
 | R | Reset |
 
 You start on the runway: hold the throttle up and the jet takes off. To land, throttle back and fly low; the wheels drop by themselves below about 375 knots, on any open ground. Throttle right down to brake, and up again to leave.
@@ -47,12 +48,17 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | A-10 Warthog | The strongest gun by far, and it takes the least damage. Turns tightly and flies slowly, about 500 knots flat out |
 | B-25 Mitchell | Guns twice as hard as most, and nearly as tough as the A-10. Slow and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
 | Grumman Ag Cat | A crop duster: a biplane that cruises at about 210 knots, slow enough to skim the trees |
+| MH-60T Jayhawk | A rescue helicopter: hovers, lands on rooftops and winches people out |
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
 
 The nozzles of the F-22 and the F-35B tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. In a hard pull or a flip both jets go white with vapour over the wings, and two thin vortices come off the nose. `node nozzles.mjs` checks it.
 
 Every jet's afterburner kicks for about a second when you throttle up from shut in the air. From a standstill that is a shove to about 300 knots. It stays quiet on takeoff, and for small touches of power on the way in to land. The propeller planes and the A-10 don't have one.
+
+### The helicopter
+
+W and S lean it forwards and back, A and D turn it, the left and right arrows slide it sideways and E and Q take it up and down; let go and it holds where it is. It lands on anything flat enough, rooftops included. H (d-pad down on a controller, the Winch button on a phone) lets the winch down and reels it in. Towns ring for people stuck on a roof above a fire, in a flood or in the sea: hold the hook over them, wind them in, and set them down on level ground. `src/winch.js`, checked by `node heli.mjs`.
 
 ### Wingmen
 
@@ -93,7 +99,7 @@ The railway is a loop through the cities in `CITIES` (`src/height.js`), with a s
 
 Highways join every town and the city. `src/roads.js` works them out from the land alone, so everyone in a room has the same ones: two towns are joined when no third is closer to both, and each road looks for the cheapest way round hills, water and airstrips, bends gently and never climbs more than 7%. Small hills are cut through, dips are filled, and the rest is bridges and tunnels, with a roundabout in every town. `src/traffic.js` draws them and drives the cars. Bombs leave holes and bring bridges down, rockets throw the cars around (`src/fling.js`), and you can fly under a bridge or drive a tank over it. `node roads.mjs` checks all of this.
 
-Three warships patrol the open sea further out. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. Their five turrets fire only at four stars and up, can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
+Three warships, each with two escorts, patrol the open sea further out. Hit one and its whole group fights back with guns and homing missiles. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. At four stars and up they fire without being asked. Their five large turrets can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
 
 People walk the pavements and the towns and wait on the station platforms. They wave when you fly past and run when you come too close (`src/folk.js`). Any explosion near a street or a highway calls out two fire engines and an ambulance, which drive there, put the fire out and go home (`src/rescue.js`). Down low a jet throws up spray, sand, dust or leaves, and the trees bend away from it (`src/wash.js`). `node town.mjs` checks them.
 
@@ -106,6 +112,12 @@ Smaller things: flocks of birds that scatter when a jet comes close, a deck crew
 **Kill cam:** when an endless run ends, its best kill is flown again before the results. Any key or tap skips it. `node killcam.mjs` checks it.
 
 **Signals** to friends in a room: flares, coloured smoke and a wave of the wings, on 4, 5 and 6, the Signal button on a phone, or View/Create on a controller. `node signals.mjs` checks them, with the same setup as `rooms.mjs`.
+
+**Sea battle** is one of the room games in the pause menu: one friend takes the battleship, everyone else has four minutes to sink it from the air. `node seabattle.mjs` checks it, with the same setup.
+
+### Enemy giants
+
+An airship 320 units long circles the east coast and the city, and an armoured train runs on the railway. Both shoot at whoever comes close. The airship comes apart by its five hull sections, four engines, gondola and guns: with three sections gone it breaks in two and falls. Each wagon of the train can be knocked off the viaduct, and without the engine the rest follow. New ones come after ten minutes. In a room everyone sees the same ones in the same state. `src/giants.js`, checked by `node giants.mjs`.
 
 ### Weapons
 
@@ -137,6 +149,12 @@ Homing and guided missiles steer themselves, but do less damage: a heavy tank ta
 One life, waves that keep getting harder, and a boss every fourth wave. Every kill raises the multiplier (up to x25); it drains when you go quiet and holds between waves. Bonuses come from flying with style: kills upside down or mid roll, low passes, threading between buildings, quick kills in a row, swapping weapons, dropping a building on someone, two with one shot, fooling a missile. Landing repairs you but costs the multiplier. Best scores are kept on your device, one per vehicle. The Action camera switch also controls the slow motion.
 
 With friends: create a room with Endless on. Everyone shares one combo and one score, waves grow with the number of players, and anyone shot down rides along with a friend until the next wave. The run ends when nobody is left flying. There is no slow motion in rooms.
+
+### Territory war
+
+A mode of its own, by yourself. Twenty-seven towns, docks, cities and airstrips are held by you or the enemy, and both sides keep attacking along the roads. The map (B, View on a controller, Map on a phone) shows who holds what, the attacks on their way and the borders as they move; the war goes on while you look at it. Fly to an enemy place, wreck its stores and shoot down its defenders to wear out the garrison: once that is gone your troops move in, if you hold a place next to it. Help where yours are attacked. An airstrip the enemy holds does not mend you. A capital stands until its side is down to eight places; taking Red Base wins, losing Home Base loses, and every war won brings a tougher enemy. It is kept between flights.
+
+`src/frontline.js` runs the war, `src/front.js` puts it into the world and `src/warmap.js` draws the map. `node front.mjs` checks them.
 
 ### Paint jobs and trails
 
@@ -193,7 +211,7 @@ An Xbox or PlayStation controller works too. Press any button on it to connect.
 | Press the left stick twice | Press the left stick twice | Eject |
 | Press the right stick | Press the right stick | Zoom: normal, wide, close |
 | Menu | Options | Menu |
-| View | Create | Reset |
+| View | Create | Reset, or the map in a territory war |
 
 In a tank the left stick drives, the triggers go forward and back, and the right stick aims.
 

@@ -22,7 +22,7 @@ export const clearFoes = () => all().forEach(remove)
 const RED = { name: 'Factory', c: [0, 0, 0] }, POLICE = { name: 'Police', c: [0xe6e9f2, 0x2b3a68, 0x3f6fc0], kind: 5 }
 const dress = (e, cop) => { e.cop = cop; e.quit = false; e.coat = cop ? POLICE : RED; if (!e.bird) paint(e.jet ?? e.m, e.coat, e.ground ? TINT[1] : TINT[0]) }
 export const TINT = [0xb0506a, 0xc8606c]
-const plain = e => { e.prey = e.ace = null; e.wing = false; e.turn = e.quick = 1; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
+const plain = e => { e.war = false; e.prey = e.ace = null; e.wing = false; e.turn = e.quick = 1; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
 const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { make: ['bird', 0], jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
 const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) downed(e); foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }

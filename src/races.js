@@ -109,13 +109,13 @@ export function drawRace(view, touch, shown) {
   plate(view, touch, time(done ? done.t : race.t), done ? done.won ? GREEN : CREAM : AMBER, done ? done.won ? 'BEST' : '' : `${race.i}/${COURSES[race.on].p.length - 1}`, gap && signed(gap.d), gap?.d < 0 ? GREEN : RED, out)
 }
 // main on the watch, side next to it, below on a slip that drops out
-export function plate(view, touch, main, c, side, below, belowC = CREAM, out = 12) {
+export function plate(view, touch, main, c, side, below, belowC = CREAM, out = 12, at = null) { // at: its corner, for somewhere else than the middle
   const up = W < H, small = touch && !up, inside = view > .5, w = 70, k = touch ? 2 : 1
   const x = Math.round((up ? W * .5 : small ? W * (inside ? .72 : .385) : inside ? 92 : W / 2) - w * k / 2), y = Math.round(up ? safe.t + (inside ? 82 : 138) / scale : safe.t + 7 * k + 3)
   plate.scaled(k, () => {
     const push = Math.round(crown * 3); px(w / 2 - 5, -7 + push, 10, 8 - push, INK); px(w / 2 - 4, -6 + push, 8, 6 - push, RED)
     if (below) { px(11, 17, w - 22, out, INK); px(12, 17, w - 24, Math.max(0, out - 1), '#242133'); if (out > 9) big(below, w / 2 + 1, 20, belowC, 1, false) }
     px(0, 0, w, 19, INK); px(1, 1, w - 2, 17, PANEL); px(1, 1, w - 2, 1, EDGE); px(4, 4, w - 8, 11, INK); big(main, w / 2 + 1, 6, c, 1, false); if (side) text(side, w + 4, 7, c === GREEN ? GREEN : CREAM, 0, true)
-  }, x, y)
+  }, ...at ?? [x, y])
 }
 plate.scaled = (k, draw, x = 0, y = 0) => { const { g } = hudParts; g.save(); g.translate(x, y); g.scale(k, k); draw(); g.restore() }

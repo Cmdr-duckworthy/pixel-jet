@@ -1,3 +1,5 @@
+import { front } from './frontline.js'
+import { base } from './front.js'
 import { Vector3 } from 'three'
 import { W, H, camera } from './render.js'
 import { surface } from './world.js'
@@ -169,9 +171,10 @@ function bracket(q, r, a, k, c) { // four corners round a target
 }
 function drawTargets(f, seeker, inside, t) {
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
-  if (player.hp < LOW) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
+  if (player.hp < LOW) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   if (race.active) marks.push([race.mark, AMBER])
+  if (front.on && front.goal && Math.hypot(front.goal.x - f.pos.x, front.goal.z - f.pos.z) > 260) marks.push([front.mark, front.goal.own > 0 ? '#7ce0cc' : AMBER])
   for (const [e, RED] of marks) {
     if (e.p === quest.mark.p && e !== quest.mark || e.small) continue // one marker is enough, and a ship's small guns are too many to point at
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
@@ -275,7 +278,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   if (f.wheels && !f.landed && !f.tank && alive) for (let i = 0; i < 3; i++) { px(mid - 13 + i * 9, top + 28, 7, 7, INK); px(mid - 12 + i * 9, top + 29, 5, 5, f.gear > .3 + i * .33 ? GREEN : EDGE) } // one lamp per wheel
   if (alive && mark) { const p = project(mark), n = project(d.set(0, 0, -300).applyQuaternion(f.q).add(f.pos)); if (p.ok && n.ok) { for (const k of [.3, .55, .8]) px(n.x + (p.x - n.x) * k - 1, n.y + (p.y - n.y) * k - 1, 2, 2, CREAM); disc(Math.round(p.x), Math.round(p.y), 4, INK); disc(Math.round(p.x), Math.round(p.y), 3, CREAM) } } // where the thumb is sending the jet
   if (!touch) {
-  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P').replace(f.spec.steady || f.spec.heli ? / \S+ BARREL ROLL  / : '', '') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : f.spec.heli ? '   D-PAD DOWN WINCH' : '') : f.spec.ship ? SHIP_KEYS : f.tank ? TANK_KEYS : (f.spec.steady ? KEYS.replace('2X A/D BARREL ROLL   ', '') : f.spec.heli ? HELI_KEYS : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS).replace('R RESET', room ? '4-6 SIGNAL' : 'R RESET'), 4, H - 6, LABEL)
+  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P').replace(f.spec.steady || f.spec.heli ? / \S+ BARREL ROLL  / : '', '') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : f.spec.heli ? '   D-PAD DOWN WINCH' : '') : f.spec.ship ? SHIP_KEYS : f.tank ? TANK_KEYS : (f.spec.steady ? KEYS.replace('2X A/D BARREL ROLL   ', '') : f.spec.heli ? HELI_KEYS : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS).replace('R RESET', room ? '4-6 SIGNAL' : front.on ? 'B MAP' : 'R RESET'), 4, H - 6, LABEL)
   text(muted ? 'M MUTED' : 'M SOUND', W - 34, H - 6, muted ? RED : LABEL)
   }
   if (!focused) { const x = W / 2 - 50, y = H / 2 - 12; px(x, y, 100, 21, INK); px(x, y, 100, 1, AMBER); px(x, y + 20, 100, 1, AMBER); big(touch ? 'TAP TO PLAY' : 'CLICK TO PLAY', mid, y + 7, AMBER, 1) }
