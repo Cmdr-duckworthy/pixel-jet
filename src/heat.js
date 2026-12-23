@@ -8,7 +8,7 @@ import { clock } from './render.js'
 import { quest } from './quests.js'
 import * as sfx from './audio.js'
 
-const COST = [0, 8, 70, 180, 380, 700] // a block is 1, a car 6, a helicopter 25, a jet 40
+const COST = [0, 1, 70, 180, 380, 700] // a block is 1, a car 6, a helicopter 25, a jet 40: anything at all earns the first star
 // Helicopters, jets and tanks at each star: after a jet, and after a tank
 const AIR = [[0, 0, 0], [1, 0, 0], [2, 0, 0], [1, 2, 0], [2, 2, 1], [2, 3, 2]], LAND = [[0, 0, 0], [1, 0, 0], [1, 0, 1], [1, 0, 2], [2, 1, 2], [2, 2, 3]]
 const FIERCE = [1, .6, .75, 1, 1.25, 1.6]
