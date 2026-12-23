@@ -12,13 +12,13 @@ export const sweet = v => ease((v - 88) / 20) * ease((185 - v) / 40)
 const f = new Vector3(), u = new Vector3(), r = new Vector3(), lv = new Vector3(), acc = new Vector3()
 const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look = new Matrix4()
 
-// The jets by vehicle number (2 and 3 are the tanks). vector: nozzles that tilt, so it still turns when slow, and can swing its nose right past the way it is flying; stealth: hard to lock on to;
+// The jets by vehicle number (2 and 3 are the tanks). vector: how much its nozzles help when slow. They tilt, so it still turns when slow, and can swing its nose right past the way it is flying; stealth: hard to lock on to;
 // slow: how fast its air is compared to a jet's, so a propeller plane stalls, turns and lands at that share of a jet's speeds, in as much smaller circles. fixed: its wheels stay out; sit: how far back it leans on its tail wheel
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6 }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8 },
   4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true },
-  5: { stand: 1.55, thrust: 1.05, pitch: .95, stovl: true },
+  5: { stand: 1.55, thrust: 1.05, pitch: .95, vector: .6, stovl: true },
   6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, cruise: 420 },
   7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16 }, // crop duster
   8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15 }, // old warbird
@@ -67,7 +67,7 @@ export class Flight {
     const nose = this.hover ? clamp(pitch * .24, -.24, .14) + clamp((ahead - 60) / 400, 0, .2) : .05
     this.q.slerp(iq.setFromEuler(angles.set(nose, -heading, -(roll * .22 + yaw * .28), 'YXZ')), 1 - Math.exp(-4 * DT))
     const want = this.hover ? .5 + throttle * .5 : 1; this.throttle = dead ? 0 : this.throttle + (want - this.throttle) * .2
-    this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0, shut: false, kick: 0 })
+    this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0, shut: false, kick: 0, armed: 0, flip: 0, loose: 0 })
   }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
   step({ pitch, roll, yaw, throttle, load: want }) {

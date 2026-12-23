@@ -403,7 +403,7 @@ function flyTo(x, y) {
   const go = way.copy(f.vel).divideScalar(v), side = off.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(f.q); side.normalize()
   const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
   if (x || y) mark = aimed.copy(f.pos).addScaledVector(go, 300).addScaledVector(side, x * 110).addScaledVector(over, y * 80)
-  if (f.loose > .3 && y <= .92) { held = 0; mark = null; return } // an F-22 with its nose off the flight path: hands off until it flies again
+  if (f.loose > .3 && y <= .92) { held = 0; mark = null; return } // an F-22 or F-35B with its nose off the flight path: hands off until it flies again
   if (y > .92) { held = 0; input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop
   held = f.wheels ? 0 : y ? clamp(go.y, -.5, .5) : held * Math.exp(-DT / 3) // drifts back to level over a few seconds
   let climb = y > 0 ? y * .95 : y * .85 || held

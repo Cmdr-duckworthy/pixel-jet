@@ -1,4 +1,4 @@
-// The F-22's tilting nozzles on the keyboard, a controller and a phone. The flight itself is checked in test.js. Saves pictures to ~/shots
+// The tilting nozzles of the F-22 (or the F-35B: node nozzles.mjs 5) on the keyboard, a controller and a phone. The flight itself is checked in test.js. Saves pictures to ~/shots
 import { createRequire } from 'module'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -6,11 +6,11 @@ let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n,
 async function open(opts) {
   const p = await (await b.newContext(opts)).newPage(); p.setDefaultTimeout(120000); p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400)))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true }); await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
-  await p.evaluate(() => { game.play(4); game.auto = false; game.quest.hold = true; game.weather.hold = 0; game.setClock(60)
+  await p.evaluate(jet => { game.play(jet); game.auto = false; game.quest.hold = true; game.weather.hold = 0; game.setClock(60)
     window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
     window.up = (y = 500) => { game.f.reset(game.f.pos.clone().set(1800, y, 900), 0); game.updateWorld(game.f.pos, 0, 999); run(60) }
-    window.nose = () => game.f.vel.clone().set(0, 0, -1).applyQuaternion(game.f.q); window.off = () => Math.round(nose().angleTo(game.f.vel) * 57.3) })
-  p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/n-${n}.png` }) }; return p
+    window.nose = () => game.f.vel.clone().set(0, 0, -1).applyQuaternion(game.f.q); window.off = () => Math.round(nose().angleTo(game.f.vel) * 57.3) }, +process.argv[2] || 4)
+  p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/n${process.argv[2] ?? ''}-${n}.png` }) }; return p
 }
 const p = await open({ viewport: { width: 960, height: 540 } }), { g, shot } = p
 await g(() => { up(); game.orbit.x = 1.2; game.orbit.zoom = -.8; game.orbit.y = -.2; game.orbit.idle = -99; run(20) }); await shot('level'); await g(() => run(12, 'KeyS')); await shot('pull'); await g(() => { run(10); run(12, 'KeyW') }); await shot('push')

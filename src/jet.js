@@ -202,7 +202,7 @@ function lightning(mat) {
     surf.push({ m: pivot(new Build().slab(flip([[1, 3.5], [3.2, 4.5], [3.2, 5.2], [1, 5.3]], s), 0, .16, LIT, LOW).mesh(mat), 0, 0, 4.2), pitch: -.4, roll: s * .15 })
   }
   surf.push({ m: pivot(new Build().slab([[-.56, -2.1], [.56, -2.1], [.56, -.4], [-.56, -.4]], 1.08, .14, MID, LINE).mesh(mat), 0, 1.08, -.4), fan: 1.15 })
-  surf.push({ m: pivot(new Build().loft([[4.4, .7, .5, -.56], [5.5, .5, .4, -.46]], LINE, 0x303048).mesh(mat), 0, 0, 4.5), fan: 1.5 })
+  surf.push({ m: pivot(new Build().loft([[4.4, .7, .5, -.56], [5.5, .5, .4, -.46]], LINE, 0x303048).mesh(mat), 0, 0, 4.5), fan: 1.5, aim: true })
   return { body, surf, pylons: inside(), flames: [[0, 5.4, 1.4]], swing: 4.5 }
 }
 // Comet: our own hypersonic jet. A flat wedge that rides its own shock wave, drooped tips, copper edges, a scramjet under each wing
@@ -312,14 +312,14 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     const k = .2
     a += ((f.barrel > 0 ? f.barrelDir : input.roll) - a) * k; e += (input.pitch - e) * k; r += (input.yaw - r) * k
     const fan = f.fan ?? 0; n += (.35 * Math.max(-1, Math.min(1, -input.pitch - (f.pr ?? 0) * .7)) - n) * k
-    for (const s of surf) if (s.fan) s.m.rotation.x = fan * s.fan; else if (s.tilt) s.m.rotation.x = n; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
+    for (const s of surf) if (s.fan) s.m.rotation.x = fan * s.fan + (s.aim ? n * (1 - fan) : 0); else if (s.tilt) s.m.rotation.x = n; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
     rails.forEach((m, i) => { // after a swap each missile slides forward onto its rail, one after another
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2
     })
     const g = JETS[kind].fixed ? 1 : f.gear; wheels.visible = g > 0; wheels.scale.y = g // folds up into the belly
     if (prop && prop.blur.visible && !(f.cut > 0)) prop.m.rotation.z = -t * (f.throttle > .02 || f.speed > 30 ? 23 : 5)
-    if (swing) for (const l of flames) { const a = JETS[kind].vector ? n : fan * 1.5, r = F[0][1] - swing; l.rotation.x = a; l.position.y = low - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
+    if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = low - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
     const power = Math.max(burn(f), (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
   }

@@ -41,14 +41,14 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | Twin jet | Tightest turns at medium speed |
 | Delta jet | Quickest roll |
 | F-22 Raptor | Enemies have to come close to lock on, and it keeps turning hard when slow |
-| F-35B Lightning II | Hovers, lands and lifts off on the spot |
+| F-35B Lightning II | Hovers, lands and lifts off on the spot, and turns a little better than most when slow |
 | Comet | Hypersonic, about 2,400 knots low down and more up high. An original design in the spirit of the SR-72 idea |
 | Old warbird | A piston fighter with small turning circles, about 500 knots flat out |
 | Crop duster | A biplane that cruises at about 210 knots, slow enough to skim the trees |
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
 
-The F-22's nozzles tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. `node nozzles.mjs` checks it.
+The nozzles of the F-22 and the F-35B tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. `node nozzles.mjs` checks it.
 
 Every jet's afterburner kicks for about a second when you throttle up from shut in the air. From a standstill that is a shove to about 300 knots. It stays quiet on takeoff, and for small touches of power on the way in to land. The propeller planes don't have one.
 
