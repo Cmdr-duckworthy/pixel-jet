@@ -38,6 +38,7 @@ export function eject(f) {
   down.out = 0; shards({ x: p.x - 1, x1: p.x + 1, z: p.z - 1, z1: p.z + 1, y: p.y - 2, ny: .3 }, v); sfx.launch(); sfx.clunk()
   f.pos.copy(p).y += 3; f.vel.copy(v).multiplyScalar(.4).add(O.set(0, 52, 0)); O.set(0, 0, 0); return true
 }
+export const parachute = () => me?.o
 export function stopDown() { down.on = down.jet = false; down.out = down.flat = null; if (me) me.o.visible = false }
 const heading = (q, d, up) => q.setFromRotationMatrix(look.lookAt(O, d, up))
 // x: right, y: nose up, -1 to 1. Returns 'jet' when the plane hits something, 'home' once the pilot has been on the ground for a moment

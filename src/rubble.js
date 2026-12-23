@@ -33,3 +33,4 @@ export function stepRubble(dt) {
   mesh.count = n; mesh.castShadow = detail.level < 3; if (n) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
 }
 export const falling = () => used
+export const clearRubble = () => { groups.length = used = 0 }

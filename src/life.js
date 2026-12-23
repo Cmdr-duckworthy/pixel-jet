@@ -70,8 +70,8 @@ function viaduct({ n }) {
   var halts = [many(b, STOPS.length), many(e, STOPS.length, glow)]
   STOPS.forEach((s, i) => { const [x, y, z] = at(s), [dx, dz, up] = slope(s); for (const o of halts) put(o, i, x, y, z, Math.atan2(dx, -dz), 1, Math.atan(up)) })
 }
-const engine = many(box(box(new Build().loft([[-12, 1.6, 4, 1.2], [-7, 3, 7, 1]], 0xf4f1e4, 0xd9482f), 0, 1, 2.5, 6, 6, 19, 0xf4f1e4, 0xd9482f), 0, 4.2, 2.5, 6.2, 1.5, 18, INK), TRAINS)
-const wagons = many(box(box(new Build(), 0, 1, 0, 6, 6, 23, 0xe6e2da, 0xd9482f), 0, 4.2, 0, 6.2, 1.5, 21, INK), TRAINS * (WAGONS - 1))
+export const engine = many(box(box(new Build().loft([[-12, 1.6, 4, 1.2], [-7, 3, 7, 1]], 0xf4f1e4, 0xd9482f), 0, 1, 2.5, 6, 6, 19, 0xf4f1e4, 0xd9482f), 0, 4.2, 2.5, 6.2, 1.5, 18, INK), TRAINS)
+export const wagons = many(box(box(new Build(), 0, 1, 0, 6, 6, 23, 0xe6e2da, 0xd9482f), 0, 4.2, 0, 6.2, 1.5, 21, INK), TRAINS * (WAGONS - 1))
 const windows = many(box(new Build(), 0, 4.3, 0, 6.5, 1.1, 20, 0xffd070), TRAINS * WAGONS, glow)
 
 // Cargo ships on wide loops off the east coast

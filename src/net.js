@@ -14,7 +14,7 @@ import { packHeat, unpackHeat, reported } from './heat.js'
 import { packRush, unpackRush, friendScored } from './rush.js'
 import { wreckage } from './wear.js'
 import { pilotModel, abandon } from './eject.js'
-import { blast, redo, resetWorld, turnSeason } from './world.js'
+import { blast, redo, resetWorld, turnSeason, journal } from './world.js'
 import { seasonCode } from './season.js'
 import { saved } from './touch.js'
 
@@ -60,7 +60,7 @@ addEventListener('pagehide', () => ws?.close())
 
 function welcome(m, code) {
   clear(); const rules = m.rules ?? 2; Object.assign(net, { on: true, code, id: m.you, enemies: !!(rules & 1), pvp: !!(rules & 2), endless: !!(rules & 4) }); turnSeason(rules >> 3 & 7); war.me = m.you; host = false; hostAge = m.players.length ? 0 : 99; setMode(net.enemies ? 'guest' : 'off'); fx.share.to = e => out.push(e.map(n => typeof n === 'number' ? +n.toFixed(3) : n))
-  resetWorld(); for (const e of m.log) damage(e)
+  resetWorld(); journal.off = true; for (const e of m.log) damage(e); journal.off = false
   m.players.forEach(add); net.changed()
 }
 function clear() { for (const p of net.players.values()) hide(p, true); net.players.clear(); out = []; hitAge = 99 }

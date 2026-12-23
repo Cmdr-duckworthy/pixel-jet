@@ -12,7 +12,7 @@ import * as sfx from './audio.js'
 // Everyone the computer flies or drives: the police (heat.js sends them), the waves of endless mode (rush.js) and the raiders of a quest (quests.js).
 const V = () => new THREE.Vector3(), UP = V().set(0, 1, 0), O = V()
 const goal = V(), rel = V(), side = V(), look = new THREE.Matrix4(), q = new THREE.Quaternion()
-const pool = Array.from({ length: 5 }, (_, i) => { const jet = jetModel(i % 2, true); return { jet, o: jet.o, full: 10, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
+const pool = Array.from({ length: 5 }, (_, i) => { const jet = jetModel(i % 2, true); return { make: ['jet', i % 2], jet, o: jet.o, full: 10, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 // mode: solo, or in a room host (this game runs the enemies), guest (another player's does) or off
 // ghost: where the police think the player is, once they have lost sight of everyone
 export const war = { rush: false, fierce: 1, me: 0, mode: 'solo', ghost: null }
@@ -20,9 +20,10 @@ export function setMode(m) { const share = ['host', 'guest'], was = war.mode; if
 const all = () => [...pool.slice(0, 3), ...armour.slice(0, 3), ...pool.slice(3), ...armour.slice(3), ...birds]
 export const clearFoes = () => all().forEach(remove)
 const RED = { name: 'Factory', c: [0, 0, 0] }, POLICE = { name: 'Police', c: [0xe6e9f2, 0x2b3a68, 0x3f6fc0], kind: 5 }
-const dress = (e, cop) => { e.cop = cop; e.quit = false; if (!e.bird) paint(e.jet ?? e.m, cop ? POLICE : RED, e.ground ? 0xc8606c : 0xb0506a) }
+const dress = (e, cop) => { e.cop = cop; e.quit = false; e.coat = cop ? POLICE : RED; if (!e.bird) paint(e.jet ?? e.m, e.coat, e.ground ? TINT[1] : TINT[0]) }
+export const TINT = [0xb0506a, 0xc8606c]
 const plain = e => { e.prey = e.ace = null; e.wing = false; e.turn = e.quick = 1; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
-const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
+const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { make: ['bird', 0], jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
 const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) downed(e); foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
 const remove = e => { plain(e); e.cut = 0; e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
@@ -39,7 +40,7 @@ export function spawn(f, ahead = 1300, cop = false, from = pool) {
 export const spawnBird = f => { const e = spawn(f, 900, true, birds); if (e) { e.hp = e.full; e.p.y = Math.max(surface(e.p.x, e.p.z) + 130, Math.min(e.p.y, f.pos.y + 60)); e.v.setLength(60) } return e }
 
 // Enemy tanks drive with the same model as the player's, steered by the computer
-const armour = [0, 1, 1, 0].map(kind => { const m = tankModel(kind); m.material.color.set(0xc8606c); return { m, o: m.o, t: new Tank(TANKS[kind]), p: V(), v: V(), hp: 0, foe: true, ground: true, full: kind ? 14 : 26 } })
+const armour = [0, 1, 1, 0].map(kind => { const m = tankModel(kind); m.material.color.set(0xc8606c); return { make: ['tank', kind], m, o: m.o, t: new Tank(TANKS[kind]), p: V(), v: V(), hp: 0, foe: true, ground: true, full: kind ? 14 : 26 } })
 // Now and then an enemy with a clear view locks on for a moment, then lets a homing missile go
 function menace(e, dt, f, alive, dist, sees, dir) {
   if (!alive || !sees || dist < 200 || dist > (f.spec.stealth ? 450 : 1050)) { e.aims = 0; return }

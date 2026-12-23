@@ -33,7 +33,8 @@ const rain = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.Shader
 rain.geometry.setAttribute('position', new THREE.BufferAttribute(seeds, 3)); rain.geometry.setAttribute('end', new THREE.BufferAttribute(ends, 1))
 rain.frustumCulled = rain.visible = false; rain.renderOrder = 3; scene.add(rain)
 
-const JAGS = 14, bolt = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f6ff, transparent: true, fog: false }))
+const JAGS = 14
+export const bolt = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f6ff, transparent: true, fog: false }))
 bolt.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(JAGS * 3 * 6), 3)); bolt.frustumCulled = bolt.visible = false; scene.add(bolt)
 function drawBolt(s) { // three strands close together, so it still shows from far away. s.hit: a plane it has to pass through
   const a = bolt.geometry.attributes.position, y0 = Math.max(0, height(s.x, s.z)), k = s.n % 997, top = s.hit ? Math.max(560, s.hit.p.y + 90) : 560, jag = (i, w) => (hash(i, k, w) - .5) * 90 * (i < JAGS), wide = s.hit ? .2 : 1; let o = 0, dx = 0, dz = 0
@@ -59,6 +60,7 @@ function strikePlanes(l, planes, eye) { // the bolt goes to the nearest one hit.
 const crackle = p => { const r = () => (Math.random() - .5) * 11, s = () => (Math.random() - .5) * 50; spark(p.x + r(), p.y + r() * .3, p.z + r(), s(), s(), s(), { size: .7 + Math.random(), life: .16, color: Math.random() < .5 ? 0xf4f6ff : 0x9fb8ff, spin: 9 }) }
 let hit = null, struck = -1, drawn = -1, heard = -1, was = 0
 const cam = new THREE.Vector3(), roll = new THREE.Quaternion(), AXIS = new THREE.Vector3(0, 0, 1)
+export function relight() { if (weather.strike.age < 1.6 && drawn === weather.strike.n) { bolt.visible = true; bolt.material.opacity = 1; sky.flash.w = .8 } } // photo mode: whoever was a moment late still gets the picture
 export function calm() { hit = null; clock.storm = 0; rain.visible = bolt.visible = false; sky.flash.w = 0; weather.strike.age = 99 }
 export function stepStorm(now, dt, f, level, planes = []) {
   for (const { p, o } of planes) if (o.cut > 0) { if (!o.strike) o.cut -= dt; if (Math.random() < .5) crackle(p) } // the player's own jet counts down in flight.js
