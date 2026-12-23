@@ -54,7 +54,7 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;touch-acti
 #signals{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 60px);right:calc(env(safe-area-inset-right) + 78px);gap:6px}body.signals #signals{display:flex}
 #signals button{min-width:72px;min-height:48px;padding:0 10px;color:#f3e4cf;background:#242133d9;border:2px solid #e8b050;border-radius:4px;font:700 13px/1 ui-monospace,Menlo,monospace}#signals i{display:none;margin-left:8px;color:#e8b050;font-style:normal}.gamepad #signals i{display:inline}
 body.tank #throttle,body.tank #m-level{display:none}
-body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(var(--r) + 112px)}
+body.tank #pad #b-hover{right:calc(var(--r) + 14px);bottom:calc(var(--b) + 180px)}body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(var(--r) + 112px)}
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
 body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
 @media(orientation:portrait){#b-signal,#b-wing{top:calc(var(--t) + 172px)}#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
@@ -83,7 +83,7 @@ body.title #m-box,body.title #m-photo,body.title #m-wing,body.title #m-ride,body
 :is(#t-pick,#t-races) input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
 :is(#t-pick,#t-races) canvas{width:44px;height:44px;flex:none;image-rendering:pixelated}
 :is(#t-pick,#t-races) b,:is(#t-pick,#t-races) small{display:block}:is(#t-pick,#t-races) small{font-size:12px;color:#dbd2d0}
-:is(#t-pick,#t-races) div{display:flex;gap:8px}#t-play,#t-jet{flex:1}#title.racing label:has([name=pick]:is([value="2"],[value="3"])){display:none}#t-races small:empty{display:none}
+:is(#t-pick,#t-races) div{display:flex;gap:8px}#t-play,#t-jet{flex:1}#title.racing label:has([name=pick]:is([value="2"],[value="3"],[value="11"])){display:none}#t-races small:empty{display:none}
 #title :is(#t-pick,#t-races) button{padding:0 12px}#t-shop{width:300px}#t-shop fieldset{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 8px;padding:0;border:0}#t-shop legend{padding:0 0 6px;font-weight:700;text-shadow:2px 2px #110f1c}#t-shop label{position:relative;height:44px;box-sizing:border-box;padding:4px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}#t-shop label:has(:checked){border-color:#e8b050;background:#39395af2}#t-shop label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}#t-shop input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#t-shop canvas{display:block;width:100%;height:100%;image-rendering:pixelated}#t-shop .locked canvas{opacity:.35}#t-shop p{margin:0 0 8px;min-height:2.6em;text-shadow:1px 1px #110f1c}#title #t-done{width:100%;background:#e8b050}
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
 #t-friends fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends label:has(:disabled){opacity:.45}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
@@ -165,6 +165,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="pick" value="7"><canvas aria-hidden="true"></canvas><span><b>Grumman Ag Cat</b><small>Slow enough to skim trees</small><small>Special: crop spray</small></span></label>
 <label><input type="radio" name="pick" value="2"><canvas aria-hidden="true"></canvas><span><b>Heavy tank</b><small>Drives through buildings</small><small>Special: rooftop mortar</small></span></label>
 <label><input type="radio" name="pick" value="3"><canvas aria-hidden="true"></canvas><span><b>Light tank</b><small>Fastest on the ground</small><small>Special: wall-piercing rail</small></span></label>
+<label><input type="radio" name="pick" value="11"><canvas aria-hidden="true"></canvas><span><b>Battleship</b><small>Starts at a dock</small><small>Special: nine-shell salvo</small></span></label>
 </fieldset><div><button id="t-play">Play</button><button id="t-share" type="button" hidden>Share</button><button id="t-paint" type="button">Paint</button><button id="t-back" type="button">Back</button></div></form>
 <form id="t-shop" hidden><fieldset id="t-paints"><legend>Paint</legend></fieldset><fieldset id="t-trails"><legend>Trail</legend></fieldset><p id="t-look" role="status"></p><button id="t-done">Done</button></form>
 <form id="t-races" hidden><fieldset><legend>Air races</legend>
@@ -194,7 +195,8 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="ride" value="9"><canvas aria-hidden="true"></canvas>B-25</label>
 <label><input type="radio" name="ride" value="7"><canvas aria-hidden="true"></canvas>Ag Cat</label>
 <label><input type="radio" name="ride" value="2"><canvas aria-hidden="true"></canvas>Heavy tank</label>
-<label><input type="radio" name="ride" value="3"><canvas aria-hidden="true"></canvas>Light tank</label></fieldset>
+<label><input type="radio" name="ride" value="3"><canvas aria-hidden="true"></canvas>Light tank</label>
+<label><input type="radio" name="ride" value="11"><canvas aria-hidden="true"></canvas>Battleship</label></fieldset>
 <label><input type="checkbox" id="m-action">Action camera</label>
 <label><input type="checkbox" id="m-flip">Flip up and down</label>
 <label><input type="checkbox" id="m-sound" checked>Sound</label>

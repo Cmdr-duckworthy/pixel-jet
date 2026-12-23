@@ -113,7 +113,7 @@ const cleared = () => call('WAVE CLEAR +' + worth(400 + rush.wave * 100, 0), 'cy
 const crown = (e, full) => { if (!e || e.boss) return; Object.assign(e, { boss: true, size: e.ground ? 1.8 : 2.3, full, name: e.ground ? 'JUGGERNAUT' : 'WARLORD' }); e.o.scale.setScalar(e.size); rush.boss = e }
 function send(f, near, team) {
   const kind = queue[0], n = rush.wave / 4, big = kind === 'boss' && n % 2 === 0
-  let e = near && (kind === 'tank' || big) ? spawnTank(f) : spawn(f, 1050 + Math.random() * 300)
+  let e = near && !f.spec.ship && (kind === 'tank' || big) ? spawnTank(f) : spawn(f, 1050 + Math.random() * 300)
   if (!e && (kind === 'tank' || big)) e = spawn(f, 1200) // out at sea there is nowhere to put a tank
   if (!e) return
   queue.shift(); mine.add(e); e.kind = kind; e.by = null

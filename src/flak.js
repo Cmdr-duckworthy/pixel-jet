@@ -20,7 +20,8 @@ export const guns = FLAK.map(([x, z], i) => {
 }).concat(turrets)
 const shells = [], face = new Quaternion(), look = new Vector3(), NORTH = new Vector3(0, 0, -1)
 const leave = g => { const i = foes.indexOf(g); if (i >= 0) foes.splice(i, 1); g.out = false }
-export function stepFlak(dt, on, f, target) { // target: this player is in the air and fair game
+export function stepFlak(dt, on, f, target) { // target: this player is fair game: in the air, or on a battleship, which only the big guns of the warships go for
+  const ship = f.spec.ship
   for (const g of guns) {
     let dead = life.dead.get(g.k)
     if (dead && dead <= life.t) { life.dead.delete(g.k); dead = 0 }
@@ -28,13 +29,13 @@ export function stepFlak(dt, on, f, target) { // target: this player is in the a
     if (g.out && g.hp <= 0 && !dead) { life.dead.set(g.k, dead = life.t + g.back); explode(g.p.clone(), 30); if (hooks.fallen) hooks.fallen(g); else say('GUN DESTROYED') } // the blast tells everyone else
     if (!g.ship) g.o.visible = !dead; const d = g.p.distanceTo(f.pos), near = on && !dead && d < g.range + 300
     if (near !== g.out) if (near) { g.hp = g.main ? 26 : 10; g.by = null; g.out = true; foes.push(g) } else leave(g)
-    if (!near || !target || d > g.range || f.pos.y < g.p.y + 25) { g.left = 0; if (g.ship) aim(g, null, .02); continue }
+    if (!near || !target || d > g.range || (ship ? !g.main : f.pos.y < g.p.y + 25)) { g.left = 0; if (g.ship) aim(g, null, .02); continue }
     const time = d / SPEED; to.copy(f.pos).addScaledVector(f.vel, time)
     look.subVectors(to, g.p).normalize(); if (g.ship) { aim(g, look, g.main ? .03 : .12); if (bearing(g, look) === null) { g.left = 0; continue } } else g.top.quaternion.slerp(face.setFromUnitVectors(NORTH, look), .12)
     if ((g.cool -= dt) > 0) continue
     if (g.main) { // the big guns: all three barrels at once, slow, with a wide burst
       g.cool = 5 + Math.random() * 3; sfx.cannon(g.p)
-      for (let i = 0; i < 3; i++) { const p = to.clone().add(jit.set(R(75), R(45), R(75))); shells.push({ p, t: time, r: 42, hit: 10, big: 1.7 }); flakShell(jit.copy(look).multiplyScalar(24).add(g.p), p, time, 1.7) }
+      for (let i = 0; i < 3; i++) { const p = to.clone().add(jit.set(R(75), ship ? 6 : R(45), R(75))); shells.push({ p, t: time, r: 42, hit: 10, big: 1.7 }); flakShell(jit.copy(look).multiplyScalar(24).add(g.p), p, time, 1.7) }
       continue
     }
     if (!g.left) { g.left = 5; if (solid(g.p.x + look.x * 90, g.p.y + look.y * 90, g.p.z + look.z * 90)) { g.left = 0; g.cool = .5; continue } }
@@ -42,6 +43,6 @@ export function stepFlak(dt, on, f, target) { // target: this player is in the a
     to.x += R(38); to.y += R(26); to.z += R(38) // aimed at where a jet that keeps straight on will be
     shells.push({ p: to.clone(), t: time, r: 20, hit: 6, big: 1 }); flakShell(g.p, to, time); sfx.foeGun(g.p)
   }
-  for (let i = shells.length; i--;) { const s = shells[i]; if ((s.t -= dt) > 0) continue; shells.splice(i, 1); flakShell(null, s.p, 0, s.big); if (target && s.p.distanceTo(f.pos) < s.r) hurt(s.hit, f, s.p) }
+  for (let i = shells.length; i--;) { const s = shells[i]; if ((s.t -= dt) > 0) continue; shells.splice(i, 1); flakShell(null, s.p, 0, s.big); if (target && (f.off?.(s.p) ?? s.p.distanceTo(f.pos)) < (ship ? s.r / 3 : s.r)) hurt(s.hit, f, s.p) }
   life.fleet.burn(dt)
 }

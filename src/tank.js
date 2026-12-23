@@ -17,7 +17,7 @@ export class Tank {
   }
   // drive +1 = forward, steer +1 = right. w: ground(x, z), blocked(x, y, z), ram(x, y, z) -> true when it gives way
   step({ drive, steer }, w) {
-    const { max, accel, turn, slew, len, wide } = this.spec, s = Math.sin(this.yaw), c = Math.cos(this.yaw)
+    const { max, accel, turn, len, wide } = this.spec, s = Math.sin(this.yaw), c = Math.cos(this.yaw)
     const at = (a, b) => w.ground(this.pos.x + s * a + c * b, this.pos.z - c * a + s * b) // a ahead, b to the right
     const hf = at(len, 0), hb = at(-len, 0), hr = at(0, wide), hl = at(0, -wide), grade = (hf - hb) / (2 * len)
     const want = drive * max * (drive < 0 ? .5 : 1) * clamp(1.15 - grade * Math.sign(drive) * 1.6, 0, 1.25)
@@ -45,7 +45,10 @@ export class Tank {
       const a = Math.sin(this.aimYaw) * 14, b = Math.cos(this.aimYaw) * 14, up = (w.ground(this.pos.x + a, this.pos.z - b) - w.ground(this.pos.x - a, this.pos.z + b)) / 28
       this.tilt += (Math.atan(clamp(up, -.8, .8)) * .8 - this.tilt) * .06
     }
-    const was = this.tYaw, lim = slew * DT
+    this.swing()
+  }
+  swing() { // the turret goes after the sight
+    const { slew } = this.spec, was = this.tYaw, lim = slew * DT
     this.tYaw = wrap(this.tYaw + clamp(wrap(this.aimYaw - this.tYaw), -lim, lim)); this.gPitch += clamp(this.aimPitch - this.gPitch, -lim * .8, lim * .8)
     this.slew += (Math.min(1, Math.abs(wrap(this.tYaw - was)) / lim) - this.slew) * .15
     this.point()
@@ -54,4 +57,32 @@ export class Tank {
     this.mount.q.setFromEuler(e.set(this.gPitch + this.tilt, -this.tYaw, 0))
     this.mount.pos.set(0, this.spec.high, 0).applyQuaternion(this.q).add(this.pos)
   }
+}
+
+// A battleship: aimed like a tank, but it needs way on to turn and its hull must stay in deep water. w: sea(x, z) -> false where there is none
+export class Ship extends Tank {
+  t = 0; down = 0
+  constructor(spec) { super(spec); this.mount.muzzles = () => this.muzzles(); this.mount.rails = [-1, 1].flatMap(s => [0, 6, 12].map(z => new Vector3(s * 4, -10, z))) }
+  reset(pos, heading) { super.reset(pos, heading); this.down = 0 }
+  step({ drive, steer }, w) {
+    const { max, accel, turn, len, wide } = this.spec, v = Math.abs(this.v)
+    this.v += clamp(drive * max * (drive < 0 ? .4 : 1) - this.v, -accel * 1.3 * DT, accel * DT)
+    this.turn += (steer * turn * clamp(v / 16, .3, 1) - this.turn) * .03
+    const yaw = wrap(this.yaw + this.turn * DT), x = this.pos.x + Math.sin(yaw) * this.v * DT, z = this.pos.z - Math.cos(yaw) * this.v * DT
+    // Refused only where a part of the hull would leave the water it is in, so nothing can trap the ship
+    const dry = (a, b, yaw, x, z) => { const s = Math.sin(yaw), c = Math.cos(yaw); return !w.sea(x + s * a + c * b, z - c * a + s * b) }
+    const hits = (yaw, x, z) => [-1, -.5, 0, .5, 1].some(k => [-1, 1].some(s => { const a = k * len, b = s * wide * (Math.abs(k) === 1 ? .4 : 1); return dry(a, b, yaw, x, z) && !dry(a, b, this.yaw, this.pos.x, this.pos.z) }))
+    this.stuck = false; const go = (yaw, x, z) => { this.yaw = yaw; this.pos.x = x; this.pos.z = z }
+    if (!hits(yaw, x, z)) go(yaw, x, z); else if (!hits(this.yaw, x, z)) { this.turn = 0; go(this.yaw, x, z) } else { this.stuck = true; this.v = 0; if (!hits(yaw, this.pos.x, this.pos.z)) this.yaw = yaw; else this.turn = 0 }
+    this.t += DT; this.float(this.turn * this.v / max * .35)
+    this.vel.set(Math.sin(this.yaw) * this.v, 0, -Math.cos(this.yaw) * this.v); this.speed = Math.abs(this.v); this.throttle += (Math.abs(drive) - this.throttle) * .03
+    this.swing()
+  }
+  float(heel) { this.pos.y = Math.sin(this.t * .7) * .3 - .2 - this.down ** 2 * .9; this.q.setFromEuler(e.set(Math.sin(this.t * .55) * .006 + this.down * .05, -this.yaw, heel + this.down * .07)) } // heels outwards in a turn
+  founder(dt) { this.down += dt; this.float(0) }
+  muzzles() { // the main turrets that can turn far enough: three to the side, two ahead, one astern
+    const a = wrap(this.tYaw - this.yaw)
+    return this.spec.turrets.filter(([, , faces, blind]) => Math.abs(wrap(a - faces)) < blind).map(([y, z]) => new Vector3(0, y, z).applyQuaternion(this.q).add(this.pos))
+  }
+  off(p) { n.subVectors(p, this.pos).applyQuaternion(q.copy(this.q).invert()); return Math.hypot(Math.max(0, Math.abs(n.x) - this.spec.wide), Math.max(0, n.y - 14, -4 - n.y), Math.max(0, Math.abs(n.z) - this.spec.len)) } // how far a point is from the hull
 }

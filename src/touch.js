@@ -96,7 +96,7 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   }
   const visit = on => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(PAINTS, worn()[0]); (on ? shop.querySelector(':checked') : $('t-paint')).focus() }
   $('t-paint').onclick = () => visit(true); shop.onsubmit = e => { e.preventDefault(); visit(false) }
-  const choose = (run, c = -1) => { endless = run; course = c; roomUi(); page.classList.toggle('racing', c >= 0); if (c >= 0 && [2, 3].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
+  const choose = (run, c = -1) => { endless = run; course = c; roomUi(); page.classList.toggle('racing', c >= 0); if (c >= 0 && [2, 3, 11].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
   $('t-start').onclick = () => choose(false); $('t-endless').onclick = () => choose(true)
   // Air races: a course, then a jet
   $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
@@ -215,12 +215,13 @@ if (navigator.standalone) {
 }
 let placed = ''
 let filled = ''
-export function drawPad(f, box, scale, trigger, ammo, danger, wing) { // wing: the wingmen, or false where there are none
+export function drawPad(f, box, scale, trigger, ammo, danger, wing, board) { // board: what the button by a dock says, if it is there
+  // wing: the wingmen, or false where there are none
   if ($('m-wing').hidden === !!wing) $('m-wing').hidden = !wing; if (wing) { const s = wing.up < 2 ? 'Call a wingman' : 'Send wingmen home'; if ($('m-wing').textContent !== s) $('m-wing').textContent = s }
   if (!pad.on) return
   if ($('b-wing').hidden === !!wing) $('b-wing').hidden = !wing
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
-  const h = $('b-hover'); if (h.hidden === !!f.spec.stovl) h.hidden = !f.spec.stovl; if (!h.hidden) { const s = f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
+  const h = $('b-hover'); const there = !!(f.spec.stovl || board); if (h.hidden === there) h.hidden = !there; if (there) { const s = board ? board : f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
   coach(f); const k = `scaleY(${f.throttle.toFixed(3)})`; if (k !== filled) $('fill').style.transform = filled = k; $('throttle').classList.toggle('auto', pad.point && pad.auto)
   if ($('b-guns').textContent !== trigger) { $('b-guns').textContent = trigger; $('b-guns').classList.toggle('hot', trigger === 'Eject') }
   if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo

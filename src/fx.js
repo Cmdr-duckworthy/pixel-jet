@@ -165,9 +165,10 @@ export const showWear = (model, o, hull, vel) => wear(model, hull, o.side ?? 1, 
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough * (player.guard ?? 1); if (was >= LOW && player.hp < LOW && player.hp > 0) say('HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough * (player.guard ?? 1); if (was >= LOW && player.hp < LOW && player.hp > 0) say(f?.spec.ship ? 'HULL LOW - DOCK FOR REPAIRS' : 'HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
 export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
 export function dust(f, look = {}) { // thrown up behind the tracks
+  if (f.spec.ship) return
   for (const s of [-1, 1]) if (Math.random() < f.speed / 90) { v.set(s * f.spec.wide, .4, f.spec.len * Math.sign(f.v)).applyQuaternion(f.q).add(f.pos); smoke(v.x, v.y, v.z, 2.4, .55 + f.speed / 90, look.c && look.name !== 'Vapour' ? look.c[Math.floor(Math.random() * look.c.length)] : 0xd8c0a0, 1.5) }
 }
 function burst(d, wet) { // a car, a wagon or a piece of a ship goes up in flames, or down in the water
@@ -227,8 +228,8 @@ function shoot(f) {
   const e = shots[next = (next + 1) % SHOTS]; side = -side; e.foe = e.ghost = false
   const { power = 1, gatling } = f.spec; e.power = power; e.big = gatling
   if (gatling) { sfx.brrt(); jolt(.13); if (next % 4 === 0) rumble(150, .7) } else sfx.gun()
-  e.p.set(gatling ? 0 : side * .9, gatling ? -.36 : .1, gatling ? -9 : -5).applyQuaternion(f.q).add(f.pos)
-  e.v.set(R(.004), R(.004), -1).applyQuaternion(f.q).multiplyScalar(SPEED).add(f.vel); e.life = 1.7
+  e.p.set(gatling ? 0 : f.spec.ship ? side * 7 : side * .9, gatling ? -.36 : f.spec.ship ? -12 : .1, gatling ? -9 : -5).applyQuaternion(f.q).add(f.pos)
+  e.v.set(R(.004), R(.004) + (f.spec.ship ? .02 : 0), -1).applyQuaternion(f.q).multiplyScalar(SPEED).add(f.vel); e.life = 1.7
   if (gatling && next % 2) smoke(e.p.x, e.p.y, e.p.z, 1.6, .5, 0xdbd2d0, 1)
 }
 export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's round, which can only hurt this player
@@ -245,7 +246,8 @@ export function crewShoot(from, dir, vel, show, power = 1) { // a gunner's round
   e.p.copy(from).addScaledVector(dir, 2); e.v.copy(dir).multiplyScalar(SPEED).add(vel)
 }
 const winged = (p, n) => { for (const o of foes) if (!o.friend && p.distanceToSquared(o.p) < 90 * (o.size ?? 1) ** 2) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp -= n; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true } }
-const struck = (p, f, alive) => { if (!alive || p.distanceToSquared(f.pos) >= 81) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }
+const off = (p, f) => f.off ? f.off(p) + 5 : p.distanceTo(f.pos) // from this player: a ship is hit anywhere along its hull
+const struck = (p, f, alive) => { if (!alive || off(p, f) >= 9) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }
 function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts for
   if (foe) {
     if (struck(p, f, alive)) return true
@@ -290,8 +292,9 @@ const ARMS = [
   { name: 'SALVO', r: 30, tip: 0, icon: 7, hit: 40, light: true, salvo: 4, cool: 1.5 }, // one each for up to four enemies ahead
   { name: 'ROCKET', r: 22, tip: 1, icon: 8, hit: 24, rockets: 12, cool: 1.2 },
   { name: 'SPRAY', r: 0, tip: 3, icon: 9, spray: 110, cool: 2.3 }, // does no harm at all
+  { name: 'SALVO', r: 44, tip: 3, icon: 5, hit: 60, shell: 1, lob: true, cool: 5, each: 3, wide: 62 }, // every barrel that bears, over a wide area
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
@@ -346,7 +349,9 @@ export function fireMissile(f, aim, lock) {
   if (A.shell) {
     loaded[i] = false; cool = A.cool ?? f.spec.cool; sfx.cannon(); jolt(.7 * f.spec.blast); buzz(30, 1)
     const e = onto(f, aim, A), to = e ? ahead(e, f.pos, flight(A, e.p.distanceTo(f.pos)), meet) : aim
-    shell(f.pos, f.q, f.spec, to, A.shell, A.lob ? A.r : A.r * f.spec.blast, false, false, A); return true
+    const from = f.muzzles?.() ?? [f.pos], far = A.wide ?? (from.length > 1 ? 7 : 0) // a ship fires every turret that bears. shortcut: friends in a room see one shell, and all the explosions
+    for (const g of from) for (let n = A.each ?? 1; n--;) shell(g, f.q, f.spec, far ? w.set(R(far), R(far * .1), R(far)).add(to) : to, A.shell, A.lob ? A.r : A.r * f.spec.blast, false, false, A)
+    return true
   }
   if (A.bombs || A.rockets || A.spray) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
   if (A.salvo) {
@@ -477,7 +482,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   const on = alive && firing
   if (on) while (heat <= 0) { shoot(gun); heat += f.tank ? .075 : f.spec.gatling ? 1 / 30 : .05 } else heat = Math.max(heat, 0)
   flash.visible = on && Math.random() < .7
-  if (flash.visible) { const big = f.spec.gatling; flash.position.set(big ? 0 : side * .9, big ? -.36 : .1, -6).applyQuaternion(gun.q).add(gun.pos); flash.quaternion.copy(gun.q); flash.scale.set(.6 + Math.random() * .5, .6 + Math.random() * .5, 1.6 + Math.random()).multiplyScalar((cam.distanceToSquared(gun.pos) < 100 ? .22 : 1) * (big ? 1.7 : 1)) } // small from the cockpit
+  if (flash.visible) { const big = f.spec.gatling; flash.position.set(big ? 0 : f.spec.ship ? side * 7 : side * .9, big ? -.36 : f.spec.ship ? -12 : .1, -6).applyQuaternion(gun.q).add(gun.pos); flash.quaternion.copy(gun.q); flash.scale.set(.6 + Math.random() * .5, .6 + Math.random() * .5, 1.6 + Math.random()).multiplyScalar((cam.distanceToSquared(gun.pos) < 100 ? .22 : 1) * (big ? 1.7 : 1)) } // small from the cockpit
   let n = 0
   for (const e of shots) {
     if (e.life <= 0) continue
@@ -496,7 +501,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       e.v.y -= e.g * dt; let hit = null
       for (let i = 0; i < 6 && !hit; i++) {
         p.addScaledVector(e.v, dt / 6)
-        if (e.ghost === true) {} else if (e.foe) { if (alive && p.distanceTo(f.pos) < 7) hit = f } else hit = foes.find(o => !o.friend && p.distanceTo(o.p) < (o.ground ? 8 : 10) * (o.size ?? 1))
+        if (e.ghost === true) {} else if (e.foe) { if (alive && off(p, f) < 7) hit = f } else hit = foes.find(o => !o.friend && p.distanceTo(o.p) < (o.ground ? 8 : 10) * (o.size ?? 1))
         if (e.A.rail) { hit = pierce(e, p, hit); if (i % 2) puffs.add(p.x, p.y, p.z, R(1), R(1), R(1), { size: 1.6, end: .5, life: .5, color: 0xcbe8ff, spin: 0 }) }
         else hit ||= solid(p.x, p.y, p.z)
       }
@@ -504,7 +509,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       e.o.quaternion.setFromUnitVectors(Z, v.copy(e.v).normalize().negate())
       if (hit || e.life <= 0) {
         e.life = 0; e.o.visible = false; if (e.ghost === true) continue; if (hit?.foe) mark(hit, p), wreck(hit, e.A.hit ?? 45)
-        if (e.foe && alive) { const d = p.distanceTo(f.pos); if (d < 24) hurt(36 * (1 - d / 30), f, p) }
+        if (e.foe && alive) { const d = off(p, f); if (d < 24) hurt(36 * (1 - d / 30), f, p) }
         if (!e.ghost) explode(p.clone(), e.r, true, e.foe); else if (hit === f) explode(p.clone(), e.r, false, 'net')
       }
       continue

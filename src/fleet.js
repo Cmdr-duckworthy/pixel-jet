@@ -35,13 +35,14 @@ parts.push(many(foam, LOOPS.length))
 
 // Guns: [section, x, y, z, faces, main battery]. They cannot turn far enough to fire through their own tower
 const GUNS = [[0, 0, 15.4, -82, 0, 1], [1, 0, 20, -52, 0, 1], [4, 0, 14.4, 82, Math.PI, 1], [2, -13, 15, 8, -Math.PI / 2, 0], [2, 13, 15, 8, Math.PI / 2, 0]]
-const bigTop = new Build().loft([[-9, 6, 5, 0], [-3, 7.5, 6, 0], [8, 7, 6, 0]], GREY, DARK).mesh().geometry, bigGun = new Build(), smallTop = new Build().loft([[-2.4, 2, 3, 0], [2.4, 2.4, 3, 0]], GREY, DARK).mesh().geometry, smallGun = new Build()
+const bigTop = new Build().loft([[-9, 6, 5, 0], [-3, 7.5, 6, 0], [8, 7, 6, 0]], GREY, DARK), bigGun = new Build(), smallTop = new Build().loft([[-2.4, 2, 3, 0], [2.4, 2.4, 3, 0]], GREY, DARK), smallGun = new Build()
 for (const x of [-3.6, 0, 3.6]) bigGun.loft([[-21, .75, .7, -.7], [2, 1, .9, -.9]], 0x8a8794, INK, x)
 for (const x of [-.8, .8]) smallGun.loft([[-9, .35, .35, -.35], [1, .45, .45, -.45]], INK, INK, x)
-const guns3 = [bigGun.mesh().geometry, smallGun.mesh().geometry], mat = paint
+const tops = [bigTop, smallTop].map(b => b.mesh().geometry), guns3 = [bigGun, smallGun].map(b => b.mesh().geometry), mat = paint
+export const KIT = { whole, foam, bigTop, bigGun, smallTop, smallGun, GUNS } // battleship.js builds the player's from the same parts
 const still = new THREE.Vector3(), turn = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), wrap = a => Math.atan2(Math.sin(a), Math.cos(a))
 function mount(ship, i) {
-  const [sec, x, y, z, faces, main] = GUNS[i], o = new THREE.Group(), top = new THREE.Mesh(main ? bigTop : smallTop, mat), gun = new THREE.Mesh(guns3[main ? 0 : 1], mat)
+  const [sec, x, y, z, faces, main] = GUNS[i], o = new THREE.Group(), top = new THREE.Mesh(tops[main ? 0 : 1], mat), gun = new THREE.Mesh(guns3[main ? 0 : 1], mat)
   gun.position.set(0, main ? 3 : 2, main ? -7 : -1); top.castShadow = gun.castShadow = true; top.add(gun); o.add(top); scene.add(o)
   return { k: `w${ship.i}g${i}`, ship, sec, x, y, z, faces, main, o, top, gun, yaw: faces, up: 0, p: new THREE.Vector3(), v: still, hp: 0, foe: true, ground: true, side: 1, cool: 2 + i, left: 0, out: false, back: 600, range: main ? 1300 : 800, blind: main ? 2.3 : 1.9 }
 }

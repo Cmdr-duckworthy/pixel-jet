@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { W, H, camera } from './render.js'
 import { surface } from './world.js'
 import { strip, CARRIER } from './height.js'
+import { nearestDock } from './roads.js'
 import { threat } from './threat.js'
 import { heat } from './heat.js'
 import { quest } from './quests.js'
@@ -92,13 +93,14 @@ const TIP = [AMBER, RED, '#9eb6bc', '#a8c078']
 // Little plan of the hull with the turret on it, so you can tell which way you are facing
 function plan(f, x, y) {
   const a = Math.atan2(Math.sin(f.yaw - f.tYaw), Math.cos(f.yaw - f.tYaw)), c = Math.cos(a), s = Math.sin(a), at = (u, v) => [x + u * c - v * s, y + u * s + v * c]
+  const ship = f.spec.ship, hull = ship ? [[-4, -9], [0, -17], [4, -9], [4, 13], [-4, 13]] : [[-6, -9], [6, -9], [6, 9], [-6, 9]]
   for (let pass = 1; pass >= 0; pass--) {
-    const k = pass ? INK : LABEL, q = [[-6, -9], [6, -9], [6, 9], [-6, 9]].map(p => at(...p).map(v => v + pass))
-    q.forEach((p, i) => line(...p, ...q[(i + 1) % 4], k)); line(...at(-3, -9).map(v => v + pass), ...at(3, -9).map(v => v + pass), pass ? INK : AMBER)
+    const k = pass ? INK : LABEL, q = hull.map(p => at(...p).map(v => v + pass))
+    q.forEach((p, i) => line(...p, ...q[(i + 1) % q.length], k)); if (!ship) line(...at(-3, -9).map(v => v + pass), ...at(3, -9).map(v => v + pass), pass ? INK : AMBER)
     disc(x + pass, y + pass, 3, pass ? INK : CREAM); line(x + pass, y + pass, x + pass, y - 14 + pass, pass ? INK : CREAM)
   }
 }
-const kmh = f => String(Math.round(f.speed * 1.1)).padStart(2, '0') + ' KPH'
+const kmh = f => f.spec.ship ? String(Math.round(f.speed * .75)).padStart(2, '0') + ' KT' : String(Math.round(f.speed * 1.1)).padStart(2, '0') + ' KPH'
 function drawTank(f, hd, touch) {
   g.save(); g.translate(safe.l, safe.t); if (touch) g.scale(2, 2)
   if (touch) { big(kmh(f), 7, 7, CREAM); plan(f, 17, 34) } else { big(kmh(f), 10, 10, CREAM); text('HDG ' + String(hd).padStart(3, '0'), 10, 21, CREAM, 0, true); plan(f, 22, 44) }
@@ -167,7 +169,7 @@ function bracket(q, r, a, k, c) { // four corners round a target
 }
 function drawTargets(f, seeker, inside, t) {
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
-  if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
+  if (player.hp < LOW) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   if (race.active) marks.push([race.mark, AMBER])
   for (const [e, RED] of marks) {
@@ -206,6 +208,7 @@ function drawThreat(f, inside, touch, controller) {
   px(W / 2 - w / 2, y - 4, w, 15, INK); big(s, W / 2 + 1, y, on || !hot ? (hot ? '#ffe9a0' : AMBER) : RED, 1, false)
   if (hot && chaff.ready >= 1 && !touch) { const h = `${controller ? 'D-PAD UP' : 'V'} FOR ${word}`; px(W / 2 - h.length * 2 - 4, y + 13, h.length * 4 + 7, 9, INK); text(h, W / 2 + 1, y + 15, CREAM, 1) }
 }
+const SHIP_KEYS = 'W/S ENGINES   A/D RUDDER   DRAG OR ARROWS AIM   SPACE GUNS   F BROADSIDE   X SWAP AMMO   V SMOKE   C SIGHT   H ASHORE   P MENU   R RESET'
 const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F FIRE   X SWAP AMMO   V SMOKE   C SIGHT   P MENU   R RESET'
 const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   D-PAD UP SMOKE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
@@ -271,7 +274,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   if (f.wheels && !f.landed && !f.tank && alive) for (let i = 0; i < 3; i++) { px(mid - 13 + i * 9, top + 28, 7, 7, INK); px(mid - 12 + i * 9, top + 29, 5, 5, f.gear > .3 + i * .33 ? GREEN : EDGE) } // one lamp per wheel
   if (alive && mark) { const p = project(mark), n = project(d.set(0, 0, -300).applyQuaternion(f.q).add(f.pos)); if (p.ok && n.ok) { for (const k of [.3, .55, .8]) px(n.x + (p.x - n.x) * k - 1, n.y + (p.y - n.y) * k - 1, 2, 2, CREAM); disc(Math.round(p.x), Math.round(p.y), 4, INK); disc(Math.round(p.x), Math.round(p.y), 3, CREAM) } } // where the thumb is sending the jet
   if (!touch) {
-  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P').replace(f.spec.steady ? / \S+ BARREL ROLL  / : '', '') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : '') : f.tank ? TANK_KEYS : (f.spec.steady ? KEYS.replace('2X A/D BARREL ROLL   ', '') : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS).replace('R RESET', room ? '4-6 SIGNAL' : 'R RESET'), 4, H - 6, LABEL)
+  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(controller ? (f.tank ? tankPad : padKeys)(controller[0] === 'P').replace(f.spec.steady ? / \S+ BARREL ROLL  / : '', '') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : '') : f.spec.ship ? SHIP_KEYS : f.tank ? TANK_KEYS : (f.spec.steady ? KEYS.replace('2X A/D BARREL ROLL   ', '') : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS).replace('R RESET', room ? '4-6 SIGNAL' : 'R RESET'), 4, H - 6, LABEL)
   text(muted ? 'M MUTED' : 'M SOUND', W - 34, H - 6, muted ? RED : LABEL)
   }
   if (!focused) { const x = W / 2 - 50, y = H / 2 - 12; px(x, y, 100, 21, INK); px(x, y, 100, 1, AMBER); px(x, y + 20, 100, 1, AMBER); big(touch ? 'TAP TO PLAY' : 'CLICK TO PLAY', mid, y + 7, AMBER, 1) }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { scene } from './render.js'
 import { Build, makeMat, primed } from './jet.js'
+import { shipModel, SHIP } from './battleship.js'
 
 // Two tanks built from the same kit: hull profile, track runs, turret, gun
 const LOOK = [
@@ -9,6 +10,7 @@ const LOOK = [
 ]
 const swap = ([x, y, z]) => [y, x, z] // lets slab() extrude a side profile of [height, z] across the hull
 export function tankModel(kind, m = makeMat(0xffffff)) {
+  if (kind === 9) return shipModel(m)
   const k = LOOK[kind], { L, W } = k, o = new THREE.Group(), turret = new THREE.Group(), gun = new THREE.Group()
   const hull = new Build()
     .slab([[.7, -L * .93], [1.35, -L * 1.02], [k.ty, -L * .55], [k.ty, L * .86], [1.7, L], [.7, L * .9]], 0, W * 1.7, k.deck, k.side, swap)
@@ -61,3 +63,4 @@ export const TANKS = [ // heavy: slow, thick, big gun. light: quick, thin, fast 
   { max: 40, accel: 20, turn: .95, slew: 1.15, len: 4.4, wide: 2.6, high: 3.1, gun: 9, cool: 1.1, blast: 1, rams: true },
   { max: 66, accel: 36, turn: 1.5, slew: 2.1, len: 3.5, wide: 2.1, high: 2.6, gun: 7, cool: .55, blast: .72, rams: false },
 ]
+TANKS[9] = SHIP // the battleship is ride 11, and everything that asks for a tank asks for ride - 2

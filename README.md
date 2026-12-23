@@ -1,12 +1,12 @@
 # Pixel jet
 
-A small pixel-art game for the browser. Fly one of five jets or two old propeller planes, or drive one of two tanks through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of five jets or two old propeller planes, drive one of two tanks or sail a battleship through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
 
 Play it at https://cmdr-duckworthy.github.io/pixel-jet/
 
 ## Controls
 
-Press Start on the main menu and choose a plane or tank. You can switch later in the pause menu (P), which also leads back to the main menu.
+Press Start on the main menu and choose a plane, a tank or the battleship. You can switch later in the pause menu (P), which also leads back to the main menu.
 
 ### Jets
 
@@ -79,6 +79,10 @@ The black box keeps the last 30 seconds of a flight. Black box in the pause menu
 
 The heavy tank drives through buildings. The light tank is faster and reloads sooner.
 
+### Battleship
+
+It sails and aims with the same keys as a tank, and starts at a dock. Docks lie along the coasts, each at the end of a road from a highway, and at each a battleship is moored: stop a tank or a landed jet next to it and press H (or down on the D-pad) to board, and H again at any dock to go ashore. All three turrets bear to the side, two ahead and one astern. The hull mends while you are stopped at a dock. Warships fire back. `src/roads.js` works out the docks, `src/docks.js` moors the ship, `node docks.mjs` checks it all.
+
 ### The world
 
 Towns are slowly put up again: two minutes after the last hit, cranes come and set one block after another. `src/rebuild.js`, checked by `node rebuild.mjs` and, for a room, `node rebuildroom.mjs`. Far out at sea lies a volcano that rumbles, smokes and now and then erupts, at the same moment for everyone in a room (`src/volcano.js`).
@@ -120,6 +124,7 @@ Everything but the SR-72 and the B-25 carries three weapons besides its guns, an
 | Grumman Ag Cat | Homing missile | Rockets | Spray: harmless powder |
 | Heavy tank | Guided missile | Shell | Mortar: over the rooftops with a big blast |
 | Light tank | Guided missile | Shell | Rail shot: straight through walls and armour |
+| Battleship | Guided missile | Shell from every turret that bears | Salvo: nine shells over a wide area |
 
 The A-10's gun fires 30 rounds a second, each worth four of another plane's. One round takes out a block of a building with the ones above and below it. `node a10.mjs` checks it.
 

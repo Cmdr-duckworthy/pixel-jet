@@ -4,7 +4,7 @@ import { scene, clock, NOISE } from './render.js'
 import { hash, ss, clamp } from './height.js'
 import { life, gone, put, box, fill, carsOf, PAINT } from './life.js'
 import { Build } from './jet.js'
-import { STEP, HALF, RING, GROUND, BRIDGE, TUNNEL, town, links, roadsNear, pathOf } from './roads.js'
+import { STEP, HALF, RING, GROUND, BRIDGE, TUNNEL, town, links, roadsNear, pathOf, dockOf, PORT, QUAY } from './roads.js'
 
 const SIZE = 480, SEEN = 2850, BAY = 4, SLAB = 2.8, TAU = Math.PI * 2 // a bridge stands on a pillar every BAY points, and falls one bay at a time
 const CONCRETE = 0xa89aa8, SHADE = 0x7c7690, INK = 0x303048, GRASS = 0x8f9150
@@ -26,7 +26,7 @@ mat.onBeforeCompile = s => {
 
 // The shape of one road. bits: pieces that can be blown away, each a run of corners. Handed out in slices, so a long road never holds up a frame
 function* shape(l) {
-  const p = pathOf(l), P = [], C = [], U = [], bits = [], col = new THREE.Color()
+  const p = pathOf(l), P = [], C = [], U = [], bits = [], solids = [], col = new THREE.Color()
   const face = (a, b, c, d, colour, uv) => { col.set(colour); if (uv && (b[2] - a[2]) * (c[0] - a[0]) < (b[0] - a[0]) * (c[2] - a[2])) { [b, d] = [d, b]; uv = [uv[0], uv[3], uv[2], uv[1]] } for (const i of [0, 1, 2, 0, 2, 3]) { P.push(...[a, b, c, d][i]); C.push(col.r, col.g, col.b); if (uv) U.push(...uv[i]); else U.push(99, 0) } }
   const bit = (x, y, z, bay, make) => { const s = P.length / 3; make(); bits.push({ x, y, z, bay, s, n: P.length / 3 - s }) }
   const at = (i, side, up = 0) => [p.x[i] - p.dz[i] * side, p.y[i] + up, p.z[i] + p.dx[i] * side] // side: metres to the right
@@ -69,9 +69,22 @@ function* shape(l) {
     const q = new Build(); box(box(box(q, t.x, t.y + 1, t.z, 6, 1.6, 6, 0xdbd2d0, CONCRETE), t.x, t.y + 2.6, t.z, 3, 9, 3, 0xdbd2d0, 0xc9b8b8), t.x, t.y + 11.6, t.z, 1.6, 4, 1.6, 0xf0b850)
     bit(t.x, t.y, t.z, -1, () => { P.push(...q.p); C.push(...q.c); for (let i = 0; i < q.p.length / 3; i++) U.push(99, 0) })
   }
+  if (l.pier) { // the quay: five lengths of wall with cranes and containers on them, and sheds on the shore. Sideways from the end of the road, out to sea, half sizes, from, to
+    const e = p.n - 1, build = (u, v, y, list, on) => { const [x, , z] = at(e, u); bit(x + p.dx[e] * v, y, z + p.dz[e] * v, -1, () => { for (const [U, V, w, d, y0, y1, c, hard] of list) { block(e, U, w, d, y0, y1, c, V); if (hard) solids.push({ u: U, v: V, w, d, y0, y1, b: bits.length }) } }); bits.at(-1).on = on; return bits.at(-1) }
+    const BOX = [0xd9482f, 0x4d7792, 0xe0a85c, 0x7d8a4a, 0xf4f1e4], R = i => hash(Math.round(l.pier.x) + i, Math.round(l.pier.z), 151)
+    for (let k = -2; k <= 2; k++) {
+      const u = k * 30, wall = build(u, 17, 6, [[u, 17, 15, 17, -6, QUAY, CONCRETE, 1], [u, 33.2, 15, .5, QUAY, QUAY + .4, 0xf0b850], [u - 9, 34.6, 1.4, .7, 1, 7, INK], [u + 9, 34.6, 1.4, .7, 1, 7, INK], [u, 31.4, .7, .7, QUAY, QUAY + 1.6, INK]])
+      if (k % 2) { // a crane, its arm out over the ship
+        const legs = []; for (const a of [-7, 7]) for (const b of [8, 29]) legs.push([u + a, b, 1, 1, QUAY, 44, 0xd9482f, 1])
+        build(u, 18, 24, [...legs, [u, 8, 8, .8, 26, 28, 0xd9482f], [u, 29, 8, .8, 26, 28, 0xd9482f], [u, 18.5, 8, 12, 43, 46, 0xd9482f, 1], [u, 34, 1.4, 34, 46, 49, 0xb83a2e, 1], [u, 10, 4, 5, 46, 53, 0xf4f1e4, 1], [u + 3.6, 34, 2, 2.4, 40, 45, 0xf4f1e4], [u, 58, .25, .25, 24, 46, INK], [u, 58, 2.2, 1, 22.5, 24, 0xf0b850]], wall)
+      } else for (const [j, v] of k ? [[0, 6], [1, 13], [2, 20]] : [[0, 25]]) { const high = 1 + Math.floor(R(k * 9 + j) * 3); build(u, v, QUAY + 4, Array.from({ length: k ? high : 1 }, (_, n) => [u, v, 7, 2.8, QUAY + n * 4.4, QUAY + n * 4.4 + 4.2, BOX[Math.floor(R(k * 9 + j * 3 + n + 40) * 5)], 1]), wall) }
+    }
+    let shore = e; while (p.kind[shore] === BRIDGE) shore--; shore -= 2
+    if (shore > 9) for (const s of [-1, 1]) { const U = s * 27, y = p.y[shore], [x, , z] = at(shore, U), c = s > 0 ? 0xd9a090 : 0xf4f1e4; bit(x, y + 5, z, -1, () => { block(shore, U, 9, 16, y - 6, y + 9, c); block(shore, U, 9.8, 16.8, y + 9, y + 10.2, SHADE); block(shore, U, 3, 17, y + 10.2, y + 12, SHADE); block(shore, U - s * 9.1, .3, 5, y - 1, y + 6.5, INK) }); solids.push({ u: U, v: (shore - e) * STEP, w: 9, d: 16, y0: y - 6, y1: y + 10, b: bits.length - 1 }) }
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('road', new THREE.Float32BufferAttribute(U, 2))
   yield; g.computeVertexNormals(); yield
-  return { g, bits, doors, lanes: loops(l) }
+  return { g, bits, solids, doors, lanes: loops(l) }
 }
 
 // Each lane is a loop: out, round the roundabout, back, and round the other one. Kept as one point every BEAT seconds, so a car is found from the time alone
@@ -102,10 +115,12 @@ const name = (l, o, i) => `c${l.k}:${o.k}:${i}`, isTruck = (o, i) => o.k === 1 &
 // Roads near enough to be seen
 const shown = new Map(), holes = [], decks = new Map(), cell = (x, z) => Math.floor(x / 48) * 65536 + Math.floor(z / 48)
 let here = null, wanted = [], making = null, slices = null // making: the road being built, slice by slice
-function show(l, { g, bits, doors, lanes }) {
+function show(l, { g, bits, solids, doors, lanes }) {
   const o = new THREE.Mesh(g, mat), p = l.path; o.receiveShadow = true; o.castShadow = p.kind.includes(BRIDGE); o.matrixAutoUpdate = false; scene.add(o)
-  const r = { l, o, bits, doors, lanes, gaps: [], down: new Set(), cells: new Set() }; shown.set(l.k, r)
+  const r = { l, o, bits, solids, doors, lanes, gaps: [], down: new Set(), cells: new Set() }; shown.set(l.k, r)
   for (let i = 0; i < p.n; i++) if (p.kind[i] === BRIDGE || p.kind[i + 1] === BRIDGE || p.kind[i - 1] === BRIDGE) for (const a of [-20, 20]) for (const b of [-20, 20]) { const k = cell(p.x[i] + a, p.z[i] + b); if (!decks.has(k)) decks.set(k, new Set()); decks.get(k).add(r); r.cells.add(k) }
+  const join = (x, z) => { const k = cell(x, z); if (!decks.has(k)) decks.set(k, new Set()); decks.get(k).add(r); r.cells.add(k) }
+  if (l.pier) for (let u = -90; u <= 90; u += 30) for (let v = -220; v <= 80; v += 30) join(l.pier.x - l.pier.dz * u + l.pier.dx * v, l.pier.z + l.pier.dx * u + l.pier.dz * v)
   for (const h of holes) wreck(r, h)
 }
 function hide(r) { r.o.removeFromParent(); r.o.geometry.dispose(); shown.delete(r.l.k); for (const k of r.cells) { const s = decks.get(k); s.delete(r); if (!s.size) decks.delete(k) } }
@@ -118,7 +133,7 @@ function wreck(r, h, fallen) { // h: x, y, z and size of a blast. The same blast
     if (b.bay < 0) { if (d < h.r * .62 + 5 && Math.abs(h.y - b.y) < h.r * .5 + 2) { clear(b); r.gaps.push([b.x, b.z, 14]) } }
     else if (!r.down.has(b.bay) && Math.hypot(d, h.y - b.y) < h.r * .7) { r.down.add(b.bay); for (const o of r.bits) if (o.bay === b.bay) { clear(o); r.gaps.push([o.x, o.z, 16]) } fallen?.push({ x: b.x, y: b.y, z: b.z, r: 18 }) }
   }
-  if (hit) a.needsUpdate = true
+  if (hit) { for (const b of r.bits) if (b.on?.off) clear(b); a.needsUpdate = true } // what stood on a piece of quay goes with it
 }
 const free = (r, c) => { let s = c.s; for (const [x, z, n] of r.gaps) s = Math.min(s, clamp((Math.hypot(c.x - x, c.z - z) - n) / 25, 0, 1)); return s } // cars fade out before a gap
 function under(x, z, y, f) { // the piece of bridge above or below a point: f(road, point, metres to the right, metres past the point)
@@ -133,18 +148,26 @@ function under(x, z, y, f) { // the piece of bridge above or below a point: f(ro
   return null
 }
 
+function quay(x, y, z) { // the piece of a dock at a point
+  const s = decks.get(cell(x, z)); if (s) for (const r of s) if (r.l.pier) {
+    const q = r.l.pier, a = x - q.x, b = z - q.z, u = b * q.dx - a * q.dz, v = a * q.dx + b * q.dz
+    for (const o of r.solids) if (Math.abs(u - o.u) < o.w && Math.abs(v - o.v) < o.d && y > o.y0 && y < o.y1 && !r.bits[o.b].off) return o
+  }
+  return null
+}
+
 const [cars, beams] = carsOf(500), [trucks, truckBeams] = fill(box(box(box(new Build(), 0, .9, -6.2, 2.9, 3, 2.8, 0xffffff, 0xd0d0d8), 0, .5, 0, 2.4, .9, 14, INK), 0, 1.4, 1.6, 3.1, 3.7, 11.6, 0xf4f1e4, 0xdbd2d0), box(box(new Build(), 0, 1, -7.7, 2.6, .7, .3, 0xffe9a0), 0, 1, 7.5, 2.6, .7, .3, 0xe0402c), 120)
 for (const o of [cars, trucks]) { o.setColorAt(0, PAINT[0]); o.count = 0 }
 let struck = null, fallen = [], caught = []
 const carsIn = (p, r) => { const out = []; for (const o of shown.values()) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i), k = name(o.l, l, i); if (Math.abs(c.x - p.x) < r && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < r * .8 && free(o, c) > .5 && !gone(k)) out.push({ k, x: c.x, y: c.y + 1, z: c.z, r: isTruck(l, i) ? 9 : 8, first: 'car', body: isTruck(l, i) ? trucks : cars, a: c.a, tint: tint(o, l, i) }) } return out }
 const SOLID = { kind: 'road' }
 life.roads = {
-  shown, carAt, under, free,
+  shown, carAt, under, free, quay,
   load(p, budget) { // one slice of a new road a frame while flying
     const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE), k = cx + ',' + cz
     if (k !== here) { here = k; const s = new Set(); for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) if (i * i + j * j < 40) for (const l of roadsNear(cx + i, cz + j)) s.add(l); wanted = [...s] }
-    let n = 0
-    for (const l of wanted) if (l.path || budget > 1) {
+    let n = 0; const all = [PORT]; for (const l of wanted) { all.push(l); if (budget > 1 ? dockOf(l) : l.dock) all.push(l.dock) }
+    for (const l of all) if (l.path || budget > 1) {
       const q = pathOf(l), r = shown.get(l.k); if (r && l !== r.l) hide(r)
       let d = 1e9; for (let i = 0; i < q.n; i += 8) d = Math.min(d, Math.hypot(q.x[i] - p.x, q.z[i] - p.z)); if (r) r.d = d
       if (!r && d < SEEN && (!making || making === l || budget > 1) && !n) {
@@ -154,10 +177,10 @@ life.roads = {
       }
     }
     if (making && !n) making = null // it went out of sight half way
-    for (const r of shown.values()) if (r.d > SEEN + 300 || !wanted.includes(r.l)) hide(r)
+    for (const r of shown.values()) if (r.d > SEEN + 300 || !all.includes(r.l)) hide(r)
   },
-  at: (x, y, z) => decks.size ? under(x, z, y, (deck, side, half, i, ahead, p) => { side = Math.abs(side); return y < deck + 1 && y > deck - SLAB - .6 && side < half + .6 || y < deck && i % BAY === 0 && Math.abs(ahead) < 1.8 && Math.abs(side - half * .5) < 1.8 && p.kind[i] === BRIDGE ? SOLID : null }) : null,
-  deck: (x, z, y) => under(x, z, y, (deck, side, half) => y > deck - 4 && Math.abs(side) < half ? deck : null), // for tanks: the road under the tracks, if they are up there
+  at: (x, y, z) => decks.size ? quay(x, y, z) ? SOLID : under(x, z, y, (deck, side, half, i, ahead, p) => { side = Math.abs(side); return y < deck + 1 && y > deck - SLAB - .6 && side < half + .6 || y < deck && i % BAY === 0 && Math.abs(ahead) < 1.8 && Math.abs(side - half * .5) < 1.8 && p.kind[i] === BRIDGE ? SOLID : null }) : null,
+  deck: (x, z, y) => under(x, z, y, (deck, side, half) => y > deck - 4 && Math.abs(side) < half ? deck : null) ?? (y > QUAY - 4 && quay(x, QUAY - .5, z) ? QUAY : null), // for tanks: the road under the tracks, if they are up there
   over: (x, z, y) => under(x, z, y, (deck, side, half) => y < deck - SLAB && Math.abs(side) < half ? deck : null), // the bridge overhead
   hit(p, r) { const h = { x: p.x, y: p.y, z: p.z, r }; holes.push(h); struck = p; fallen = []; caught = carsIn(p, r); for (const o of shown.values()) wreck(o, h, fallen) },
   near(p, r) { for (const o of shown.values()) if (o.d < 1700) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i); if (Math.abs(c.x - p.x) < r && Math.abs(c.z - p.z) < r && Math.abs(c.y - p.y) < r + 4 && Math.hypot(c.x - p.x, c.z - p.z) < r && free(o, c) > .5 && !gone(name(o.l, l, i))) return { x: c.x, y: c.y, z: c.z } } return null },

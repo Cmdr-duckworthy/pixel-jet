@@ -50,9 +50,9 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   set(loops.rain.g, wet * .07)
   canopy.forEach((c, i) => set(c.frequency, cockpit && alive ? i < 2 ? 340 : 1000 : 2e4))
   if (f.tank) { // diesel clatter and a turret motor instead of a jet
-    const on = alive ? 1 : 0, r = f.throttle, k = cockpit ? .6 : 1
+    const on = alive ? 1 : 0, r = f.throttle, k = f.spec.ship ? .5 : cockpit ? .6 : 1
     set(loops.roar.f, (170 + r * 300 + f.speed * 2) * k); set(loops.roar.g, on * (.05 + r * .09)); set(loops.burner.g, 0); set(loops.wind.g, 0)
-    set(loops.rumble.f, 34 + r * 34); set(loops.rumble.g, on * (.07 + r * .08)); set(loops.whine.f, 420 + f.slew * 260); set(loops.whine.g, on * f.slew * .02)
+    set(loops.rumble.f, f.spec.ship ? 26 + r * 10 : 34 + r * 34); set(loops.rumble.g, on * (.07 + r * .08)); set(loops.whine.f, 420 + f.slew * 260); set(loops.whine.g, on * f.slew * .02)
     set(loops.buffet.f, 90 + f.speed * 2); set(loops.buffet.g, on * clamp(f.speed / 70, 0, 1) * .45); return
   }
   if (f.spec.prop) { // a piston engine: a low beat that rises with the throttle, and more wind than noise

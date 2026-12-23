@@ -1,5 +1,6 @@
 // The highway network: which towns are joined, and where each road runs. Worked out from the land alone, like height.js, so every game has the same roads and nothing is sent.
-import { plain as height, hash, cityDist, baseDist, strip, clamp, ss, cityAt, CITIES, FLAK } from './height.js'
+import { plain as height, hash, cityDist, baseDist, strip, clamp, ss, cityAt, CITIES, FLAK, CARRIER } from './height.js'
+import { railNear } from './rail.js'
 
 const SIZE = 480, REACH = 3800 // size of a chunk, and the longest road between two towns. With this every town can be reached from every other
 export const STEP = 12, HALF = 11.4, RING = 23, GRADE = .07 // distance between two points of a road, half its width, outer radius of a roundabout, steepest climb
@@ -65,7 +66,7 @@ const envelope = (y, s, f) => { const o = Float64Array.from(y); for (let i = 1; 
 // path: n points STEP apart: x, y, z, direction (dx, dz), height of the land (g), width from 0 to 1 (w) and kind
 export function pathOf(l) {
   if (l.path) return l.path
-  const c = plan(l), last = c.length - 1, P = i => i < 0 ? [0, 1].map(k => 2 * c[0][k] - c[1][k]) : i > last ? [0, 1].map(k => 2 * c[last][k] - c[last - 1][k]) : c[i], pts = []
+  const c = l.line ?? plan(l), last = c.length - 1, P = i => i < 0 ? [0, 1].map(k => 2 * c[0][k] - c[1][k]) : i > last ? [0, 1].map(k => 2 * c[last][k] - c[last - 1][k]) : c[i], pts = []
   for (let i = 0; i < last; i++) for (let s = 0; s < 24; s++) { // a B-spline has no corners and no sudden change of bend
     const t = s / 24, a = (1 - t) ** 3 / 6, b = (3 * t ** 3 - 6 * t * t + 4) / 6, e = (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, f = t ** 3 / 6, q = [P(i - 1), P(i), P(i + 1), P(i + 2)]
     pts.push([0, 1].map(k => q[0][k] * a + q[1][k] * b + q[2][k] * e + q[3][k] * f))
@@ -80,27 +81,63 @@ export function pathOf(l) {
     p.w[i] = Math.min(ss(-20, 130, s - s0), ss(-20, 130, s1 - s)) * .3 + .7 // narrows towards a junction
   }
   // Climbs gently: hills are cut into, dips are filled, and the sea is kept well below
-  const rise = GRADE * STEP, land = p.g.map(g => Math.max(g, 8)), low = envelope(land, rise, Math.min), high = envelope(land, -rise, Math.max), sea = envelope(p.g.map(g => g < 3 ? 15 : 0), -rise, Math.max)
+  const rise = GRADE * STEP, land = p.g.map(g => Math.max(g, 8)), low = envelope(land, rise, Math.min), high = envelope(land, -rise, Math.max), sea = envelope(p.g.map(g => g < 3 ? l.pier ? QUAY : 15 : 0), -rise, Math.max)
   let y = low.map((v, i) => Math.max(v * .62 + high[i] * .38, sea[i]))
   const pin = () => { for (let i = 0; i < n; i++) y[i] = clamp(clamp(y[i], l.a.y - rise * Math.max(0, i - 2), l.a.y + rise * Math.max(0, i - 2)), l.b.y - rise * Math.max(0, n - 3 - i), l.b.y + rise * Math.max(0, n - 3 - i)) }
   pin(); for (let r = 0; r < 4; r++) { y = y.map((_, i) => { let s = 0, k = Math.min(3, i, n - 1 - i); for (let q = -k; q <= k; q++) s += y[i + q]; return s / (2 * k + 1) }); } pin()
   p.y.set(y); const kind = p.kind
-  for (let i = 0; i < n; i++) { const d = p.y[i] - p.g[i]; kind[i] = i < 3 || i > n - 4 ? GROUND : p.g[i] < 3 || d > 9 ? BRIDGE : d < -20 ? TUNNEL : GROUND }
+  for (let i = 0; i < n; i++) { const d = p.y[i] - p.g[i]; kind[i] = i < 3 || i > n - 4 && !l.pier ? GROUND : p.g[i] < 3 || d > 9 ? BRIDGE : d < -20 ? TUNNEL : GROUND }
   const runs = (k, least, to) => { for (let i = 0, j; i < n; i = j) { for (j = i; j < n && kind[j] === kind[i];) j++; if (kind[i] === k && j - i < least && i && j < n) { const v = to(i, j); if (v !== undefined) kind.fill(v, i, j) } } }
   runs(TUNNEL, 7, () => GROUND); runs(GROUND, 5, (i, j) => kind[i - 1] === kind[j] ? kind[j] : undefined); runs(BRIDGE, 3, i => p.g[i] < 3 ? undefined : GROUND)
   for (let i = 1; i < n; i++) if (kind[i] + kind[i - 1] === BRIDGE + TUNNEL && kind[i] && kind[i - 1]) for (const k of kind[i] === TUNNEL ? [i, i + 1, i + 2] : [i - 1, i - 2, i - 3]) kind[k] = GROUND // solid ground in front of a tunnel
   return l.path = p
 }
 
+// Docks: a road that leaves the highway where the sea is close and ends on a quay over deep water. Which highways have one depends only on the land as well: every one that comes close enough.
+// pier: the end of that road, where the quay starts. (dx, dz) points out to sea
+export const QUAY = 8
+function spur(k, x, z, y, dx, dz, long) {
+  const n = Math.max(4, Math.round(long / 48)), X = x + dx * long, Z = z + dz * long, end = (x, z, y) => ({ x, z, y, city: true, cx: Math.floor(x / SIZE), cz: Math.floor(z / SIZE) })
+  const l = { k, a: end(x, z, y), b: end(X, Z, QUAY), line: Array.from({ length: n + 1 }, (_, i) => [x + dx * long * i / n, z + dz * long * i / n]), pier: { x: X, z: Z, dx, dz }, path: null, dock: null }
+  pathOf(l); return l
+}
+export const PORT = spur('port', 706, -2693.5, 14, 1, 0, 270) // the end of a street of the first city
+const deep = (x, z, dx, dz) => [30, 52, 75, 110, 170, 280, 450].every(v => [0, -50, 50, -105, 105].slice(0, v < 200 ? 5 : 3).every(u => height(x + dx * v - dz * u, z + dz * v + dx * u) < -5)) // room for a ship, and a way out
+export function dockOf(l) {
+  if (l.dock !== undefined) return l.dock
+  l.dock = null
+  const p = pathOf(l), A = from(l.a, l.b), B = from(l.b, l.a), mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, reach = flat(A, B) / 2 + WIDE
+  let near = null // the other roads and towns around, looked up once there is any coast at all
+  const free = (x, z, gap) => {
+    near ??= { roads: linesNear(mx, mz, reach + 200).filter(o => o !== l).map(o => [from(o.a, o.b), from(o.b, o.a)]), towns: around(mx, mz, reach + 300) }
+    const own = segment(x, z, A, B); return own < 430 && near.roads.every(([p, q]) => segment(x, z, p, q) > own + gap) && near.towns.every(t => Math.hypot(x - t.x, z - t.z) > 200) && cityDist(x, z) > 900 && baseDist(x, z) > 200 && !((railNear(x, z)?.d ?? 99) < 40) && Math.hypot(x - CARRIER.x, z - CARRIER.z) > 600
+  }
+  let best = null
+  for (let i = 18; i < p.n - 18; i += 3) if (p.kind[i] === GROUND && p.kind[i - 2] === GROUND && p.kind[i + 2] === GROUND) for (const s of [-1, 1]) for (let d = 90; d < Math.min(480, best?.d ?? 480); d += 20) {
+    const dx = -p.dz[i] * s, dz = p.dx[i] * s, x = p.x[i] + dx * d, z = p.z[i] + dz * d, h = height(x, z); if (h > 60) break; if (h > -6) continue
+    if (Math.abs(p.y[i] - QUAY) < (d - 50) * GRADE * .95 && deep(x, z, dx, dz) && free(x, z, 110) && [.3, .6].every(k => free(p.x[i] + dx * d * k, p.z[i] + dz * d * k, 40))) { best = { i, d, dx, dz }; break }
+  }
+  if (!best) return null
+  const { i, d, dx, dz } = best, from0 = HALF * p.w[i] - 1, o = spur('d' + l.k, p.x[i] + dx * from0, p.z[i] + dz * from0, p.y[i] - .06, dx, dz, d - from0)
+  return l.dock = o.path.kind.includes(TUNNEL) ? null : o
+}
+// Where a ship lies along the quay: n places out from it. a: the way it points
+export const berth = ({ pier: { x, z, dx, dz } }, n = 0) => ({ x: x + dx * (52 + n * 40), z: z + dz * (52 + n * 40), a: Math.atan2(-dz, -dx) })
+export const nearestDock = memo((cx, cz) => { // from a chunk. Works out every road for miles around the first time
+  const x = (cx + .5) * SIZE, z = (cz + .5) * SIZE, far = l => Math.hypot(l.pier.x - x, l.pier.z - z); let best = PORT
+  for (const t of around(x, z, Math.min(far(PORT), 9000))) for (const l of links(t.cx, t.cz)) { const o = dockOf(l); if (o && far(o) < far(best)) best = o }
+  return best
+})
+
 // What a chunk needs to know: the points of roads and roundabouts close to it. [x, z, y, dx, dz, climb, kind, radius]
 const FAR = 130
 export function pointsNear(cx, cz) {
   const x0 = cx * SIZE - FAR, z0 = cz * SIZE - FAR, S = SIZE + 2 * FAR, out = [], put = (x, z, ...o) => x > x0 && z > z0 && x < x0 + S && z < z0 + S && out.push([x, z, ...o])
-  for (const l of roadsNear(cx, cz)) { const p = pathOf(l); for (let i = 0; i < p.n; i++) if (p.kind[i] !== TUNNEL) { const j = Math.min(i, p.n - 2); put(p.x[i], p.z[i], p.y[i], p.dx[i], p.dz[i], (p.y[j + 1] - p.y[j]) / STEP, p.kind[i], 0) } }
+  for (const l of [...roadsNear(cx, cz).flatMap(l => dockOf(l) ? [l, l.dock] : l), PORT]) { const p = pathOf(l); for (let i = 0; i < p.n; i++) if (p.kind[i] !== TUNNEL) { const j = Math.min(i, p.n - 2); put(p.x[i], p.z[i], p.y[i], p.dx[i], p.dz[i], (p.y[j + 1] - p.y[j]) / STEP, p.kind[i], l.pier && i > 9 ? 16 : 0) } } // room for the sheds of a dock
   for (const t of around(cx * SIZE + 240, cz * SIZE + 240, SIZE)) if (!t.city && links(t.cx, t.cz).length) put(t.x, t.z, t.y, 0, 0, 0, GROUND, RING)
   return out
 }
-export const ready = (cx, cz) => { const l = roadsNear(cx, cz).find(l => !l.path); if (l) pathOf(l); return !l } // works out one road at a time, to keep frames short
+export const ready = (cx, cz) => { const l = roadsNear(cx, cz).find(l => !l.path || l.dock === undefined); if (l) l.path ? dockOf(l) : pathOf(l); return !l } // works out one road at a time, to keep frames short
 const gap = (p, x, z) => { const a = x - p[0], b = z - p[1]; return Math.sqrt(a * a + b * b) - p[7] } // called very often, and Math.hypot is slow
 export function clear(list, x, z) { let m = 999; for (const p of list) { const d = gap(p, x, z); if (d < m) m = d } return m } // distance to the nearest road
 export function grade(list, x, z, h) { // cuttings and embankments

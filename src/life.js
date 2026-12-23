@@ -180,7 +180,8 @@ export function strikeLife(p, r) {
     life.dead.set(e.k, life.t + (e.kind === 'ship' ? 100 : 75)); let first = e.kind // named once, on its first piece
     for (const o of solids) if (o.k === e.k) { o.on = false; for (const n of o.kind === 'ship' ? [-.7, -.2, .3, .8] : [0]) out.push({ x: o.x - Math.sin(o.a) * o.l * n, y: o.y + 8, z: o.z + Math.cos(o.a) * o.l * n, r: 24, first }), first = '' }
   }
-  for (const o of life.things) if (!gone(o.k) && Math.abs(p.y - o.y - o.h / 2) < r * .7 + o.h / 2 && Math.hypot(p.x - o.x, p.z - o.z) < r * .7 + o.w) { life.dead.set(o.k, life.t + o.back); out.push({ x: o.x, y: o.y + o.h * .6, z: o.z, r: o.boom, first: o.kind }) }
+  const borne = new Set() // one blast counts once for all the parts of a moored ship
+  for (const o of life.things) if (!gone(o.k) && !borne.has(o.k) && Math.abs(p.y - o.y - o.h / 2) < r * .7 + o.h / 2 && Math.hypot(p.x - o.x, p.z - o.z) < r * .7 + o.w) { borne.add(o.k); if (o.bear?.(r)) continue; life.dead.set(o.k, life.t + o.back); out.push({ x: o.x, y: o.y + o.h * .6, z: o.z, r: o.boom, first: o.kind }) }
   life.fleet.strike(p, r, out); life.roads.strike(p, r, out); life.rescue.strike(p, r, out); return out
 }
 

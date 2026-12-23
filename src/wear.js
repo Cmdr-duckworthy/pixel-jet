@@ -51,9 +51,9 @@ export function wear(model, hull, side, z, vel, smoke, fire) {
   model.base ??= model.material.color.clone(); model.sooty = true; model.material.color.copy(model.base).multiplyScalar(.5 + .5 * hull)
   if (!model.turret && hull < .5) tear(model, side, 3.5, vel)
   if (hull > .75) return
-  p.set(side * (model.turret ? 1.6 : 2), model.turret ? 2.2 : 0, z).applyMatrix4(model.o.matrixWorld)
-  if (Math.random() < .9 - hull) smoke(p.x, p.y, p.z, 2 + (1 - hull) * 3, .8 + (1 - hull), hull < .4 ? 0x4a4258 : 0x8b8396)
-  if (hull < .35 && Math.random() < .5) fire(p.x, p.y, p.z, 1.2, 1.7, .3)
+  const big = model.big ?? 1; p.set(side * (model.turret ? 1.6 : 2), model.turret ? 2.2 : 0, z).multiplyScalar(big).applyMatrix4(model.o.matrixWorld)
+  if (Math.random() < .9 - hull) smoke(p.x, p.y, p.z, (2 + (1 - hull) * 3) * Math.sqrt(big), (.8 + (1 - hull)) * Math.sqrt(big), hull < .4 ? 0x4a4258 : 0x8b8396)
+  if (hull < .35 && Math.random() < .5) fire(p.x, p.y, p.z, 1.2, 1.7 * Math.sqrt(big), .3)
 }
 export function wreckage(model, vel) { // blown apart
   if (model.turret) { fling(model.turret, vel, 34); return }

@@ -32,10 +32,10 @@ const set = new THREE.Group(); set.visible = false; scene.add(set)
 const fill = new THREE.DirectionalLight(0xffd9b8, 0); fill.position.set(-.5, .5, 1); scene.add(fill) // stays in the scene at zero: adding a light later would rebuild every shader
 export const showSet = on => { set.visible = on; fill.intensity = on ? 1.7 : 0 }
 const eye = new THREE.Vector3(), dir = new THREE.Vector3()
-export function titleCamera(span, t, picking) { // the vehicle sits right of the buttons, or above them on an upright screen
-  const up = W < H, lens = up ? 46 : 32, share = up ? .56 : picking ? .3 : .35, a = .14 + Math.sin(t * .25) * .025
-  dir.set(Math.sin(a), 0, -Math.cos(a)); eye.copy(PARK); eye.y += 1.9
-  camera.position.copy(eye).addScaledVector(dir, -span / share / (2 * Math.tan(lens * Math.PI / 360) * W / H)); camera.position.y = PARK.y + 1.5
+export function titleCamera(span, t, picking, at = PARK, turn = 0, high = 0) { // the vehicle sits right of the buttons, or above them on an upright screen
+  const up = W < H, lens = up ? 46 : 32, share = up ? .56 : picking ? .3 : .35, a = turn + .14 + Math.sin(t * .25) * .025
+  dir.set(Math.sin(a), 0, -Math.cos(a)); eye.copy(at); eye.y += 1.9 + high
+  camera.position.copy(eye).addScaledVector(dir, -span / share / (2 * Math.tan(lens * Math.PI / 360) * W / H)); camera.position.y = at.y + 1.5 + high * 1.4
   camera.lookAt(eye); camera.fov = lens
   camera.setViewOffset(W, H, up ? 0 : Math.round(-W * (picking ? .2 : .17)), Math.round(up ? H * (picking ? .27 : .16) : -H * .1), W, H)
   camera.updateProjectionMatrix(); camera.updateMatrixWorld()
