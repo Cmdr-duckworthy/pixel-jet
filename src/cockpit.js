@@ -188,6 +188,15 @@ export const COCKPITS = {
     text('RPM', 418, 299, T.label, 1); text('ITT', 418, 334, T.label, 1)
     return [throttle(), stores(120, 303, GREEN, 72), speed(226, 329, 600, [['1', .167], ['2', .333], ['4', .667], ['5', .833]]), horizon(277, 329, 20, 20), altitude(328, 329), revs(417, 317), revs(446, 317, 1), heat(417, 351), heat(446, 351, 1), warnings(482, 306, 0, 13), stick(372, 334), sideless()]
   } },
+  // The right-hand seat behind a tall windscreen, with the post between the two halves off to the left, a switch panel overhead, three screens and the cable's length in feet
+  12: { T: { panel: '#3a3c48', edge: '#646779', deep: '#20212b', label: '#b4b7c4' }, ramp: BLUES, glass: null, figures: false, draw() {
+    coaming(284, 11, '#8a8ea0'); for (const [a, k] of [[136, -.05], [540, .16]]) for (let y = -FY; y < 286; y++) { const x = a + y * k; px(x, y, 9, 1, T.deep); px(x, y, 1, 1, '#8a8ea0') }
+    px(-FX, -FY, 640 + FX * 2, FY + 12, T.panel); px(-FX, 12, 640 + FX * 2, 2, T.edge); px(-FX, 14, 640 + FX * 2, 2, INK); for (let x = 250; x < 392; x += 12) { px(x, 3, 7, 6, INK); px(x + 2, 3, 3, 3, x % 36 ? T.label : '#e0592f') }
+    consoles(switches); switches(527, 3); switches(604, 3); panel(116, 296, 398); for (const x of [150, 279, 408]) screen(x, 300, 82, 60)
+    text('ROTOR', 392, 303, T.label, 1); text('CABLE', 255, 332, T.label, 1)
+    const m = map(281, 302, BLUES, false), e = engine(156, 312, '#7cc7c4', true)
+    return [throttle(), s => { text('ENGINES', 191, 303, CREAM, 1); e(s) }, s => clip(279, 300, 82, 60, () => m(s)), horizon(449, 330, 40, 28, false), s => { big(pad(s.kt, 3), 255, 306, '#7cc7c4', 1, false); text('KT', 255, 317, T.label, 1); big(pad((s.f.right ?? 0) * 135, 3), 255, 341, AMBER, 1, false) }, revs(384, 326), warnings(494, 306, 0, 13), stick(330, 340), sideless()]
+  } },
 }
 const magnetic = (x, y) => { disc(x, y, 24, T.edge); disc(x, y, 23, INK); return compass(x, y, 21, CREAM) }
 const mach = s => s.kt / 640

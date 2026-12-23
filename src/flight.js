@@ -17,6 +17,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // steady: a big plane that flies itself level. The stick sets how far it banks and climbs, no rolls or loops, and it never pulls more g than this
 // tip: where the right wingtip is, for its trail
 // dry: jet engines without an afterburner. power: how many ordinary gun rounds one of its rounds is worth. gatling: one big gun in the nose, half as fast again
+// heli: held up by a rotor, so it hovers whenever it is off the ground and never flies on wings
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
@@ -27,6 +28,7 @@ export const JETS = {
   8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15, tip: [4.7, -.1, -1] }, // P-51D
   9: { stand: 2, thrust: .85, slow: .65, prop: true, steady: 2.2, power: 2, tip: [6.4, .3, -.8] }, // B-25
   10: { stand: 1.41, thrust: .85, roll: 1.05, slow: .75, dry: true, power: 4, gatling: true, tip: [5.4, .3, .7] }, // A-10
+  12: { stand: 1.45, thrust: .6, slow: .5, prop: true, heli: true, fixed: true, tip: [1.4, .3, 5.7] }, // MH-60T Jayhawk
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
@@ -43,7 +45,7 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: false, fan: 0, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0 })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -65,15 +67,15 @@ export class Flight {
   float({ pitch, roll, yaw, throttle }) {
     const dead = this.cut > 0; if (dead) this.power(0)
     f.set(0, 0, -1).applyQuaternion(this.q); const heading = Math.atan2(f.x, -f.z) + roll * 1.2 * DT, sin = Math.sin(heading), cos = Math.cos(heading), { vel } = this
-    const go = this.hover ? -pitch * (pitch < 0 ? 55 : 28) : 140, slide = this.hover ? yaw * 28 : 0, climb = dead ? -14 : this.hover ? this.rise > 0 ? 14 : throttle * 24 : 5
+    const { heli } = this.spec, go = this.hover ? -pitch * (pitch < 0 ? heli ? 85 : 55 : 28) : 140, slide = this.hover ? yaw * 28 : 0, climb = dead ? -14 : this.hover ? this.rise > 0 ? 14 : throttle * 24 : 5
     this.rise -= DT
-    this.fan = clamp(this.fan + (this.hover && this.speed < 125 ? 1 : this.hover ? 0 : -.4) * DT, this.hover ? 0 : .05, 1)
+    this.fan = clamp(this.fan + (heli || this.hover && this.speed < 125 ? 1 : this.hover ? 0 : -.4) * DT, this.hover ? 0 : .05, 1)
     const ahead = vel.x * sin - vel.z * cos, across = vel.x * cos + vel.z * sin, most = (this.hover ? ahead > 70 ? 42 : 26 : 45 * this.spec.thrust) * DT
     const a = clamp(go - ahead, -most, most), b = clamp(slide - across, -30 * DT, 30 * DT)
     vel.x += sin * a + cos * b; vel.z += -cos * a + sin * b; vel.y += clamp(climb - vel.y, -30 * DT, 24 * DT)
     this.pos.addScaledVector(vel, DT); this.speed = vel.length()
-    const nose = this.hover ? clamp(pitch * .24, -.24, .14) + clamp((ahead - 60) / 400, 0, .2) : .05
-    this.q.slerp(iq.setFromEuler(angles.set(nose, -heading, -(roll * .22 + yaw * .28), 'YXZ')), 1 - Math.exp(-4 * DT))
+    const nose = heli ? clamp((ahead - go) / 200 - ahead / 420, -.34, .22) : this.hover ? clamp(pitch * .24, -.24, .14) + clamp((ahead - 60) / 400, 0, .2) : .05
+    this.q.slerp(iq.setFromEuler(angles.set(nose, -heading, -(roll * (heli ? .12 + clamp(ahead / 180, 0, .4) : .22) + yaw * .28), 'YXZ')), 1 - Math.exp(-4 * DT))
     const want = this.hover ? .5 + throttle * .5 : 1; this.throttle = dead ? 0 : this.throttle + (want - this.throttle) * .2
     this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0, shut: false, kick: 0, armed: 0, flip: 0, loose: 0 })
   }
@@ -150,6 +152,20 @@ export class Flight {
     axis.set(this.pr, -this.yr, -this.rr)
     const w = axis.length()
     if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize()
+  }
+  // A helicopter comes down on anything flat, roofs included. floor: how high that is here. 0 while nothing happens, 1 on touching down and -1 when that was a crash
+  perch(floor, throttle) {
+    const { pos, vel } = this, up = pos.y - this.spec.stand - floor; this.gear = 1
+    if (this.landed) {
+      this.power(0); f.set(0, 0, -1).applyQuaternion(this.q); this.q.slerp(iq.setFromAxisAngle(axis.set(0, 1, 0), -Math.atan2(f.x, -f.z)), .1)
+      if (!(this.cut > 0) && throttle > .1 || up > 1.5) { Object.assign(this, { landed: false, wheels: false, hover: true, fan: 1 }); vel.set(0, up > 1.5 ? 0 : 4, 0) } // away, or the roof went from under it
+      else { pos.y -= up; this.speed = 0; this.throttle = Math.max(0, this.throttle - DT) }
+      return 0
+    }
+    if (up < 16 && !(this.cut > 0)) vel.y = Math.max(vel.y, -4 - Math.max(up, 0) * .9) // the air under the rotor cushions the last few metres
+    if (up > 0 || vel.y > 1) return 0
+    const v = Math.hypot(vel.x, vel.z); pos.y -= up; if (v > 26 || vel.y < -17) return -1
+    f.set(0, 0, -1).applyQuaternion(this.q); this.settle(Math.atan2(f.x, -f.z)); return 1
   }
   // Wheels drop near dry ground when the jet is slow or throttled right back. True once they are taking the weight.
   // ground(x, z) is the bare terrain, below 0 at sea

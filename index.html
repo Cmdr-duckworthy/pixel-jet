@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Pixel jet</title>
-<meta name="description" content="A browser flight game with a miniature pixel-art fighter jet over an endless sunset world of autumn forests, islands and violet mountains. Play as one of five jets, two old propeller planes or two tanks. Fly or drive with the keyboard, or on a phone with a touch stick, buttons or tilt steering; orbit the camera with the mouse, switch to a cockpit with a HUD, and use guns, homing missiles, strikes and swarms to break buildings, trees and terrain. Arcade flight simulator, sandbox, retro 3D.">
+<meta name="description" content="A browser flight game with a miniature pixel-art fighter jet over an endless sunset world of autumn forests, islands and violet mountains. Play as one of five jets, two old propeller planes, a rescue helicopter or two tanks. Fly or drive with the keyboard, or on a phone with a touch stick, buttons or tilt steering; orbit the camera with the mouse, switch to a cockpit with a HUD, and use guns, homing missiles, strikes and swarms to break buildings, trees and terrain. Arcade flight simulator, sandbox, retro 3D.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Pixel jet">
@@ -83,7 +83,7 @@ body.title #m-box,body.title #m-photo,body.title #m-wing,body.title #m-ride,body
 :is(#t-pick,#t-races) input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
 :is(#t-pick,#t-races) canvas{width:44px;height:44px;flex:none;image-rendering:pixelated}
 :is(#t-pick,#t-races) b,:is(#t-pick,#t-races) small{display:block}:is(#t-pick,#t-races) small{font-size:12px;color:#dbd2d0}
-:is(#t-pick,#t-races) div{display:flex;gap:8px}#t-play,#t-jet{flex:1}#title.racing label:has([name=pick]:is([value="2"],[value="3"],[value="11"])){display:none}#t-races small:empty{display:none}
+:is(#t-pick,#t-races) div{display:flex;gap:8px}#t-play,#t-jet{flex:1}#title.racing label:has([name=pick]:is([value="2"],[value="3"],[value="11"],[value="12"])){display:none}#t-races small:empty{display:none}
 #title :is(#t-pick,#t-races) button{padding:0 12px}#t-shop{width:300px}#t-shop fieldset{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 8px;padding:0;border:0}#t-shop legend{padding:0 0 6px;font-weight:700;text-shadow:2px 2px #110f1c}#t-shop label{position:relative;height:44px;box-sizing:border-box;padding:4px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}#t-shop label:has(:checked){border-color:#e8b050;background:#39395af2}#t-shop label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}#t-shop input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#t-shop canvas{display:block;width:100%;height:100%;image-rendering:pixelated}#t-shop .locked canvas{opacity:.35}#t-shop p{margin:0 0 8px;min-height:2.6em;text-shadow:1px 1px #110f1c}#title #t-done{width:100%;background:#e8b050}
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
 #t-friends fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends label:has(:disabled){opacity:.45}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
@@ -163,6 +163,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="pick" value="10"><canvas aria-hidden="true"></canvas><span><b>A-10 Warthog</b><small>Very tough, 30 mm Gatling gun</small><small>Special: carpet bombs</small></span></label>
 <label><input type="radio" name="pick" value="9"><canvas aria-hidden="true"></canvas><span><b>B-25 Mitchell</b><small>Tough, steady, own gunner</small><small>Homing and carpet bombs</small></span></label>
 <label><input type="radio" name="pick" value="7"><canvas aria-hidden="true"></canvas><span><b>Grumman Ag Cat</b><small>Slow enough to skim trees</small><small>Special: crop spray</small></span></label>
+<label><input type="radio" name="pick" value="12"><canvas aria-hidden="true"></canvas><span><b>MH-60 Jayhawk</b><small>Lands on roofs, winches people out</small><small>Special: rocket ripple</small></span></label>
 <label><input type="radio" name="pick" value="2"><canvas aria-hidden="true"></canvas><span><b>Heavy tank</b><small>Drives through buildings</small><small>Special: rooftop mortar</small></span></label>
 <label><input type="radio" name="pick" value="3"><canvas aria-hidden="true"></canvas><span><b>Light tank</b><small>Fastest on the ground</small><small>Special: wall-piercing rail</small></span></label>
 <label><input type="radio" name="pick" value="11"><canvas aria-hidden="true"></canvas><span><b>Battleship</b><small>Starts at a dock</small><small>Special: nine-shell salvo</small></span></label>
@@ -194,6 +195,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="ride" value="10"><canvas aria-hidden="true"></canvas>A-10</label>
 <label><input type="radio" name="ride" value="9"><canvas aria-hidden="true"></canvas>B-25</label>
 <label><input type="radio" name="ride" value="7"><canvas aria-hidden="true"></canvas>Ag Cat</label>
+<label><input type="radio" name="ride" value="12"><canvas aria-hidden="true"></canvas>Jayhawk</label>
 <label><input type="radio" name="ride" value="2"><canvas aria-hidden="true"></canvas>Heavy tank</label>
 <label><input type="radio" name="ride" value="3"><canvas aria-hidden="true"></canvas>Light tank</label>
 <label><input type="radio" name="ride" value="11"><canvas aria-hidden="true"></canvas>Battleship</label></fieldset>
