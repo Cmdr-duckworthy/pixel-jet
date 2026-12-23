@@ -7,6 +7,7 @@ import { wear, stepWear } from './wear.js'
 import { FALL, COUNT, GAP } from './bombs.js'
 import { life, lifeAt, carNear, strikeLife } from './life.js'
 import { guns } from './flak.js'
+import { punchHole } from './clouds.js'
 import * as sfx from './audio.js'
 import { rumble } from './gamepad.js'
 
@@ -180,7 +181,7 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   bang(p, r, damage); hooks.boom?.(p, r, damage)
 }
 export function bang(p, r, damage) { // only what it looks and sounds like
-  shove(p, r); sfx.boom(p, r)
+  shove(p, r); sfx.boom(p, r); punchHole(p, r)
   const y = surface(p.x, p.z), wet = ground(p.x, p.z) < 0 && p.y < 8
   for (let i = 0; i < few(10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
   for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
