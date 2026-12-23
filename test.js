@@ -116,3 +116,15 @@ for (const i of [0, 1, 4, 5, 6]) {
   assert(['Pacific/Auckland', 'America/Sao_Paulo', 'Africa/Johannesburg', 'America/Argentina/Salta'].every(isSouth) && !['America/New_York', 'Asia/Tokyo', 'Pacific/Honolulu', ''].some(isSouth), 'halves')
   SEASONS.forEach((s, i) => assert(seasonOf(seasonCode(s, 'Australia/Sydney'), day(12)) === i, s)); console.log('seasons ok')
 }
+
+// Propeller planes do everything a jet does, slower and in smaller circles
+for (const i of [7, 8]) {
+  const { slow } = JETS[i], at = () => { const j = new Flight(JETS[i]); j.throttle = .75; return j }, circle = j => { run(j, { roll: 1 }, .55); let r = 0; for (let n = 0; n < 120; n++) { const h = heading(j); j.step({ ...idle, pitch: 1 }); r += Math.abs((heading(j) - h + 540) % 360 - 180) } return j.speed / (r / 57.3 / 2) }
+  let j = at(); run(j, {}, 20); log('prop level', j); const cruise = j.speed; assert(Math.abs(j.pos.y - 230) < 40 && !j.stalled, 'flies level hands off')
+  j = at(); run(j, { throttle: 1 }, 30); log('prop flat out', j); const top = j.speed; assert(top < 260 * slow && top > cruise, 'slower than a jet')
+  const r = circle(at()), jet = circle(new Flight(JETS[0])); console.log('circle', r.toFixed(0), 'jet', jet.toFixed(0)); assert(r < jet * (slow + .15), 'turns in a smaller circle')
+  j = at(); run(j, { throttle: 1 }, 4); let over = false, up = 0, low = 999; for (let n = 0; n < 600; n++) { j.step({ ...idle, pitch: 1 }); low = Math.min(low, j.speed); const y = new Vector3(0, 1, 0).applyQuaternion(j.q).y; over ||= y < -.9; if (over && y > .95) { up = n; break } } console.log('loop', up / 60, 'slowest', low.toFixed(0)); assert(up, 'loops')
+  j = at(); j.pos.y = 60; j.settle(0); j.pos.y = 10 + j.spec.stand; let n = 0; while (j.landed && n++ < 900) j.taxi({ ...idle, throttle: 1, pitch: j.v > 60 * slow ? .5 : 0 }, () => 10); console.log('takes off after', (n / 60).toFixed(1), 's in', Math.abs(j.pos.z - 1000).toFixed(0)); assert(!j.landed && n < 600, 'takes off'); run(j, { throttle: 1 }, 5); assert(j.pos.y > 25 && !j.stalled, `climbs away ${j.pos.y}`)
+  j = at(); j.pos.y = 45; n = 0; while (!j.landed && n++ < 2400) { j.step({ ...idle, throttle: j.speed > 88 * slow ? -1 : j.throttle < .4 ? 1 : 0, pitch: Math.max(-.5, Math.min(.5, (-7 - j.vel.y) * .06)) }); j.touch(() => 10) } log('prop lands', j); assert(j.landed, 'lands')
+}
+console.log('propellers ok')

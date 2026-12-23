@@ -1,9 +1,9 @@
-// One cockpit per jet, each after a real one: the Twin after the Su-27, the Delta after the Gripen, the F-22, the F-35B, the Comet after the SR-71 and X-15.
+// One cockpit per jet, each after a real one: the Twin after the Su-27, the Delta after the Gripen, the F-22, the F-35B, the Comet after the SR-71 and X-15, the crop duster after the Ag Cat, the warbird after the P-51.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
 import { Vector3 } from 'three'
 import { hudParts, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
 import { surface, blockAt } from './world.js'
-import { foes, missileCount, AMMO, sel } from './fx.js'
+import { foes, mates, missileCount, AMMO, sel } from './fx.js'
 
 export const FX = 320, FY = 440 // room to spare round the art for wide and tall screens
 const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), d = new Vector3()
@@ -85,7 +85,7 @@ function map(x, y, ramp, title = true) { // x, y: its top left corner, 82 wide, 
     hudParts.g.drawImage(radar, x, y + 8)
     for (let i = -17; i <= 17; i++) for (const r of [23, 43]) { const [u, v] = polar(X, Y, i * .05, r); px(u, v, 1, 1, i % 2 ? ramp[4] : ramp[2]) }
     line(X, Y - 1, ...polar(X, Y, fan[beam].a, 42), ramp[3]); line(X, Y - 1, X, Y - 42, ramp[4], 2); px(X - 1, Y - 3, 3, 2, CREAM)
-    for (const e of foes) { const dx = e.p.x - s.f.pos.x, dz = e.p.z - s.f.pos.z, r = Math.hypot(dx, dz) / 42, b = Math.atan2(dx, -dz) - s.az, k = Math.atan2(Math.sin(b), Math.cos(b)); if (r < 42 && Math.abs(k) < .85) { const [u, v] = polar(X, Y, k, r); px(u - 1, v - 1, 3, 3, !e.hot && (e.friend || e.wing) ? CREAM : RED) } }
+    for (const e of [...foes, ...mates]) { const dx = e.p.x - s.f.pos.x, dz = e.p.z - s.f.pos.z, r = Math.hypot(dx, dz) / 42, b = Math.atan2(dx, -dz) - s.az, k = Math.atan2(Math.sin(b), Math.cos(b)); if (r < 42 && Math.abs(k) < .85) { const [u, v] = polar(X, Y, k, r); px(u - 1, v - 1, 3, 3, !e.hot && (e.friend || e.wing) ? CREAM : RED) } }
   }
 }
 const bar = (x, y, w, v, c) => { px(x, y, w, 4, '#242133'); px(x, y, w * Math.max(0, Math.min(1, v)), 4, c) }
@@ -153,7 +153,26 @@ export const COCKPITS = {
       speed(243, 330, 4, [['1', .25], ['2', .5], ['3', .75]], 'MACH', mach), horizon(320, 330, 24, 24), altitude(397, 330), map(430, 303, AMBERS), warnings(386, 286, 27), sideStick(),
       s => { const k = Math.tan(Math.max(-1.3, Math.min(1.3, Math.abs(s.f.bank) > Math.PI / 2 ? s.f.bank - Math.sign(s.f.bank) * Math.PI : s.f.bank))), y = 330 + Math.max(-20, Math.min(20, s.pitch * 30)); for (let x = 116; x < 514; x++) { const Y = y - (x - 320) * k; if (Y > 300 && Y < 360) px(x, Y, 1, 1, 'rgba(255,80,60,.6)') } }]
   } },
+  // Looking out between two wings over a fat round engine. A cream panel with a handful of dials, and nothing electric at all
+  7: { T: { panel: '#cdbb92', edge: '#efe0bb', deep: '#6a4a34', label: '#5a3f38' }, ramp: AMBERS, glass: null, figures: false, draw() {
+    px(-FX, -FY, 640 + FX * 2, FY + 17, '#d0922f'); px(-FX, 17, 640 + FX * 2, 2, '#9a6428'); px(-FX, 19, 640 + FX * 2, 1, INK); for (let x = 20 - FX; x < 640 + FX; x += 60) px(x, -FY, 1, FY + 17, '#b67d2a')
+    for (const s of [-1, 1]) for (const [a, b, w] of [[196, 214, 5], [66, 104, 3]]) for (let y = 19; y < 290; y++) { const x = 320 + s * (a + (b - a) * (y - 19) / 260); px(x, y, w, 1, '#5a3f38'); px(x, y, 1, 1, '#8a6a58') }
+    for (let x = -92; x <= 92; x++) { const y = Math.round(290 - 42 * Math.sqrt(1 - (x / 93) ** 2)); px(320 + x, y, 1, 60, Math.abs(x) % 31 === 15 ? '#a8382c' : '#d9482f'); px(320 + x, y, 1, 2, '#f08a60') } // the cowling
+    coaming(284, 12, '#efe0bb'); consoles(switches); switches(527, 3); switches(604, 3); panel(116, 298, 398)
+    text('RPM', 141, 301, T.label, 1); text('OIL', 175, 301, T.label, 1)
+    return [throttle(), revs(141, 325), heat(175, 325), speed(218, 329, 300, [['1', .333], ['2', .667]]), horizon(274, 329, 20, 20), altitude(330, 329), magnetic(384, 329), warnings(418, 306), sideless(), stick(454, 330)]
+  } },
+  // Olive green and black, with the framed windscreen of an old fighter and a gunsight that is only a ring of light
+  8: { T: { panel: '#3f4634', edge: '#68724a', deep: '#242a20', label: '#b9c090' }, ramp: GREENS, glass: null, figures: false, draw() {
+    coaming(280, 20, '#8a9460'); bows(9, '#8a9460', i => 96 - 128 * ((i + 40) / 235))
+    for (const s of [-1, 1]) for (let y = -FY; y < 283; y++) px(320 + s * (74 + y * .2), y, 4, 1, y % 40 === 20 ? '#68724a' : T.deep); px(236 + FY * .2, -FY, 168 - FY * .4, 5, T.deep)
+    px(296, 262, 48, 20, INK); px(297, 263, 46, 1, T.edge); for (let i = 0; i < 40; i++) { const a = i / 20 * Math.PI; if (i % 10) px(...polar(320, 143, a, 26).map(Math.round), 1, 1, AMBER) }
+    consoles(switches); switches(527, 3); switches(604, 3); panel(116, 298, 398)
+    text('RPM', 141, 301, T.label, 1); text('OIL', 175, 301, T.label, 1)
+    return [throttle(), revs(141, 325), heat(175, 325), speed(218, 329, 600, [['1', .167], ['2', .333], ['4', .667], ['5', .833]]), horizon(274, 329, 20, 20), altitude(330, 329), magnetic(384, 329), warnings(418, 306), sideless(), stick(454, 330)]
+  } },
 }
+const magnetic = (x, y) => { disc(x, y, 24, T.edge); disc(x, y, 23, INK); return compass(x, y, 21, CREAM) }
 const mach = s => s.kt / 640
 const skin = s => 20 + (s.kt / 2400) ** 2 * 780 // air rubbing on the hull
 const sideless = () => { px(562, 316, 37, 44, T.panel); switches(565, 3); return () => {} } // stick in the middle: more switches where the side one would be

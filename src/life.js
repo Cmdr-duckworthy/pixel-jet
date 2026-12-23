@@ -76,6 +76,8 @@ const windows = many(box(new Build(), 0, 4.3, 0, 6.5, 1.1, 20, 0xffd070), TRAINS
 
 // Cargo ships on wide loops off the east coast
 const SHIPS = [[2950, -1000, 800, 1750, 0], [2950, -1000, 800, 1750, .5], [2650, -2850, 850, 800, .2], [2650, -2850, 850, 800, .7], [3000, 1300, 750, 800, .4]]
+const stack = (i, j) => 4 + (hash(i, j, 95) * 3 | 0) * 4
+export const onDeck = (u, w) => { const i = clamp(Math.round((w + 40) / 13), 0, 5), j = clamp(Math.round(u / 5.6 + 1), 0, 2); return [j * 5.6 - 5.6, 9 + stack(i, j), i * 13 - 40] } // the closest container somebody could stand on
 const shipAt = i => {
   const [x, z, rx, rz, p] = SHIPS[i], a = life.t * 11 / Math.sqrt((rx * rx + rz * rz) / 2) + p * TAU, dx = Math.cos(a) * rx, dz = Math.sin(a) * rz
   pose.x = x + Math.sin(a) * rx; pose.z = z - Math.cos(a) * rz; pose.a = Math.atan2(dx, -dz); return pose
@@ -83,7 +85,7 @@ const shipAt = i => {
 {
   var ship = new Build().loft([[-64, .6, 11, 0], [-50, 7, 10, -2], [-36, 9.5, 9, -3], [58, 9.5, 9, -3], [62, 7, 9, 0]], 0x8a4a48, 0x4a3b53)
   const COL = [0xd9482f, 0x4d7792, 0xe0a85c, 0x7d8a4a, 0xf4f1e4]
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) box(ship, j * 5.6 - 5.6, 9, i * 13 - 40, 5.2, 4 + (hash(i, j, 95) * 3 | 0) * 4, 12.2, COL[hash(i, j, 96) * 5 | 0])
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) box(ship, j * 5.6 - 5.6, 9, i * 13 - 40, 5.2, stack(i, j), 12.2, COL[hash(i, j, 96) * 5 | 0])
   box(ship, 0, 9, 46, 17, 13, 9, 0xf4f1e4); box(ship, 0, 18, 45.6, 17.4, 2, 9, INK); box(ship, 0, 22, 49, 5, 6, 5, 0xd9482f, 0xb83a2e)
   for (const s of [-1, 1]) ship.poly([[s * 1, .7, -66], [s * 9.6, .7, -34], [s * 12, .7, -36], [s * 3, .7, -68]], 0xf3f8f8).poly([[s * 2, .7, 62], [s * 8, .7, 60], [s * 15, .7, 130]], 0xcfe0e4)
 }

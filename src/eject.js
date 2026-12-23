@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { scene } from './render.js'
 import { Build, makeMat } from './jet.js'
-import { box } from './life.js'
-import { surface, solid } from './world.js'
+import { box, lifeAt, onDeck } from './life.js'
+import { surface, ground, solid, blockAt } from './world.js'
+import { deck } from './height.js'
 import { fling } from './wear.js'
-import { player, explode, trail, shards, puff, fire } from './fx.js'
+import { player, explode, trail, shards, puff, fire, hooks, buzz } from './fx.js'
 import * as sfx from './audio.js'
 // Going down: once the hull runs out a jet burns and falls, with a little control left, until it hits something.
 // Its pilot can leave at any time, float down under a parachute and starts again at the nearest airstrip.
@@ -25,11 +26,11 @@ export function pilotModel() { // the canopy is a child, so it can open and coll
 }
 
 // jet: whether the plane is still in the air. out: seconds since the pilot left it, or null. flat: seconds since landing
-export const down = { on: false, jet: false, out: null, flat: null, t: 0 }
+export const down = { on: false, jet: false, out: null, flat: null, spot: null, t: 0 } // spot: the name of a landing place that scores
 const p = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), aim = new THREE.Quaternion(), roll = new THREE.Quaternion(), look = new THREE.Matrix4()
 let me = null, spin = 0, turned = 0, side = 1, burning = false, beat = 0
 export function goDown(f, hit = true) {
-  Object.assign(down, { on: true, jet: true, out: null, flat: null, t: 0 }); p.copy(f.pos); v.copy(f.vel); q.copy(f.q); burning = hit; side = f.bank < 0 || !f.bank && player.side < 0 ? -1 : 1; spin = 0; turned = -f.bank; beat = 0
+  Object.assign(down, { on: true, jet: true, out: null, flat: null, spot: null, t: 0 }); p.copy(f.pos); v.copy(f.vel); q.copy(f.q); burning = hit; side = f.bank < 0 || !f.bank && player.side < 0 ? -1 : 1; spin = 0; turned = -f.bank; beat = 0
   if (hit) { if (f.pos.y - surface(f.pos.x, f.pos.z) < 90) v.y = Math.max(v.y, 15); explode(p.clone(), 20, false) } // low down it is thrown up a little, so there is always a moment to get out
   if (Math.hypot(v.x, v.z) < 25) v.add(O.set(0, 0, -30).applyQuaternion(f.q).setY(0)); O.set(0, 0, 0)
 }
@@ -63,12 +64,34 @@ export function stepDown(dt, t, f, body, x, y) {
         vel.set(Math.sin(a) * l, vel.y + ((y < 0 ? -13 + y * 17 : -13 + y * 4) - vel.y) * 2.5 * dt, -Math.cos(a) * l)
       }
       pos.addScaledVector(vel, dt); const floor = surface(pos.x, pos.z)
-      if (pos.y < floor || solid(pos.x, pos.y, pos.z)) { pos.addScaledVector(vel, -dt); pos.y = Math.max(pos.y, floor); down.flat = 0; vel.multiplyScalar(.001); sfx.impact(pos); for (let i = 0; i < 5; i++) puff(pos.x, pos.y + 1, pos.z, 4, .8, floor > 0 ? 0xc4aa80 : 0xf3f8f8) }
-    } else if ((down.flat += dt) > 1.7) end = 'home'
+      if (pos.y < floor || solid(pos.x, pos.y, pos.z)) {
+        const on = touching(pos), x = pos.x, z = pos.z; pos.addScaledVector(vel, -dt)
+        if (!on && pos.y > floor && !solid(pos.x, pos.y + vel.y * dt, pos.z)) { vel.x *= -.7; vel.z *= -.7; sfx.impact(pos) } // only a wall: bounces off and floats on down beside it
+        else { if (on) { pos.x = x; pos.z = z } settle(pos, on); vel.multiplyScalar(.001); sfx.impact(pos); for (let i = 0; i < 5; i++) puff(pos.x, pos.y + 1, pos.z, 4, .8, floor > 0 ? 0xc4aa80 : 0xf3f8f8) }
+      }
+    } else { ride(pos); if ((down.flat += dt) > (down.spot ? 3.4 : 1.7)) end = 'home' }
     f.speed = vel.length(); f.bank = 0; heading(f.q, aimed.copy(vel).setY(0), UP); me.pose(pos, vel, t, dt, vel.y < 0, down.flat !== null)
   }
   return end
 }
 const aimed = new THREE.Vector3()
+// Where the parachute came down, and what that is worth: rarer and smaller is better, moving is best. On a train or a ship the pilot rides along
+const PRIZE = { train: ['CAUGHT THE TRAIN', 6000], warship: ['BOARDED A WARSHIP', 4500], ship: ['ON A SHIP', 3500] }
+let on = null, turnedBy = 0; const off = new THREE.Vector3()
+const touching = p => { const h = lifeAt(p.x, p.y, p.z); return PRIZE[h?.kind] ? h : null }
+function settle(p, h) {
+  down.flat = 0; on = null; p.y = Math.max(p.y, surface(p.x, p.z)); let won = null
+  if (h) { on = h.kind === 'warship' ? h.on : h; off.set(p.x - on.x, p.y - (on.y ?? 0), p.z - on.z)
+    if (h.y1) { // scrambles in from the edge
+      const c = Math.cos(on.a), s = Math.sin(on.a); let u = off.x * c + off.z * s, y = h.y1, w = off.z * c - off.x * s
+      if (h.kind === 'ship') [u, y, w] = onDeck(u, w); else { u = clamp(u, -2, 2); w = clamp(w, -11, 11) }
+      off.set(u * c - w * s, y, u * s + w * c)
+    }
+    turnedBy = on.a; ride(p); won = PRIZE[h.kind] }
+  else if (deck(p.x, p.z)) won = ['ON THE CARRIER', 3000]
+  else if (blockAt(p.x, p.y - 2, p.z)) won = ['ROOFTOP', 1000 + Math.round((p.y - Math.max(0, ground(p.x, p.z))) / 5) * 100]
+  down.spot = won?.[0] ?? null; if (won) { hooks.score?.('DIVE', won[1], { name: won[0] }); sfx.fanfare(); buzz(40, .8) }
+}
+function ride(p) { if (!on) return; const a = on.a - turnedBy, c = Math.cos(a), s = Math.sin(a); p.set(on.x + off.x * c - off.z * s, (on.y ?? 0) + off.y, on.z + off.x * s + off.z * c) }
 // A friend who has just left their plane: it carries on without them
 export const abandon = (model, vel) => fling(model.o, vel, 0)

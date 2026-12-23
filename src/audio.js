@@ -54,6 +54,11 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
     set(loops.rumble.f, 34 + r * 34); set(loops.rumble.g, on * (.07 + r * .08)); set(loops.whine.f, 420 + f.slew * 260); set(loops.whine.g, on * f.slew * .02)
     set(loops.buffet.f, 90 + f.speed * 2); set(loops.buffet.g, on * clamp(f.speed / 70, 0, 1) * .45); return
   }
+  if (f.spec.prop) { // a piston engine: a low beat that rises with the throttle, and more wind than noise
+    const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, r = f.throttle, k = cockpit ? .7 : 1, beat = 20 + f.spec.slow * 30
+    set(loops.rumble.f, beat + r * 34 + f.speed * .06); set(loops.rumble.g, run * (.07 + r * .08) * k); set(loops.roar.f, (150 + r * 260) * k); set(loops.roar.g, run * (.08 + r * .13)); set(loops.burner.g, 0); set(loops.whine.g, 0)
+    const v = clamp(f.speed / f.spec.slow / 240, 0, 1.3); set(loops.wind.f, 240 + v * 300); set(loops.wind.g, on * v * v * .14); set(loops.buffet.f, 100); set(loops.buffet.g, on * (f.stalled ? .7 : clamp((Math.abs(f.g) - 3) / 6, 0, .7))); return
+  }
   const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, t = f.throttle, ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
   set(loops.roar.f, (220 + t * 480) * hull); set(loops.roar.g, run * (.12 + t * .24) * hull)
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)

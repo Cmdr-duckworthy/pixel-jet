@@ -62,6 +62,7 @@ function score(kind, n, p) {
   if (kind === 'BLOCKS') { earn(n * 10, 0, .5, n * .008); if (n > 24) { count(rush.stunts, 'DEMOLITION'); cheer('DEMOLITION', 500, p) } }
   else if (kind === 'TRAFFIC') pop(p, '+' + earn(n, 0, .6, .06), 'cream')
   else if (kind === 'EJECTED') cheer('EJECTED', 1500)
+  else if (kind === 'DIVE') cheer(p.name, n) // where the parachute came down
   else if (kind === 'FOOLED') cheer('MISSILE FOOLED', 400, null, .8, 1)
 }
 function cheer(text, points, p, cap = 0, warm = 0) { // a bonus by itself, without a kill
@@ -175,9 +176,9 @@ function runWaves(dt, f, alive, T, team) {
 function style(dt, f) {
   if (f.tank || f.landed || f.wheels) { low = 0; return }
   // Low and fast over land, better still between buildings
-  const y = f.pos.y - ground(f.pos.x, f.pos.z); lowGap -= dt
-  if (f.speed > 135 && y < 30 && ground(f.pos.x, f.pos.z) > 2) low += dt; else low = 0
-  if (lowGap <= 0 && f.speed > 110) {
+  const y = f.pos.y - ground(f.pos.x, f.pos.z), fast = f.speed / f.spec.slow; lowGap -= dt
+  if (fast > 135 && y < 30 && ground(f.pos.x, f.pos.z) > 2) low += dt; else low = 0
+  if (lowGap <= 0 && fast > 110) {
     const l = Math.hypot(f.vel.x, f.vel.z) || 1, a = -f.vel.z / l, b = f.vel.x / l, wall = s => [14, 24, 34].some(d => blockAt(f.pos.x + a * d * s, f.pos.y, f.pos.z + b * d * s))
     if (wall(1) && wall(-1)) { lowGap = 1.6; cheer('THREADED IT', 600, null, .9, .3); hooks.feat('gap') }
     else if (low > .8 && (rush.on || rush.heat > 0)) { // in free flight only as part of a combo, or every quiet low flight would ring
