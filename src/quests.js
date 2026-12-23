@@ -8,6 +8,7 @@ import { SIZE, BH, chunks, edits, ground, surface } from './world.js'
 import { hamlet } from './roads.js'
 import { height, hash } from './height.js'
 import { spawn, spawnTank } from './foes.js'
+import { heat } from './heat.js'
 import { explode, puff, fire, buzz, jolt } from './fx.js'
 import * as sfx from './audio.js'
 
@@ -108,7 +109,7 @@ export function stepQuests(dt, t, f, alive, on) { // on: free flight by yourself
   const q = quest; tick++; me.copy(f.pos)
   ;[q.rise, up] = spring(q.rise, up, q.stage ? 1 : 0, dt); [q.open, lid] = spring(q.open, lid, q.stage && q.talk > 0 ? 1 : 0, dt); q.push = Math.max(0, q.push - dt * 6)
   if (!on) { if (q.stage) clear(); wait(true); q.rise = q.open = up = lid = 0; return }
-  if (!q.stage) { if ((next -= dt) <= 0) offer(f); return }
+  if (!q.stage) { if (!heat.stars && (next -= dt) <= 0) offer(f); return }
   const was = q.age; q.age += dt; q.talk -= dt
   if (q.said < q.text.length) { const n = Math.floor(q.said / 3); q.said += dt * 24; if (Math.floor(q.said / 3) > n) sfx.beep(210 + Math.random() * 130, .03, .035) } // a voice too far away to make out
   if (q.stage === 'ring') {

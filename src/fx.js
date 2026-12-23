@@ -119,7 +119,7 @@ const land = (p, color, speed) => { // a falling block breaks up; the faster it 
   for (let i = 0; i < few(4); i++) lump(p.x + R(5), p.y, p.z + R(5), R(20 * k), 5 + Math.random() * 14 * k, R(20 * k), color, i ? 2 + Math.random() * 2.5 : 5.5)
 }
 const fell = (d, own, gen) => {
-  if (own && mine) { hooks.score?.('BLOCKS', d.hit.length + d.fall.length, d.fall[0] ?? d.hit[0]); hooks.feat('block', d.hit.length + d.fall.length) }
+  if (own && mine) { hooks.score?.('BLOCKS', d.hit.length + d.fall.length, d.fall[0] ?? d.hit[0]); hooks.feat('block', d.hit.length + d.fall.length); if (!gen) hooks.crime?.(d.hit.length + d.fall.length, d.fall[0] ?? d.hit[0]) }
   d.hit.forEach((h, i) => {
     if (d.from) v.subVectors(h, d.from).normalize(); else v.set(R(.5), .1, R(.5))
     for (let k = 0; k < (d.hit.length > 12 ? 1 : 3); k++) lump(h.x + R(5), h.y + R(4), h.z + R(5), v.x * 34 + R(12), v.y * 22 + 12 + R(10), v.z * 34 + R(12), d.b.tone, k ? 1.8 + Math.random() * 2.4 : 5)
@@ -146,7 +146,7 @@ export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
 export const foes = [] // live enemies: { p, v, hp }
 export const share = { to: null }, tell = (...e) => share.to?.(e) // in an online room, what this player destroys is passed on
-export const hooks = { score: null, fallen: null, feat: () => {} } // endless mode listens in: score(what, how much, where) and fallen(enemy)
+export const hooks = { score: null, fallen: null, feat: () => {}, crime: null } // endless mode listens in: score(what, how much, where) and fallen(enemy). crime(how bad, where): heat.js
 let cause = 'CHAIN', mine = true // which weapon is doing the damage, and whether it is the player's
 const blame = (what, f) => { cause = what; f(); cause = 'CHAIN' }
 const wreck = (o, n, light) => { if (o.hp > 0) o.by = cause; o.hp = o.boss ? o.hp - (light ? 12 : n * .25) : o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
@@ -170,7 +170,7 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   if (!byFoe) for (const e of foes) if (!e.ship && e.p.distanceTo(p) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
   for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
-    if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
+    if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
     sfx.boom(d, d.r); for (let i = 0; i < few(4); i++) fire(d.x + R(d.r * .3), d.y + R(2), d.z + R(d.r * .3), d.r * .5, d.r * (.4 + Math.random() * .4), 1 + Math.random(), i * .08)
     for (let i = 0; i < few(d.r / 3); i++) { ember(d.x, d.y, d.z, d.r * 1.6); chunksPool.add(d.x, d.y + 1, d.z, R(d.r), 10 + Math.random() * d.r, R(d.r), { size: .8 + Math.random() * d.r * .1, life: 6, color: i % 2 ? 0x3a3042 : 0x8a8794, g: 36, trail: i === 0 }) }
     smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
@@ -237,7 +237,7 @@ function hitShot(p, foe, f, alive) {
     sfx.impact(p)
     // Two or three rounds chip one block off
     const e = h.b, k = h.n; e.hits ??= {}; e.hits[k] = (e.hits[k] || 0) + 1
-    if (e.hits[k] >= 3) breakBlock(h)
+    if (e.hits[k] >= 3) { mine = !foe; breakBlock(h); mine = true }
     for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: h.b.tone, g: 34 })
     ember(p.x, p.y, p.z, 14); return true
   }

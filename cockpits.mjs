@@ -7,7 +7,7 @@ await Promise.all([['pc', 1280, 720], ['phone', 874, 402, true], ['upright', 402
   const p = await (await b.newContext({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch })).newPage(); p.on('pageerror', e => ok(n + ' no page error', false, e.stack.slice(0, 300)))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true }); await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
   await p.evaluate(() => {
-    game.weather.hold = 0; game.play(0); game.auto = false; game.setWar(false); const c = document.getElementById('hud')
+    game.weather.hold = 0; game.play(0); game.auto = false; game.setHeat(0); const c = document.getElementById('hud')
     window.look = (n = 1) => { for (let i = 0; i < n; i++) game.step(); game.draw(); const h = c.height, y = Math.round((c.width < h ? h * .7 : h) - 81), d = c.getContext('2d').getImageData(0, y, c.width, 73).data; return d }
     window.apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++; return n / (a.length / 4) }
     window.seat = i => { game.setRide(i); game.f.reset(game.f.pos.clone().set(1800, 400, 900), -.3); game.fx.rearm(); game.cockpit = true; for (let k = 0; k < 90; k++) game.step() }

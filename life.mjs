@@ -51,9 +51,9 @@ for (const [n, z, h, x] of [['north', -560, 0, 1844], ['north, off centre', -602
   ok('cable, landing ' + n, end.filter(c => c[0]).length === 1 && pull(end) > 8 && pull(end) >= pull(mid) && high(end) > 1 && high(slack) === 0 && pull(slack) > 8 && pull(back) === 0, { mid, end, slack, back })
 }
 // Guns
-const quiet = await g(() => { game.setWar(false); go(100, 160, -2300, 0); game.fx.player.hp = 100; run(240); return [game.fx.foes.length, at().hp] }); ok('guns stay silent with enemies off', quiet[0] === 0 && quiet[1] === 100, quiet)
-const loud = await g(() => { game.setWar(true); game.war.next = 1e9; let low = 100, n = 0; for (let k = 0; k < 6; k++) { go(-500 + k * 200, 200, -2200, 0); game.fx.player.hp = 100; run(260); n = Math.max(n, game.fx.foes.length); low = Math.min(low, game.fx.player.hp) } return [n, low] }); ok('guns wake with enemies on, and hurt but rarely kill', loud[0] > 1 && loud[1] > 20, loud); await shot('v-flak')
-const g1 = await g(() => { go(-395, 180, -2300, 0); run(20); const t = game.fx.foes.find(e => e.k), n = game.fx.foes.length; go(t.p.x - 60, 70, t.p.z + 260, .22); run(4); window.T0 = t; return n }); await shot('v-gun')
+const quiet = await g(() => { game.setHeat(0); go(100, 160, -2300, 0); game.fx.player.hp = 100; run(240); return [game.fx.foes.length, at().hp] }); ok('guns stay silent while nobody is wanted', quiet[0] === 0 && quiet[1] === 100, quiet)
+const loud = await g(() => { game.setHeat(4); let low = 100, n = 0; for (let k = 0; k < 6; k++) { go(-500 + k * 200, 200, -2200, 0); game.setHeat(4); game.fx.player.hp = 100; for (let i = 0; i < 260; i++) { run(1); for (const e of game.fx.foes) if (e.cop) e.away = e.cool = 99 } n = Math.max(n, game.fx.foes.filter(e => !e.cop).length); low = Math.min(low, game.fx.player.hp) } return [n, low] }); ok('guns wake for the most wanted, and hurt but rarely kill', loud[0] > 1 && loud[1] > 20, loud); await shot('v-flak')
+const g1 = await g(() => { go(-395, 180, -2300, 0); game.setHeat(4); run(20); const t = game.fx.foes.find(e => e.k), n = game.fx.foes.length; go(t.p.x - 60, 70, t.p.z + 260, .22); run(4); window.T0 = t; return n }); await shot('v-gun')
 const kill = await g(() => { const n = game.fx.foes.length; T0.hp = 0; run(5); return [n, game.fx.foes.length, game.life.dead.has(T0.k), game.fx.foes.includes(T0)] }); ok('a destroyed gun goes quiet', kill[2] && !kill[3], kill)
-await g(() => { game.setWar(false); run(3) }); ok('switching enemies off silences them', await g(() => game.fx.foes.length === 0))
+await g(() => { game.setHeat(0); run(3) }); ok('losing the stars silences them', await g(() => game.fx.foes.length === 0))
 console.log('failures', fail); await b.close()
