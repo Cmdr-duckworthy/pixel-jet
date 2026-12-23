@@ -170,6 +170,7 @@ function drawTargets(f, seeker, inside, t) {
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   if (race.active) marks.push([race.mark, AMBER])
   for (const [e, RED] of marks) {
+    if (e.p === quest.mark.p && e !== quest.mark) continue // one marker is enough
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
     if (cs.z < 0 && e.quiet && q.x > 0 && q.x < W && q.y > 0 && q.y < H) continue // a ring shows itself
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20)) {

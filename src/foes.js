@@ -21,7 +21,7 @@ const all = () => [...pool.slice(0, 3), ...armour.slice(0, 3), ...pool.slice(3),
 export const clearFoes = () => all().forEach(remove)
 const RED = { name: 'Factory', c: [0, 0, 0] }, POLICE = { name: 'Police', c: [0xe6e9f2, 0x2b3a68, 0x3f6fc0], kind: 5 }
 const dress = (e, cop) => { e.cop = cop; e.quit = false; if (!e.bird) paint(e.jet ?? e.m, cop ? POLICE : RED, e.ground ? 0xc8606c : 0xb0506a) }
-const plain = e => { if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
+const plain = e => { e.prey = null; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
 const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
 const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) downed(e); foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
@@ -139,7 +139,7 @@ export const craft = () => all().filter(e => e.o.visible)
 export const enemy = slot => all()[slot]
 const choose = (p, T) => T.reduce((a, b) => a.alive !== b.alive ? a.alive ? a : b : a.f.pos.distanceToSquared(p) <= b.f.pos.distanceToSquared(p) ? a : b) // the nearest player still in the fight
 
-const prey = (e, T) => e.cop && war.ghost ? { f: war.ghost, alive: true } : choose(e.p, T)
+const prey = (e, T) => e.prey ? { f: e.prey, alive: true } : e.cop && war.ghost ? { f: war.ghost, alive: true } : choose(e.p, T)
 export function stepFoes(dt, T) { // T: the players, this one first
   if (war.mode === 'guest') { for (const e of all()) if (e.o.visible) follow(e, dt); return }
   for (const e of armour) if (e.o.visible) { const { f, alive } = prey(e, T); stepArmour(e, dt, f, alive && !(e.cop && war.ghost) && !e.quit) }

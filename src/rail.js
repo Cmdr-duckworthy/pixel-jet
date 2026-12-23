@@ -24,9 +24,11 @@ function run(t) {
   }
   return legs[0].s
 }
+export const loose = { n: -1, s: 0, long } // a runaway train (missions.js): its number, or -1, and how far along the line it is
+export const timetable = (t, n) => run((n % 2 ? -1 : 1) * t + (n >> 1) * LAP / (TRAINS / 2))
 const F = [0, 0, 0], B = [0, 0, 0]
 export function wagon(t, n, k, out) { // wagon k of train n, the engine is 0
-  const dir = n % 2 ? -1 : 1, s = run(dir * t + (n >> 1) * LAP / (TRAINS / 2)) + dir * ((WAGONS - 1) / 2 - k) * 25
+  const dir = n % 2 ? -1 : 1, s = (n === loose.n ? loose.s : timetable(t, n)) + dir * ((WAGONS - 1) / 2 - k) * 25
   place(s + dir * 9, TRACKS * dir, F); place(s - dir * 9, TRACKS * dir, B); const x = F[0] - B[0], y = F[1] - B[1], z = F[2] - B[2]
   out.x = (F[0] + B[0]) / 2; out.y = (F[1] + B[1]) / 2; out.z = (F[2] + B[2]) / 2; out.a = Math.atan2(x, -z); out.tip = Math.atan2(y, Math.hypot(x, z)); return out
 }
