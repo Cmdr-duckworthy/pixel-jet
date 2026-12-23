@@ -1,6 +1,6 @@
 # Pixel jet
 
-A small pixel-art game for the browser. Fly one of five jets or drive one of two tanks through an endless sunset world, break things, and switch on enemy jets and tanks if you want company. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of five jets or drive one of two tanks through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
 
 Play it at https://s1xinch.github.io/pixel-jet/
 
@@ -62,13 +62,13 @@ The heavy tank drives through buildings. The light tank is faster and reloads so
 
 ### The world
 
-Cars fill the city streets, twelve trains run both ways between four big cities and cargo ships cross the eastern sea. All of them can be destroyed (a ship takes two good hits) and are back after a minute or two. In a room everyone sees them in the same place. With enemies on, six anti-air guns around the city and on the coast fire at jets that come near.
+Cars fill the city streets, twelve trains run both ways between four big cities and cargo ships cross the eastern sea. All of them can be destroyed (a ship takes two good hits) and are back after a minute or two. In a room everyone sees them in the same place. At four stars, six anti-air guns around the city and on the coast fire at jets that come near.
 
 The railway is a loop through the cities in `CITIES` (`src/height.js`), with a station at each. Its line is worked out ahead of time: run `node plan-rail.mjs` again after changing the land, the cities or the highways. `src/rail.js` holds the timetable and `node trains.mjs` checks it all.
 
 Highways join every town and the city. `src/roads.js` works them out from the land alone, so everyone in a room has the same ones: two towns are joined when no third is closer to both, and each road looks for the cheapest way round hills, water and airstrips, bends gently and never climbs more than 7%. Small hills are cut through, dips are filled, and the rest is bridges and tunnels, with a roundabout in every town. `src/traffic.js` draws them and drives the cars. Bombs leave holes and bring bridges down, and you can fly under a bridge or drive a tank over it. `node roads.mjs` checks all of this.
 
-Three warships patrol the open sea further out. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. Their five turrets fire only while enemies are on, can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
+Three warships patrol the open sea further out. Each hull is five sections that take damage where they are hit, a wrecked section takes its gun with it, and once three are gone the ship breaks in two. Their five turrets fire only at four stars and up, can be knocked out one at a time, and can't shoot through their own tower. `node fleet.mjs` checks them.
 
 People walk the pavements and the towns and wait on the station platforms. They wave when you fly past and run when you come too close (`src/folk.js`). Any explosion near a street or a highway calls out two fire engines and an ambulance, which drive there, put the fire out and go home (`src/rescue.js`). Down low a jet throws up spray, sand, dust or leaves, and the trees bend away from it (`src/wash.js`). `node town.mjs` checks them.
 
@@ -112,7 +112,7 @@ To add a paint job or trail, add a line to `src/looks.js`. A new vehicle gets al
 
 ### Missiles after you
 
-Enemies now and then lock on and fire a homing missile, and so can friends in a room. Being locked on shows an amber edge and beeps slowly. A missile turns the edge red and beeps faster as it gets closer, from the side it is on, with an arrow showing where it comes from. Chaff, or smoke from a tank, sends it astray and takes 6 seconds to reload. A hard turn sometimes shakes one off. On a phone the button for it appears when you need it.
+The police and other enemies now and then lock on and fire a homing missile, and so can friends in a room. Being locked on shows an amber edge and beeps slowly. A missile turns the edge red and beeps faster as it gets closer, from the side it is on, with an arrow showing where it comes from. Chaff, or smoke from a tank, sends it astray and takes 6 seconds to reload. A hard turn sometimes shakes one off. On a phone the button for it appears when you need it.
 
 ### Damage
 
@@ -171,11 +171,19 @@ Put your thumb anywhere on the left and pull. The jet banks, turns and climbs th
 
 Open the game in Safari, tap Share, then Add to Home Screen. Opened from there it fills the whole screen.
 
+## The police
+
+Wrecking things earns stars, up to five, on a plate under the weapon reel. Buildings, traffic, trains, ships and police all count. One star brings a helicopter, three bring jets, four bring tanks and wake the anti-air guns. Someone in a tank gets tanks sooner.
+
+While the lamps on the plate flash, someone can see you. Out of sight the stars work loose and drop off one at a time, and the police search where they last saw you. Hills and buildings hide you, flying low and darkness help, a stealth jet has to be close to be seen, and nobody finds you at an airstrip. Being destroyed clears everything.
+
+`src/heat.js` keeps count and sends them, `src/foes.js` flies and drives them, `src/chopper.js` is the helicopter. A town that rang for a demolition does not report you, and towns do not ring someone who is wanted. Endless mode keeps its own enemies.
+
 ## Working on it
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and Comet), `looks.mjs` (paint jobs and trails), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 
@@ -183,7 +191,7 @@ Made with [three.js](https://threejs.org), whose MIT licence is in `public/three
 
 ## Online rooms
 
-Friends join with a five-character code or a link, up to eight in a room, and share the same planes, tanks, shots and ruins. Whoever creates the room chooses whether computer enemies turn up and whether players can hurt each other (PvP).
+Friends join with a five-character code or a link, up to eight in a room, and share the same planes, tanks, shots and ruins. Whoever creates the room chooses whether there are police, who then go after everyone together, and whether players can hurt each other (PvP).
 
 `server/` is a small Cloudflare Worker (one Durable Object per room) that runs on the free plan. To host it, import this repository under Workers & Pages in the Cloudflare dashboard with `pixel-jet-rooms` as the name and `server` as the root directory. The menu shows "Play with friends" once the game is built with the server's address:
 

@@ -10,6 +10,7 @@ import { emote, rock } from './emotes.js'
 import { war, setMode, pack, unpack, wound, enemy } from './foes.js'
 import { paint } from './jet.js'
 import { PAINTS, TRAILS, worn } from './looks.js'
+import { packHeat, unpackHeat, reported } from './heat.js'
 import { packRush, unpackRush, friendScored } from './rush.js'
 import { wreckage } from './wear.js'
 import { pilotModel, abandon } from './eject.js'
@@ -39,7 +40,7 @@ function open(code, make, rules) { // settles once the room answers
 export async function join(name, code, want = {}) { // no code: make a room
   my = name; leave()
   for (let i = 0; i < 4; i++) {
-    try { return await open(code || newCode(), !code, want.waves ? 5 : (want.enemies ? 1 : 0) + (want.pvp === false ? 0 : 2)) } catch (e) { if (e.code !== 4009) throw Error(WHY[e.code] ?? 'Could not reach the room server. Try again in a moment.') }
+    try { return await open(code || newCode(), !code, want.waves ? 5 : (want.police ? 1 : 0) + (want.pvp === false ? 0 : 2)) } catch (e) { if (e.code !== 4009) throw Error(WHY[e.code] ?? 'Could not reach the room server. Try again in a moment.') }
   }
   throw Error('Could not make a room. Try again.')
 }
@@ -80,7 +81,7 @@ function heard(m) {
   const p = net.players.get(m.i); if (!p) return
   if (m.s?.length >= 23) state(p, m.s)
   for (const e of m.e ?? []) event(p, e)
-  if (m.n && net.enemies && !(host && p.id > net.id && performance.now() - sent < 1000)) { host = false; hostAge = 0; setMode('guest'); unpack(m.n); if (m.r?.length === 11) unpackRush(m.r) } // two at once: the lower number keeps it
+  if (m.n && net.enemies && !(host && p.id > net.id && performance.now() - sent < 1000)) { host = false; hostAge = 0; setMode('guest'); unpack(m.n); if (m.r?.length === 11) unpackRush(m.r); else if (m.r?.length === 7) unpackHeat(m.r) } // two at once: the lower number keeps it
 }
 function state(p, s) {
   const [ride, alive, x, y, z, a, b, c, d, vx, vy, vz, throttle, gear, firing, roll, pitch, e, g, h, k, left, right, hull = 100, look = 0] = s, f = p.f; p.look = look
@@ -100,6 +101,7 @@ function event(p, e) {
   } else if (e[0] === 'd') { if (host) wound(e[1], e[2], e[3], p.id) }
   else if (e[0] === 'p') friendScored(p.name, e)
   else if (e[0] === 'w') { if (net.endless) net.again(e[1]) }
+  else if (e[0] === 'q') { if (host) reported(Math.max(0, Math.min(500, e[1])), at.set(e[2], e[3], e[4])) }
   else if (e[0] === 'g') fx.foeShoot({ p: at.set(e[1], e[2], e[3]), d: new THREE.Vector3(e[4], e[5], e[6]) }, 'ai')
   else if (e[0] === 'c') { const t = enemy(e[1]); if (t?.ground) { t.m.fire(); fx.foeShell(t, new THREE.Vector3(e[2], e[3], e[4]), 'ai') } }
   else if (e[0] === 'h') { if (e[1] === net.id && net.pvp && !net.safe()) { fx.hurt(Math.max(0, Math.min(100, e[2])), me, p.f.pos); hitBy = p.id; hitAge = 0 } }
@@ -141,5 +143,5 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
   if (net.enemies && !host && hostAge > 3 && ![...net.players.values()].some(p => p.id < net.id && p.age < 3)) { host = true; setMode('host') }
   if (++ticks % 5 || ws?.readyState !== 1) return
   const r = (v, n = 3) => +v.toFixed(n), m = f.mount
-  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() : undefined, s: [ride, alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? f.fan), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side, worn()[0] + worn()[1] * 32], e: out.splice(0, 60) }))
+  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() ?? packHeat() : undefined, s: [ride, alive, ...f.pos.toArray().map(v => r(v, 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map(v => r(v, 2)), r(f.throttle), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? f.fan), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side, worn()[0] + worn()[1] * 32], e: out.splice(0, 60) }))
 }

@@ -63,7 +63,7 @@ export function roomUi() { // the pause menu's room line and buttons
   const best = saved.best?.[slot()]
   $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : 'Choose your ride'
 }
-const rules = () => room.endless ? 'Endless waves, one team' : `Enemies ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
+const rules = () => room.endless ? 'Endless waves, one team' : `Police ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
 const link = () => location.href.split('#')[0] + '#' + room.code
 let endless = false, pixelName // what Play starts
 export const end = $('end')
@@ -97,12 +97,12 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { endless = false; home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-enemies').checked = !!saved.enemies; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { endless = false; home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
-    saved.name = $('t-name-in').value.trim(); saved.enemies = $('t-enemies').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
+    saved.name = $('t-name-in').value.trim(); saved.police = $('t-police').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
   }
-  $('t-waves').onchange = () => { for (const id of ['t-enemies', 't-pvp']) $(id).disabled = $('t-waves').checked }
+  $('t-waves').onchange = () => { for (const id of ['t-police', 't-pvp']) $(id).disabled = $('t-waves').checked }
   $('t-together').hidden = !net.available; $('t-together').onclick = meet
   $('t-create').onclick = () => enter()
   code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '') }
@@ -121,7 +121,7 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
 
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
-export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride, startSound, isMuted, setLevel }) {
+export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSound, isMuted, setLevel }) {
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -163,8 +163,6 @@ export function setupTouch({ act, tick, name, setWar, setRide, swap, keys, ride,
   // Swap: flick up or down and it ratchets once per 24 px, or just tap for the next one
   let sy = 0, moved = false
   hold($('b-swap'), e => { sy = e.clientY; moved = false }, e => { while (Math.abs(e.clientY - sy) > 24) { const d = Math.sign(e.clientY - sy); sy += d * 24; moved = true; swap(-d) } }, () => { if (!moved) swap(1) })
-  $('m-war').checked = !!saved.war; setWar(!!saved.war)
-  $('m-war').onchange = e => { saved.war = e.target.checked; save(); setWar(saved.war); note(saved.war ? 'Enemy jets and tanks will turn up now and then.' : '') }
   for (const el of document.querySelectorAll('[name=ride]')) { el.checked = +el.value === opts.ride; el.onchange = () => { opts.ride = saved.ride = +el.value; save(); setRide(opts.ride) } }
   // iPhones only give a web page the whole screen from the Home Screen icon
   const full = $('m-full'); if (document.fullscreenEnabled) full.parentElement.hidden = false; else if (!matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches && !navigator.standalone) $('m-home').hidden = false
