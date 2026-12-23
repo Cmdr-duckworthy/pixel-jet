@@ -3,8 +3,8 @@ import { W, H, camera } from './render.js'
 import { surface } from './world.js'
 import { strip, CARRIER } from './height.js'
 import { threat } from './threat.js'
-import { quest } from './quests.js'
 import { heat } from './heat.js'
+import { quest } from './quests.js'
 import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
 import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW } from './fx.js'
 
@@ -238,7 +238,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     big(pad(kt, 3) + ' KT', 10, 10, CREAM); big(pad(ft, 4) + ' FT', 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
-  const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : 58
+  const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
   if (alive) {
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
     if (p.ok && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
@@ -251,7 +251,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (going) { big('EJECT', mid, top, blink ? RED : '#ffe9a0', 1); if (!touch) text(controller ? controller[0] === 'P' ? 'CROSS' : 'A' : 'SPACE', mid, top + 11, CREAM, 1, true) }
-  if (news.t > 0 && (news.t < 1.6 || blink)) big(news.text, mid, top + 16, AMBER, 1)
+  if (news.t > 0 && (news.t < 1.6 || blink)) big(news.text, mid + (touch && W < H && quest.stage ? 40 : 0), top + 16, AMBER, 1)
   if (f.wheels && !f.landed && !f.tank && alive) for (let i = 0; i < 3; i++) { px(mid - 13 + i * 9, top + 28, 7, 7, INK); px(mid - 12 + i * 9, top + 29, 5, 5, f.gear > .3 + i * .33 ? GREEN : EDGE) } // one lamp per wheel
   if (alive && mark) { const p = project(mark), n = project(d.set(0, 0, -300).applyQuaternion(f.q).add(f.pos)); if (p.ok && n.ok) { for (const k of [.3, .55, .8]) px(n.x + (p.x - n.x) * k - 1, n.y + (p.y - n.y) * k - 1, 2, 2, CREAM); disc(Math.round(p.x), Math.round(p.y), 4, INK); disc(Math.round(p.x), Math.round(p.y), 3, CREAM) } } // where the thumb is sending the jet
   if (!touch) {
