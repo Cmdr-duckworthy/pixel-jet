@@ -22,6 +22,7 @@ import { seeker, stepFoes, stepSeeker, war, spawn, spawnTank, terrain, craft } f
 import { heat, setHeat, stepHeat } from './heat.js'
 import { baseDist, deck, strip, CARRIER } from './height.js'
 import { life, lifeAt, carNear, stepLife, stepCables, cables, resetLife } from './life.js'
+import { COURSES, bored } from './racemap.js'
 import { wagon, STOPS, at as railAt } from './rail.js'
 import './traffic.js'
 import { stepFlak } from './flak.js'
@@ -47,6 +48,7 @@ import { rush, startRush, stopRush, endRush, stepRush, stepFree, favourite } fro
 import { drawRush } from './rushhud.js'
 import { quest, offer, answer, stepQuests } from './quests.js'
 import { drawComms } from './comms.js'
+import { race, best as bestRace, time as raceTime, grid, stepRace, drawRace, leaveRace } from './races.js'
 import { saved, end, showEnd, pad, opts, openMenu, roomUi, steer, menu, setupTouch, setupTitle, drawPad } from './touch.js'
 
 const aim = new THREE.Vector3()
@@ -145,6 +147,7 @@ function setRide(i) {
 }
 // Everyone starts at the nearest airstrip: jets lined up on the runway, tanks on the grass beside it
 function begin(from = f.pos) {
+  if (race.home >= 0 && !rush.on && !f.tank) { const s = grid(race.home); race.last = null; updateWorld(s.p, 0, 999); return reset(s.p, s.heading) } // racing: back to the start line
   const s = strip(from.x, from.z), n = Math.max(0, net.id - 1), p = f.tank ? new THREE.Vector3(s.x - 60 - n * 12, 0, s.z + 300) : new THREE.Vector3(s.x + (net.on ? n % 2 * 24 - 12 : 0), 0, s.z + 430 - (n >> 1) * 40) // friends line up side by side
   updateWorld(p, 0, 999); p.y = ground(p.x, p.z) + (f.tank ? 0 : f.spec.stand); reset(p, 0); if (!f.tank) f.settle(0)
 }
@@ -175,16 +178,17 @@ function rejoin() {
   const d = o.vel.clone().setY(0).normalize(), p = o.pos.clone().addScaledVector(d, -70); p.x -= d.z * 25 * net.id; p.z += d.x * 25 * net.id; p.y = Math.max(p.y + 30, surface(p.x, p.z) + 150); reset(p, Math.atan2(d.x, -d.z))
 }
 function showTitle() {
-  closePhoto(); clearReplay(); stopEmotes(); signals(false); stepQuests(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; view = 0; keys.clear(); calm(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
+  closePhoto(); clearReplay(); stopEmotes(); leaveRace(); stepRace(0, f, false, false); signals(false); stepQuests(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; view = 0; keys.clear(); calm(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(PARK, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
-function play(i = opts.ride, run = false) {
+function play(i = opts.ride, run = false, course = -1) {
+  race.home = course; race.last = null
   title = false; showSet(false); ride.model.park(false); titleUi.hide(); setRide(i); active = true; document.body.classList.toggle('rush', run); if (run) endless(!net.on)
   if (net.on) fx.say('ROOM ' + net.code); else if (pad.on && !pad.point && !f.tank) fx.say('DOUBLE TAP STICK TO ROLL')
 }
 const dress = (p, t) => { for (const r of RIDES) paint(r.model, PAINTS[p]); fx.wearing.trail = TRAILS[t] }
 fx.hooks.feat = (k, n, best) => { for (const l of feat(k, n, best)) { unlocked.push(l); sfx.fanfare() } }
 const unlocked = []; let shown = 0, rolling = false
-const titleUi = setupTitle({ dress, play, net, join, leave, preview: parkRide, name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach((c, i) => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
+const titleUi = setupTitle({ dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach((c, i) => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
 document.getElementById('m-photo').onclick = () => { menu.close(); if (title) return; cockpit = false; view = 0; keys.clear(); if (!net.on) sfx.pause(); openPhoto(() => { snap = true; if (active) sfx.resume() }) }
 document.getElementById('p-save').onclick = () => act('Space'); document.getElementById('p-done').onclick = closePhoto
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
@@ -230,7 +234,7 @@ function moveCamera() {
   pull(swing, -u * .75, 60, 12); pull(dip, -Math.abs(u) * .42, 60, 12); pull(kick, Math.abs(u) * 14, 90, 14)
   pull(lean, u * .55 + act * clamp(Math.sin(f.bank) * Math.max(0, Math.abs(f.g) - 1.5) * .07, -.4, .4), 45, 11)
   if (!f.tank && f.throttle > .75 !== burner) { burner = !burner; if (burner) { punch(6); if (act) fx.jolt(.4) } }
-  if (act && !dead && !f.tank && f.pos.y - surface(f.pos.x, f.pos.z) < 45 && f.speed > 150) fx.jolt(.16) // rattle when low and fast
+  if (act && !dead && !f.tank && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 45 && f.speed > 150) fx.jolt(.16) // rattle when low and fast
 
   peer += ((bombing() || down.on && down.out === null ? 1 : 0) - peer) * (snap ? 1 : .055)
 
@@ -269,7 +273,8 @@ function jetChase(wide) {
   const yaw = orbit.x + swing.x
   const dist = ride.span / share / (2 * Math.tan(wide * Math.PI / 360) * W / H) * (1 + .33 * Math.abs(Math.sin(yaw))) // side-on the exhaust makes it longer
   let elev = ELEV + orbit.y + dip.x + peer * .32 * (1 - smoothstep(-fwd.y, .15, .6)) // already diving: the ground is in view
-  for (let i = 0; i < 24; i++, elev += .08) { // swing up over terrain instead of clipping through it
+  const lift = bored(f.pos.x, f.pos.y, f.pos.z) === undefined ? .08 : -.08 // in a tunnel the way out is down
+  for (let i = 0; i < 24; i++, elev += lift) { // swing up over terrain instead of clipping through it
     off.set(0, 0, dist).applyQuaternion(q.setFromEuler(e.set(-elev, yaw, 0))).applyQuaternion(rig)
     let ok = true
     for (let k = 1; k <= 4 && ok; k++) { o.copy(f.pos).addScaledVector(off, k / 4); ok = !solid(o.x, o.y - 5, o.z) }
@@ -303,12 +308,12 @@ const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
 const hits = p => { const h = lifeAt(p.x, p.y, p.z); if (h?.kind !== 'balloon') return h; fx.explode(p.clone(), 12, false); f.vel.multiplyScalar(.9) } // a balloon only bursts
 const TIPS = [[0, 0, -6.2], [0, 0, 4.5], [-4.7, 0, 2], [4.7, 0, 2]]
 function collide() {
-  if (f.landed && surface(f.pos.x, f.pos.z) < 1) return crash()
+  if (f.landed && surface(f.pos.x, f.pos.z, f.pos.y) < 1) return crash()
   if (f.landed && f.pos.y - wasAt.y > 4) { if (f.v > 25) return crash(); f.v = -8; f.throttle = 0; f.pos.copy(wasAt); return } // the carrier's tower
   const slack = f.gear === 1 && !f.tank ? 2.1 - f.spec.stand : 0 // short legs still land on slopes: the tail and wingtips may brush the ground
   for (const p of TIPS) {
     o.set(...p).applyQuaternion(f.q).add(f.pos)
-    if (!f.landed && (o.y < surface(o.x, o.z) - slack || hits(o))) return crash()
+    if (!f.landed && (o.y < surface(o.x, o.z, o.y) - slack || hits(o))) return crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.landed && f.v < 25) { f.v = f.v < 0 ? 0 : -8; f.throttle = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing: roll back so there is room to turn
     if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); fx.breakBlock(h, true); f.vel.multiplyScalar(.8); f.v *= .8 }
@@ -337,11 +342,12 @@ function driveTank() {
   }
 }
 const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !(f.cut > 0) && (keys.has('Space') || gp.fire)
+const level = (x, z) => race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
 function fly() {
   wasAt.copy(f.pos)
   if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
-  const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z)); if (bump) fx.jolt(bump * .3); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z) < 30) fx.dust(f)
-  if (f.touch(ground)) { fx.hooks.feat('land'); if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
+  const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  if (f.touch(level)) { fx.hooks.feat('land'); if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
 }
@@ -362,13 +368,13 @@ function flyTo(x, y) {
   if (!y && f.away > 0) climb = .22
   // Never flown into the ground: level off just above it, or settle gently once the wheels are down. Rolled past the vertical it needs longer to come round
   const slow = f.wheels ? 1.2 : 1.6 + clamp(Math.abs(f.bank) - .9, 0, 1.6) * .5
-  for (const s of [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + 1.5 * !f.wheels - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
+  for (const s of race.active ? [.4, 1.2] : [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + 1.5 * !f.wheels - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
   // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
   // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
   const most = clamp(.0068 * v * v / G * (1 + .7 * sweet(v)), 1.2, 6.5 + 3 * sweet(v)), turn = x * Math.abs(x) ** .3 * most // small pushes already turn
   let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
   under = lift < 0 && (under || Math.abs(x) > .3 || go.y > .8)
-  if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
+  if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
   if (lift < 0 && !under) { input.load = lift; input.roll = clamp((x * .8 - f.bank) * 2.5, -1, 1); return } // straight down: ease the nose over with the wings level
   const want = way.copy(side).multiplyScalar(turn).addScaledVector(over, lift), right = off.set(1, 0, 0).applyQuaternion(f.q), err = Math.atan2(want.dot(right), want.dot(body))
   input.roll = clamp(err * 2.5, -1, 1); input.load = want.length() * Math.max(0, Math.cos(err))
@@ -394,13 +400,14 @@ function flySeat(x, y) {
   flyTo(x, saving > 0 ? THREE.MathUtils.clamp(y, climb < -.25 ? .2 : -1, .9) : y)
 }
 const lowest = (x, z) => { // with the wheels down over water: just above the carrier's deck until it is underneath
-  const y = surface(x, z); if (!f.wheels) return y + 14
+  const y = bored(x, f.pos.y, z, Math.hypot(x - f.pos.x, z - f.pos.z) * .3) ?? surface(x, z) // making for a tunnel it may still be a little off
+  if (!f.wheels) return y + (race.active ? 7 : 14)
   return (deck(x, z) || y <= 0) && !deck(f.pos.x, f.pos.z) ? CARRIER.y + 8 : y + f.spec.stand - 3.5
 }
 function autoThrottle(y, v, turn = 0) { // turn: how hard, to slow down for a tight one
   if (f.landed) return y > .5 ? 1 : y > .15 ? .3 : 0 // push to roll, let go to brake
   if (f.away > 0) return 1
-  const landing = y < -.2 && f.pos.y - surface(f.pos.x, f.pos.z) < 70 || f.wheels && y < .2 // holding down near the ground means land
+  const landing = !race.active && y < -.2 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 70 || f.wheels && y < .2 // holding down near the ground means land
   return clampT(.45 + ((landing ? 105 : f.spec.cruise ? f.spec.cruise - 200 * turn * turn : 155 - 27 * turn * turn) - v) * .02 + Math.max(y, 0) * .3)
 }
 const way = new THREE.Vector3(); let under = false
@@ -456,7 +463,8 @@ export function step() {
   if (unlocked.length && (shown -= DT) <= 0) { const l = unlocked.shift(); fx.say(`${l.name} ${PAINTS.includes(l) ? 'PAINT' : 'TRAIL'} UNLOCKED`.toUpperCase()); shown = 2.2 } // one after another
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
   const T = [{ f, alive: !dead && !parked() }, ...net.others().map(f => ({ f, alive: !f.down && !parked(f) }))] // nobody attacks you while you are parked at an airstrip
-  if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } setStep(TICK * rush.rate) } else stepFree(DT, f, !dead)
+  if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } setStep(TICK * rush.rate) } else if (race.active) rush.heat = 0; else stepFree(DT, f, !dead)
+  stepRace(DT, f, !dead && !down.on, !rush.on)
   if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 }
   rock(f, body); stepEmotes(DT, fx.wearing.trail.name === 'Vapour' ? PAINTS[worn()[0]].c : fx.wearing.trail.c)
   if (rush.on && !rush.over) { const foes = craft(); record(DT, f, !dead && firing(), [...turrets(ride.model), ...foes.flatMap(e => turrets(e.jet ?? e.m)), ...fx.flying.map(m => m.o)], foes) }
@@ -464,7 +472,7 @@ export function step() {
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, !dead && firing())
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets)
     const about = [...(dead ? [] : [f]), ...flying()]; stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) }
-  stepHeat(DT, t, T, !!dead, !rush.on && (!net.on || net.enemies)); stepFoes(DT, T); stepQuests(DT, t, f, !dead, !rush.on && !net.on)
+  stepHeat(DT, t, T, !!dead, !rush.on && (!net.on || net.enemies)); stepFoes(DT, T); stepQuests(DT, t, f, !dead, !rush.on && !net.on && !race.active && race.home < 0)
   stepSonic(DT, dead ? null : f, net.others(), view > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, rush.on ? !rush.over : heat.stars > 3, f, !dead && !f.tank && !f.landed)
   sfx.update(f, camera, !dead || down.on && down.out === null, cockpit, clock.storm)
@@ -480,9 +488,10 @@ export function draw() {
   }
   aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
-  drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: surface(f.pos.x, f.pos.z), mark, going: down.on && down.out === null, room: net.on })
+  drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
   drawComms(view > .55 && !dead, !!f.tank, pad.on, gp.name ? 'PAD' : pad.on ? '' : 'T', t, !replay.on)
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
+  drawRace(view, pad.on, !dead)
   drawRush(view, pad.on, !dead || down.on, dead > 1e8 && friend()?.owner.name)
   drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.on ? 'Guns' : 'Skip' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0))
 }
@@ -507,5 +516,5 @@ function loop(now) {
   while (acc >= TICK - 1e-6) { acc -= TICK; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

@@ -5,6 +5,7 @@ import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITI
 import { life, lifeAt } from './life.js'
 import { railNear } from './rail.js'
 import { sites, planted, cleared } from './farms.js'
+import { BORES, BORE, bored } from './racemap.js'
 import { hamlet, pointsNear, grade, clear, ready } from './roads.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
@@ -193,8 +194,12 @@ const groundIndex = []
 for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N1 + x; groundIndex.push(i, i + N1, i + 1, i + 1, i + N1, i + N1 + 1) }
 const groundIdx = new THREE.BufferAttribute(new Uint16Array(groundIndex), 1)
 
-export const chunks = new Map(), edits = new Map() // edits outlive chunks, so damage persists for the session
 const key = (cx, cz) => cx + ',' + cz
+// Only the few chunks with a tunnel's mouth in them pay for looking whether a pixel is inside it
+const holed = groundMat.clone(), mouth = BORES.map(t => `{vec3 q=vW-vec3(${[t.a[0], t.a[2], t.a[1]].map(v => v.toFixed(1))}),d=vec3(${t.dx.toFixed(5)},0.,${t.dz.toFixed(5)});float s=dot(q,d);if(s>0.&&s<${t.len.toFixed(1)}&&length(q-d*s)<${(BORE - .5).toFixed(1)})discard;}`).join('')
+holed.onBeforeCompile = s => { groundMat.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('vec3 p=vW,', mouth + 'vec3 p=vW,') }; holed.customProgramCacheKey = () => 'holed'
+const mouths = new Set(BORES.flatMap(t => [t.a, t.b].flatMap(([x, z]) => [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => key(Math.floor((x + i * 90) / SIZE), Math.floor((z + j * 90) / SIZE)))))))
+export const chunks = new Map(), edits = new Map() // edits outlive chunks, so damage persists for the session
 const m4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), qt = new THREE.Quaternion(), col = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0)
 let lastX, lastZ, lastC // most lookups in a row land in the same chunk
 const chunkAt = (x, z) => { x = Math.floor(x / SIZE); z = Math.floor(z / SIZE); if (x !== lastX || z !== lastZ || !lastC) { lastX = x; lastZ = z; lastC = chunks.get(key(x, z)) } return lastC }
@@ -252,7 +257,7 @@ function build(cx, cz) {
   c.edit?.craters.forEach(e => dent(c, e))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('extra', new THREE.BufferAttribute(c.extra, 4)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N1 * N1 * 3), 3)); g.setIndex(groundIdx)
-  c.ground = new THREE.Mesh(g, groundMat); c.ground.receiveShadow = true; refreshGround(c); g.computeBoundingSphere()
+  c.ground = new THREE.Mesh(g, mouths.has(k) ? holed : groundMat); c.ground.receiveShadow = true; refreshGround(c); g.computeBoundingSphere()
   c.group = new THREE.Group(); c.group.position.set(c.x, 0, c.z); c.group.add(c.ground)
   chunks.set(k, c)
 
@@ -267,7 +272,7 @@ function build(cx, cz) {
     if (!park && r > (f > .5 ? .74 : f > .46 ? .12 : .02)) continue
     if (baseDist(x, z) < 30 || railNear(x, z)?.d < 17 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19 || cleared(c.sites, x, z)) continue
     const y = at(x, z)
-    if (y < 8 || y > 270 || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
+    if (y < 8 || y > 270 || bored(x, y + 5, z) || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })
   }
   if (c.trees.length) {
@@ -319,7 +324,7 @@ function sample(H, lx, lz) { // same triangle split as the mesh
 }
 const sample2 = (E, lx, lz, k = 0) => E[(clamp(Math.round(lz / CELL), 0, N) * N1 + clamp(Math.round(lx / CELL), 0, N)) * 4 + k]
 export function ground(x, z) { const d = deck(x, z); if (d) return d; const c = chunkAt(x, z); return c ? sample(c.H, x - c.x, z - c.z) : height(x, z) }
-export const surface = (x, z) => Math.max(0, ground(x, z))
+export const surface = (x, z, y) => (y === undefined ? y : bored(x, y, z)) ?? Math.max(0, ground(x, z)) // y: how high whoever asks is, for whoever may be in a tunnel
 
 export function blockAt(x, y, z) {
   const c = chunkAt(x, z); if (!c) return null
@@ -334,7 +339,7 @@ export function treeAt(x, y, z, pad = 0) {
   for (let i = 0; i < c.trees.length; i++) { const t = c.trees[i], r = 4.6 * t.s + pad; if (Math.abs(x - t.x) < r && Math.abs(z - t.z) < r && y < t.y + 11 * t.s + pad && !c.edit?.trees.has(i)) return { c, i, t } }
   return null
 }
-export const solid = (x, y, z) => y < surface(x, z) || !!blockAt(x, y, z) || !!lifeAt(x, y, z)
+export const solid = (x, y, z) => y < surface(x, z, y) || !!blockAt(x, y, z) || !!lifeAt(x, y, z)
 
 const falling = []
 export function fellTree({ c, i }, dx, dz, wait = 0) { const dir = Math.atan2(-dz, -dx); const e = c.edit = editOf(c.k); if (e.trees.has(i)) return; e.trees.set(i, dir); falling.push({ c, i, a: 0, w: wait ? 1.6 : .4, wait }) }

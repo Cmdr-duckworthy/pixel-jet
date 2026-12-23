@@ -61,11 +61,11 @@ export function roomUi() { // the pause menu's room line and buttons
   document.body.classList.toggle('room', room.on); $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
   const n = room.on ? room.players.size + 1 : 0; $('m-room').textContent = room.on ? `Room ${room.code}, ${n} player${n > 1 ? 's' : ''}. ${rules()}. The game does not pause.` : ''
   const best = saved.best?.[slot()]
-  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : 'Choose your ride'
+  $('t-legend').textContent = room.on ? `Room ${room.code}: ${rules().toLowerCase().replace('pvp', 'PvP')}${room.endless && saved.best?.[4] ? `. Best: ${saved.best[4].toLocaleString('en')}` : ''}` : endless ? best ? `Endless. Best: ${best.toLocaleString('en')}` : 'Endless: one life' : course < 0 ? 'Choose your ride' : 'Choose your jet'
 }
 const rules = () => room.endless ? 'Endless waves, one team' : `Police ${room.enemies ? 'on' : 'off'}, PvP ${room.pvp ? 'on' : 'off'}`
 const link = () => location.href.split('#')[0] + '#' + room.code
-let endless = false, pixelName // what Play starts
+let endless = false, course = -1, pixelName // what Play starts
 export const end = $('end')
 // The results of an endless run. Returns through again() or home()
 export function showEnd(r, stunt, { again, home }) {
@@ -77,10 +77,10 @@ export function showEnd(r, stunt, { again, home }) {
   $('e-again').onclick = () => { end.close(); again() }; $('e-main').onclick = () => { end.close(); home() }; end.oncancel = e => { e.preventDefault(); $('e-main').click() }
   end.showModal(); $('e-again').focus({ focusVisible: false })
 }
-export function setupTitle({ play, preview, dress, name, icons, net, join, leave }) {
+export function setupTitle({ courses, play, preview, dress, name, icons, net, join, leave }) {
   room = net; pixelName = name
-  const page = $('title'), home = $('t-home'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
-  const step = (picking, quiet) => { friends.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
+  const page = $('title'), home = $('t-home'), races = $('t-races'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
+  const step = (picking, quiet) => { friends.hidden = races.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name')); icons(document.querySelectorAll('#t-pick canvas,#m-ride canvas'))
   for (const r of rides) r.onchange = () => { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
@@ -93,11 +93,15 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
   }
   const visit = on => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(PAINTS, worn()[0]); (on ? shop.querySelector(':checked') : $('t-paint')).focus() }
   $('t-paint').onclick = () => visit(true); shop.onsubmit = e => { e.preventDefault(); visit(false) }
-  $('t-start').onclick = () => { endless = false; roomUi(); step(true) }; $('t-endless').onclick = () => { endless = true; roomUi(); step(true) }
+  const choose = (run, c = -1) => { endless = run; course = c; roomUi(); page.classList.toggle('racing', c >= 0); if (c >= 0 && [2, 3].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
+  $('t-start').onclick = () => choose(false); $('t-endless').onclick = () => choose(true)
+  // Air races: a course, then a jet
+  $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
+  races.onsubmit = e => { e.preventDefault(); choose(false, +races.querySelector(':checked').value) }; $('t-races-back').onclick = () => step(false)
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { endless = false; home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { endless = false; course = -1; page.classList.remove('racing'); home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
     saved.name = $('t-name-in').value.trim(); saved.police = $('t-police').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
@@ -111,7 +115,7 @@ export function setupTitle({ play, preview, dress, name, icons, net, join, leave
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
   addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && home.hidden) shop.hidden ? back() : visit(false) })
-  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless) }
+  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course) }
   return {
     picking: () => !pick.hidden || !shop.hidden,
     show() { page.hidden = false; dress(...worn()); document.body.classList.add('title'); for (const r of rides) r.checked = +r.value === opts.ride; step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },

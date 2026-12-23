@@ -51,7 +51,7 @@ export function stepDown(dt, t, f, body, x, y) {
     if (flown) { f.pos.copy(p); f.vel.copy(v); f.q.copy(q); f.speed = v.length(); f.bank = turned; f.throttle = .2 }
     body.position.copy(p); body.quaternion.copy(q); body.updateMatrixWorld(); if (burning) { if (!flown) trail(p, true); else if (Math.random() < .6) { fire(p.x, p.y, p.z, 2, 2.4, .3); puff(p.x, p.y + 1, p.z, 3, 1.5, 0x5a5070, 12) } } // thin while the camera is right behind it
     if (flown && (beat -= dt) <= 0) { beat = .34; sfx.beep(down.t % .68 < .34 ? 740 : 560, .12, .07) }
-    if (solid(p.x, p.y, p.z) || p.y < surface(p.x, p.z) + 1 || down.t > 16) { down.jet = false; explode(p.clone(), 60); end = 'jet' }
+    if (solid(p.x, p.y, p.z) || p.y < surface(p.x, p.z, p.y) + 1 || down.t > 16) { down.jet = false; explode(p.clone(), 60); end = 'jet' }
   }
   if (down.out !== null) {
     me ??= pilotModel(); down.out += dt; const { pos, vel } = f
