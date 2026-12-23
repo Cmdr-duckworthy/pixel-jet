@@ -5,20 +5,26 @@ import * as THREE from 'three'
 
 // The coasts below are the real ones: the same sums as land() in height.js. Detail too fine for a pixel fades out, and far off, where all
 // of that is gone, bigger continents take over. shortcut: near home the last few islands are missing
+export const EN = /* glsl */`float eh(int x,int z,int s){uint h=(uint(x)*374761393u)^(uint(z)*668265263u)^(uint(s+1983)*1274126177u);h=(h^(h>>13))*1103515245u;return float((h^(h>>16))>>8)/16777216.;}
+float en(vec2 p,int s){vec2 f=floor(p);int x=int(f.x),z=int(f.y);f=p-f;f=f*f*(3.-2.*f);return mix(mix(eh(x,z,s),eh(x+1,z,s),f.x),mix(eh(x,z+1,s),eh(x+1,z+1,s),f.x),f.y);}
+`
 export const EARTH = /* glsl */`
 const float GLOBE=900000.; // a small planet, so that it curves
-float rise(){float h=cameraPosition.y;return h<1400.?0.:sqrt(h*(2.*GLOBE+h))/(GLOBE+h)*smoothstep(1400.,2900.,h);} // how far the horizon has sunk
-float eh(int x,int z,int s){uint h=(uint(x)*374761393u)^(uint(z)*668265263u)^(uint(s+1983)*1274126177u);h=(h^(h>>13))*1103515245u;return float((h^(h>>16))>>8)/16777216.;}
-float en(vec2 p,int s){vec2 f=floor(p);int x=int(f.x),z=int(f.y);f=p-f;f=f*f*(3.-2.*f);return mix(mix(eh(x,z,s),eh(x+1,z,s),f.x),mix(eh(x,z+1,s),eh(x+1,z+1,s),f.x),f.y);}
-vec3 ec(int c){return pow(vec3((c>>16)&255,(c>>8)&255,c&255)/255.,vec3(2.2));}
+bool moonside(){return cameraPosition.y>350000.;}
+vec3 away(vec3 d){float a=1.326*(1.-smoothstep(3000.,90000.,cameraPosition.y-400000.));return vec3(d.x,sin(a)*d.z-cos(a)*d.y,-sin(a)*d.y-cos(a)*d.z);} // from the moon's side to the Earth's. Coming down, the sky leans over until the Earth hangs above the end of the strip
+vec3 eye(){vec3 p=cameraPosition;if(moonside())p=vec3(p.x,900000.-p.y,-p.z);if(p.y>120000.)p.y=120000.*exp((p.y-120000.)/100800.);return p;} // seen from the Earth's side. Far out it falls away faster than you fly, or it would fill half the sky from the moon
+float rise(){float h=eye().y;return h<1400.?0.:sqrt(h*(2.*GLOBE+h))/(GLOBE+h)*smoothstep(1400.,2900.,h);} // how far the horizon has sunk
+${EN}vec3 ec(int c){return pow(vec3((c>>16)&255,(c>>8)&255,c&255)/255.,vec3(2.2));}
 vec3 earth(vec3 c,vec3 d){ // c: the haze that hides it all from low down
-  float h=cameraPosition.y,b=(GLOBE+h)*d.y,q=b*b-h*(2.*GLOBE+h);if(q<=0.)return c;
-  q=sqrt(q);float t=-b-q,g=q/GLOBE,wide=t*.0024/max(g,.05);vec2 p=cameraPosition.xz+d.xz*t; // g: how steeply it is seen, wide: ground under a pixel
+  vec3 at=eye();float h=at.y,b=(GLOBE+h)*d.y,q=b*b-h*(2.*GLOBE+h);if(q<=0.)return c;
+  q=sqrt(q);float t=-b-q,g=q/GLOBE,wide=t*.0024/max(g,.05);vec2 p=at.xz+d.xz*t; // g: how steeply it is seen, wide: ground under a pixel
   float a=.5,sum=0.,size=2600.;vec2 o=p/2600.;
   for(int i=1;i<5;i++){float k=smoothstep(.55,.15,wide/size);sum+=a*(k>0.?mix(.5,en(o,i),k):.5);o*=2.03;size/=2.03;a*=.5;}
   float home=1.-smoothstep(3200.,6200.,length(p-vec2(0.,-1500.))),lie=(sum/.9375-.42)*4.;lie+=((800.-p.x+420.*(en(vec2(p.y/620.,7.),9)-.5))/1300.-lie)*home;
   lie+=((en(p/31000.,91)*.65+en(p/9700.,92)*.35)-.53)*8.*smoothstep(25.,400.,wide);
+  float far=smoothstep(130000.,260000.,h);if(far>0.)lie=mix(lie,(en(p/430000.+3.,111)*.6+en(p/150000.,112)*.28+en(p/60000.,113)*.12-.54)*7.,far); // from the moon only whole continents are left
   float wood=en(p/2300.,93)*.6+mix(en(p/700.,94),.5,smoothstep(100.,350.,wide))*.4,peak=smoothstep(.55,.85,en(p/3900.,100)*.75+wood*.25)*smoothstep(.5,1.3,lie),lit=1.-sky[12].x;
+  if(far>0.){wood=mix(wood,en(p/210000.,114),far);peak*=1.-far;lit=mix(lit,smoothstep(-.12,.3,dot(vec3(d.x*t,GLOBE+h+d.y*t,d.z*t)/GLOBE,vec3(-.72,.42,.55))),far);}
   vec3 e;
   if(lie<0.){e=mix(ec(0x34608e),ec(0x24396a),smoothstep(-.1,-.9,lie));e=mix(e,ec(0x86ccc4),smoothstep(-.12,-.02,lie));}
   else{
@@ -29,13 +35,14 @@ vec3 earth(vec3 c,vec3 d){ // c: the haze that hides it all from low down
   e*=mix(vec3(.12,.15,.3),mix(vec3(1.),pow(sky[6],vec3(2.2)),.35),lit);
   if(lit<.7&&lie>.1){float w=max(170.,wide*2.),n=en(p/2100.,96);vec2 u=floor(p/w);if(eh(int(u.x),int(u.y),95)>1.18-n*.5)e+=ec(0xe08a35)*(1.-lit/.7);} // towns
   float puffs=en(p/5200.,97)*.55+en(p/2100.,98)*.3+mix(en(p/760.,99),.5,smoothstep(100.,350.,wide))*.15+(en(p/23000.,101)-.62)*.45;
+  if(far>0.)puffs=mix(puffs,en(p/190000.+en(p.yx/260000.,115)*2.,116)*.3+en(p/76000.,117)*.42+en(p/33000.,118)*.28+.035,far);
   e=mix(e,mix(pow(sky[8],vec3(2.2)),mix(pow(sky[6],vec3(2.2)),vec3(1.)*lit,.5),smoothstep(.54,.62,puffs)),smoothstep(.53,.58,puffs)*.9);
   vec3 air=mix(c,vec3(.25,.45,.8)*max(lit,.12),smoothstep(3000.,20000.,h)*.6);
   return mix(c,mix(e,air,clamp(exp(-g*8.)+.05,0.,1.)),smoothstep(1400.,2900.,h));
 }
 vec3 heavens(vec3 c,vec3 low,float up){ // up: how far above the horizon. low: the colour down there, which is all that is left of the sky
   float k=smoothstep(5000.,26000.,cameraPosition.y);if(k<=0.)return c;
-  vec3 s=low*exp(-up*40.)+vec3(.04,.15,.5)*(1.-.75*sky[12].x)*exp(-up*11.)+vec3(.006,.005,.012);
+  float thin=max(1.,eye().y/100000.);vec3 s=low*exp(-up*40.*thin)+vec3(.04,.15,.5)*(1.-.75*sky[12].x)*exp(-up*11.*thin)+vec3(.006,.005,.012);
   return mix(c,s,k);
 }`
 

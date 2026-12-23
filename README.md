@@ -48,7 +48,7 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | A-10 Warthog | The strongest gun by far, and it takes the least damage. Turns tightly and flies slowly, about 500 knots flat out |
 | B-25 Mitchell | Guns twice as hard as most, and nearly as tough as the A-10. Slow and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
 | Grumman Ag Cat | A crop duster: a biplane that cruises at about 210 knots, slow enough to skim the trees |
-| Starling | A space plane: about Mach 4 in the air, turns tighter than the F-22, and a thruster that lights at the edge of space for Mach 30. The only one that reaches the station |
+| Starling | A space plane: about Mach 4 in the air, turns tighter than the F-22, and a thruster that lights at the edge of space for Mach 30. The only one that reaches the station and the moon |
 | C-130 Hercules | A big, steady cargo plane that drops tanks, supplies and skydivers out of the back |
 | MH-60T Jayhawk | A rescue helicopter: hovers, lands on rooftops and winches people out |
 
@@ -65,6 +65,12 @@ Point the SR-72 up with the throttle open and it is at 100,000 feet in about a m
 ### Halo Station
 
 A station with two turning rings and a landing strip through the middle, 333,000 feet up, once around every twelve minutes. Only the Starling gets there. Its thruster lights at 60,000 feet, goes where the nose points, and pushes backwards when the throttle is right down. Landing on the strip repairs and rearms, the rings wreck whatever hits them, and a crash up there starts again on the strip. `src/station.js` has the model, the orbit (worked out from the clock, so everyone in a room sees it in the same place) and what is solid. `node station.mjs` flies there and back; `node station.mjs phone` does it with one thumb.
+
+### The moon and the railguns
+
+Stop anywhere on the station's strip in the Starling and press H (d-pad down on a controller, the Railgun button on a phone). The railgun down the middle of the strip fires you to the moon at Mach 100, about 25 seconds with loading. It lets go of you in front of the moon base, and you land it yourself. The base has a railgun of its own, up a ramp beside the strip, which works the same way and takes you back. You can also fly there on the thruster: straight up, a little over a minute.
+
+Nothing up there needs a runway. The moon pulls so little that with the throttle right down the plane settles on any open ground. The hull mends at the base, and bombs leave craters. `node moon.mjs` (also `phone`) checks it, and `node moonroom.mjs` checks it with a friend.
 
 ### The minimap
 

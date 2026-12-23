@@ -3,6 +3,7 @@ import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
 import { season } from './season.js'
 import { missileMesh, TIPS } from './jet.js'
 import { vapour, HIGH } from './flight.js'
+import { aloft, bomb } from './lunar.js'
 import { offHull } from './tank.js'
 import { surface, ground, solid, blockAt, BH, treeAt, killBlock, fellTree, blast, detail } from './world.js'
 import { topple, stepRubble, clearRubble } from './rubble.js'
@@ -43,9 +44,9 @@ class Pool {
       else {
         e.life -= dt; if (e.life <= 0) continue
         if (!e.rest) {
-        e.v.y -= e.g * dt; e.v.multiplyScalar(1 - e.drag * dt); e.p.addScaledVector(e.v, dt); e.ang += e.spin * dt
+        e.v.y -= e.g * dt * (e.p.y > HIGH ? 1 / 6 : 1); e.v.multiplyScalar(1 - e.drag * dt); e.p.addScaledVector(e.v, dt); e.ang += e.spin * dt
         if (e.g) {
-          const y = surface(e.p.x, e.p.z)
+          const y = surface(e.p.x, e.p.z, e.p.y)
           if (e.p.y < y) {
             if (y <= 0) { e.life = 0; continue } // gone under
             e.p.y = y; e.v.y *= -.38; e.v.x *= .62; e.v.z *= .62; e.spin *= .5; e.trail = false
@@ -121,7 +122,7 @@ function crumble(x, y, z, color) {
 // A building was hit. What the blast reached is thrown out as lumps, what stood on it topples in one piece.
 const tone = new THREE.Color(), lump = (x, y, z, vx, vy, vz, color, size) => chunksPool.add(x, y, z, vx, vy, vz, { size, life: 9 + Math.random() * 5, color: tone.set(color).multiplyScalar(.6 + Math.random() * .3), g: 40, spin: R(4) })
 const land = (p, color, speed) => { // a falling block breaks up; the faster it came down the further the pieces go
-  const k = Math.min(1.4, .4 + speed / 60); crumble(p.x, Math.max(surface(p.x, p.z), p.y - 5), p.z, color); jolt(.5 * k / (1 + p.distanceTo(ear) / 160))
+  const k = Math.min(1.4, .4 + speed / 60); crumble(p.x, Math.max(surface(p.x, p.z, p.y), p.y - 5), p.z, color); jolt(.5 * k / (1 + p.distanceTo(ear) / 160))
   for (let i = 0; i < few(4); i++) lump(p.x + R(5), p.y, p.z + R(5), R(20 * k), 5 + Math.random() * 14 * k, R(20 * k), color, i ? 2 + Math.random() * 2.5 : 5.5)
 }
 const fell = (d, own, gen) => {
@@ -179,7 +180,7 @@ function burst(d, wet) { // a car, a wagon or a piece of a ship goes up in flame
   smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
-  mine = !byFoe; if (damage) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
+  mine = !byFoe; const up = p.y > HIGH; if (up && damage && aloft(p.y) && p.y - surface(p.x, p.z, p.y) < r * .5) bomb(p.x, p.z, r * .62); if (damage && !up) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (!e.ship && gap(p, e) * (e.size ?? 1) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
@@ -187,12 +188,12 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
     if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); if (!d.foe) hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
     if (!damage || !d.body || !fling(d, p, r, burst)) burst(d)
   }
-  life.alarm(p, r); life.rescue.call(p, r)
+  if (!up) { life.alarm(p, r); life.rescue.call(p, r) }
   bang(p, r, damage); hooks.boom?.(p, r, damage)
 }
 export function bang(p, r, damage) { // only what it looks and sounds like
   shove(p, r); sfx.boom(p, r); punchHole(p, r)
-  const y = surface(p.x, p.z), wet = ground(p.x, p.z) < 0 && p.y < 8
+  const y = surface(p.x, p.z, p.y), wet = ground(p.x, p.z) < 0 && p.y < 8
   for (let i = 0; i < few(10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
   for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
   for (let i = 0; i < few(40); i++) ember(p.x + R(r * .2), p.y + 4, p.z + R(r * .2), r * 1.4)
@@ -200,7 +201,7 @@ export function bang(p, r, damage) { // only what it looks and sounds like
   for (let i = 0; i < few(28); i++) smoke(p.x + R(r * .42), p.y + 6 + Math.random() * r * .8, p.z + R(r * .42), r * (.12 + Math.random() * .2), 3 + Math.random() * 4, wet ? 0xf3f0f6 : [0x5a5070, 0x6f6488, 0x8b8396][i % 3], 10)
   for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28; puffs.add(p.x, y + 2, p.z, Math.cos(a) * r * 3.2, 3, Math.sin(a) * r * 3.2, { size: r * .04, end: r * .13, life: 1.6, color: wet ? 0xf3f8f8 : 0xcfada1, drag: 2.2, spin: 0 }) } // dust driven out along the ground
   for (let i = 0; i < few(24); i++) chunksPool.add(p.x, p.y + 2, p.z, R(r), r * (.5 + Math.random()), R(r), { size: 1 + Math.random() * 2.4, life: 7, color: wet ? 0x97b6c2 : i % 2 ? 0x6f4c38 : 0x4a3230, g: 38 })
-  if (!wet) { embers.push({ p: p.clone().setY(ground(p.x, p.z)), t: 16 }); if (embers.length > 8) embers.shift() }
+  if (!wet) { embers.push({ p: p.clone().setY(aloft(p.y) ? y : ground(p.x, p.z)), t: 16 }); if (embers.length > 8) embers.shift() }
   if (r > 200) cloud(p, y, r, wet)
   jolt(1.6 / (1 + p.distanceTo(ear) / (r > 200 ? 1500 : 300)))
 }
@@ -276,11 +277,11 @@ function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts
   }
   if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); if (!foe && h.kind === 'warship') life.fleet.wake(h.on); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if ((h.kind === 'train' && !h.safe || h.frail || h.chip?.(foe ? 0 : n)) && !foe) explode(p.clone(), 14, false); return true }
   if (h = treeAt(p.x, p.y, p.z)) { felled(h, p, v.set(R(), 0, R())); return true }
-  const y = surface(p.x, p.z)
+  const y = surface(p.x, p.z, p.y)
   if (p.y < y) {
     const wet = y <= 0, car = !foe && carNear(p, 6); sfx.impact(p); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false)
-    for (let i = 0; i < 3; i++) chunksPool.add(p.x, y, p.z, R(5), 12 + Math.random() * 10, R(5), { size: .8 + Math.random(), life: 1.1, color: wet ? 0xdfeceb : 0xb09468, g: 30 })
-    smoke(p.x, y + 1, p.z, 4.5, .8, wet ? 0xdfeceb : 0xc4aa80); return true
+    for (let i = 0; i < 3; i++) chunksPool.add(p.x, y, p.z, R(5), 12 + Math.random() * 10, R(5), { size: .8 + Math.random(), life: 1.1, color: wet ? 0xdfeceb : aloft(y) ? 0x8b8396 : 0xb09468, g: 30 })
+    smoke(p.x, y + 1, p.z, 4.5, .8, wet ? 0xdfeceb : aloft(y) ? 0xc5cad6 : 0xc4aa80); return true
   }
 }
 export const breakBlock = (h, all = false, fall = onFall) => { tell('b', h.c.cx, h.c.cz, h.b.base + h.n, +all); killBlock(h, fall, all) }
@@ -373,7 +374,7 @@ export function fireMissile(f, aim, lock) {
     return true
   }
   if (A.beam) { if (f.landed) { sfx.dry(); return false } loaded[i] = false; cool = A.cool; hooks.beam(f, A, false); return true }
-  if (A.fat && f.pos.y > HIGH) { loaded[i] = false; cool = A.cool; sfx.clunk(); jolt(.4); hooks.orbital(f, A); return true }
+  if (A.fat && f.pos.y > HIGH && !aloft(f.pos.y)) { loaded[i] = false; cool = A.cool; sfx.clunk(); jolt(.4); hooks.orbital(f, A); return true }
   if (A.bombs || A.rockets || A.spray) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
   if (A.salvo) {
     const T = pick(f, A); loaded[i] = false; cool = A.cool; sfx.launch(); jolt(.5); buzz(30, 1)
@@ -447,7 +448,7 @@ function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight block
   const h = e.ghost ? null : blockAt(p.x, p.y, p.z)
   if (h) { breakBlock(h); sfx.impact(p); if (++e.cut > 8) return h }
   if (lifeAt(p.x, p.y, p.z)) { if (!e.ghost) explode(p.clone(), 50, false); return { ground: true } }
-  return p.y < surface(p.x, p.z) ? { ground: true } : null
+  return p.y < surface(p.x, p.z, p.y) ? { ground: true } : null
 }
 export const missileCount = () => loaded.filter(Boolean).length
 export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; player.flash = chaff.t = 0; clouds.length = 0 }

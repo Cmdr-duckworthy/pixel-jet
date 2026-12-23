@@ -1,5 +1,6 @@
 // One cockpit per plane, each after the real one: the Su-27, the Gripen, the F-22, the F-35B, the SR-72 after the SR-71 and X-15, the Ag Cat, the P-51, the B-25, the A-10, the C-130J.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
+import { aloft, lunar } from './lunar.js'
 import { Vector3 } from 'three'
 import { hudParts, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
 import { surface, blockAt } from './world.js'
@@ -68,13 +69,13 @@ const rg = radar.getContext('2d'), fan = []
 for (let y = 0; y < 44; y++) for (let x = 0; x < 82; x++) { const dx = x - 40.5, dy = 43 - y, r = Math.hypot(dx, dy), a = Math.atan2(dx, dy); if (r < 43 && r > 3 && Math.abs(a) < .85) fan.push({ x, y, r, a }) }
 fan.sort((a, b) => a.a - b.a)
 let beam = 0, inks, swept = 0
-const AMBERS = ['#1a100c', '#3a2214', '#6b4018', '#a86a24', '#e8b050', '#ffe9a0'], GREENS = ['#0c1a12', '#143a24', '#1f6b3c', '#3fa862', '#86f0a8', '#d8ffe0'], BLUES = ['#142850', '#24563f', '#3f8050', '#8fa860', '#d8c890', '#fffdf5']
+const AMBERS = ['#1a100c', '#3a2214', '#6b4018', '#a86a24', '#e8b050', '#ffe9a0'], GREENS = ['#0c1a12', '#143a24', '#1f6b3c', '#3fa862', '#86f0a8', '#d8ffe0'], GREYS = ['#242133', '#4c495d', '#686077', '#8b8396', '#c5cad6', '#fffdf5'], BLUES = ['#142850', '#24563f', '#3f8050', '#8fa860', '#d8c890', '#fffdf5']
 export function sweep(f, heading, t) { // only while someone can see it; after a break the whole fan is painted at once
-  const ramp = cockpitOf(f).ramp; if (inks !== ramp) { inks = ramp; rg.clearRect(0, 0, 82, 44) } // another jet, another screen
+  const moon = aloft(f.pos.y), ramp = moon ? GREYS : cockpitOf(f).ramp; if (inks !== ramp) { inks = ramp; rg.clearRect(0, 0, 82, 44) } // another jet, another screen
   const n = Math.abs(t - swept) > .1 ? fan.length : 26; swept = t
   for (let i = 0; i < n; i++) {
-    const p = fan[beam = (beam + 1) % fan.length], a = heading + p.a, x = f.pos.x + Math.sin(a) * p.r * 42, z = f.pos.z - Math.cos(a) * p.r * 42, h = surface(x, z)
-    const slope = h - surface(x + 14, z), k = h <= 0 ? 0 : blockAt(x, h + 5, z) ? 4 + (p.x & 1) : Math.max(1, Math.min(5, Math.floor(1.5 + h / 130 + slope / 7)))
+    const p = fan[beam = (beam + 1) % fan.length], a = heading + p.a, x = f.pos.x + Math.sin(a) * p.r * 42, z = f.pos.z - Math.cos(a) * p.r * 42, h = moon ? lunar(x, z) : surface(x, z)
+    const slope = h - (moon ? lunar(x + 14, z) : surface(x + 14, z)), k = moon ? Math.max(1, Math.min(4, Math.round(2.4 + slope / 2))) : h <= 0 ? 0 : blockAt(x, h + 5, z) ? 4 + (p.x & 1) : Math.max(1, Math.min(5, Math.floor(1.5 + h / 130 + slope / 7)))
     rg.fillStyle = ramp[k]; rg.fillRect(p.x, p.y, 1, 1)
   }
 }
@@ -184,10 +185,10 @@ export const COCKPITS = {
   14: { T: { panel: '#c9ccd6', edge: '#f4f2ee', deep: '#2b2d36', label: '#4a4c58' }, ramp: BLUES, glass: [208, 70, 433], arch: u => 34 * u ** 4, draw() {
     coaming(282, 16, '#f4f2ee'); bows(12, '#f4f2ee'); rim(this)
     panel(3, 311, 109); px(562, 316, 75, 44, '#8f95ab'); panel(116, 296, 398); screen(126, 300, 378, 60); px(255, 303, 1, 54, '#273663'); px(384, 303, 1, 54, '#273663'); for (let i = 0; i < 6; i++) px(14 + i * 9, 330, 5, 5, i % 3 ? '#8f95ab' : '#4f8cff')
-    text('MACH', 131, 303, '#7197a5'); text('30', 239, 325, '#7197a5'); text('HALO', 264, 303, '#7197a5'); text('EARTH', 264, 351, '#7197a5')
+    text('MACH', 131, 303, '#7197a5'); text('30', 239, 325, '#7197a5');
     const m = map(404, 302, BLUES, false), C = '#7fe8ff'
     return [throttle(), s => { big(mach(s).toFixed(1), 131, 312, CREAM, 0, false); bar(131, 325, 104, mach(s) / 30, C); text(s.f.retro > .05 ? 'REVERSE' : s.f.space ? 'THRUSTER' : 'ENGINES', 131, 335, s.f.retro > .05 ? AMBER : C); bar(131, 343, 104, s.f.throttle, s.f.throttle > .75 ? AMBER : C); text(AMMO[sel].name, 131, 351, CREAM); for (let i = 0; i < 6; i++) px(200 + i * 6, 350, 4, 7, i < missileCount() ? AMBER : '#242133') },
-      s => { for (let i = 0; i < 40; i++) px(286, 311 + i, 1, 1, i % 4 ? '#273663' : '#7197a5'); px(283, 309, 7, 2, CREAM); px(284, 350 - Math.min(41, s.ft / 333000 * 41), 5, 3, C); text('FT', 300, 311, '#7197a5'); text(pad(s.ft, 6), 315, 311, CREAM); text('KT', 300, 321, '#7197a5'); text(pad(s.kt, 5), 315, 321, CREAM); text('G', 300, 331, '#7197a5'); text(s.f.g.toFixed(1), 315, 331, CREAM) }, horizon(362, 330, 17, 20),
+      s => { const moon = aloft(s.f.pos.y), far = s.f.pos.y > 130000; text(far ? 'FAR' : 'HALO', 264, 303, '#7197a5'); text(moon ? 'MOON' : 'EARTH', 264, 351, '#7197a5'); for (let i = 0; i < 40; i++) px(286, 311 + i, 1, 1, i % 4 ? '#273663' : '#7197a5'); px(283, 309, 7, 2, CREAM); px(284, 350 - Math.min(41, s.ft / (moon ? 600000 : far ? 900000 : 333000) * 41), 5, 3, C); text('FT', 300, 311, '#7197a5'); text(pad(s.ft, 6), 315, 311, CREAM); text('KT', 300, 321, '#7197a5'); text(pad(s.kt, 5), 315, 321, CREAM); text('G', 300, 331, '#7197a5'); text(s.f.g.toFixed(1), 315, 331, CREAM) }, horizon(362, 330, 17, 20),
       s => clip(386, 302, 116, 57, () => m(s)), warnings(290, 344, 26), sideStick()]
   } },
   // Plain grey, two of every engine dial, a wide glass and a list of what hangs under the wings

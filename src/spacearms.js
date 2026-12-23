@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { scene, camera, NOISE, skyTime } from './render.js'
 import { HIGH } from './flight.js'
+import { aloft } from './lunar.js'
 import { ground, surface, blockAt } from './world.js'
 import { carNear, lifeAt } from './life.js'
 import { hooks, foes, wreck, breakBlock, explode, spark, puff, jolt, buzz, say } from './fx.js'
@@ -26,13 +27,13 @@ export const clearArms = () => { falls.length = glow = 0; for (const b of beams)
 function cut(b) { // once every few steps: everything along the beam, until it has gone through enough
   const { f, A } = b, own = !b.ghost; let left = 9, d = 12; b.len = REACH
   if (own) for (const e of foes) { if (e.friend || !(e.hp > 0)) continue; v.subVectors(e.p, p); const along = v.dot(dir); if (along > 0 && along < REACH && v.addScaledVector(dir, -along).length() < 9 * (e.size ?? 1) + along * .012) { wreck(e, A.hit); spark(e.p.x, e.p.y, e.p.z, 0, 0, 0, { size: 4, life: .2, color: 0xcbe8ff }) } }
-  if (p.y > HIGH) return
+  const moon = aloft(p.y); if (p.y > HIGH && !moon) return
   for (; d < REACH; d += 5) {
-    v.copy(dir).multiplyScalar(d).add(p); if (v.y > 420) continue
+    v.copy(dir).multiplyScalar(d).add(p); if (v.y > 420 && !moon) continue
     const h = blockAt(v.x, v.y, v.z)
     if (h) { if (own) breakBlock(h); spark(v.x, v.y, v.z, Math.random() * 30 - 15, Math.random() * 20, Math.random() * 30 - 15, { size: 1.2, life: .5, color: 0xffe9a0, g: 30 }); if (!--left) break; continue }
     if (lifeAt(v.x, v.y, v.z)) { const c = carNear(v, 7); if (own) explode(c ? new THREE.Vector3(c.x, c.y + 1, c.z) : v.clone(), c ? 9 : 16, false); left -= 3; if (left <= 0) break }
-    if (v.y < surface(v.x, v.z)) { const wet = ground(v.x, v.z) < 0; for (let i = 0; i < 3; i++) { spark(v.x, v.y + 1, v.z, Math.random() * 40 - 20, 10 + Math.random() * 25, Math.random() * 40 - 20, { size: 1.1, life: .6, color: wet ? 0xcbe8ff : 0xffe9a0, g: 40 }); puff(v.x, v.y + 2, v.z, 5, 1.6, wet ? 0xf3f0f6 : 0x5a5070, 10) } break }
+    if (v.y < surface(v.x, v.z, v.y)) { const wet = !moon && ground(v.x, v.z) < 0; for (let i = 0; i < 3; i++) { spark(v.x, v.y + 1, v.z, Math.random() * 40 - 20, 10 + Math.random() * 25, Math.random() * 40 - 20, { size: 1.1, life: .6, color: wet ? 0xcbe8ff : 0xffe9a0, g: 40 }); puff(v.x, v.y + 2, v.z, 5, 1.6, wet ? 0xf3f0f6 : 0x5a5070, 10) } break }
   }
   b.len = Math.min(REACH, d)
 }

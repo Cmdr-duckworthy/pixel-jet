@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { EARTH } from './space.js'
 import { HIGH } from './flight.js'
+import { MOON, aloft, PITTED, REGOLITH } from './lunar.js'
 export let W = 640, H = 360 // the picture takes the shape of the screen: at least 640x360, or 360 wide on an upright phone
 export const SUN = new THREE.Vector3(-0.62, 0.46, -0.5).normalize()
 
@@ -33,6 +34,7 @@ export const FOG = 125 // how high a fog bank reaches
 export const SKY = /* glsl */`
 uniform vec3 sky[19];${EARTH}
 vec3 skyCol(vec3 d){
+  if(moonside())d=away(d);
   float e=d.y+rise(),y=max(e,0.), s=max(dot(normalize(d.xz+1e-5),normalize(vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),0.);
   vec3 c=mix(sky[0],sky[1],s*s*(e<0.?min(1.,dot(d.xz,d.xz)*1.3):1.)),low=c;
   c=mix(c,mix(sky[2],sky[3],s*s*s),smoothstep(.02,.3,y));
@@ -68,7 +70,7 @@ f3e4cf f5d6a1 cbd5db eecd9a e7c499 e6c8b2 d5b19f dfb893 d7b5ad ceb084 9eb6bc cea
 958076 857695 8c6555 6f6e84 507392 55597a 425f85 964748 743a45 4e4e6a 34507a 3b436d 273663 2a3d6b 202f5b 1c2850 181d39
 c4402f d9542f 8f2a30 e08a35 d9a93c 7d8a4a 5a6b3f 3d5443 2e4a48 4fa0ae 7cc7c4 2f6f96 b0a45c e0603c f08a50 ffe9a0 fffdf5 c5cad6 8f95ab 5d6280
 fcc566 f8b552 f2a24c f6d08c eebb7a e8a566 dc9058
-5a7a40 6d8a45 7d9a4a 8fae56 e89aae f2bcc6 5fd8a0 3f9a80 2c5f62 6a4a9a`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
+5a7a40 6d8a45 7d9a4a a8a9b8 8fae56 e89aae f2bcc6 5fd8a0 3f9a80 2c5f62 6a4a9a`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
 const LUT = 48 // nearest-palette lookup cube, so the screen pass costs one texture read
 const cube = new Uint8Array(LUT ** 3 * 4)
 for (let b = 0, n = 0; b < LUT; b++) for (let g = 0; g < LUT; g++) for (let r = 0; r < LUT; r++, n += 4) {
@@ -107,10 +109,12 @@ export function setClock(t) {
   for (let j = 0; j < 30; j++) skyNow[j] = mix(A.sky[j], B.sky[j])
   const w = clock.storm; if (w) for (let j = 0; j < 30; j += 3) { const g = (skyNow[j] + skyNow[j + 1] + skyNow[j + 2]) / 3 * .62; for (let c = 0; c < 3; c++) skyNow[j + c] += (g * (.9 + c * .1) - skyNow[j + c]) * w * .8 }
   for (const [at, y] of [[30, mix(sun0, sun1)], [33, mix(moon0, moon1)]]) { const l = Math.hypot(1, y); skyNow[at] = LOW.x / l; skyNow[at + 1] = y / l; skyNow[at + 2] = LOW.y / l }
-  skyNow[38] = w; skyNow[36] = clock.dark = mix(A.dark, B.dark); skyNow[37] = clock.dim = mix(A.dim, B.dim)
+  const out = aloft(camera.position.y) ? 1 : THREE.MathUtils.smoothstep(camera.position.y, 125000, 290000) // on the way to the moon there is no night, and the sun moves to where the light up there comes from
+  if (out) { const a = aloft(camera.position.y) ? 1.326 * (1 - THREE.MathUtils.smoothstep(camera.position.y - MOON, 3000, 90000)) : 0, y = Math.sin(a) * SUN.z - Math.cos(a) * SUN.y, z = -Math.sin(a) * SUN.y - Math.cos(a) * SUN.z /* away() in space.js */; skyNow[30] += (SUN.x - skyNow[30]) * out; skyNow[31] += (y - skyNow[31]) * out; skyNow[32] += (z - skyNow[32]) * out; const l = Math.hypot(skyNow[30], skyNow[31], skyNow[32]); for (let j = 30; j < 33; j++) skyNow[j] /= l }
+  skyNow[38] = w; skyNow[36] = clock.dark = mix(A.dark, B.dark) * (1 - out); skyNow[37] = clock.dim = mix(A.dim, B.dim)
   const [s0, si, h0, g0, hi] = A.light, [s1, sj, h1, g1, hj] = B.light
   sun.color.set(s0).lerp(mixed.set(s1), k); sun.intensity = mix(si, sj) * (1 - w * .7); air.color.set(h0).lerp(mixed.set(h1), k); air.groundColor.set(g0).lerp(mixed.set(g1), k); air.intensity = mix(hi, hj) * (1 - w * .15)
-  const o = THREE.MathUtils.smoothstep(camera.position.y, 5000, 26000) * (1 - clock.dark * .8); if (o) { sun.color.lerp(mixed.set(0xfffcf4), o); air.color.lerp(mixed.set(0xb4bed2), o); air.groundColor.lerp(mixed.set(0x5a6680), o); sun.intensity += (3.7 - sun.intensity) * o; air.intensity += (1.5 - air.intensity) * o } // no air to colour the light: out there white is white
+  const o = THREE.MathUtils.smoothstep(camera.position.y, 5000, 26000) * (1 - clock.dark * .8); if (o) { sun.color.lerp(mixed.set(0xfffcf4), o); air.color.lerp(mixed.set(0xb4bed2), o); air.groundColor.lerp(mixed.set(0x5a6680), o); sun.intensity += (3.7 - sun.intensity) * o; air.intensity += (1.5 + out * .9 - air.intensity) * o } // no air to colour the light: out there white is white
 }
 setClock(0)
 export function aimSun(c, half = 420) { // half: how far the shadow map reaches, small for close-ups
@@ -125,12 +129,13 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   uniforms: { time: skyTime, sky: skyUniform },
-  fragmentShader: `varying vec3 d;uniform float time;${NOISE}${SKY}
+  fragmentShader: `varying vec3 d;uniform float time;${NOISE}${SKY}${PITTED}${REGOLITH}
   void main(){
-    vec3 n=normalize(d),c=skyCol(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
-    if(night>.05&&E>.02){ // stars: one here and there in a grid, each about a pixel. Out there they show by day
+    vec3 v=normalize(d),n=v,c=skyCol(v);if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
+    float open=E*max(1.,eye().y/100000.);
+    if(night>.05&&open>.02){ // stars: one here and there in a grid, each about a pixel. Out there they show by day
       vec3 m=abs(n);vec2 g=(m.y>max(m.x,m.z)?n.xz/n.y:m.x>m.z?n.yz/n.x+7.:n.xy/n.z+3.)*85.;float h=hs(floor(g));
-      if(h>.955&&length(fract(g)-.5)<.24)c=mix(c,mix(hex(0x7197a5),hex(0xfffdf5),step(.985,h)),night*smoothstep(.02,.2+away*.1,E));
+      if(h>.955&&length(fract(g)-.5)<.24)c=mix(c,mix(hex(0x7197a5),hex(0xfffdf5),step(.985,h)),night*smoothstep(.02,.2+away*.1,open));
     }
     if(sky[14].x*dark>.01&&n.y>.02){ // northern lights: three curtains of rays, opposite where the sun went down
       float az=atan(n.x*${LOW.y.toFixed(4)}-n.z*${LOW.x.toFixed(4)},-dot(n.xz,vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),show=sky[14].x*dark*smoothstep(2.6,1.3,abs(az));
@@ -148,11 +153,12 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
     c=mix(c,lit,smoothstep(.54,.6,q)*up*.8);
     c=mix(c,mix(lit,hex(0xf3e4cf),.6*(1.-dark)),smoothstep(.66,.69,q)*up*.8);
     float up2=smoothstep(-.02,.0,E);
-    c=mix(c,hex(0x55597a),smoothstep(.985,.9985,mo)*.6*dark);
-    if(mo>.9986&&E>0.)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
+    if(away<.5)c=mix(c,hex(0x55597a),smoothstep(.985,.9985,mo)*.6*dark);
+    if(mo>.9986&&E>0.&&away<.5)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
     if(s>.9938&&E>0.)c=n.y>.128||away>.5?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
-    gl_FragColor=vec4(bank(mix(c,skyCol(n),sky[12].z*.95),n,3000.),1.);}`, // a storm hides the sun and everything else up there
+    if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);c=mix(c,moonball(c,m?v:vec3(v.x,-v.yz),q),smoothstep(12000.,30000.,cameraPosition.y));} // the moon you can fly to
+    gl_FragColor=vec4(bank(mix(c,skyCol(v),sky[12].z*.95*(1.-away)),v,3000.),1.);}`, // a storm hides the sun and everything else up there
 }))
 sky.renderOrder = -10
 sky.frustumCulled = false

@@ -34,7 +34,7 @@ export function aimBombs(f, r, count = COUNT) { // r 0: put away
   const pos = g.attributes.position, at = g.attributes.at
   for (let j = 0, n = 0; j <= NV; j++) for (let i = 0; i <= NU; i++, n++) {
     const a = i / NU * size.value.x, b = (j / NV * 2 - 1) * r, x = first.x + way.x * (a - r) - way.z * b, z = first.z + way.z * (a - r) + way.x * b
-    pos.setXYZ(n, x, surface(x, z) + 1.5, z); at.setXY(n, a, b)
+    pos.setXYZ(n, x, surface(x, z, first.y) + 1.5, z); at.setXY(n, a, b)
   }
   pos.needsUpdate = at.needsUpdate = true
 }

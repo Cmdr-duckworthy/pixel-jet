@@ -1,3 +1,4 @@
+import { MOON, aloft } from './lunar.js'
 import { front } from './frontline.js'
 import { base } from './front.js'
 import { Vector3 } from 'three'
@@ -178,7 +179,7 @@ function bracket(q, r, a, k, c) { // four corners round a target
 }
 function drawTargets(f, seeker, inside, t) {
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
-  if (player.hp < LOW) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
+  if (player.hp < LOW && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   if (race.active) marks.push([race.mark, AMBER])
   if (front.on && front.goal && Math.hypot(front.goal.x - f.pos.x, front.goal.z - f.pos.z) > 260) marks.push([front.mark, front.goal.own > 0 ? '#7ce0cc' : AMBER])
@@ -227,7 +228,7 @@ const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL R
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room }) {
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
-  const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = f.pos.y * 3, quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = (f.pos.y - floor) * 3
+  const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = (f.pos.y - (aloft(f.pos.y) ? MOON : 0)) * 3, quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = (f.pos.y - floor) * 3
   const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
   if (inside && !f.tank) sweep(f, az, t)
   if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive) drawTank(f, hd, touch) }

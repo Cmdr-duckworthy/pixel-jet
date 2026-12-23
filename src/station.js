@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { scene, camera, clock, shade } from './render.js'
 import { HIGH } from './flight.js'
+import { aloft } from './lunar.js'
 import { Build } from './jet.js'
 
 const LAP = 720, AWAY = 40000, SPIN = .03, { smoothstep, clamp } = THREE.MathUtils
@@ -80,6 +81,7 @@ const o = new THREE.Group(), turning = new THREE.Group(), body = still.mesh(hull
 const star = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0xfffdf5, fog: false })) // far off it is a bright point of light
 o.visible = star.visible = false; scene.add(o, star)
 export const model = o
+export { block, beam, hull, light, WHITE, PALE, GREY, BLACK, COAL, GLASS, WARM, COLD } // moonbase.js is built the same way
 
 export function stepStation(dt, now) { // now: the time everyone shares. It is followed smoothly, because it does not tick as evenly as the game
   const s = station; s.t = s.t === null || Math.abs(now - s.t) > 1 ? now : s.t + dt + (now - s.t - dt) * .02
@@ -118,6 +120,7 @@ export function hit(from, to) {
 }
 const FAR = 2400
 export function drawStation() { // the lens only sees 4,000 units, so further off it is drawn closer and smaller: it looks the same
+  if (aloft(camera.position.y)) { o.visible = star.visible = shade.on = false; return }
   const d = v.subVectors(station.p, camera.position).length(), k = Math.min(1, FAR / d); o.visible = d < 60000; shade.on = d < 3000
   if (o.visible) { o.position.copy(camera.position).addScaledVector(v, k); o.scale.setScalar(k); o.rotation.y = -station.a; turning.rotation.z = -station.spin }
   star.visible = d > 9000 && (camera.position.y > HIGH || clock.dark > .3 && clock.storm < .5); if (star.visible) { star.position.copy(camera.position).addScaledVector(v, 2900 / d); star.scale.setScalar(clamp(26 * 9000 / d, 5.5, 14)) }

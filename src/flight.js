@@ -1,5 +1,6 @@
 import { Vector3, Quaternion, Matrix4, Euler } from 'three'
 import { CARRIER, deck, deckNear } from './height.js'
+import { MOON, aloft } from './lunar.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
 export const TICK = 1 / 60, G = 20
 export const HIGH = 4700 // from here up the ground is only part of the sky (render.js), so the world below can stand still
@@ -7,6 +8,8 @@ export let DT = TICK // shorter in slow motion, so it stays smooth
 export const setStep = d => { DT = d }
 export const EDGE = 20000 // and from here up the space plane's thruster takes over from its engines
 const WARP = 6700 // Mach 30
+// How fast the thruster can go at that height: it comes on as the last of the air goes, or as the moon's ground falls away
+export const topAt = y => 900 + (WARP - 900) * ease((y - (aloft(y) ? MOON : EDGE)) / 20000)
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) }
@@ -52,7 +55,7 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0, space: false, retro: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0 })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -86,13 +89,14 @@ export class Flight {
     const want = this.hover ? .5 + throttle * .5 : 1; this.throttle = dead ? 0 : this.throttle + (want - this.throttle) * .2
     this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0, shut: false, kick: 0, armed: 0, flip: 0, loose: 0 })
   }
+  // sink: how fast the moon pulls it down. Little enough that any speed holds it up, and slow it settles like a feather
   // Out in space: no air and no weight. It goes where the nose points, the lever sets how fast, and to slow down it fires forwards out of the nose.
   // steer: a phone's thumb, which turns the nose sideways and up by itself instead of rolling and pulling
   coast({ pitch, roll, yaw, throttle, steer }) {
     if (!this.space) { this.space = true; if (this.throttle > .3) this.kick = .9 }
     this.kick = Math.max(0, this.kick - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q); this.bank = Math.atan2(-r.y, u.y)
-    const s = 1 - Math.exp(-7 * DT), top = 900 + (WARP - 900) * ease((this.pos.y - EDGE) / 20000), want = top * this.throttle ** 2 // the thruster comes on as the last of the air goes
+    const s = 1 - Math.exp(-7 * DT), top = topAt(this.pos.y), want = top * this.throttle ** 2
     if (this.barrel > 0) { this.barrel -= DT; if (this.barrel <= 1e-6) this.barrel = 0 }
     if (steer && !this.barrel) {
       this.pr = this.rr = this.yr = 0; const up = clamp(Math.asin(clamp(f.y, -1, 1)) + steer.y * 1.1 * DT * 4, -1.45, 1.45), side = Math.atan2(f.x, -f.z) + steer.x * 1.1 * DT * 4
@@ -102,10 +106,11 @@ export class Flight {
       this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
       axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize()
     }
-    let v = this.vel.length(); if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
+    this.vel.y += this.sink; let v = this.vel.length(); if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
     this.retro += (clamp((v - want - 4) / 60, 0, 1) - this.retro) * .2
     v += clamp(want - v, -(1900 + Math.max(0, v - top) * 2) * DT, 1500 * DT)
-    this.vel.copy(lv).multiplyScalar(v); this.pos.addScaledVector(this.vel, DT)
+    const weight = aloft(this.pos.y) ? 1 - ease((this.pos.y - MOON - 500) / 3000) : 0; this.sink += clamp(24 * weight * (1 - ease((v - 20) / 90)) - this.sink, -20 * DT, G / 6 * DT)
+    this.vel.copy(lv).multiplyScalar(v); this.vel.y -= this.sink; this.pos.addScaledVector(this.vel, DT)
     Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false, away: 0 })
   }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
@@ -211,12 +216,12 @@ export class Flight {
     if (up < 22 && sink > 6) vel.y += (sink - 6) * 5 * DT // ground effect softens the last few metres
     f.set(0, 0, -1).applyQuaternion(this.q)
     if (up > 0 || sink > 26 || Math.abs(this.bank) > .6 || f.y < -.3 || Math.abs(climb) > this.speed * .35) return false
-    this.settle(Math.atan2(f.x, -f.z), Math.hypot(vel.x, vel.z)); if (deck(pos.x, pos.z)) { this.wire = true; this.throttle = 0 }
+    this.settle(Math.atan2(f.x, -f.z), Math.hypot(vel.x, vel.z)); if (pos.y < 1000 && deck(pos.x, pos.z)) { this.wire = true; this.throttle = 0 }
     return true
   }
   settle(heading, v = 0) { // on the wheels, at rest unless told otherwise
     if (this.hover) this.throttle = 0
-    Object.assign(this, { landed: true, wheels: true, gear: 1, barrel: 0, hover: false, heading, v, wire: false, shut: false, kick: 0 })
+    Object.assign(this, { landed: true, wheels: true, gear: 1, barrel: 0, hover: false, heading, v, wire: false, shut: false, kick: 0, sink: 0 })
     if (!v) { this.throttle = this.speed = 0; this.vel.set(0, 0, 0) }
   }
   // Rolling on the wheels: throttle up to go, right down to brake, pull back to lift off

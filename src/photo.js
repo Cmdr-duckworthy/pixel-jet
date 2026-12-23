@@ -25,7 +25,7 @@ export function stepPhoto(dt, home) { // home: the camera stays within reach of 
   move.set(on('KeyD', 'KeyA') + s.x * Math.abs(s.x), 0, on('KeyS', 'KeyW') + s.y * Math.abs(s.y)).applyEuler(e.set(photo.pitch, photo.yaw, 0)); move.y += on('KeyE', 'KeyQ') + gp.throttle
   photo.pos.addScaledVector(move, (k.has('ShiftLeft') ? 220 : 70) * dt)
   move.subVectors(photo.pos, home); if (move.length() > REACH) photo.pos.copy(home).add(move.setLength(REACH))
-  photo.pos.y = Math.max(photo.pos.y, surface(photo.pos.x, photo.pos.z) + 1.5)
+  photo.pos.y = Math.max(photo.pos.y, surface(photo.pos.x, photo.pos.z, photo.pos.y) + 1.5)
 }
 export function placePhoto() {
   camera.position.copy(photo.pos); camera.quaternion.setFromEuler(e.set(photo.pitch, photo.yaw, 0)); camera.clearViewOffset(); camera.fov = photo.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld()

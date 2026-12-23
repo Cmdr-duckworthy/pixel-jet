@@ -1,0 +1,66 @@
+// The two railguns: one down the middle of the station's strip, one up a ramp at the moon base. Each throws the space plane at the other at Mach 100.
+// main.js calls stepRail() instead of flying while gun.on, and showRail() once per picture
+import * as THREE from 'three'
+import { scene, camera, NOISE } from './render.js'
+import { MOON, aloft } from './lunar.js'
+import { station, place, onStrip, model as halo } from './station.js'
+import * as luna from './moonbase.js'
+import { topAt } from './flight.js'
+import * as sfx from './audio.js'
+import { say, jolt, buzz } from './fx.js'
+
+const LOAD = 3, TOP = 22200, PUSH = 3600, { smoothstep, clamp } = THREE.MathUtils // seconds to load it, Mach 100, and how hard it shoves on the rail
+export const gun = { on: false, stage: 0, t: 0, s: 0, v: 0, moon: false } // stage 0: loading, 1: on the rail, 2: on the way
+const start = new THREE.Vector3(), turn = new THREE.Quaternion(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(), look = new THREE.Matrix4(), q = new THREE.Quaternion(), O = new THREE.Vector3()
+let hum = 0
+export const canRail = f => !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos))
+const long = () => gun.moon ? luna.railLong : 1300
+const track = (s, out) => gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
+function along(s, out) { track(s, c); return track(s + 2, out).sub(c).normalize() }
+const face = (f, d, k) => { up.set(0, 1, 0).applyQuaternion(f.q); if (Math.abs(d.y) < .97) up.lerp(a.set(0, 1, 0), .04 + (gun.stage < 2 ? .9 : 0)); look.lookAt(O, d, up); f.q.slerp(q.setFromRotationMatrix(look), k) }
+export function fireRail(f) { gun.moon = aloft(f.pos.y); Object.assign(gun, { on: true, stage: 0, t: 0, s: 0, v: 0 }); track(0, c); start.subVectors(f.pos, c); turn.copy(f.q); hum = 0; f.landed = false; f.wheels = true; f.throttle = 0; say('LOADING RAILGUN'); sfx.clunk(); buzz(30) }
+export function stopRail() { gun.on = false }
+export function stepRail(dt, f, { punch }) {
+  const g = gun; g.t += dt; f.space = true; f.retro = 0; f.sink = 0
+  if (g.stage === 0) { // it slides over to the start of the rail while the coils charge
+    const k = smoothstep(g.t, 0, LOAD * .6), old = c.copy(f.pos).clone(); track(0, c); f.pos.copy(c).addScaledVector(start, 1 - k); f.pos.y += f.spec.stand * k; along(0, dir); face(f, dir, k * .12)
+    f.vel.subVectors(f.pos, old).divideScalar(dt).sub(g.moon ? O : station.v); f.speed = 0; f.throttle = g.t / LOAD * .5; jolt(g.t / LOAD * .22)
+    if ((hum -= dt) <= 0) { hum = .22; sfx.beep(110 * 2 ** (g.t / LOAD * 2.4), .26, .05 + g.t / LOAD * .05) }
+    if (g.t < LOAD) return
+    g.stage = 1; f.throttle = 1; f.kick = .9; sfx.ignite(); sfx.cannon(); punch(16); jolt(1); buzz(160, 1); return
+  }
+  f.throttle = 1; f.wheels = false; f.gear = Math.max(0, f.gear - dt * 3); f.kick = Math.max(0, f.kick - dt)
+  if (g.stage === 1) {
+    g.v += PUSH * dt; g.s += g.v * dt; jolt(.5); along(Math.min(g.s, long()), dir); track(g.s, f.pos).y += f.spec.stand; face(f, dir, 1); f.vel.copy(dir).multiplyScalar(f.speed = g.v)
+    if (g.s >= long()) { g.stage = 2; g.t = 0; say('MACH 100') }
+    return
+  }
+  // On the way. Past the middle it slows down for the other end, where it is let go lined up with the strip
+  const there = aloft(f.pos.y) !== g.moon; let d = Infinity
+  if (g.moon) { if (there) { aim.copy(place(0, 170, 1700)); d = aim.distanceTo(f.pos); aim.copy(place(0, 170 + d * .06, 1700 + d * .4)) } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98) }
+  else if (there) { aim.set(0, MOON + 1500, 4200); d = aim.distanceTo(f.pos); aim.y += d * .15; aim.z += d * .32 } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98)
+  g.v = Math.min(g.v + 9000 * dt, TOP, Math.max(g.moon ? 220 : 420, d * 1.15)); f.throttle = g.v < TOP && d < 1e6 ? .25 : 1; f.retro = d < 22000 ? .8 : 0
+  dir.copy(f.vel).normalize().lerp(a.subVectors(aim, f.pos).normalize(), 1 - Math.exp(-dt * Math.min(3, g.t * 2))).normalize(); if (g.v > 9000) jolt(.12)
+  f.vel.copy(dir).multiplyScalar(f.speed = g.v); f.pos.addScaledVector(f.vel, dt); face(f, dir, .3)
+  if (d < 350 || g.t > 60) { g.on = false; f.throttle = Math.sqrt(g.v / topAt(f.pos.y)); f.kick = 0; f.retro = 0; say(g.moon ? 'BACK AT HALO' : 'THE MOON'); sfx.fanfare(); buzz(40) }
+}
+
+// Lights along the rails: a slow pulse, then faster and brighter as it charges. Ahead of the plane they light up as it goes
+const t = { value: 0 }, power = { value: 0 }
+const strips = (n, at) => { // two lines of lights along a track
+  const p = [], s = [], A = new THREE.Vector3(), B = new THREE.Vector3()
+  for (let i = 0; i < n * 25 - 1; i += 25) { at(i, A); at(i + 25, B); for (const e of [-1, 1]) for (const [o, x, l] of [[A, 5, 0], [A, 6.6, 0], [B, 6.6, 25], [A, 5, 0], [B, 6.6, 25], [B, 5, 25]]) { p.push(o.x + e * x, o.y + .8, o.z); s.push(i + l) } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('s', new THREE.Float32BufferAttribute(s, 1))
+  return new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t, k: power }, vertexShader: 'attribute float s;varying float v;void main(){v=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform float t,k;varying float v;${NOISE}\nvoid main(){float w=fract(v/160.-t*(.35+k*3.)),b=max(step(w,.12+k*.5),step(.97,k)),g=step(.5,fract(v/12.5));gl_FragColor=vec4(b>.5?(k>.6?hex(0xfffdf5):hex(0x7fe8ff)):mix(hex(0x1c2850),hex(0x34507a),g),1.);}` }))
+}
+halo.add(strips(52, (s, o) => o.set(0, 0, 620 - s))); luna.model.add(strips(Math.floor(luna.railLong / 25), luna.rail))
+// At Mach 100 there is nothing out there to rush past, so streaks do
+const tube = new THREE.CylinderGeometry(26, 26, 900, 40, 1, true).rotateX(Math.PI / 2), fast = { value: 0 }
+const streaks = new THREE.Mesh(tube, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { t, k: fast }, vertexShader: 'varying vec2 a;void main(){a=vec2(uv.x,position.z);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform float t,k;varying vec2 a;${NOISE}\nvoid main(){float c=floor(a.x*90.),r=hs(vec2(c,3.)),z=fract(a.y/(260.+r*300.)-t*(2.2+r*2.)+r*9.);if(r>k*.6||abs(fract(a.x*90.)-.5)>.16||z>.34)discard;gl_FragColor=vec4(z<.05||r<.1?hex(0xfffdf5):r<.35?hex(0xcbe8ff):hex(0x4f8cff),1.);}` }))
+streaks.frustumCulled = false; streaks.visible = false; streaks.renderOrder = 1; scene.add(streaks)
+export function showRail(f, now) {
+  t.value = now % 500; power.value = !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = gun.on ? clamp((f.speed - 3000) / 12000, 0, 1) : 0
+  streaks.visible = fast.value > .02; if (streaks.visible) { streaks.position.copy(camera.position); streaks.quaternion.setFromUnitVectors(a.set(0, 0, -1), dir.copy(f.vel).normalize()) }
+}
