@@ -16,6 +16,7 @@ import { front } from './frontline.js'
 import { base } from './front.js'
 import { threat } from './threat.js'
 import { heat } from './heat.js'
+import { station } from './station.js'
 
 const R = 33, D = R * 2 + 1, O = R + 3, M = 128, BUDGET = 260, INK = '#110f1c', EDGE = '#55597a', CREAM = '#fffdf5', RED = '#ff6a4a', BLUE = '#8fb4ff', AMBER = '#ffd070', TEAL = '#7ce0cc', GREEN = '#86f0a8'
 const c = document.createElement('canvas'), g = c.getContext('2d')
@@ -65,6 +66,7 @@ function paint(f, t, m) {
   if (front.on) for (const n of front.nodes) put(n, dot(n.own > 0 ? TEAL : RED, n.cap ? m + 1 : m))
   if (f.spec.ship) put(nearestDock(Math.floor(f.pos.x / SIZE), Math.floor(f.pos.z / SIZE)).pier, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9); else { const h = front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); put(h, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9) }
   if (!f.tank) put(CARRIER, roof(BLUE), false)
+  if (f.spec.orbit) put(station.p, roof(TEAL), true, 1e9)
   if (race.home >= 0 && !race.active && !race.last) put(race.mark.p, ring(AMBER), true, 1e9) // the start
   if (race.active) for (let c = COURSES[race.on].p, i = Math.min(c.length - 1, race.i + 3); i >= race.i; i--) put(c[i], i > race.i ? dot(AMBER, 0) : ring(AMBER), i === race.i, 1e9)
   if (front.on && front.goal) put(front.goal, ring(AMBER), true, 1e9)

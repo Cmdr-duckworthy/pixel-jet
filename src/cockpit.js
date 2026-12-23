@@ -180,6 +180,16 @@ export const COCKPITS = {
     text('RPM', 155, 301, T.label, 1); text('OIL', 207, 301, T.label, 1)
     return [throttle(), revs(141, 325), revs(169, 325, 1), heat(197, 325), heat(225, 325, 1), speed(268, 329, 400, [['1', .25], ['2', .5], ['3', .75]]), horizon(322, 329, 20, 20), altitude(376, 329), magnetic(430, 329), warnings(456, 306), sideless(), stick(484, 330)]
   } },
+  // White shells round one wide sheet of dark glass with three pages on it: how fast against Mach 30, the way up from the ground to the station, and the map. Hardly a switch in sight
+  14: { T: { panel: '#c9ccd6', edge: '#f4f2ee', deep: '#2b2d36', label: '#4a4c58' }, ramp: BLUES, glass: [208, 70, 433], arch: u => 34 * u ** 4, draw() {
+    coaming(282, 16, '#f4f2ee'); bows(12, '#f4f2ee'); rim(this)
+    panel(3, 311, 109); px(562, 316, 75, 44, '#8f95ab'); panel(116, 296, 398); screen(126, 300, 378, 60); px(255, 303, 1, 54, '#273663'); px(384, 303, 1, 54, '#273663'); for (let i = 0; i < 6; i++) px(14 + i * 9, 330, 5, 5, i % 3 ? '#8f95ab' : '#4f8cff')
+    text('MACH', 131, 303, '#7197a5'); text('30', 239, 325, '#7197a5'); text('HALO', 264, 303, '#7197a5'); text('EARTH', 264, 351, '#7197a5')
+    const m = map(404, 302, BLUES, false), C = '#7fe8ff'
+    return [throttle(), s => { big(mach(s).toFixed(1), 131, 312, CREAM, 0, false); bar(131, 325, 104, mach(s) / 30, C); text(s.f.retro > .05 ? 'REVERSE' : s.f.space ? 'THRUSTER' : 'ENGINES', 131, 335, s.f.retro > .05 ? AMBER : C); bar(131, 343, 104, s.f.throttle, s.f.throttle > .75 ? AMBER : C); text(AMMO[sel].name, 131, 351, CREAM); for (let i = 0; i < 6; i++) px(200 + i * 6, 350, 4, 7, i < missileCount() ? AMBER : '#242133') },
+      s => { for (let i = 0; i < 40; i++) px(286, 311 + i, 1, 1, i % 4 ? '#273663' : '#7197a5'); px(283, 309, 7, 2, CREAM); px(284, 350 - Math.min(41, s.ft / 333000 * 41), 5, 3, C); text('FT', 300, 311, '#7197a5'); text(pad(s.ft, 6), 315, 311, CREAM); text('KT', 300, 321, '#7197a5'); text(pad(s.kt, 5), 315, 321, CREAM); text('G', 300, 331, '#7197a5'); text(s.f.g.toFixed(1), 315, 331, CREAM) }, horizon(362, 330, 17, 20),
+      s => clip(386, 302, 116, 57, () => m(s)), warnings(290, 344, 26), sideStick()]
+  } },
   // Plain grey, two of every engine dial, a wide glass and a list of what hangs under the wings
   10: { T: { panel: '#565d64', edge: '#838b92', deep: '#262a31', label: '#c3c9c6' }, ramp: GREENS, glass: [222, 76, 419], arch: u => 12 * u ** 6, draw() {
     coaming(281, 19, '#8a9299'); bows(8, '#8a9299'); rim(this)

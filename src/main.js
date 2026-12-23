@@ -3,8 +3,10 @@ import { sky, holes } from './clouds.js'
 import { stepStorm, stormAt, strikeNear, weather, rough, calm } from './storm.js'
 import { wild, stepWild, calmWild, swirl, spoutAt, fogAt, lightsAt } from './wild.js'
 import { skyTime, scene, camera, render, renderer, NOISE, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
-import { Flight, JETS, CLIMB, HIGH, burn, DT, TICK, G, setStep, sweet } from './flight.js'
+import { Flight, JETS, CLIMB, HIGH, EDGE, burn, DT, TICK, G, setStep, sweet } from './flight.js'
 import { stepGlow } from './space.js'
+import * as halo from './station.js'
+import { stepArms, clearArms, watching, beaming } from './spacearms.js'
 import { Tank, Ship, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
@@ -89,6 +91,7 @@ const RIDES = [
   { f: new Ship(TANKS[9]), model: tankModel(9), span: 56, show: 125, tough: .3 },
   { f: new Flight(JETS[12]), model: jetModel(12), span: 10.6, show: 13, tough: .7 },
   { f: new Flight(JETS[13]), model: jetModel(13), span: 16.8, show: 18, tough: .5 },
+  { f: new Flight(JETS[14]), model: jetModel(14), span: 10.8, show: 14, tough: .9 },
 ]
 RIDES.forEach((r, i) => { r.f.ride = i }) // picks the cockpit
 let ride = RIDES[0], f = ride.f, body = ride.model.o
@@ -185,7 +188,7 @@ for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e
 }, { capture: true, passive: true })
 
 const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYaw + x * k); f.aimPitch = THREE.MathUtils.clamp(f.aimPitch + y * k, -.2, .62) } // finer through the sight
-const racer = r => !r?.f.tank && !r?.f.spec.heli // fast enough for games and races
+const racer = r => !r?.f.tank && !r?.f.spec.heli && !r?.f.spec.orbit // fit for games and races. The space plane would win them all
 function setRide(i, at) { // at: { p, a } to be put there instead of at a starting place
   if (party.on) i = party.ship ? 11 : racer(RIDES[i]) ? i : 0
   const from = f.pos.clone(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
@@ -208,10 +211,11 @@ function begin(from = f.pos) {
   if (race.home >= 0 && !rush.on && !f.tank) { const s = grid(race.home); race.last = null; updateWorld(s.p, 0, 999); return reset(s.p, s.heading) } // racing: back to the start line
   const n = Math.max(0, net.id - 1)
   if (f.spec.ship) { const d = dockAt(from), b = berth(d, n), p = new THREE.Vector3(b.x, 0, b.z); docks.taken = d.k; updateWorld(p, 0, 999); return reset(p, b.a) }
+  if (f.spec.orbit && from.y > 60000) { const s = halo.station; reset(halo.place(net.on ? n % 2 * 24 - 12 : 0, f.spec.stand, 640 - (n >> 1) * 40), s.a); f.settle(s.a); return } // lost in space: back at the station
   const s = front.on ? base(from) : strip(from.x, from.z), p = f.tank ? new THREE.Vector3(s.x - 60 - n * 12, 0, s.z + 300) : new THREE.Vector3(s.x + (net.on ? n % 2 * 24 - 12 : 0), 0, s.z + 430 - (n >> 1) * 40) // friends line up side by side
   updateWorld(p, 0, 999); patch(); p.y = ground(p.x, p.z) + (f.tank ? 0 : f.spec.stand); reset(p, 0); if (!f.tank) f.settle(0)
 }
-const parked = (o = f) => (o.spec?.ship ? alongside(o.pos) : baseDist(o.pos.x, o.pos.z) === 0 && !hostile(o.pos.x, o.pos.z) || deck(o.pos.x, o.pos.z) > 0) && o.vel.length() < 4 && (o.tank || o.landed !== false) && !party.on
+const parked = (o = f) => (o.spec?.ship ? alongside(o.pos) : baseDist(o.pos.x, o.pos.z) === 0 && !hostile(o.pos.x, o.pos.z) || deck(o.pos.x, o.pos.z) > 0 || halo.onStrip(o.pos)) && o.vel.length() < 4 && (o.tank || o.landed !== false) && !party.on
 // Main menu: the world stands still while the chosen vehicle waits outside the hangar
 let title = false, dark = false // dark: lightning has cut the power
 const wasAt = new THREE.Vector3(), stage = PARK.clone() // stage: where the main menu looks
@@ -239,7 +243,7 @@ function rejoin() {
   const d = o.vel.clone().setY(0).normalize(), p = o.pos.clone().addScaledVector(d, -70); p.x -= d.z * 25 * net.id; p.z += d.x * 25 * net.id; p.y = Math.max(p.y + 30, surface(p.x, p.z) + 150); reset(p, Math.atan2(d.x, -d.z))
 }
 function showTitle() {
-  patch(); cabin = -1; clearCargo(); stepGiants(0, 0, f, false); stopFront()
+  patch(); cabin = -1; clearCargo(); clearArms(); stepGiants(0, 0, f, false); stopFront()
   if (!title) shelf.last = snapshot(rideName()) ?? shelf.last; clearTape()
   closePhoto(); clearReplay(); stopEmotes(); leaveGame(); leaveRace(); stepRace(0, f, false, false); signals(false); stepQuests(0, t, f, false, false); stepWing(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; view = 0; keys.clear(); calm(); calmWild(); calmVolcano(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(stage, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
@@ -288,6 +292,7 @@ function reset(pos, heading) { patch(); stopDown(); dark = false; f.reset(pos, h
 // Hull gone in the air: the jet falls burning, and there is time to get out
 function shotDown(hit = true) { goDown(f, hit); fell = f.pos; dead = 1; died(); if (hit) { punch(9); fx.jolt(1); fx.buzz(120, 1) } }
 function bail() {
+  if (f.pos.y > EDGE && !down.on) { fx.say('NO AIR OUT THERE'); return sfx.dry() }
   if (!down.on) shotDown(false)
   if (!eject(f)) return
   punch(8); fx.jolt(.6); fx.buzz(60, 1); fx.hooks.score?.('EJECTED')
@@ -311,7 +316,7 @@ const fit = () => { const { width, height } = screen.getBoundingClientRect(); if
 // Camera. Distance is solved from the lens so the 10-unit jet always spans about 10% of the frame.
 const SHARE = .1, ELEV = .36, TILT = .2
 const rig = new THREE.Quaternion(), want = new THREE.Quaternion(), look = new THREE.Matrix4(), o = new THREE.Vector3(), fwd = new THREE.Vector3(), up = new THREE.Vector3(), off = new THREE.Vector3(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion()
-let snap = true, fov = 55, share = SHARE, view = 0, burner = false, peer = 0 // peer: 0 to 1, how far the camera has tilted down to aim bombs
+let snap = true, fov = 55, share = SHARE, view = 0, burner = false, below = 0, peer = 0 // peer: 0 to 1, how far the camera has tilted down to aim bombs
 const bombing = () => !!fx.AMMO[fx.sel].bombs && !dead && !f.landed
 const spring = () => ({ x: 0, v: 0 }), pull = (s, to, k, c) => { s.v += ((to - s.x) * k - s.v * c) * DT; s.x += s.v * DT }
 const lean = spring(), swing = spring(), dip = spring(), kick = spring()
@@ -328,6 +333,7 @@ function moveCamera() {
 
   peer += ((bombing() || down.on && down.out === null ? 1 : down.on && down.flat === null ? .7 : 0) - peer) * (snap ? 1 : .055)
 
+  below += (+watching() - below) * .04 // looks straight down until a bomb dropped from space has gone off
   const to = cockpit && !dead ? 1 : 0
   if (dead) view = 0; else if (snap || !act) view = to; else view = clamp(view + Math.sign(to - view) * DT / .45, 0, 1)
   const s = smoothstep(view, 0, 1)
@@ -362,7 +368,7 @@ function jetChase(wide) {
   if (!orbit.drag && orbit.idle > 2) { orbit.x = Math.atan2(Math.sin(orbit.x), Math.cos(orbit.x)) * .95; orbit.y *= .95 }
   const yaw = orbit.x + swing.x
   const dist = ride.span / share / (2 * Math.tan(wide * Math.PI / 360) * W / H) * (1 + .33 * Math.abs(Math.sin(yaw))) // side-on the exhaust makes it longer
-  let elev = ELEV + orbit.y + dip.x + peer * .32 * (1 - smoothstep(-fwd.y, .15, .6)) // already diving: the ground is in view
+  let elev = ELEV + orbit.y + dip.x + peer * .32 * (1 - smoothstep(-fwd.y, .15, .6)) + below * 1 // already diving: the ground is in view
   const lift = bored(f.pos.x, f.pos.y, f.pos.z) === undefined ? .08 : -.08 // in a tunnel the way out is down
   for (let i = 0; i < 24; i++, elev += lift) { // swing up over terrain instead of clipping through it
     off.set(0, 0, dist).applyQuaternion(q.setFromEuler(e.set(-elev, yaw, 0))).applyQuaternion(rig)
@@ -391,7 +397,7 @@ function tankChase(wide) {
 
 function findAim() { // first solid thing along the nose or the gun
   fwd.set(0, 0, -1).applyQuaternion(f.mount.q)
-  let d = f.tank ? 10 : 20; if (f.pos.y > HIGH) return aim.copy(f.pos).addScaledVector(fwd, 1800)
+  let d = f.tank ? 10 : 20; if (f.pos.y > HIGH) return aim.copy(f.pos).addScaledVector(fwd, f.space ? 80000 : 1800)
   for (; d < 1800; d += f.tank ? 4 : 8) { aim.copy(f.mount.pos).addScaledVector(fwd, d); if (solid(aim.x, aim.y, aim.z)) break }
 }
 // The helicopter flies like a hovering jet but comes down on anything flat. In the sea, or too hard, it is lost
@@ -407,7 +413,16 @@ const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
 const hits = p => { const h = lifeAt(p.x, p.y, p.z); if (h?.kind !== 'balloon') return h; fx.explode(p.clone(), 12, false); f.vel.multiplyScalar(.9) } // a balloon only bursts
 const HULL = [[0, 0, -3.4], [0, .6, 6], [-3.4, 1.6, -.5], [3.4, 1.6, -.5]] // of the helicopter
 const TIPS = [[0, 0, -6.2], [0, 0, 4.5], [-4.7, 0, 2], [4.7, 0, 2]]
+const came = new THREE.Vector3(), went = new THREE.Vector3()
+function docking() { // near the station nothing else is there to hit. The whole step counts, however fast it was
+  if (f.landed && !halo.onStrip(f.pos)) { f.landed = false; f.vel.set(0, 0, -Math.abs(f.v)).applyQuaternion(f.q) } // off the end: it just floats away
+  halo.local(wasAt, came); halo.local(f.pos, went)
+  if (f.landed) { came.y = went.y = Math.max(went.y, 0) } // the tail may dip on the way up
+  if (halo.hit(came, went)) return crash()
+  if (!f.landed) for (const p of TIPS) { halo.local(o.set(...p).applyQuaternion(f.q).add(f.pos), went); if (went.y > -2.5 && went.y < 0 && f.gear === 1) went.y = 0; if (halo.hit(went, went)) return crash() }
+}
 function collide() {
+  if (halo.station.near) return docking()
   if (f.landed && surface(f.pos.x, f.pos.z, f.pos.y) < 1) return crash()
   if (f.landed && f.pos.y - wasAt.y > 4) { if (f.v > 25) return crash(); f.v = -8; f.throttle = 0; f.pos.copy(wasAt); return } // the carrier's tower
   const slack = f.gear === 1 && !f.tank ? 2.1 - f.spec.stand : 0 // short legs still land on slopes: the tail and wingtips may brush the ground
@@ -455,13 +470,14 @@ function driveTank() {
   }
 }
 const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !(f.cut > 0) && (keys.has('Space') || gp.fire)
-const level = (x, z) => race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
+const level = (x, z) => halo.station.near ? halo.floor(x, z) : race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
 function fly() {
   if (f.spec.heli) return lift()
   wasAt.copy(f.pos)
-  if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
-  const down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
-  if (f.touch(level)) { fx.hooks.feat('land'); if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
+  if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, halo.station.near ? halo.floor : ground); if (f.throttle < .1 && f.v > 20 && !halo.station.near) fx.dust(f); return }
+  const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  if (f.space && !out) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
+  if (f.touch(level)) { fx.hooks.feat('land'); if (halo.station.near) { fx.say('HALO STATION'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!halo.station.near) for (let i = 0; i < 8; i++) fx.dust(f); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down && !f.spec.fixed) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && !f.spec.fixed && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
 }
@@ -471,7 +487,9 @@ function flyTo(x, y) {
   const { clamp } = THREE.MathUtils, k = f.spec.slow, v = Math.max(f.speed, 40 * k), air = v / k
   fwd.set(0, 0, -1).applyQuaternion(f.q); mark = null
   if (pad.auto) input.throttle = clamp((autoThrottle(y || Math.max(held, 0), v, x) - f.throttle) * 6, -1, 1)
+  input.steer = f.space ? { x, y } : undefined
   if (f.landed) { held = 0; input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
+  if (f.space) { held = 0; if (x || y) mark = aimed.copy(f.pos).addScaledVector(fwd, 300).addScaledVector(off.set(1, 0, 0).applyQuaternion(f.q), x * 110).addScaledVector(up.set(0, 1, 0).applyQuaternion(f.q), y * 80); return }
   // Level axes around the way it is flying: side to the right, over straight up from the path
   const go = way.copy(f.vel).divideScalar(v), side = off.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(f.q); side.normalize()
   const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
@@ -487,7 +505,7 @@ function flyTo(x, y) {
   if (f.spec.steady) { input.roll = x; input.pitch = clamp(climb / CLIMB, -1, 1); return }
   // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
   // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
-  const most = clamp(.0068 * air * air * k / G * (1 + .7 * sweet(air)), 1.2, (6.5 + 3 * sweet(air)) * k), turn = x * Math.abs(x) ** .3 * most // small pushes already turn
+  const most = clamp(.0068 * air * air * k / G * (1 + .7 * sweet(air)), 1.2, Math.max((6.5 + 3 * sweet(air)) * k, v * (f.spec.nimble ?? 0) * .7 / G)), turn = x * Math.abs(x) ** .3 * most // small pushes already turn
   let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
   under = lift < 0 && (under || Math.abs(x) > .3 || go.y > .8)
   if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
@@ -499,7 +517,7 @@ function flyTo(x, y) {
 // Let go near level and the wings settle; let go further over, or upside down, and it stays there. Low down, or with the wheels out, flyTo takes over
 let saving = 0 // seconds left of flyTo keeping the jet off the ground
 function flySeat(x, y) {
-  if (f.spec.steady) return flyTo(x, y)
+  if (f.spec.steady || f.space) return flyTo(x, y)
   held = 0; const v = Math.max(f.speed, 40 * f.spec.slow), climb = f.vel.y / v, over = Math.abs(f.bank)
   if (!f.landed && !f.wheels) {
     // Room it takes to come round from here: roll upright, then pull out of the dive. Rising ground ahead counts as well
@@ -523,6 +541,7 @@ const lowest = (x, z) => { // with the wheels down over water: just above the ca
 }
 function autoThrottle(y, v, turn = 0) { // turn: how hard, to slow down for a tight one
   if (f.landed) return y > .5 ? 1 : y > .15 ? .3 : 0 // push to roll, let go to brake
+  if (f.space) { const d = f.pos.distanceTo(halo.station.p); return clampT(Math.sqrt((d < 1500 ? 105 : THREE.MathUtils.clamp(d * .4 - 480, 105, 6700)) / 6700)) } // slower the closer the station is
   if (f.away > 0) return 1
   const landing = !race.active && y < -.2 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 70 || f.wheels && y < .2 // holding down near the ground means land
   return clampT(.45 + ((landing ? 105 : f.spec.cruise ? f.spec.cruise + (f.spec.dash - f.spec.cruise) * THREE.MathUtils.smoothstep(f.pos.y, 3000, 18000) - 200 * turn * turn : 155 - 27 * turn * turn) - v / f.spec.slow) * .02 + Math.max(y, 0) * .3)
@@ -536,7 +555,7 @@ function reach(y) { const n = y > 110000 ? 2 : y > 26000 ? 1 : y < 9000 ? 0 : Ma
 export function step() {
   if (tape.on) return stepTape(TICK)
   if (replay.on) { if (net.on) stepNet(DT, t, f, RIDES.indexOf(ride), input, 0, false); return stepReplay(TICK) } // friends still need to hear that the run is over
-  t += DT; mark = null; input.load = undefined
+  t += DT; mark = null; input.load = input.steer = undefined
   if (cabin >= 0 && !party.on && !dead) { const i = cabin; cabin = -1; setRide(i) }
   if (photo.on) { input.pitch = input.roll = input.yaw = input.throttle = 0; if (f.tank) driveTank(); else if (!dead) { pad.auto = true; flyTo(f.landed ? 0 : .3, 0) } } // only in a room: nobody is at the controls
   else if (f.tank) driveTank()
@@ -559,6 +578,7 @@ export function step() {
     }
     if (pad.flip && !f.hovering && !f.spec.heli && !(pad.point && !gp.name)) input.pitch = -input.pitch
   }
+  halo.stepStation(DT, net.on ? Date.now() / 1000 : t); if (!f.tank) halo.carry(f)
   if (down.on) plunge()
   else if (dead) { dead -= DT; if (dead <= 0) { if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
   else { if (!f.tank) { fly(); collide()
@@ -575,7 +595,7 @@ export function step() {
   const up = f.pos.y > HIGH; if (up) skyTime.value += DT; else { stepLife(net.on ? Date.now() / 1000 : t, f.pos, detail.level); updateWorld(f.pos, DT) } // up there none of it can be seen, and no phone could lay out land at Mach 10
   stepCables(DT, [{ id: 'me', pos: f.pos, vel: f.vel, held: !dead && !!f.landed && !!f.wire }, ...net.others().map(o => ({ id: o.id, pos: o.pos, vel: o.vel, held: !o.tank && o.throttle < .1 && o.vel.length() > 1 && deck(o.pos.x, o.pos.z) > 0 && o.pos.y < CARRIER.y + 3.5 }))]) // a friend braking on the deck has the wire
   if (!dead) findAim()
-  stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0 && !fx.AMMO[0].cargo && !(f.cut > 0), ticks++)
+  stepArms(DT, !dead); stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0 && !fx.AMMO[0].cargo && !fx.AMMO[0].salvo && !(f.cut > 0), ticks++)
   if (!down.on) ride.model.pose(f, input, fx.loaded, t, fx.AMMO[fx.sel].tip, fx.swapping / .42)
   const crew = ride.model.crew && stepGunner(DT, t, ride.model.crew, f, dead || parked() || photo.on ? [] : fx.foes.filter(e => !e.friend && !e.wing && !e.quit && e.hp > 0)) // the rival is not shot at before the duel
   if (!dead || down.jet) fx.showWear(ride.model, fx.player, fx.player.hp / 100, f.vel)
@@ -585,7 +605,7 @@ export function step() {
   if (rush.on && ticks % 30 === 0) for (const k of ['mult', 'wave', 'score']) fx.hooks.feat(k, rush[k], true)
   if (rush.free && ticks % 30 === 0) fx.hooks.feat('combo', rush.score, true)
   if (unlocked.length && (shown -= DT) <= 0) { const l = unlocked.shift(); fx.say(`${l.name} ${PAINTS.includes(l) ? 'PAINT' : 'TRAIL'} UNLOCKED`.toUpperCase()); shown = 2.2 } // one after another
-  aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0)
+  aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0, fx.AMMO[fx.sel].count)
   const T = [{ f, alive: !dead && !parked() && wanted(0) }, ...net.others().map(f => ({ f, alive: !f.down && !parked(f) && wanted(f.id) }))] // nobody attacks you while you are parked at an airstrip
   if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } setStep(TICK * rush.rate) } else if (race.active) rush.heat = 0; else stepFree(DT, f, !dead)
   stepParty(DT, f, !dead && !down.on); stepRace(DT, f, !dead && !down.on, !rush.on)
@@ -597,7 +617,7 @@ export function step() {
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets) }
     const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on, !dead) } stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
-  stepHeat(DT, t, T, !!dead, !rush.on && !front.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && racer(ride) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && !f.spec.ship) // a ship can't get to the towns that ring
+  stepHeat(DT, t, T, !!dead, !rush.on && !front.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && !f.spec.ship) // a ship can't get to the towns that ring
   { const hot = stepGlow(DT, f, !dead && !f.tank ? body : null, NOISE); if (hot > .1) fx.jolt(hot * .3); reach(f.pos.y) }
   stepSonic(DT, dead ? null : f, net.others(), view > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, rush.on ? !rush.over : front.on ? front.flak : heat.stars > (f.spec.ship ? 0 : 3), f, !dead && (f.spec.ship || !f.tank && !f.landed)) // warships shoot back at a battleship straight away
@@ -607,6 +627,7 @@ export function step() {
 }
 export function draw() {
   if (tape.on) { placeTape(); aimSun(tape.eye); render(detail.level); return }
+  halo.model.visible = false
   if (title) { // no sky ahead to light, so the shadows can be fine
     ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); if (f.spec.ship) titleCamera(ride.show, t, titleUi.picking(), stage, -1, 12); else titleCamera(ride.show, t, titleUi.picking()); aimSun(stage, f.spec.ship ? 200 : 70); render(detail.level); return
   }
@@ -614,9 +635,10 @@ export function draw() {
   if (photo.on) { // the whole screen is the picture
     placePhoto(); body.visible = !dead || down.jet; aimSun(o.copy(photo.pos).addScaledVector(camera.getWorldDirection(fwd).setY(0), 200).setY(ground(photo.pos.x, photo.pos.z))); render(detail.level); return
   }
-  aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
+  halo.drawStation()
+  if (halo.station.near) aimSun(o.copy(f.pos).setY(halo.station.p.y)); else aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
-  drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
+  drawHud({ f, input, view, seeker, aim, alive: !dead, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: halo.station.near && f.pos.y > halo.station.p.y ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
   drawComms(view > .55 && !dead, !!f.tank, pad.on, gp.name ? 'PAD' : pad.on ? '' : 'T', t, !replay.on)
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
   drawRace(view, pad.on, !dead); drawFront(view, pad.on, !dead); drawParty(view, pad.on)
@@ -652,5 +674,5 @@ function loop(now) {
   while (acc >= TICK - 1e-6) { acc -= TICK; step(); owed++ }
   if (owed > (idle() ? 1 : 0)) { draw(); game.frames++; owed = 0 }
 }
-const game = window.game = { minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { halo, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

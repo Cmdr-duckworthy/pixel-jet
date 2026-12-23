@@ -5,6 +5,8 @@ export const TICK = 1 / 60, G = 20
 export const HIGH = 4700 // from here up the ground is only part of the sky (render.js), so the world below can stand still
 export let DT = TICK // shorter in slow motion, so it stays smooth
 export const setStep = d => { DT = d }
+export const EDGE = 20000 // and from here up the space plane's thruster takes over from its engines
+const WARP = 6700 // Mach 30
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) }
@@ -20,6 +22,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // dry: jet engines without an afterburner. power: how many ordinary gun rounds one of its rounds is worth. gatling: one big gun in the nose, half as fast again
 // heli: held up by a rotor, so it hovers whenever it is off the ground and never flies on wings
 // hyper: engines that go on breathing at the edge of space, and about how fast they get it there
+// orbit: a thruster for space, see coast(). nimble: how fast it can swing its flight path round (radians a second) however fast it is going. Its engines ease off in a hard turn, or it would run wide
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds, dash: the same high up; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
@@ -32,6 +35,7 @@ export const JETS = {
   10: { stand: 1.41, thrust: .85, roll: 1.05, slow: .75, dry: true, power: 4, gatling: true, tip: [5.4, .3, .7] }, // A-10
   13: { stand: 1.35, thrust: .9, slow: .7, prop: true, steady: 1.9, tip: [8.4, .95, -.7] }, // C-130
   12: { stand: 1.45, thrust: .6, slow: .5, prop: true, heli: true, fixed: true, tip: [1.4, .3, 5.7] }, // MH-60T Jayhawk
+  14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, dash: 800, tip: [4.75, .75, 3.6] }, // Starling
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
@@ -48,7 +52,7 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0, space: false, retro: 0 })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -82,9 +86,33 @@ export class Flight {
     const want = this.hover ? .5 + throttle * .5 : 1; this.throttle = dead ? 0 : this.throttle + (want - this.throttle) * .2
     this.bank = 0; Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0, shut: false, kick: 0, armed: 0, flip: 0, loose: 0 })
   }
+  // Out in space: no air and no weight. It goes where the nose points, the lever sets how fast, and to slow down it fires forwards out of the nose.
+  // steer: a phone's thumb, which turns the nose sideways and up by itself instead of rolling and pulling
+  coast({ pitch, roll, yaw, throttle, steer }) {
+    if (!this.space) { this.space = true; if (this.throttle > .3) this.kick = .9 }
+    this.kick = Math.max(0, this.kick - DT); this.power(throttle)
+    f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q); this.bank = Math.atan2(-r.y, u.y)
+    const s = 1 - Math.exp(-7 * DT), top = 900 + (WARP - 900) * ease((this.pos.y - EDGE) / 20000), want = top * this.throttle ** 2 // the thruster comes on as the last of the air goes
+    if (this.barrel > 0) { this.barrel -= DT; if (this.barrel <= 1e-6) this.barrel = 0 }
+    if (steer && !this.barrel) {
+      this.pr = this.rr = this.yr = 0; const up = clamp(Math.asin(clamp(f.y, -1, 1)) + steer.y * 1.1 * DT * 4, -1.45, 1.45), side = Math.atan2(f.x, -f.z) + steer.x * 1.1 * DT * 4
+      this.q.slerp(iq.setFromEuler(angles.set(up, -side, -steer.x * .7, 'YXZ')), 1 - Math.exp(-15 * DT))
+    } else {
+      this.pr += (pitch * 1.3 - this.pr) * s; this.yr += (yaw * .9 - this.yr) * s
+      this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
+      axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize()
+    }
+    let v = this.vel.length(); if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
+    this.retro += (clamp((v - want - 4) / 60, 0, 1) - this.retro) * .2
+    v += clamp(want - v, -(1900 + Math.max(0, v - top) * 2) * DT, 1500 * DT)
+    this.vel.copy(lv).multiplyScalar(v); this.pos.addScaledVector(this.vel, DT)
+    Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false, away: 0 })
+  }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
-  step({ pitch, roll, yaw, throttle, load: want }) {
+  step({ pitch, roll, yaw, throttle, load: want, steer }) {
     if (this.hovering) return this.float({ pitch, roll, yaw, throttle })
+    if (this.spec.orbit && this.pos.y > EDGE) return this.coast({ pitch, roll, yaw, throttle, steer })
+    this.space = false; this.retro = 0
     this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q)
     // Throttle up from shut in the air: a second of full burner, which from a standstill is a shove to about 300 knots.
@@ -101,8 +129,8 @@ export class Flight {
     const { hyper } = this.spec, power = 45 * this.spec.thrust * this.spec.slow * (thin < 1 ? hyper ? (.35 + .3 * ease((this.pos.y - 2900) / 8000)) * ease((60000 - this.pos.y) / 20000) : .35 * thin : Math.min(1, air + 0.2))
     const x = (aoa + A0) / A_STALL
     const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -0.6)
-    const { vector = 0, slick = 1 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
-    let lift = clamp(k * cl, -5 * G, (9 + 3 * edge - 2.6 * ease((a - 175) / 60)) * G * slow)
+    const { vector = 0, slick = 1, nimble = 0 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
+    let lift = clamp(k * cl * (nimble ? 1.35 : 1), -5 * G, Math.max((9 + 3 * edge - 2.6 * ease((a - 175) / 60)) * G * slow * (nimble ? 1.25 : 1), a * nimble))
     this.bank = Math.atan2(-r.y, u.y)
     // Throttle shut and the stick all the way back for a moment: the nozzles take over from the wings and the nose keeps coming round.
     // flip: how far they have. loose: how far the nose is away from the flight path. Let go with power on and it flies off where it points, without power the nose sinks back
@@ -149,8 +177,8 @@ export class Flight {
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
     const wide = Math.max(x, loose * (round + A0) / A_STALL) // counts past straight backwards too
-    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * (a / hyper) ** 3 : 0) // broadside on, the air only holds a jet up once it is falling
-    acc.set(0, -grav, 0).addScaledVector(f, power * Math.pow(pull ? 1 : burn(this), 1.4) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
+    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * Math.min(27, (a / hyper) ** 3) : 0) // broadside on, the air only holds a jet up once it is falling
+    acc.set(0, -grav, 0).addScaledVector(f, power * Math.pow(pull ? 1 : burn(this), 1.4) * (nimble && !this.kick ? 1 - .85 * ease((this.g - 4) / 6) * ease((a - 110) / 40) : 1) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
     this.pos.addScaledVector(this.vel, DT)

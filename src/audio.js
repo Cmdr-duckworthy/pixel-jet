@@ -66,6 +66,10 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   set(loops.rumble.f, 42 + t * 34); set(loops.rumble.g, run * (.025 + t * .035))
   set(loops.whine.f, 260 + t * 240 + v * 40); set(loops.whine.g, run * (.012 + t * .008) * (cockpit ? 1.5 : 1)) // a hum: anything higher is tiring on a phone's speaker
   set(loops.wind.f, 260 + v * 420); set(loops.wind.g, on * v * v * (cockpit ? .24 : .16) * Math.min(1, Math.exp((2900 - f.pos.y) / 9000)))
+  if (f.space) { // no wind out here: only what comes through the frame, a deep growl under a hollow whistle, and the hiss of the brakes
+    set(loops.roar.f, 160 + t * 260); set(loops.burner.f, 80 + t * 90); set(loops.burner.g, on * (t * .5 + f.retro * .3) * hull); set(loops.rumble.f, 30 + t * 22); set(loops.rumble.g, run * (.03 + t * .05))
+    set(loops.whine.f, 180 + t * 420); set(loops.wind.f, 2600); set(loops.wind.g, on * f.retro * .16)
+  }
   const strain = clamp((Math.abs(f.g) - 4) / 11, 0, 1) + (f.stalled ? .7 : 0)
   set(loops.buffet.f, 130 + strain * 160); set(loops.buffet.g, on * clamp(strain, 0, 1) * .9)
 }
@@ -113,7 +117,11 @@ export function brrt(p) { // p: somebody else's, heard from there
 }
 export const impact = p => every('impact', .06) && hit({ p, vol: .4, dur: .12, f0: 2600, f1: 600, range: 160 })
 export const launch = () => { hit({ vol: 1.6, dur: 1.5, f0: 2400, f1: 260, type: 'bandpass', q: .8, attack: .12 }); hit({ vol: .6, dur: .2, f0: 900, f1: 150, thump: 120 }) }
+export const ignite = () => { hit({ vol: 1.7, dur: 2.2, f0: 5200, f1: 90, thump: 60, attack: .03 }); hit({ vol: .7, dur: 1.4, f0: 300, f1: 3400, type: 'bandpass', q: 3, attack: .25 }) }
+export const beam = p => { hit({ p, vol: 1, dur: 1.7, f0: 2600, f1: 900, type: 'bandpass', q: 9, attack: .05 }); hit({ p, vol: .8, dur: 1.6, f0: 420, f1: 160, thump: 95, attack: .02 }) }
+export const plasma = p => hit({ p, vol: .3, dur: .11, f0: 5200, f1: 700, type: 'bandpass', q: 3, thump: 420 })
 export const boom = (p, r) => {
+  r = Math.min(r, 130) // the biggest bomb is not five times as loud
   hit({ p, vol: 1.1 * r / 62, dur: 2.8, f0: 2200, f1: 60, thump: 90, range: 420 })
   hit({ p, vol: .8 * r / 62, dur: .3, f0: 6000, f1: 700, range: 300 })
 }

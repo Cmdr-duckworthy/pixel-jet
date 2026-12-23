@@ -27,8 +27,8 @@ const mark = new THREE.Mesh(g, new THREE.ShaderMaterial({
 }))
 g.setAttribute('at', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); mark.frustumCulled = false; mark.visible = false; mark.renderOrder = 1; scene.add(mark)
 export const sight = { on: false, p: new THREE.Vector3(), r: 0, first, last }
-export function aimBombs(f, r) { // r 0: put away
-  sight.on = r > 0 && !!land(f, 0, first) && !!land(f, GAP * (COUNT - 1), last); mark.visible = sight.on; if (!sight.on) return
+export function aimBombs(f, r, count = COUNT) { // r 0: put away
+  sight.on = r > 0 && !!land(f, 0, first) && !!land(f, GAP * (count - 1), last); mark.visible = sight.on; if (!sight.on) return
   way.subVectors(last, first).setY(0); const l = way.length(); if (l > .01) way.divideScalar(l); else way.set(Math.sin(f.yaw ?? 0), 0, -1)
   size.value.set(l + r * 2, r); sight.r = r; sight.p.lerpVectors(first, last, .5)
   const pos = g.attributes.position, at = g.attributes.at

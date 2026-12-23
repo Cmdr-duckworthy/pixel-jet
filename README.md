@@ -48,6 +48,7 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | A-10 Warthog | The strongest gun by far, and it takes the least damage. Turns tightly and flies slowly, about 500 knots flat out |
 | B-25 Mitchell | Guns twice as hard as most, and nearly as tough as the A-10. Slow and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
 | Grumman Ag Cat | A crop duster: a biplane that cruises at about 210 knots, slow enough to skim the trees |
+| Starling | A space plane: about Mach 4 in the air, turns tighter than the F-22, and a thruster that lights at the edge of space for Mach 30. The only one that reaches the station |
 | C-130 Hercules | A big, steady cargo plane that drops tanks, supplies and skydivers out of the back |
 | MH-60T Jayhawk | A rescue helicopter: hovers, lands on rooftops and winches people out |
 
@@ -60,6 +61,10 @@ Every jet's afterburner kicks for about a second when you throttle up from shut 
 ### The edge of space
 
 Point the SR-72 up with the throttle open and it is at 100,000 feet in about a minute: black sky, stars, and the Earth curving away below. Any other jet runs out of air long before. Coming back down fast, the air in front of it glows. `src/space.js` draws the sky, the Earth and the glow by height alone, and the flight model has no ceiling, so something that flies higher needs no new sky. `node space.mjs` checks it.
+
+### Halo Station
+
+A station with two turning rings and a landing strip through the middle, 333,000 feet up, once around every twelve minutes. Only the Starling gets there. Its thruster lights at 60,000 feet, goes where the nose points, and pushes backwards when the throttle is right down. Landing on the strip repairs and rearms, the rings wreck whatever hits them, and a crash up there starts again on the strip. `src/station.js` has the model, the orbit (worked out from the clock, so everyone in a room sees it in the same place) and what is solid. `node station.mjs` flies there and back; `node station.mjs phone` does it with one thumb.
 
 ### The minimap
 
@@ -139,6 +144,7 @@ Everything but the SR-72 and the B-25 carries three weapons besides its guns, an
 | F-22 Raptor | Homing missile | Strike missile | Salvo: four homing missiles, one each for up to four enemies ahead |
 | F-35B Lightning II | Homing missile | Strike missile | Rockets: twelve in a ripple |
 | SR-72 | Homing missile | | |
+| Starling | Homing darts: four at once, also in space | Beam: cuts through whatever it touches | Mega bomb: flattens half a city, also from orbit |
 | P-51D Mustang | Homing missile | Rockets | Carpet bomb |
 | A-10 Warthog | Homing missile | Strike missile | Carpet bomb |
 | B-25 Mitchell | Homing missile | Carpet bomb | |
@@ -251,7 +257,7 @@ While the lamps on the plate flash, someone can see you. Out of sight the stars 
 
 `npm install`, then `npm run dev` to play locally, `npm run build` to build into `dist/`, and `npm test` for the flight and driving checks.
 
-The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and SR-72), `cargo.mjs` (the C-130 and its drops), `space.mjs` (the edge of space), `minimap.mjs` (the minimap in every mode), `cargoroom.mjs` (a drop seen by a friend, set up like `rooms.mjs`), `looks.mjs` (paint jobs and trails), `fling.mjs` (cars thrown by rockets), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
+The other scripts drive the built game in headless Chromium and need Playwright: `weather.mjs` (clouds and storms), `holes.mjs` (holes in the clouds), `eject.mjs` (going down and the parachute), `boom.mjs` (sound barrier, windows, volumes), `perf.mjs` (time per frame), `live.mjs` (keys), `phone.mjs` (touch, tilt, layouts), `gamepad.mjs` (controllers), `menu.mjs` (main menu and vehicle picker), `police.mjs` (stars, police, getting away), `war.mjs` (ammo, enemies, camera), `tanks.mjs` (tanks and the second jet), `jets.mjs` (the F-22, F-35B and SR-72), `cargo.mjs` (the C-130 and its drops), `space.mjs` (the edge of space), `minimap.mjs` (the minimap in every mode), `station.mjs` (the space plane and the station), `spacearms.mjs` (its weapons), `stationroom.mjs` (both in a room, set up like `rooms.mjs`), `cargoroom.mjs` (a drop seen by a friend, set up like `rooms.mjs`), `looks.mjs` (paint jobs and trails), `fling.mjs` (cars thrown by rockets), `endless.mjs` (endless mode), `coop.mjs` (endless in a room, set up like `rooms.mjs`), `sound.mjs` (levels) and `shots.mjs` (screenshots).
 
 The site is the contents of `dist/` on the `gh-pages` branch.
 

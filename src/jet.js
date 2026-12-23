@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { scene, NOISE } from './render.js'
-import { JETS, DT, burn, vapour } from './flight.js'
+import { JETS, DT, EDGE, burn, vapour } from './flight.js'
 
 // Paint jobs: `skin` holds where a panel is on the vehicle, and w which part it is: 2 bodywork, 3 fins and tips. Anything without it keeps its own colour
 const PATTERN = `
@@ -30,7 +30,7 @@ export const makeMat = color => {
   return mat
 }
 const mat = makeMat(0xffffff)
-export const TIPS = [0xffc860, 0xff8a70, 0x9fd8ff, 0x8fa860].map(makeMat) // missile paint: homing, strike, swarm, bombs
+export const TIPS = [0xffc860, 0xff8a70, 0x9fd8ff, 0x8fa860, 0x7fe8ff].map(makeMat) // missile paint: homing, strike, swarm, bombs
 const RED = 0xd9482f, DARK = 0x303048
 
 const key = (r, g, b) => [r, g, b].map(v => v.toFixed(3)).join(), tone = h => { const k = new THREE.Color(h); return key(k.r, k.g, k.b) }
@@ -132,12 +132,13 @@ function fighter(mat) {
   return { body, surf, pylons, flames: [[-.76, 5.35, .85], [.76, 5.35, .85]], low: -.17 }
 }
 // Exhaust: white core, gold sheath, orange tail that breaks into dither
-const flameMat = new THREE.ShaderMaterial({
+const flameMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xffe9a0', '0xf08a50')), ionMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xcbe8ff', '0x4f8cff')) // blue for the space thruster
+function flame(core, sheath, tail) { return {
   vertexShader: 'varying vec3 n,e;varying float k;void main(){k=position.z;vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
   fragmentShader: `varying vec3 n,e;varying float k;${NOISE}
   void main(){float f=abs(dot(normalize(n),normalize(e)))-k*.12;if(bayer(gl_FragCoord.xy)>(3.6-k)*.75)discard;
-  gl_FragColor=vec4(f>.52?hex(0xfffdf5):f>.22?hex(0xffe9a0):hex(0xf08a50),1.);}`,
-})
+  gl_FragColor=vec4(f>.52?hex(${core}):f>.22?hex(${sheath}):hex(${tail}),1.);}`,
+} }
 // Gripen: after a three-view drawing. One engine, box intakes beside the seat with the canards on their shoulders, a notch in the wing's front edge and rails on the tips.
 // Faster in a straight line and quicker to roll, but wider in the turn
 function delta(mat) {
@@ -424,13 +425,44 @@ function hercules(mat) {
   }
   return { body, surf, pylons: Array.from({ length: 6 }, () => new THREE.Object3D()), flames: [], prop: [-4.25, -2.1, 2.1, 4.25].map(x => { const p = propeller(mat, -3.05, .98, 6, .74, 0x4a4a68); p.m.position.x = x; return p }) } // nothing hangs under it: all it carries goes out of the back
 }
+// Starling, the space plane: a fat white body on a black belly, black intakes on its shoulders, wings that turn up at the tips and three big rocket bells
+function starling(mat) {
+  const LIT = 0xf4f2ee, MID = 0xcdd0d9, LOW = 0x2b2d36, EDGE = 0x1f2028, LINE = 0x8f95ab, HOLE = 0x15141c, surf = []
+  const body = new Build()
+    .loft([[-9.2, .03, -.12, -.18], [-8, .3, .16, -.26], [-6.4, .58, .42, -.36], [-4.4, .82, .66, -.42], [-2, 1.02, .9, -.46], [.6, 1.2, 1.12, -.48], [3, 1.24, 1.2, -.46], [4.5, 1.16, 1.14, -.4]], LIT, LOW)
+    .loft([[-9.24, .04, -.11, -.19], [-8.1, .3, .15, -.27], [-7.7, .36, .22, -.29]], EDGE)
+    .loft([[-6.7, .1, .4, .3], [-6, .34, .66, .34], [-5.1, .42, .88, .45], [-4.2, .3, .84, .5]], 0x34507a, 0x1c2850).loft([[-6.02, .35, .67, .36], [-5.88, .37, .71, .36]], EDGE)
+    .loft([[-4.4, .26, .8, .5], [-1, .4, 1.06, .6], [3, .34, 1.3, .8], [4.4, .3, 1.24, .8]], LIT, MID)
+    .loft([[4.42, 1.05, 1.06, -.34], [4.52, 1.05, 1.06, -.34]], HOLE)
+    .slab([[-1.5, 3.6], [1.5, 3.6], [1.35, 5.5], [-1.35, 5.5]], -.56, .14, MID, EDGE) // the flap under the engines
+  for (const s of [-1, 1]) {
+    const tip = ([x, y, z]) => { const a = Math.abs(x) - 3.9; return a > 0 ? [Math.sign(x) * (3.9 + a * .55), y + a * .95, z] : [x, y, z] } // the last bit bends up
+    const rim = [[.5, -6.6], [1.15, -3.4], [1.7, -1.6], [3.9, 1.7], [5.3, 3.5]]
+    body.slab(flip([[.3, 4.3], ...rim.slice(0, 4), [3.9, 3.6], [1.6, 4.3]], s), -.3, .16, LIT, LOW).slab(flip([[3.9, 1.7], [5.3, 3.5], [5.3, 4.5], [3.9, 3.6]], s), -.3, .15, EDGE, LOW, tip).edge(flip(rim, s), .26, -.3, .19, EDGE, EDGE, tip)
+      .slab(flip([[1.9, 2.9], [3.75, 2.55], [3.75, 2.68], [1.9, 3.05]], s), -.2, .06, LINE).slab(flip([[1.5, -.6], [1.62, -.5], [2.9, 1.4], [2.75, 1.4]], s), -.2, .06, LINE)
+      // The intake: a big slanted black mouth standing out from the shoulder, and the round duct behind it
+      .loft([[-1.5, .42, .86, -.06, .5], [-.2, .56, 1, -.16], [1.8, .5, .92, -.2], [4.2, .2, .6, .1]], LIT, MID, s * 1.32).loft([[-1.72, .5, .96, -.14, .55], [-1.2, .52, .98, -.16, .5]], EDGE, EDGE, s * 1.32).loft([[-1.76, .36, .82, 0, .5], [-1.6, .36, .82, 0, .5]], HOLE, HOLE, s * 1.32)
+      .slab(flip([[1.12, 3.4], [1.62, 3.4], [1.62, 5.3], [1.12, 5.1]], s), -.1, .3, LIT, LOW)
+    for (let i = 0; i < 4; i++) body.slab(flip([[1.74, -.1 + i * .3], [1.86, -.1 + i * .3], [1.86, .08 + i * .3], [1.74, .08 + i * .3]], s), .4, .16, HOLE) // vents
+    // Its number, 30, in little black bars on both sides of the back
+    const bar = (x, z, w, l) => body.slab(flip([[.5 + x, 1.6 + z], [.5 + x + w, 1.6 + z], [.5 + x + w, 1.6 + z + l], [.5 + x, 1.6 + z + l]], s), 1.17 - x * .32, .05, EDGE); for (const z of [0, .7]) for (const x of [0, .22, .44]) bar(x, z, .07, .46); bar(0, .39, .5, .08); for (const x of [0, .44]) bar(x, .7, .07, .46); for (const z of [.7, 1.1]) bar(0, z, .5, .07)
+    const fin = ([a, y, z]) => [s * (1.4 + a * .62) + y, 0 + a * .95, z]
+    body.slab([[0, 2.9], [1.9, 4.7], [1.9, 5.5], [0, 5]], 0, .17, LIT, MID, fin).slab([[0, 2.86], [1.94, 4.68], [1.94, 5], [0, 3.2]], 0, .2, EDGE, EDGE, fin).slab([[1.6, 4.4], [1.95, 4.7], [1.95, 5.54], [1.6, 5.46]], 0, .21, EDGE, EDGE, fin)
+    surf.push({ m: pivot(new Build().slab(flip([[1.7, 4.3], [3.85, 3.64], [3.85, 4.1], [1.7, 4.95]], s), -.3, .14, MID, LOW).mesh(mat), 0, -.3, 4), pitch: -.4, roll: s * .5 })
+  }
+  const jets = new Build(), at = (x, y, r, a, z) => [x + Math.sin(a) * r, y + Math.cos(a) * r, z]
+  for (const [x, y] of BELLS) for (const [z0, r0, z1, r1, c] of [[4.4, .3, 4.75, .34, LINE], [4.75, .36, 5.1, .47, 0x4a4c58], [5.1, .47, 5.6, .55, LOW], [5.6, .58, 5.72, .58, 0x4a4c58], [5.55, .5, 4.9, .2, HOLE]]) for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, b = a + Math.PI / 5; jets.poly([at(x, y, r0, a, z0), at(x, y, r0, b, z0), at(x, y, r1, b, z1), at(x, y, r1, a, z1)], c) }
+  surf.push({ m: pivot(jets.mesh(mat), 0, .2, 4.4), tilt: true })
+  return { body, surf, pylons: inside(), flames: BELLS.map(([x, y]) => [x, 5.45, .85, 1, 1, y]), swing: 4.4 }
+}
+const BELLS = [[0, .72], [-.6, -.12], [.6, -.12]]
 const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
-  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]],
+  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -443,6 +475,7 @@ const GEAR = {
   9: [[0, -3.8, .3, .18, 0, .12], [1.9, -.85, .46, .3]], // under the engines
   10: [[0, -2.9, .24, .16], [1.58, .1, .32, .22]], // out of the pods
   13: [[0, -4.2, .26, .16, 0, .14], [.95, .25, .34, .3, 0, 0, .5]], // two behind each other, under the bulges
+  14: [[0, -4.6, .3, .2, 0, .16], [1.3, 1.9, .42, .3, .1, 0, .46]], // two behind each other
   12: [[0, 4.7, .19, .14], [.85, -1.75, .27, .18, .3]],
 }
 // Vapour: in a hard pull the air over the wing roots and the back goes white and tears off behind. One small dithered mesh, only drawn while it shows.
@@ -461,10 +494,13 @@ const puffs = new THREE.BufferGeometry()
 const cloud = () => new THREE.Mesh(puffs, new THREE.ShaderMaterial({ depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { k: { value: 0 }, t: { value: 0 } },
   vertexShader: 'attribute float need;uniform float k;varying vec3 p,n,e;varying float a;void main(){p=position;a=clamp((k-need)*2.2,0.,1.);vec4 m=modelViewMatrix*vec4(p,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
   fragmentShader: `uniform float t;varying vec3 p,n,e;varying float a;${NOISE}\nvoid main(){float f=abs(dot(normalize(n),normalize(e))),w=vn(vec2(p.x*2.1+p.y*3.,p.z*1.1-t*9.));if(bayer(gl_FragCoord.xy)>a*f*(.25+w*1.05))discard;gl_FragColor=vec4(hex(w>.42?0xfffdf5:0xdbd2d0),1.);}` }))
+const LONGER = new THREE.Vector3(1.25, 1.25, 2.1)
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
   const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : makeMat(0xffffff), { body, surf, pylons, flames: F, swing = 0, low = -.03, prop: P = [], rotors = [], crew } = SHAPES[kind](m), props = [P].flat(), o = new THREE.Group()
-  const flames = F.map(([x, z, k, wide = 1, tall = 1]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, low, z); return o })
+  const flames = F.map(([x, z, k, wide = 1, tall = 1, y = low]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), flameMat); o.position.set(x, y, z); o.userData.y = y; return o })
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...props.map(p => p.m), ...rotors.map(r => r.m), ...crew ? [crew.head] : [], ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
+  const brakes = JETS[kind].orbit ? [-1, 1].map(s => { const l = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 8).scale(1, 1, 7).translate(0, 0, 1.6), ionMat); l.position.set(s * .32, -.08, -7.7); l.rotation.y = Math.PI + s * -.22; l.visible = false; return l }) : [] // fire forwards out of the nose
+  if (brakes.length) o.add(...brakes)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
   rails.forEach(m => { m.home = m.position.clone() })
   const { stand } = JETS[kind], gear = new Build()
@@ -492,9 +528,12 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     const g = JETS[kind].fixed ? 1 : f.gear; wheels.visible = g > 0; wheels.scale.y = g // folds up into the belly
     for (const p of props) if (p.blur.visible && !(f.cut > 0)) p.m.rotation.z = -t * (f.throttle > .02 || f.speed > 30 ? 23 : 5)
     for (const r of rotors) r.m.rotation[r.k] = (r.m.rotation[r.k] + DT * r.v * (cold ? 0 : f.landed ? f.throttle > .02 ? .5 : .3 : 1)) % (Math.PI * 2)
-    if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = low - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
+    if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = l.userData.y - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
     const power = Math.max(burn(f), (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
+    const space = JETS[kind].orbit && f.pos.y > EDGE && !f.landed
+    if (JETS[kind].orbit) for (const l of flames) { l.material = space ? ionMat : flameMat; if (space) l.scale.multiply(LONGER).multiplyScalar(f.throttle < .03 && !(f.kick > 0) ? .3 : 1) }
+    for (const l of brakes) { l.visible = space && f.retro > .05; l.scale.setScalar((f.retro ?? 0) * (.8 + .3 * Math.abs(Math.sin(t * 53 + l.position.x)))) }
     if (mist) { const u = mist.material.uniforms, to = vapour(f); u.k.value += (to - u.k.value) * (to > u.k.value ? .2 : .07); u.t.value = t % 100; mist.visible = u.k.value > .02 }
   }
   for (const m of pylons) m.userData.arm = true

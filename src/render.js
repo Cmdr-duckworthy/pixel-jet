@@ -110,6 +110,7 @@ export function setClock(t) {
   skyNow[38] = w; skyNow[36] = clock.dark = mix(A.dark, B.dark); skyNow[37] = clock.dim = mix(A.dim, B.dim)
   const [s0, si, h0, g0, hi] = A.light, [s1, sj, h1, g1, hj] = B.light
   sun.color.set(s0).lerp(mixed.set(s1), k); sun.intensity = mix(si, sj) * (1 - w * .7); air.color.set(h0).lerp(mixed.set(h1), k); air.groundColor.set(g0).lerp(mixed.set(g1), k); air.intensity = mix(hi, hj) * (1 - w * .15)
+  const o = THREE.MathUtils.smoothstep(camera.position.y, 5000, 26000) * (1 - clock.dark * .8); if (o) { sun.color.lerp(mixed.set(0xfffcf4), o); air.color.lerp(mixed.set(0xb4bed2), o); air.groundColor.lerp(mixed.set(0x5a6680), o); sun.intensity += (3.7 - sun.intensity) * o; air.intensity += (1.5 - air.intensity) * o } // no air to colour the light: out there white is white
 }
 setClock(0)
 export function aimSun(c, half = 420) { // half: how far the shadow map reaches, small for close-ups
@@ -190,9 +191,10 @@ export const passes = [] // drawn before the picture itself, each given the leve
 export const stats = { calls: 0, triangles: 0 }
 export const warm = () => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null) } // build every shader up front, so the first explosion does not stutter
 let odd = false
+export const shade = { on: false } // up in space only the station has shadows
 renderer.shadowMap.autoUpdate = false
 export function render(level = 0) { // level: detail, 0 is full
-  odd = !odd; renderer.shadowMap.needsUpdate = camera.position.y < HIGH && (level < 1 || odd) // redrawing the shadows is about half of all the drawing, so phones do it every other frame
+  odd = !odd; renderer.shadowMap.needsUpdate = (camera.position.y < HIGH || shade.on) && (level < 1 || odd) // redrawing the shadows is about half of all the drawing, so phones do it every other frame
   if (level > 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true }
   sky.position.copy(camera.position)
   for (const p of passes) p(level)

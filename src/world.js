@@ -449,7 +449,7 @@ export function smashWindows(p, r, shards) { // every building this close loses 
 // Damage to ground that is not loaded waits for it
 const later = new Map(), quiet = () => {}
 const wait = (k, f) => { if (!later.has(k)) later.set(k, []); later.get(k).push(f) }
-export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = journal.length = 0; life.roads.reset() }
+export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); due.length = falling.length = journal.length = 0; life.roads.reset() }
 export function redo(e, onFall) { // a block or tree another player destroyed: ['b', cx, cz, block, whole building] or ['t', cx, cz, tree, direction]
   if (e[0] === 'v') return fillCrater(e[1], e[2]) // ['v', x, z]: a crater filled in
   const [kind, cx, cz, n, a] = e, k = key(cx, cz), c = chunks.get(k); if (!c) return wait(k, () => redo(e, quiet))
@@ -485,14 +485,23 @@ export function swapWorld(w) { // another world with other damage, from packWorl
   return () => { clean(); for (const [k, e] of old) edits.set(k, e); for (const [k, f] of due) later.set(k, f); journal.off = false }
 }
 const shaped = (x, z) => grade(pointsNear(Math.floor(x / SIZE), Math.floor(z / SIZE)), x, z, height(x, z)) // the untouched ground, with its roads
+// Anything bigger than this is taken a chunk at a time, one each step from the middle outwards, so that a phone never has to do it all at once
+const HUGE = 120, due = []
 export function blast(p, r, onFall, only) {
+  if (r > HUGE && !only) {
+    const at = { x: p.x, y: p.y, z: p.z }, R = r * 1.4, all = []; life.roads.hit(at, r)
+    for (let x = Math.floor((p.x - R) / SIZE); x <= Math.floor((p.x + R) / SIZE); x++) for (let z = Math.floor((p.z - R) / SIZE); z <= Math.floor((p.z + R) / SIZE); z++) all.push([x, z])
+    const far = ([x, z]) => Math.hypot((x + .5) * SIZE - p.x, (z + .5) * SIZE - p.z); all.sort((a, b) => far(a) - far(b))
+    for (const [x, z] of all) { const k = key(x, z), go = (f, c) => c && blast(at, r, f, c); if (chunks.has(k)) due.push(() => chunks.has(k) ? go(onFall, chunks.get(k)) : wait(k, () => go(quiet, chunks.get(k)))); else wait(k, () => go(quiet, chunks.get(k))) }
+    return
+  }
   const near = only ? [only] : []
   if (!only) for (let x = Math.floor((p.x - r * 2) / SIZE); x <= Math.floor((p.x + r * 2) / SIZE); x++) for (let z = Math.floor((p.z - r * 2) / SIZE); z <= Math.floor((p.z + r * 2) / SIZE); z++) {
     const c = chunks.get(key(x, z)); if (c) near.push(c); else { const at = { x: p.x, y: p.y, z: p.z }; wait(key(x, z), () => blast(at, r, quiet, chunks.get(key(x, z)))) }
   }
   if (!only) life.roads.hit(p, r)
   if (p.y - shaped(p.x, p.z) < r * .5) { // the untouched height, so the order of blasts never matters
-    const k = { x: p.x, z: p.z, r: r * .62, depth: r * .26 }
+    const k = { x: p.x, z: p.z, r: r * .62, depth: r > HUGE ? 12 : r * .26 } // a wide one stays shallow, or every town by the sea would become a lake
     for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); note('c', c.k, { q: k }); dent(c, k); refreshGround(c) }
   }
   for (const c of near) {
@@ -507,7 +516,7 @@ export function blast(p, r, onFall, only) {
       }
       if (lost.length) killBlock({ c, b, n: lost }, onFall, false, { x: p.x, y: p.y, z: p.z })
     }
-    c.trees.forEach((t, i) => { const d = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z); if (d < r * 1.9) fellTree({ c, i }, t.x - p.x, t.z - p.z, .02 + d / 260) }) // flattened as the shockwave gets there
+    c.trees.forEach((t, i) => { const d = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z); if (d < r * (r > HUGE ? 1.35 : 1.9)) fellTree({ c, i }, t.x - p.x, t.z - p.z, .02 + d / 260) }) // flattened as the shockwave gets there
   }
 }
 
@@ -516,6 +525,7 @@ for (let z = -RADIUS; z <= RADIUS; z++) for (let x = -RADIUS; x <= RADIUS; x++) 
 ring.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
 
 export function updateWorld(p, dt, budget = 1) {
+  due.shift()?.()
   time.value += dt; blockMat.emissiveIntensity = 1 + clock.dark * 1.6
   const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE)
   const here = key(cx, cz)
