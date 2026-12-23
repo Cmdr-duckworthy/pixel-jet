@@ -18,7 +18,7 @@ import { blast, redo, resetWorld } from './world.js'
 
 const SERVER = import.meta.env.VITE_ROOMS, FULL = 1000, HIT = 4 // hull points a gun round costs
 const PAINT = [0x9fb8e8, 0xe8b070, 0x8fd0a0, 0xe08a9a, 0xc0a0e0, 0xe8dc80, 0x80d0d8, 0xe0a0c8]
-export const net = { available: !!SERVER, on: false, code: '', id: 0, enemies: false, pvp: true, endless: false, again: () => {}, players: new Map(), changed: () => {}, others: () => net.on ? [...net.players.values()].filter(p => p.shown).map(p => p.f) : [], drop: () => ws?.close() }
+export const net = { available: !!SERVER, on: false, code: '', id: 0, enemies: false, pvp: true, endless: false, again: () => {}, game: () => {}, fell: () => {}, hostile: () => net.pvp, marked: () => false, players: new Map(), changed: () => {}, others: () => net.on ? [...net.players.values()].filter(p => p.shown).map(p => p.f) : [], drop: () => ws?.close() }
 let host = false, hostAge = 0, sent = 0 // one player's game runs the enemies for the room
 let ws = null, out = [], ticks = 0, hitBy = 0, hitAge = 99, my = ''
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789' // nothing that looks like something else
@@ -86,7 +86,7 @@ function heard(m) {
 function state(p, s) {
   const [ride, alive, x, y, z, a, b, c, d, vx, vy, vz, throttle, gear, firing, roll, pitch, e, g, h, k, left, right, hull = 100, look = 0] = s, f = p.f; p.look = look
   const back = p.age > 1 || !p.alive // seen again after a gap
-  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.pvp || alive > 1, firing: !!firing, hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
+  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.hostile(p.id) || alive > 1, hot: net.marked(p.id), firing: !!firing, hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
   if (alive === 3 && f.down !== 3 && p.shown && p.rides[p.ride]) abandon(p.rides[p.ride], p.v)
   Object.assign(f, { down: alive > 1 ? alive : 0, throttle, gear, left, right, fan: p.ground ? 0 : left, tank: p.ground, spec: TANKS[p.ride - 2] ?? JETS[p.ride] }); p.input.roll = roll; p.input.pitch = pitch
   if (back || p.f.pos.distanceToSquared(p.to) > 22500) { f.pos.copy(p.to); f.q.copy(p.tq); f.mount.q.copy(p.tm) }
@@ -104,14 +104,15 @@ function event(p, e) {
   else if (e[0] === 'q') { if (host) reported(Math.max(0, Math.min(500, e[1])), at.set(e[2], e[3], e[4])) }
   else if (e[0] === 'g') fx.foeShoot({ p: at.set(e[1], e[2], e[3]), d: new THREE.Vector3(e[4], e[5], e[6]) }, 'ai')
   else if (e[0] === 'c') { const t = enemy(e[1]); if (t?.ground) { t.m.fire(); fx.foeShell(t, new THREE.Vector3(e[2], e[3], e[4]), 'ai') } }
-  else if (e[0] === 'h') { if (e[1] === net.id && net.pvp && !net.safe()) { fx.hurt(Math.max(0, Math.min(100, e[2])), me, p.f.pos); hitBy = p.id; hitAge = 0 } }
+  else if (e[0] === 'h') { if (e[1] === net.id && net.hostile(p.id) && !net.safe()) { fx.hurt(Math.max(0, Math.min(100, e[2])), me, p.f.pos); hitBy = p.id; hitAge = 0 } }
   else if (e[0] === 'l') { if (e[2] === net.id) lockedBy(e[1] < 0 ? p.f.pos : enemy(e[1])?.p ?? p.f.pos) }
   else if (e[0] === 'm') { const t = enemy(e[1]), lock = e[2] === net.id ? 'me' : net.players.get(e[2]); if (t && lock) fx.foeMissile(t.p, new THREE.Vector3(e[3], e[4], e[5]).normalize(), lock) }
   else if (e[0] === 'e') { emote(p.f, e[1]); if (e[1] === 2) fx.say(p.name + (p.ground ? ' SALUTES' : ' WAVES')) }
   else if (e[0] === 's') { if (p.f.vel) fx.decoy(p.f, p) }
-  else if (e[0] === 'k') fx.say(e[1] ? `${nameOf(e[1])} GOT ${p.name}` : p.name + ' WENT DOWN')
+  else if (e[0] === 'j') net.game(p, e)
+  else if (e[0] === 'k') { fx.say(e[1] ? `${nameOf(e[1])} GOT ${p.name}` : p.name + ' WENT DOWN'); net.fell(p.id, e[1]) }
 }
-export function died() { if (!net.on) return; const by = hitAge < 8 ? hitBy : 0; out.push(['k', by]); if (by) fx.say(nameOf(by) + ' GOT YOU'); hitAge = 99 }
+export function died() { if (!net.on) return; const by = hitAge < 8 ? hitBy : 0; out.push(['k', by]); if (by) fx.say(nameOf(by) + ' GOT YOU'); hitAge = 99; net.fell(net.id, by) }
 export const fired = (f, aim, lock) => { if (net.on) fx.tell('f', fx.AMMO[fx.sel].id, ...f.mount.pos, ...f.mount.q.toArray(), ...aim, lock?.id ?? (lock?.slot >= 0 ? lock.slot + 10 : 0)) }
 
 const was = new THREE.Vector3(), nose = new THREE.Vector3(), no = [false, false, false, false, false, false]
@@ -124,7 +125,7 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     p.age += dt
     if (!p.alive || p.age > 3) { if (p.shown) { const m = p.rides[p.ride]; if (m && !p.alive && p.last !== 3) wreckage(m, p.v); hide(p) } continue }
     if (!p.shown) { p.shown = true; p.hp = FULL; fx.foes.push(p) }
-    if (p.hp < FULL) { if (net.pvp) out.push(['h', p.id, Math.round((FULL - p.hp) * HIT)]); p.hp = FULL }
+    if (p.hp < FULL) { if (net.hostile(p.id)) out.push(['h', p.id, Math.round((FULL - p.hp) * HIT)]); p.hp = FULL }
     // Carry on along the last known course and ease towards where they should be by now
     const g = p.f, k = Math.min(p.age, .4); g.pos.addScaledVector(p.v, p.age < .4 ? dt : 0); g.pos.lerp(at.copy(p.to).addScaledVector(p.v, k), .14); was.set(0, 0, -1).applyQuaternion(g.q); g.q.slerp(p.tq, .2);
     g.g += (nose.set(0, 0, -1).applyQuaternion(g.q).angleTo(was) / dt * p.v.length() / 20 - g.g) * .12 // how hard they turn, judged by the nose: their trail shows only then

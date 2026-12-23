@@ -165,7 +165,7 @@ function bracket(q, r, a, k, c) { // four corners round a target
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
 }
 function drawTargets(f, seeker, inside, t) {
-  const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
+  const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
   if (player.hp < LOW) { const s = strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   if (race.active) marks.push([race.mark, AMBER])

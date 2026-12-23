@@ -102,6 +102,7 @@ body:not(.room) #m-room,body:not(.room) #m-share{display:none!important}
 :is(#menu,#end)>*{grid-column:1/-1;margin:0}
 :is(#menu,#end) h1{line-height:0}:is(#m-title,#e-title){height:24px;image-rendering:pixelated}
 :is(#menu,#end) fieldset{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0;border:0}:is(#menu,#end) fieldset.phone{grid-template-columns:repeat(3,1fr)}
+#menu #m-games{grid-template-columns:repeat(3,1fr)}#menu [hidden]{display:none!important}#m-games:disabled{opacity:.5}#m-stop{grid-column:1/-1}
 :is(#menu,#end) legend{padding:0 0 4px;font-weight:700;text-shadow:2px 2px #110f1c}
 :is(#menu,#end) label{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:4px 10px;font-weight:700;line-height:1.15;background:#242133;border:2px solid #55597a;border-radius:4px;cursor:pointer}:is(#menu,#end) label[hidden]{display:none}
 :is(#menu,#end)>label{grid-column:span 4}
@@ -171,6 +172,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <dialog id="menu" aria-labelledby="m-title">
 <h1><canvas id="m-title" role="img" aria-label="Paused"></canvas></h1>
 <p id="m-room"></p>
+<fieldset id="m-games" hidden><legend>Games<span id="m-alone"> (two players or more)</span></legend><button id="m-tag">Tag</button><button id="m-race">Race</button><button id="m-outlaw">Outlaw</button><button id="m-stop" hidden>Stop the game</button></fieldset>
 <fieldset id="m-ride"><legend>Play as</legend>
 <label><input type="radio" name="ride" value="0"><canvas aria-hidden="true"></canvas>Twin jet</label>
 <label><input type="radio" name="ride" value="1"><canvas aria-hidden="true"></canvas>Delta jet</label>
