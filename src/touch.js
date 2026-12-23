@@ -137,10 +137,20 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   addEventListener('click', e => { startSound(); if (pending && !e.target.closest('#menu')) { pending = false; startTilt() } }, true)
   addEventListener('contextmenu', e => { if (pad.on || !e.target.closest?.('a, #t-name-in, #t-code')) e.preventDefault() }) // a mouse keeps it for links and for pasting a room code
 
+  // iPhones can take a finger over for themselves (the Dynamic Island) and never say that it lifted. So the newest finger on a control
+  // always gets it, and a control lets go as soon as the list of fingers has none that began on it
+  const held = new Map()
+  const letGo = e => { for (const [el, drop] of held) if (![...e.touches ?? []].some(q => el.contains(q.target))) drop() }
+  for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, letGo, { capture: true, passive: true })
+  document.addEventListener('visibilitychange', e => { if (document.hidden) letGo(e) })
+  // iPhones zoom in on a double tap even where touch-action says not to (WebKit bug 218015). Only the second tap is stopped: the click of the first starts the sound
+  let lifted = -1e9
+  addEventListener('touchend', e => { if (e.timeStamp - lifted < 400 && e.cancelable && (e.target.closest('#pad,#screen,#b-comms') || !e.target.closest('button,input,label,a'))) e.preventDefault(); lifted = e.timeStamp }, { capture: true, passive: false })
   const hold = (el, down, move, up) => {
-    el.addEventListener('pointerdown', e => { if (el.pid !== undefined) return; e.preventDefault(); el.pid = e.pointerId; el.setPointerCapture(e.pointerId); el.classList.add('down'); down?.(e); move?.(e) })
+    const drop = () => { el.pid = undefined; held.delete(el); el.classList.remove('down'); up?.() }
+    el.addEventListener('pointerdown', e => { e.preventDefault(); el.pid = e.pointerId; held.set(el, drop); el.setPointerCapture(e.pointerId); el.classList.add('down'); down?.(e); move?.(e) })
     el.addEventListener('pointermove', e => { if (e.pointerId === el.pid) move?.(e) })
-    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { if (e.pointerId !== el.pid) return; el.pid = undefined; el.classList.remove('down'); up?.() })
+    for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { if (e.pointerId === el.pid) drop() })
   }
   // The stick starts wherever the thumb lands, and its centre follows a thumb that slides further than it reaches
   const stick = $('stick'), REACH = 54, put = (k, v) => stick.style.setProperty(k, v)

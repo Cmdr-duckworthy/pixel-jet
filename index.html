@@ -15,7 +15,7 @@
 <style>
 /* iOS opens Home Screen apps with a page one status bar too short if the page is shorter than the screen */
 @media(display-mode:standalone),(display-mode:fullscreen){html{min-height:100lvh}}
-html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#14121f;overflow:hidden}
+html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#14121f;overflow:hidden}
 #screen{position:fixed;inset:0;cursor:grab;touch-action:none}
 #screen:active{cursor:grabbing}
 #screen canvas{position:absolute;inset:0;width:100%!important;height:100%!important;image-rendering:pixelated}

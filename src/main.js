@@ -159,6 +159,12 @@ const gap = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.cl
 screen.addEventListener('pointerdown', e => { touches.set(e.pointerId, e); if (touches.size > 1) screen.setPointerCapture(e.pointerId) })
 screen.addEventListener('pointermove', e => { if (!touches.has(e.pointerId)) return; const was = touches.size === 2 && gap(); touches.set(e.pointerId, e); if (was) zoom((was - gap()) / 110) })
 for (const n of ['pointerup', 'pointercancel']) screen.addEventListener(n, e => touches.delete(e.pointerId))
+// iPhones can lose a finger without saying so (see touch.js): forget the oldest ones until the count is right, or one finger would pinch
+for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e => {
+  const down = [...e.touches].filter(q => screen.contains(q.target)).length; while (touches.size > down) touches.delete(touches.keys().next().value)
+  if (!orbit.drag || touches.has(orbit.id)) return
+  const [q] = touches.values(); if (q) { orbit.id = q.pointerId; orbit.px = q.clientX; orbit.py = q.clientY } else { orbit.drag = false; orbit.idle = 0 }
+}, { capture: true, passive: true })
 
 const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYaw + x * k); f.aimPitch = THREE.MathUtils.clamp(f.aimPitch + y * k, -.2, .62) } // finer through the sight
 function setRide(i) {

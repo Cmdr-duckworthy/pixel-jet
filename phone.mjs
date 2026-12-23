@@ -88,5 +88,17 @@ async function portrait() { for (const [w, h] of [[844, 390], [390, 844], [360, 
   await d.g('game.setRide(2)'); await run(d, 30); o = await clash(); ok(`tank layout ${w}x${h}`, !o, o); await d.p.screenshot({ path: S + `p-${w}-tank.png` })
   await d.p.locator('#b-menu').tap(); await d.p.waitForTimeout(150); const m = await d.g('[menu.scrollWidth - menu.clientWidth, menu.getBoundingClientRect().width <= innerWidth, menu.scrollHeight - menu.clientHeight, document.getElementById("m-close").getBoundingClientRect().bottom < menu.getBoundingClientRect().bottom]')
   ok(`menu fits ${w}x${h}`, m[0] <= 0 && m[1] && m[3], 'scrolls ' + m[2]); await d.p.screenshot({ path: S + `p-${w}-menu.png` }) } }
-await Promise.all([touch(), tank(), tilt(), portrait(), notch()])
+async function lost() { // iPhones can take a finger over and never say it lifted; deaf: which events go missing
+  const d = await phone(844, 390, () => { window.deaf = []; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture', 'touchend', 'touchcancel']) addEventListener(n, e => { if (deaf.includes(n)) e.stopImmediatePropagation() }, true)
+    window.stopped = []; addEventListener('touchend', e => stopped.push(e.defaultPrevented)) })
+  const P = "deaf=['pointerup','pointercancel','lostpointercapture'", x = () => d.g('game.pad.x'); await d.g('game.auto=false')
+  await d.g(P + ']'); await pull(d, 45, 0); const x1 = await x(); await d.up(1); ok('stick lets go without a pointerup', x1 > .5 && await x() === 0)
+  await d.down(1, await d.at('#b-guns')); await d.up(1); ok('guns too', !await d.g("game.keys.has('Space')"))
+  await d.g(P + ",'touchend','touchcancel']"); await pull(d, 45, 0); await d.up(1); const x2 = await x(); await d.g('deaf=[]'); await pull(d, -45, 0); const x3 = await x(); await d.up(1); ok('next thumb gets a stuck stick back', x2 > .5 && x3 < -.5 && await x() === 0, [x2, x3])
+  await d.g(P + ",'touchend','touchcancel']"); await d.down(1, { x: 420, y: 170 }); await d.up(1); await d.g('deaf=[]'); const [z, o] = await d.g('[game.orbit.zoom, game.orbit.x]')
+  await d.down(1, { x: 380, y: 170 }); await d.move(1, { x: 480, y: 170 }); await d.up(1); ok('a lost finger does not turn a drag into a pinch', await d.g('game.orbit.zoom') === z && await d.g('game.orbit.x') < o - .3)
+  await d.p.waitForTimeout(600); await d.g('stopped=[]'); for (let i = 0; i < 2; i++) { await d.down(1, await d.at('#b-missile')); await d.up(1) }
+  const s = await d.g('stopped'); ok('second tap cannot zoom the page, first still clicks', s.length === 2 && !s[0] && s[1], s)
+}
+await Promise.all([touch(), lost(), tank(), tilt(), portrait(), notch()])
 console.log('failures', fail); await b.close()
