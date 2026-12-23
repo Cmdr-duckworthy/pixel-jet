@@ -97,7 +97,7 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   }
   const visit = on => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(PAINTS, worn()[0]); (on ? shop.querySelector(':checked') : $('t-paint')).focus() }
   $('t-paint').onclick = () => visit(true); shop.onsubmit = e => { e.preventDefault(); visit(false) }
-  const choose = (run, c = -1, w = false) => { endless = run; course = c; fight = w; roomUi(); page.classList.toggle('racing', c >= 0); if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
+  const choose = (run, c = -1, w = false) => { endless = run; course = c; fight = w; roomUi(); page.classList.toggle('racing', c >= 0); page.classList.toggle('earthly', run || w || c >= 0); if ((run || w || c >= 0) && opts.ride === 15) { rides[0].checked = true; rides[0].onchange() } if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
   $('t-start').onclick = () => choose(false); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
   // Air races: a course, then a jet
   $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
@@ -105,7 +105,7 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   const back = () => { if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { endless = fight = false; course = -1; page.classList.remove('racing'); home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { endless = fight = false; course = -1; page.classList.remove('racing', 'earthly'); home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
     saved.name = $('t-name-in').value.trim(); saved.police = $('t-police').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
@@ -198,7 +198,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
 let done = 0, shown = 0
 function coach(f) {
   const el = $('hint'), k = f.tank ? 'drove' : 'flew', busy = pad.x || pad.y; let s = ''
-  if (!saved[k] && (f.tank || pad.point && !f.landed && !f.hovering && !f.spec.heli)) {
+  if (!saved[k] && (f.tank || pad.point && !f.landed && !f.hovering && !f.spec.heli && !f.spec.rocket)) {
     if (busy) done++
     if (f.tank) { s = 'Push the dot to drive. Drag the other side to aim.'; if (done > 150) { saved[k] = true; save(); done = 0 } }
     else if (done < 100) s = 'Pull the dot where you want to fly. Let go to fly level.'

@@ -84,7 +84,7 @@ body.title #m-box,body.title #m-photo,body.title #m-wing,body.title #m-map,body.
 :is(#t-pick,#t-races) input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
 :is(#t-pick,#t-races) canvas{width:44px;height:44px;flex:none;image-rendering:pixelated}
 :is(#t-pick,#t-races) b,:is(#t-pick,#t-races) small{display:block}:is(#t-pick,#t-races) small{font-size:12px;color:#dbd2d0}
-:is(#t-pick,#t-races) div{display:flex;gap:8px}#t-play,#t-jet{flex:1}#title.racing label:has([name=pick]:is([value="2"],[value="3"],[value="11"],[value="12"],[value="14"])){display:none}#t-races small:empty{display:none}
+:is(#t-pick,#t-races) div{display:flex;gap:8px}#t-play,#t-jet{flex:1}#title.racing label:has([name=pick]:is([value="2"],[value="3"],[value="11"],[value="12"],[value="14"])){display:none}#title.earthly label:has([name=pick][value="15"]){display:none}body.rocket :is(#b-missile,#b-swap,#b-wing){display:none}#t-races small:empty{display:none}
 #title :is(#t-pick,#t-races) button{padding:0 12px}#t-shop{width:300px}#t-shop fieldset{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 8px;padding:0;border:0}#t-shop legend{padding:0 0 6px;font-weight:700;text-shadow:2px 2px #110f1c}#t-shop label{position:relative;height:44px;box-sizing:border-box;padding:4px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}#t-shop label:has(:checked){border-color:#e8b050;background:#39395af2}#t-shop label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}#t-shop input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#t-shop canvas{display:block;width:100%;height:100%;image-rendering:pixelated}#t-shop .locked canvas{opacity:.35}#t-shop p{margin:0 0 8px;min-height:2.6em;text-shadow:1px 1px #110f1c}#title #t-done{width:100%;background:#e8b050}
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
 #t-friends fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends label:has(:disabled){opacity:.45}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
@@ -167,6 +167,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="pick" value="5"><canvas aria-hidden="true"></canvas><span><b>F-35B Lightning II</b><small>Hovers, lands anywhere</small><small>Special: rocket ripple</small></span></label>
 <label><input type="radio" name="pick" value="6"><canvas aria-hidden="true"></canvas><span><b>SR-72</b><small>Mach 6 cruise, Mach 10 flat out</small><small>Guns and homing only</small></span></label>
 <label><input type="radio" name="pick" value="14"><canvas aria-hidden="true"></canvas><span><b>Starling</b><small>Space plane: Mach 30, reaches the station and the moon</small><small>Special: mega bomb</small></span></label>
+<label><input type="radio" name="pick" value="15"><canvas aria-hidden="true"></canvas><span><b>Rocket</b><small>Lands its booster on legs</small><small>Takes parts up to the station</small></span></label>
 <label><input type="radio" name="pick" value="8"><canvas aria-hidden="true"></canvas><span><b>P-51D Mustang</b><small>Piston fighter, small circles</small><small>Special: carpet bombs</small></span></label>
 <label><input type="radio" name="pick" value="10"><canvas aria-hidden="true"></canvas><span><b>A-10 Warthog</b><small>Very tough, 30 mm Gatling gun</small><small>Special: carpet bombs</small></span></label>
 <label><input type="radio" name="pick" value="9"><canvas aria-hidden="true"></canvas><span><b>B-25 Mitchell</b><small>Tough, steady, own gunner</small><small>Homing and carpet bombs</small></span></label>
@@ -205,6 +206,7 @@ body.rush #m-ride,body.rush.room #m-restart{display:none!important}
 <label><input type="radio" name="ride" value="9"><canvas aria-hidden="true"></canvas>B-25</label>
 <label><input type="radio" name="ride" value="7"><canvas aria-hidden="true"></canvas>Ag Cat</label>
 <label><input type="radio" name="ride" value="14"><canvas aria-hidden="true"></canvas>Starling</label>
+<label><input type="radio" name="ride" value="15"><canvas aria-hidden="true"></canvas>Rocket</label>
 <label><input type="radio" name="ride" value="13"><canvas aria-hidden="true"></canvas>C-130</label>
 <label><input type="radio" name="ride" value="12"><canvas aria-hidden="true"></canvas>Jayhawk</label>
 <label><input type="radio" name="ride" value="2"><canvas aria-hidden="true"></canvas>Heavy tank</label>

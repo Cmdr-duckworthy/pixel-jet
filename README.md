@@ -1,6 +1,6 @@
 # Pixel jet
 
-A small pixel-art game for the browser. Fly one of five jets, two old propeller planes, a cargo plane or a rescue helicopter, drive one of two tanks or sail a battleship through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
+A small pixel-art game for the browser. Fly one of five jets, two old propeller planes, a cargo plane, a rescue helicopter or a rocket, drive one of two tanks or sail a battleship through an endless sunset world, break things, and see how long you can outrun the police. Works with a keyboard or on a phone.
 
 Play it at https://cmdr-duckworthy.github.io/pixel-jet/
 
@@ -49,8 +49,11 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | B-25 Mitchell | Guns twice as hard as most, and nearly as tough as the A-10. Slow and steady: the stick sets how far it leans and climbs, and it levels itself. No rolls or loops. A gunner in the back shoots at enemies on their own |
 | Grumman Ag Cat | A crop duster: a biplane that cruises at about 210 knots, slow enough to skim the trees |
 | Starling | A space plane: about Mach 4 in the air, turns tighter than the F-22, and a thruster that lights at the edge of space for Mach 30. The only one that reaches the station and the moon |
+| Rocket | Launches from a pad beside the runway, drops its ship and comes back to land on its legs. See below |
 | C-130 Hercules | A big, steady cargo plane that drops tanks, supplies and skydivers out of the back |
 | MH-60T Jayhawk | A rescue helicopter: hovers, lands on rooftops and winches people out |
+
+The rocket: hold E to launch and lean it with W/A/S/D. When the booster is empty it lets go of the ship, or press H to drop it sooner (d-pad down, the Drop button on a phone). The booster turns itself round and falls back towards the pad. Steer it there and hold E (the Engine button on a phone) to brake; there are about nine seconds of fuel, and it has to touch down slowly and upright. C looks down from the booster. Every ship takes a new part to the station, up to eight that you can see. `node rocket.mjs` checks it, also with `phone`, and `rocketroom.mjs` checks it in a room.
 
 In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
 

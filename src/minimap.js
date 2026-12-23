@@ -68,6 +68,7 @@ function paint(f, t, m) {
   if (front.on) for (const n of front.nodes) put(n, dot(n.own > 0 ? TEAL : RED, n.cap ? m + 1 : m))
   if (moon) put(HERE, roof(TEAL), true, 1e9); else if (f.spec.ship) put(nearestDock(Math.floor(f.pos.x / SIZE), Math.floor(f.pos.z / SIZE)).pier, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9); else { const h = front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); put(h, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9) }
   if (!f.tank && !moon) put(CARRIER, roof(BLUE), false)
+  if (f.falling) put(f.home, ring(AMBER), true, 1e9)
   if (f.spec.orbit && !moon) put(station.p, roof(TEAL), true, 1e9)
   if (race.home >= 0 && !race.active && !race.last) put(race.mark.p, ring(AMBER), true, 1e9) // the start
   if (race.active) for (let c = COURSES[race.on].p, i = Math.min(c.length - 1, race.i + 3); i >= race.i; i--) put(c[i], i > race.i ? dot(AMBER, 0) : ring(AMBER), i === race.i, 1e9)

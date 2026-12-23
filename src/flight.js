@@ -38,6 +38,7 @@ export const JETS = {
   10: { stand: 1.41, thrust: .85, roll: 1.05, slow: .75, dry: true, power: 4, gatling: true, tip: [5.4, .3, .7] }, // A-10
   13: { stand: 1.35, thrust: .9, slow: .7, prop: true, steady: 1.9, tip: [8.4, .95, -.7] }, // C-130
   12: { stand: 1.45, thrust: .6, slow: .5, prop: true, heli: true, fixed: true, tip: [1.4, .3, 5.7] }, // MH-60T Jayhawk
+  15: { stand: 23, rocket: true, thrust: 1, tip: [2.4, 0, 18] }, // rocket.js flies it
   14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, dash: 800, tip: [4.75, .75, 3.6] }, // Starling
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
