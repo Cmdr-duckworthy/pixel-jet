@@ -196,7 +196,7 @@ const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ?
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room }) {
   g.clearRect(0, 0, W, H)
-  const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24
+  const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = f.pos.y * 3, agl = (f.pos.y - floor) * 3
   const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
   sweep(f, az)
@@ -204,12 +204,12 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   else if (inside) {
     const cab = cockpitOf(f), glass = cab.glass, low = f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5
     g.save(); g.translate(OX, OY); const project = p => { const q = toScreen(p); q.x -= OX; q.y -= OY; return q }, dirAt = (az, el) => project(ray(az, el))
-    if (cab.figures !== false) { // heading tape
+    if (cab.figures !== false && !dark) { // heading tape
       for (let i = -34; i <= 34; i++) { const k = (hd + i + 360) % 360; if (k % 5 === 0) { px(320 + i * 2, 31, 1, k % 10 ? 2 : 4, GREEN); if (k % 10 === 0) text(pad(k / 10, 2), 321 + i * 2, 23, GREEN, 1, true) } }
       big(pad(hd, 3), 321, 40, GREEN, 1)
     }
     g.save(); g.translate(0, slide)
-    if (cab.figures !== false) {
+    if (cab.figures !== false && !dark) {
       // Horizon-locked chevrons, visible only through the glass, or anywhere ahead through a helmet
       const [x0, y0, x1] = glass ?? [200, 56, 440]
       if (glass) tint(cab)
@@ -229,8 +229,9 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
       big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(agl, 1), 410 - (2 + pad(agl, 1).length) * 6, 190)
       for (let i = 0; i < 6; i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
     }
-    drawCockpit({ f, t, az, hd, kt, ft, blink, low }, input); if (H - OY > 360) px(-OX, 360, W, H, cab.T.deep)
+    drawCockpit({ f, t, az, hd, kt, ft, blink, low, dark }, input); if (H - OY > 360) px(-OX, 360, W, H, cab.T.deep)
     g.restore(); g.restore()
+  } else if (dark) {
   } else if (alive && touch) { // just the two numbers: the slider already shows the throttle
     g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT', 7, 7, CREAM); big(pad(ft, 4) + ' FT', 7, 17, CREAM); g.restore()
   } else if (alive) {
@@ -246,7 +247,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   }
   if (alive) drawReel(inside, touch)
   drawHeat(touch, t)
-  if (alive) { drawTargets(f, seeker, inside, t); drawThreat(f, inside, touch, controller) }
+  if (alive) { if (!dark) drawTargets(f, seeker, inside, t); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (going) { big('EJECT', mid, top, blink ? RED : '#ffe9a0', 1); if (!touch) text(controller ? controller[0] === 'P' ? 'CROSS' : 'A' : 'SPACE', mid, top + 11, CREAM, 1, true) }

@@ -70,6 +70,7 @@ function act(code) {
   if (code === 'KeyC') { cockpit = !cockpit; if (opts.action) sfx.whoosh() }
   if (code === 'KeyR') rush.on ? rush.coop || fx.say('ONE LIFE - RESTART FROM THE MENU') : begin() // too close to the throttle to end a run by accident
   if (code === 'Again') rush.on ? rush.coop || endless() : begin()
+  if (code === 'KeyF' && !dead && f.cut > 0) return sfx.dry()
   const shot = code === 'KeyF' && !dead && fx.fireMissile(f.mount, aim, seeker.lock === 1 ? seeker.target : null)
   if (shot) { for (const l of shot.length ? shot : [seeker.lock === 1 && fx.sel === 0 ? seeker.target : null]) fired(f, aim, l); punch(f.tank && fx.sel ? 11 : 7); if (f.tank && fx.sel) ride.model.fire() }
   if (code === 'KeyJ' && !f.tank && !f.landed && (!dead || down.on)) bail()
@@ -143,7 +144,7 @@ function begin(from = f.pos) {
 }
 const parked = (o = f) => (baseDist(o.pos.x, o.pos.z) === 0 || deck(o.pos.x, o.pos.z) > 0) && o.vel.length() < 4 && (o.tank || o.landed !== false)
 // Main menu: the world stands still while the chosen vehicle waits outside the hangar
-let title = false
+let title = false, dark = false // dark: lightning has cut the power
 const wasAt = new THREE.Vector3()
 function parkRide(i) {
   body.visible = false; ride.model.park(false); ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
@@ -328,7 +329,7 @@ function driveTank() {
     if (h) { fx.felled(h, o, fwd.copy(f.vel)); f.v *= .9 }
   }
 }
-const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && (keys.has('Space') || gp.fire)
+const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !(f.cut > 0) && (keys.has('Space') || gp.fire)
 function fly() {
   wasAt.copy(f.pos)
   if (f.landed) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, ground); if (f.throttle < .1 && f.v > 20) fx.dust(f); return }
@@ -429,12 +430,15 @@ export function step() {
     const n = Math.floor(f.throttle * 4 + .001); if (n !== notch) { if (pad.sliding || input.throttle && !(pad.point && pad.auto && !gp.name)) n === 3 && notch < 3 ? (sfx.clunk(), fx.buzz(22)) : tick(); notch = n } } // detents, with a heavier one into the burner
     if (parked()) { if (rush.on && !rush.coop && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
     if (!dead && fx.player.hp <= 0) f.tank || f.landed ? crash() : shotDown() }
-  stepStorm(net.on ? Date.now() / 1000 : t, DT, f, detail.level)
+  stepStorm(net.on ? Date.now() / 1000 : t, DT, f, detail.level, [
+    ...(dead || f.tank || f.landed ? [] : [{ k: net.id, p: f.pos, o: f }]), ...net.others().filter(o => !o.tank && !o.down).map(o => ({ k: o.id, p: o.pos, o })), // numbered as in net.js: players first, then everyone the computer flies
+    ...craft().filter(e => !e.ground && e.hp > 0).map(e => ({ k: e.slot + 10, p: e.p, o: e }))])
+  if (dark !== f.cut > 0) { dark = !dark; if (dark) { fx.say('POWER OUT'); sfx.snap(); punch(7); fx.jolt(.9); fx.buzz(120, 1) } else if (!dead) { sfx.clunk(); fx.buzz(30) } }
   setClock(net.on ? Date.now() / 1000 : clock.t + DT) // shortcut: friends share the time of day through their own clocks; send it with the room if a wrong clock ever matters
   stepLife(net.on ? Date.now() / 1000 : t, f.pos, detail.level); updateWorld(f.pos, DT)
   stepCables(DT, [{ id: 'me', pos: f.pos, vel: f.vel, held: !dead && !!f.landed && !!f.wire }, ...net.others().map(o => ({ id: o.id, pos: o.pos, vel: o.vel, held: !o.tank && o.throttle < .1 && o.vel.length() > 1 && deck(o.pos.x, o.pos.z) > 0 && o.pos.y < CARRIER.y + 3.5 }))]) // a friend braking on the deck has the wire
   if (!dead) findAim()
-  stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0, ticks++)
+  stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && fx.sel === 0 && !(f.cut > 0), ticks++)
   if (!down.on) ride.model.pose(f, input, fx.loaded, t, fx.AMMO[fx.sel].tip, fx.swapping / .42)
   if (!dead || down.jet) fx.showWear(ride.model, fx.player, fx.player.hp / 100, f.vel)
   fx.player.safe = parked(); stepThreat(DT, f, !dead)
@@ -493,5 +497,5 @@ function loop(now) {
   while (acc >= TICK - 1e-6) { acc -= TICK; step(); moved = true }
   if (moved) { draw(); game.frames++ }
 }
-const game = window.game = { surface, quest, offer, answer, nature, folk, rescue, gust, stops: STOPS.map(railAt), odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, weather, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { surface, quest, offer, answer, nature, folk, rescue, gust, stops: STOPS.map(railAt), odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return view }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

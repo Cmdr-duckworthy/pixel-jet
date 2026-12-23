@@ -25,7 +25,7 @@ const plain = e => { if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.fu
 const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
 const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) downed(e); foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN') }
-const remove = e => { plain(e); e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
+const remove = e => { plain(e); e.cut = 0; e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 
 export function spawn(f, ahead = 1300, cop = false, from = pool) {
   const e = from.find(e => !e.o.visible); if (!e) return
@@ -145,7 +145,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
   for (const e of armour) if (e.o.visible) { const { f, alive } = prey(e, T); stepArmour(e, dt, f, alive && !(e.cop && war.ghost) && !e.quit) }
   for (const e of [...pool, ...birds]) {
     if (!e.o.visible) continue
-    const { f, alive } = prey(e, T), hunt = alive && !(e.cop && war.ghost) && !e.quit; e.t += dt; if (e.bird && e.hp > 0) e.jet.spin(e.t * 23)
+    const { f, alive } = prey(e, T), dark = e.cut > 0, hunt = alive && !dark && !(e.cop && war.ghost) && !e.quit; e.t += dt; if (e.bird && e.hp > 0) e.jet.spin(e.t * 23); if (dark) e.burst = 0 // struck by lightning: no engine and nothing to shoot with
     if (e.hp <= 0) { // shot down: burn, spin and hit the ground
       if (!e.down) { e.down = .01; blowUp(e); down(e); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
       e.down += dt; e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(-7 * (e.side ?? 1) * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
@@ -167,7 +167,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
       goal.copy(rel).addScaledVector(f.vel, dist / 620)
       if (dist < 150 || !alive) { e.away = 2 + Math.random() * 1.5; e.out.set(Math.random() - .5, .25 + Math.random() * .3, Math.random() - .5).addScaledVector(e.d, .3).addScaledVector(f.vel, .004) }
     }
-    goal.normalize()
+    goal.normalize(); if (dark) goal.y = Math.min(goal.y, -.12)
     if (e.chased > 0) { e.chased -= dt; side.crossVectors(e.d, UP).normalize(); goal.copy(e.d).addScaledVector(side, Math.sin(e.t * 1.7) * 1.5).normalize() } // weave when a missile is on it
     const look1 = Math.max(surface(e.p.x + e.d.x * 260, e.p.z + e.d.z * 260), surface(e.p.x + e.d.x * 90, e.p.z + e.d.z * 90))
     if (e.p.y < look1 + 80 || solid(e.p.x + e.d.x * 150, e.p.y + e.d.y * 150 - 12, e.p.z + e.d.z * 150)) { goal.y = Math.max(goal.y, 0) + 1.1; goal.normalize() }
@@ -175,7 +175,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
     side.copy(goal).addScaledVector(e.d, -goal.dot(e.d)) // direction of the turn, which is where the canopy points
     if (angle > .001) e.d.lerp(goal, Math.min(1, .95 * dt / angle)).normalize()
     e.up.lerp(rel.copy(UP).multiplyScalar(.5).addScaledVector(side, 1.6), 3 * dt).normalize()
-    e.v.copy(e.d).multiplyScalar(!e.away && dist > 500 ? 290 : 150); e.p.addScaledVector(e.v, dt)
+    e.v.copy(e.d).multiplyScalar(dark ? Math.max(90, e.v.length() - 25 * dt) : !e.away && dist > 500 ? 290 : 150); e.p.addScaledVector(e.v, dt)
     e.o.position.copy(e.p); e.o.quaternion.slerp(q.setFromRotationMatrix(look.lookAt(O, e.d, e.up)), .2)
     if (solid(e.p.x, e.p.y, e.p.z)) { e.hp = 0; continue }
     e.cool -= dt; menace(e, dt, f, hunt, dist, angle < .35, e.d)

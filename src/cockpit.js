@@ -23,9 +23,10 @@ export function tint({ glass: [a, t, b], arch = () => 0 }) { for (let x = a + 1;
 const consoles = f => { panel(3, 311, 68); f(12, 5); panel(76, 298, 36); panel(519, 311, 118) }
 
 // Instruments
+const metal = f => Object.assign(f, { metal: true }) // still there with the power out
 function throttle() {
   text('THRUST', 94, 302, T.label, 1); px(84, 310, 20, 41, INK); text('A', 106, 312, RED); text('B', 106, 319, RED)
-  return s => { for (let i = 0; i < 9; i++) px(91, 348 - i * 4.4, 6, 1, i > 6 ? RED : T.edge); const y = 348 - s.f.throttle * 36; px(87, y, 14, 3, CREAM); px(87, y + 2, 14, 1, LABEL) }
+  return metal(s => { for (let i = 0; i < 9; i++) px(91, 348 - i * 4.4, 6, 1, i > 6 ? RED : T.edge); const y = 348 - (s.f.cut > 0 ? s.f.lever : s.f.throttle) * 36; px(87, y, 14, 3, CREAM); px(87, y + 2, 14, 1, LABEL) })
 }
 function speed(x, y, max = 800, names = [['1', .125], ['3', .375], ['5', .625], ['7', .875]], unit = 'KT', of = s => s.kt) {
   dial(x, y, 23, 16, -2.4, 2.4, .85); names.forEach(([n, u]) => { const [X, Y] = polar(x, y, -2.4 + u * 4.8, 12); text(n, X - 1, Y - 2, LABEL) }); text(unit, x + 1, y + 14, LABEL, 1)
@@ -51,11 +52,11 @@ const rev = i => s => .3 + s.f.throttle * .65 + i * .02, revs = (x, y, i = 0) =>
 const lamp = (x, y, word, on, w = 24) => { px(x, y, w, 9, INK); px(x, y, w, 1, T.edge); const off = T.edge; return s => text(word, x + (w >> 1) + 1, y + 2, on(s) ? RED : off, 1) }
 const warnings = (x, y, dx = 32, dy = 0) => { const a = lamp(x, y, 'STALL', s => s.f.stalled && s.blink), b = lamp(x + dx, y + dy, 'LOW', s => s.low && s.blink); return s => { a(s); b(s) } }
 function stick(x, y, foot = 353) { // follows the hand
-  return s => {
+  return metal(s => {
     const X = Math.round(x + sx), Y = Math.round(y + sy)
     for (let i = 0; i < 18; i++) px(x + 3 + sx * (1 - i / 18), Y + 22 + i * (foot - Y - 22) / 18, 5, 4, i % 4 ? '#303048' : '#55597a')
     px(X - 1, Y - 1, 13, 26, INK); px(X, Y, 11, 24, '#4c495d'); px(X + 1, Y + 1, 3, 21, '#6f6e84'); px(X + 9, Y + 6, 2, 17, '#333045'); px(X + 3, Y + 3, 4, 4, RED); px(X + 3, Y + 3, 4, 1, '#f08a50'); px(X + 8, Y + 10, 2, 3, AMBER); for (let i = 0; i < 3; i++) px(X + 1, Y + 13 + i * 3, 8, 1, '#333045')
-  }
+  })
 }
 const sideStick = () => { px(562, 316, 37, 44, '#242133'); px(562, 316, 37, 1, INK); return stick(575, 306) }
 let sx = 0, sy = 0
@@ -168,6 +169,6 @@ export function drawCockpit(s, input) { // s: the flight and its figures
   if (!made[s.f.ride]) { const c = document.createElement('canvas'); c.width = 640 + FX * 2; c.height = 360 + FY; const live = hudParts.swap(c.getContext('2d')); hudParts.g.translate(FX, FY); made[s.f.ride] = { c, parts: C.draw() }; hudParts.swap(live) }
   sx += ((s.f.barrel > 0 ? s.f.barrelDir : input.roll) * 9 - sx) * .25; sy += (input.pitch * 5 - sy) * .25
   s.pitch = Math.asin(d.set(0, 0, -1).applyQuaternion(s.f.q).y); const n = new Date(); s.clock = pad(n.getHours(), 2) + ':' + pad(n.getMinutes(), 2)
-  hudParts.g.drawImage(made[s.f.ride].c, -FX, -FY); for (const p of made[s.f.ride].parts) p(s)
+  hudParts.g.drawImage(made[s.f.ride].c, -FX, -FY); for (const p of made[s.f.ride].parts) if (!s.dark || p.metal) p(s)
   return C
 }

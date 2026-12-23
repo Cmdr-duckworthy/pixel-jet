@@ -95,3 +95,15 @@ console.log('landing ok')
   f.toggleHover(); go(5); if (!(f.speed > 110 && !f.hovering && f.pos.y > 25)) throw Error(`away ${f.speed} ${f.pos.y}`)
   console.log('new jets ok')
 }
+
+// Struck by lightning: no thrust for a moment, still flying and steering, then back to where the lever was, landed on or hovering too
+for (const i of [0, 1, 4, 5, 6]) {
+  const f = new Flight(JETS[i]), still = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }; let slow = 999, low = 999; f.throttle = .7; f.strike(2.8)
+  for (let n = 0; n < 160; n++) { f.step({ ...still, roll: n > 60 && n < 80 ? 1 : 0 }); assert(f.throttle === 0, 'no thrust'); slow = Math.min(slow, f.speed); low = Math.min(low, f.pos.y) }
+  assert(Math.abs(f.bank) > .1, 'still steers'); for (let n = 0; n < 600; n++) { f.step(still); slow = Math.min(slow, f.speed); low = Math.min(low, f.pos.y) }
+  console.log('struck', i, 'slowest', slow.toFixed(0), 'lowest', low.toFixed(0)); assert(f.throttle === .7 && slow > 65 && low > 230 - 60 && !f.stalled, `power back ${f.throttle} ${slow} ${low}`)
+}
+{
+  const f = new Flight(JETS[5]), still = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }; f.pos.y = 200; f.toggleHover(); for (let n = 0; n < 900; n++) f.step(still)
+  const y = f.pos.y; f.strike(2.8); for (let n = 0; n < 400; n++) f.step(still); assert(y - f.pos.y > 20 && y - f.pos.y < 60 && Math.abs(f.vel.y) < 1, `hover drop ${y - f.pos.y}`); console.log('lightning ok')
+}

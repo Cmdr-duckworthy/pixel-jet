@@ -4,6 +4,7 @@ import { scene, camera, clock } from './render.js'
 import { sky } from './clouds.js'
 import { hash, height } from './height.js'
 import * as sfx from './audio.js'
+import { spark } from './fx.js'
 
 const EVERY = 420, LASTS = 130, BOLTS = 7, CELL = 3600 // seconds, and how much land gets a strike of its own
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
@@ -33,27 +34,45 @@ rain.frustumCulled = rain.visible = false; rain.renderOrder = 3; scene.add(rain)
 
 const JAGS = 14, bolt = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf4f6ff, transparent: true, fog: false }))
 bolt.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(JAGS * 3 * 6), 3)); bolt.frustumCulled = bolt.visible = false; scene.add(bolt)
-function drawBolt(s) { // three strands close together, so it still shows from far away
-  const a = bolt.geometry.attributes.position, y0 = Math.max(0, height(s.x, s.z)), k = s.n % 997; let o = 0
-  const at = (i, w) => a.setXYZ(o++, s.x + (hash(i, k, 1) - .5) * 90 * (i < JAGS) + w, 560 + (y0 - 560) * i / JAGS, s.z + (hash(i, k, 2) - .5) * 90 * (i < JAGS) + w)
+function drawBolt(s) { // three strands close together, so it still shows from far away. s.hit: a plane it has to pass through
+  const a = bolt.geometry.attributes.position, y0 = Math.max(0, height(s.x, s.z)), k = s.n % 997, top = s.hit ? Math.max(560, s.hit.p.y + 90) : 560, jag = (i, w) => (hash(i, k, w) - .5) * 90 * (i < JAGS), wide = s.hit ? .2 : 1; let o = 0, dx = 0, dz = 0
+  if (s.hit) { const u = (top - s.hit.p.y) / (top - y0) * JAGS, i = Math.floor(u), at = w => jag(i, w) + (jag(i + 1, w) - jag(i, w)) * (u - i); dx = at(1); dz = at(2) }
+  const at = (i, w) => a.setXYZ(o++, s.x + jag(i, 1) - dx + w * wide, top + (y0 - top) * i / JAGS, s.z + jag(i, 2) - dz + w * wide)
   for (const w of [-1.5, 0, 1.5]) for (let i = 0; i < JAGS; i++) { at(i, w); at(i + 1, w) }
   a.needsUpdate = true
 }
 
-export const weather = { hold: null, strike: { age: 99 } } // hold: a fixed strength, for the tests
-let drawn = -1, heard = -1, was = 0
+export const weather = { hold: null, odds: .08, strike: { age: 99 } } // hold: a fixed strength, for the tests. odds: how likely each strike is to find any one plane, about once a storm
+const OUT = 2.8 // seconds without power
+// Every plane in the air has the same chance, the player included. Who is hit follows from the shared time, so a room agrees. Not close to the ground, where there is no room to glide, nor above the clouds
+// planes: { k: a number of its own, p: where, o: what loses its power }
+const reach = p => p.y < 1000 && p.y - height(p.x, p.z) > 90
+function strikePlanes(l, planes, eye) { // the bolt goes to the nearest one hit. shortcut: others hit in the same moment only show the sparks
+  let near = null, d = 2600
+  for (const e of planes) if (hash(l.n % 9973, e.k, 77) < weather.odds && reach(e.p)) {
+    e.o.strike ? e.o.strike(OUT) : e.o.cut = OUT
+    const far = e.p.distanceTo(eye); if (far < d) { d = far; near = e }
+  }
+  return near
+}
+const crackle = p => { const r = () => (Math.random() - .5) * 11, s = () => (Math.random() - .5) * 50; spark(p.x + r(), p.y + r() * .3, p.z + r(), s(), s(), s(), { size: .7 + Math.random(), life: .16, color: Math.random() < .5 ? 0xf4f6ff : 0x9fb8ff, spin: 9 }) }
+let hit = null, struck = -1, drawn = -1, heard = -1, was = 0
 const cam = new THREE.Vector3(), roll = new THREE.Quaternion(), AXIS = new THREE.Vector3(0, 0, 1)
-export function calm() { clock.storm = 0; rain.visible = bolt.visible = false; sky.flash.w = 0; weather.strike.age = 99 }
-export function stepStorm(now, dt, f, level) {
+export function calm() { hit = null; clock.storm = 0; rain.visible = bolt.visible = false; sky.flash.w = 0; weather.strike.age = 99 }
+export function stepStorm(now, dt, f, level, planes = []) {
+  for (const { p, o } of planes) if (o.cut > 0) { if (!o.strike) o.cut -= dt; if (Math.random() < .5) crackle(p) } // the player's own jet counts down in flight.js
   const s = clock.storm = weather.hold ?? stormAt(now), jump = Math.abs(now - was) > 2; was = now
   sky.drift = now * 7
   if (s < .02) return calm()
   const l = strikeNear(now, f.pos, weather.strike)
-  if (jump) heard = l.n // no thunder left over from before joining
+  if (jump) heard = struck = l.n // no thunder left over from before joining
+  if (s > .5 && l.age < .5 && struck !== l.n) { struck = l.n; hit = strikePlanes(l, planes, f.pos); if (hit) { hit.n = l.n; hit.at = hit.p.clone() } }
+  l.hit = hit?.n === l.n ? hit : null; if (l.hit) { l.x = hit.at.x; l.z = hit.at.z; l.d = Math.hypot(l.x - f.pos.x, l.z - f.pos.z) }
   const on = s > .5 && l.age < 2, glow = on ? Math.min(1, l.age / .09) * Math.exp(-Math.max(0, l.age - .09) * 3.5) : 0 // one swell that fades, never a flicker
   sky.flash.set(l.x ?? 0, 640, l.z ?? 0, glow * 1.3)
   if (on && drawn !== l.n) { drawn = l.n; drawBolt(l) }
-  bolt.visible = on && l.age < .45; bolt.material.opacity = Math.min(1, glow * 1.4)
+  bolt.visible = on && l.age < .45; if (l.hit) bolt.position.subVectors(l.hit.p, l.hit.at); else bolt.position.set(0, 0, 0) // it stays on the plane while it glows
+  bolt.material.opacity = Math.min(1, glow * 1.4)
   if (s > .5 && l.n !== heard && l.age < BOLTS) { heard = l.n; sfx.thunder(cam.set(l.x, 400, l.z)) } // the sound takes its time to arrive by itself
   const u = rain.material.uniforms, wet = s * (1 - ease((camera.position.y - 480) / 260)) // it falls out of the clouds, so above them it is dry
   rain.visible = wet > .03; rain.geometry.setDrawRange(0, level > 1 ? DROPS : DROPS * 2)

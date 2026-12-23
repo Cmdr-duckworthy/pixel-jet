@@ -45,7 +45,7 @@ ok('racks are separate', await g(() => { game.fx.rearm(); game.fx.fireMissile(ga
 await g(() => game.setRide(0))
 
 // Enemies
-const kill = await g(() => { at(0, 600, 1000); game.fx.rearm(); run(40); const e = foe(420); let n = 0; while (game.seeker.lock < 1 && n++ < 200) run(1); return [n, game.seeker.target === e] })
+const kill = await g(() => { game.setHeat(0); at(0, 600, 1000); game.fx.rearm(); run(40); const e = foe(420); let n = 0; while (game.seeker.lock < 1 && n++ < 200) run(1); return [n, game.seeker.target === e] })
 ok('locks an enemy', kill[1], kill); await shot('w-foe')
 await g(() => { game.fx.fireMissile(game.f, game.aim, game.seeker.target); run(30) }); await shot('w-chase')
 const dead = await g(() => { let n = 0; while (game.fx.foes.length && n++ < 500) run(1); run(12); return [n, game.fx.foes.length] }); ok('homing missile downs it', dead[1] === 0, dead); await shot('w-kill')
