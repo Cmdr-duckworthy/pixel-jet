@@ -13,7 +13,7 @@ async function player(name, code, size = [960, 540]) {
   if (!code) await p.click('#t-together'); await p.fill('#t-name-in', name); if (!code) { await p.uncheck('#t-police'); await p.uncheck('#t-pvp') } await p.click(code ? '#t-join' : '#t-create'); await p.waitForSelector('#t-pick:not([hidden])')
   p.setDefaultTimeout(8000); p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/g-${n}.png` }) }; all.push(p); return p
 }
-const together = async (n, each) => { for (let i = 0; i < n; i += 5) { if (each) await every(each); await every(() => run(5)); await new Promise(r => setTimeout(r, 12)) } await new Promise(r => setTimeout(r, 60)) }
+const together = async (n, each) => { for (let i = 0; i < n; i += 5) { if (each) await every(each); await every(() => run(5)); await new Promise(r => setTimeout(r, 36)) } await new Promise(r => setTimeout(r, 60)) }
 const until = async (f, max = 60) => { for (let i = 0; i < max; i++) { if (await f()) return true; await together(10) } return false }
 const level = () => { const f = game.f; if (!game.dead) { f.q.set(0, 0, 0, 1); f.pos.y = Math.max(f.pos.y, 500); f.vel.set(0, 0, -150) } }
 
