@@ -23,7 +23,7 @@ ok('whales', (await shoot('whale', 2950, -900)).includes('Whales'), await book()
 ok('a second picture is not new', !(await shoot('whale', 2950, -900)).includes('Whales'))
 const carrier = [1850, -700]
 ok('deck crew', (await shoot('crew', ...carrier, { nth: 6 })).includes('Deck crew'), await book())
-const war = await p.evaluate(() => { const s = game.fleet.find(s => s.on); return [s.x, s.z] }); ok('warship', (await shoot('warship', ...war)).includes('Warship'))
+const war = await p.evaluate(() => { const s = game.fleet.find(s => s.on); return [s.x, s.z] }); { const s = await shoot('warship', ...war); ok('warship', s.includes('Warship') || (await book()).includes('warship')) } // one may already have been in the background of the whales
 const st = await p.evaluate(() => [game.stops[0][0], game.stops[0][2]]); ok('train', (await shoot('train', ...st, { y: 260 })).includes('Train'))
 const farm = await p.evaluate(() => { for (let i = 0; i < 60; i++) { const x = (i % 8) * 900 - 3000, z = (i >> 3) * 900 - 3000; game.f.pos.set(x, 200, z); game.updateWorld(game.f.pos, 0, 999); for (const c of game.chunks.values()) if (c.sites.farm) return [c.sites.farm.x + 170, c.sites.farm.z + 48] } }); ok('cows', (await shoot('cow', ...farm)).includes('Cows'), farm)
 await p.evaluate(() => { game.volcano.hold = 30 }); ok('volcano', (await shoot('volcano', 4200, -2700, { y: 400 })).includes('Volcano')); await p.evaluate(() => { game.volcano.hold = null })
