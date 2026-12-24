@@ -22,7 +22,7 @@ const behind = (m, f) => { // out of the player's sight, already on the way
   m.p.copy(f.pos).addScaledVector(goal, -700).addScaledVector(side, m.i ? -90 : 90); m.p.y = Math.max(f.pos.y + 40, surface(m.p.x, m.p.z) + 120); m.d.copy(goal); m.up.copy(UP); m.v.copy(goal).multiplyScalar(200); m.q.setFromRotationMatrix(look.lookAt(O, m.d, UP)); m.near = false
 }
 export function callWing(f) { // one, then the other, then both go home
-  const m = men.find(m => !m.state && m.wait <= 0)
+  const m = men.find(m => !m.state && m.wait <= 0 && !m.busy)
   if (wing.up < 2 && m) {
     const kind = f.spec.prop ? 8 : [1, 4][m.i]; m.make = ['jet', kind]; m.coat = LOOKS[m.i]; m.jet = m.jets[kind] ??= jetModel(kind, 0xffffff); m.o = m.jet.o; paint(m.jet, LOOKS[m.i]); m.hp = FULL; m.state = 'up'; m.t = m.gap = m.away = m.burst = 0; m.cool = 1; behind(m, f); m.o.visible = true; mates.push(m); say(m.name + ' JOINING UP')
   } else if (wing.up === 2) { for (const m of men) if (m.state === 'up') { drop(m); m.state = 'home'; m.t = 0 } say('WINGMEN GOING HOME') }

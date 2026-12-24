@@ -25,7 +25,7 @@ const HOOK = 48, DROP = 140 // how close the jet passes to catch the parcel, and
 // hold: no calls by themselves, for tests. talk: how long the phone stays unfolded. rise, open, push: 0 to 1, how far the phone is up, unfolded and its key pressed
 export const quest = { hold: false, won: false, stage: null, kind: '', town: null, to: null, mark: { p: new Vector3(), tag: '' }, left: 0, age: 0, text: '', said: 0, talk: 0, count: 0, rise: 0, open: 0, push: 0 }
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), me = new Vector3()
-let next = 0, raiders = [], due = 0, shell = 0, tick = 0, parcel = 0, up = 0, lid = 0, kit = null, crates = null, raft = null // parcel: 0 waiting, 1 on board, 2 on its way down
+let next = 0, raiders = [], due = 0, shell = 0, tick = 0, parcel = 0, up = 0, lid = 0, kit = null, crates = null, raft = null, heavy = false, quick = false // parcel: 0 waiting, 1 on board, 2 on its way down
 const wait = first => { next = first ? 40 + Math.random() * 50 : 60 + Math.random() * 90 }
 wait(true)
 
@@ -40,20 +40,24 @@ function findTown(from, near, far, byRoad, not, r = Math.random()) {
   }
   return list[Math.floor(r * list.length)]
 }
-export function route(from, a, b) { const town = findTown(from, 1000, 2800, false, '', a), to = town && findTown(town, 1000, 2800, false, town.name, b); return to && { town, to } } // for career mode, which knows before the call
+// For career mode, which knows before the call. far: how far out the towns can be. byRoad: only where a tank can get to
+export function route(from, a, b, far = 2800, byRoad) {
+  const town = byRoad ? findTown(from, 400, 2600, true, '', a) : findTown(from, 600, far, false, '', a) ?? findTown(from, 600, far + 1600, false, '', a), to = town && !byRoad && (findTown(town, 1000, 2800, false, town.name, b) ?? findTown(town, 1000, 4400, false, town.name, b))
+  return town && (to || byRoad) ? { town, to } : undefined
+}
 const houses = t => chunks.get(t.k)?.buildings.filter(b => b.alive && b.ny === 1 && flat(b, t) < 120) // undefined while it is too far away to be loaded
 const range = f => f.tank ? [400, 1500] : [1000, 2800]
 
 export function offer(f, kind, given) { // given: { town, to } for a parcel, instead of any two towns
-  const [near, far] = range(f), kinds = kind ? [kind] : (f.spec.heli ? ['rooftop', 'flood', 'overboard'] : f.tank ? ['attack', 'parcel', 'wreck'] : ['attack', 'parcel', 'wreck', 'sea', 'escort', 'runaway', 'blaze']).filter(k => k !== quest.kind).sort(() => Math.random() - .5)
+  heavy = quick = false; const [near, far] = range(f), kinds = kind ? [kind] : (f.spec.heli ? ['rooftop', 'flood', 'overboard'] : f.tank ? ['attack', 'parcel', 'wreck'] : ['attack', 'parcel', 'wreck', 'sea', 'escort', 'runaway', 'blaze']).filter(k => k !== quest.kind).sort(() => Math.random() - .5)
   for (const k of kinds) { // the first one there is a place for around here
     let town, to = null, job
     if (JOBS[k]) { if (!(job = JOBS[k].find(f))) continue }
     else if (k === 'sea') { town = adrift(f); to = home(f.pos); if (!town) continue }
-    else { town = given?.town ?? findTown(f.pos, near, far, f.tank); if (!town) continue; to = given?.to ?? findTown(town, near, far, f.tank, town.name); if (k === 'parcel' && !to) continue }
+    else { town = given?.town ?? findTown(f.pos, near, far, f.tank); if (!town) continue; to = given?.to ?? findTown(town, near, far, f.tank, town.name); heavy = !!given?.heavy; quick = !!given?.quick; if (k === 'parcel' && !to) continue }
     Object.assign(quest, { stage: 'ring', kind: k, town, to, age: 0, talk: 0, count: 0, text: '' }); quest.mark.p = job ? job.p : new Vector3(); if (job) quest.mark.tag = job.name; else point(town)
     if (k === 'sea') { quest.mark.p.x += town.off[0]; quest.mark.p.z += town.off[1] }
-    raiders = []; due = 2 + (Math.random() < .4); shell = 14; parcel = 0; return true
+    raiders = []; due = heavy && k === 'attack' ? 5 : 2 + (Math.random() < .4); shell = 14; parcel = 0; return true
   }
   next = 20; return false
 }
@@ -67,7 +71,7 @@ function adrift(f) {
 const home = p => { const s = strip(p.x, p.z), ship = Math.hypot(p.x - CARRIER.x, p.z - CARRIER.z) < Math.hypot(p.x - s.x, p.z - s.z); return ship ? { x: CARRIER.x, z: CARRIER.z, name: 'CARRIER' } : { x: s.x, z: s.z, name: 'AIRSTRIP' } }
 const point = t => { quest.mark.p.set(t.x, Math.max(0, height(t.x, t.z)) + 30, t.z); quest.mark.tag = t.name }
 const speak = s => { quest.text = s; quest.said = 0; quest.talk = s.length / 24 + 5 }
-const clock = f => { quest.left = (JOBS[quest.kind]?.limit ?? LIMIT[quest.kind]) * (f.tank ? 2 : 1) }
+const clock = f => { const way = quest.town ? flat(f.pos, quest.town) + (quest.kind === 'parcel' ? flat(quest.town, quest.to) : 0) : 0; quest.left = Math.max(1, way / 3600) * (JOBS[quest.kind]?.limit ?? LIMIT[quest.kind]) * (f.tank ? 2 : 1) * (quick ? .5 : 1) }
 export function answer(f) { // or, once answered, hear it again
   if (!quest.stage) return
   quest.push = 1; sfx.clunk(); buzz(20)
@@ -79,8 +83,9 @@ function finish(won, text) { quest.stage = 'bye'; quest.won = won; quest.age = 0
 const tidy = () => { if (kit) kit.o.visible = false; if (JOBS[quest.kind]) raiders = JOBS[quest.kind].stop() }
 // Whoever is left flies off, and is gone once out of sight
 function retreat() { for (const e of raiders) if (!e.ground && e.hp > 0) { e.away = 1e9; e.out.subVectors(e.p, me).setY(0).normalize().setY(.2) } raiders = [] }
+export const giveUp = text => { if (quest.stage) finish(false, text) }
 export const drop = () => { if (quest.stage) clear(); quest.rise = quest.open = 0 }
-function clear() { if (quest.stage !== 'bye') tidy(); quest.stage = null; retreat(); wait() }
+function clear() { if (quest.stage !== 'bye') tidy(); quest.stage = null; quest.mark.plate = false; retreat(); wait() }
 
 const V = new Vector3()
 function attack(dt, f, alive) {
@@ -92,7 +97,7 @@ function attack(dt, f, alive) {
   if (left && tick % 24 === 0 && left.length) { const b = left[tick / 24 % left.length]; puff(b.x + 7, b.y + BH, b.z + 7, 11, 4, 0x3a3042, 12); if (here) fire(b.x + 7, b.y + BH, b.z + 7, 3, 6, .7) }
   if (!here) { quest.left -= dt; return }
   if (alive && !f.landed || f.tank && alive) while (raiders.length < due) { // around the town, not around the player
-    const at = V.set(town.x, surface(town.x, town.z) + 60, town.z), o = { id: 0, tank: true, pos: at, q: f.q, mount: { pos: at, q: f.mount.q } }, e = Math.random() < .35 && spawnTank(o, 130) || spawn(o, 350)
+    const at = V.set(town.x, surface(town.x, town.z) + 60, town.z), o = { id: 0, tank: true, pos: at, q: f.q, mount: { pos: at, q: f.mount.q } }, e = (heavy || Math.random() < .35) && spawnTank(o, 130) || !heavy && spawn(o, 350)
     if (!e) break; if (!raiders.length) sfx.alarm(); raiders.push(e)
   }
   if (!left) return

@@ -305,6 +305,31 @@ function beaver(mat) {
   surf.push({ m: pivot(new Build().slab([[.1, 4.1], [1.92, 4], [1.88, 4.4], [.1, 4.6]], 0, .11, MID, MID, fin).mesh(mat), 0, 0, 4.1), yaw: .45 })
   return { body, surf, pylons, flames: [], prop: propeller(mat, -3.75, 1.3, 2, -.12, STEEL) }
 }
+// CL-415: a flying boat with a deep keel under a straight wing up high, two turboprops on top of that, a float near each tip and a tail halfway up the fin
+function scooper(mat) {
+  const LIT = 0xf0b850, MID = 0xd0922f, LOW = 0xb87a2c, RED = 0xd9482f, DEEP = 0xa8382c, GLASS = 0x9fc4cc, LINE = 0x4a4a68, STEEL = 0x8a8894, WHITE = 0xf4f1e4, surf = [], Y = 1.5
+  const body = new Build()
+    .loft([[-5.35, .12, .1, -.25], [-5.1, .45, .4, -.62], [-4.5, .72, .72, -1.05], [-3.6, .84, 1.02, -1.35], [-1, .86, 1.12, -1.55], [.55, .84, 1.14, -1.6]], LIT, LOW) // the bow, and the keel as far as the step
+    .loft([[.55, .84, 1.14, -1.32], [2.2, .7, 1.12, -.95], [4, .44, 1.1, -.2], [5.7, .16, 1.04, .42]], LIT, LOW)
+    .loft([[-5.02, .47, -.12, -.36], [-4.5, .735, -.08, -.42], [-3.6, .855, -.06, -.46], [.55, .855, -.04, -.46], [2.2, .715, .1, -.3], [4, .455, .44, .12], [5.6, .18, .72, .5]], RED, DEEP) // the stripe
+    .loft([[-4.42, .5, .74, .6], [-4.1, .66, 1.12, .6], [-3.5, .7, 1.26, .7], [-2.6, .5, 1.12, .8]], LIT).loft([[-4.46, .46, .82, .66], [-4.16, .6, 1.08, .66], [-3.95, .67, 1.12, .68]], GLASS, 0x4d7792)
+    .loft([[-2.2, .5, 1.12, .9], [-1.7, .62, 1.62, .9], [.6, .62, 1.6, .9], [1.7, .4, 1.14, .9]], LIT, MID) // up to the wing
+  const fin = ([a, y, z]) => [y, a, z]
+  body.slab([[1, 3.1], [1.15, 3], [2.2, 3.95], [3.75, 4.5], [3.85, 4.7], [3.85, 5.5], [1, 5.7]], 0, .22, LIT, MID, fin).slab([[3, 4.24], [3.77, 4.5], [3.88, 4.7], [3.88, 5.52], [3, 5.58]], 0, .26, RED, DEEP, fin)
+  surf.push({ m: pivot(new Build().slab([[1.05, 5.68], [3.75, 5.48], [3.7, 5.95], [1.1, 6.2]], 0, .15, MID, MID, fin).mesh(mat), 0, 0, 5.6), yaw: .45 })
+  for (const s of [-1, 1]) {
+    for (const z of [-2.9, -2.2, .9, 1.6]) body.slab([[.22, z], [.6, z], [.6, z + .36], [.22, z + .36]], s * (z > 0 ? .8 : .845), .03, 0x4d7792, GLASS, ([y, x, z]) => [x, y, z])
+    body.slab(flip([[0, -1.75], [7.7, -1.75], [7.95, -1.5], [7.95, .1], [0, .25]], s), Y, .26, LIT, MID).edge(flip([[0, -1.78], [7.7, -1.78]], s), .3, Y + .01, .28, WHITE, MID).slab(flip([[6.4, -1.77], [7.72, -1.77], [7.98, -1.5], [7.98, .12], [6.4, .15]], s), Y, .3, RED, DEEP)
+      .loft([[-3.05, .3, 2.18, 1.6], [-2.7, .42, 2.32, 1.5], [-1.3, .44, 2.36, 1.46], [.3, .32, 2.2, 1.56], [1, .12, 1.96, 1.66]], LIT, MID, s * 2.35).loft([[-3.1, .2, 1.72, 1.54], [-2.9, .24, 1.74, 1.5]], 0x303048, 0x303048, s * 2.35).slab([[s * 2.72 - .08, -.6], [s * 2.72 + .08, -.6], [s * 2.72 + .08, .2], [s * 2.72 - .08, .2]], 1.8, .16, STEEL, 0x303048) // engine and exhaust
+      .loft([[-2.1, .06, -.5, -.6], [-1.6, .24, -.3, -.82], [-.3, .26, -.28, -.86], [.9, .06, -.4, -.55]], RED, DEEP, s * 6.9) // float
+      .slab([[-.35, -1.3], [1.4, -1.3], [1.4, -1.05], [-.35, -1.05]], s * 6.9, .1, LINE, LINE, fin).slab([[-.35, -.6], [1.4, -.6], [1.4, -.4], [-.35, -.4]], s * 6.9, .1, LINE, LINE, fin)
+      .slab(flip([[.1, 4.45], [2.95, 4.6], [2.95, 5.4], [.1, 5.45]], s), 2.35, .16, LIT, MID).slab([[1.95, 4.5], [2.8, 4.7], [2.8, 5.5], [1.95, 5.5]], s * 2.95, .12, RED, DEEP, fin)
+      .slab([[-1.2, -.7], [-.55, -.7], [-.55, .9], [-1.2, .9]], s * .9, .34, MID, LOW, fin) // where the wheels fold up to
+    surf.push({ m: pivot(new Build().slab(flip([[4.4, .2], [7.7, .1], [7.7, .5], [4.4, .62]], s), Y, .16, MID, LOW).mesh(mat), 0, Y, .2), roll: s * .4 })
+    surf.push({ m: pivot(new Build().slab(flip([[.2, 5.45], [2.85, 5.4], [2.85, 5.8], [.2, 5.95]], s), 2.35, .12, MID, LOW).mesh(mat), 0, 2.35, 5.42), pitch: -.35 })
+  }
+  return { body, surf, pylons: Array.from({ length: 6 }, () => new THREE.Object3D()), flames: [], prop: [-1, 1].map(s => { const p = propeller(mat, -3.15, 1.15, 4, 1.92, LINE); p.m.position.x = s * 2.35; return p }) } // what it carries is inside
+}
 // P-51D: after the maker's own drawing. A long nose, a bubble canopy, a scoop under the belly, broad square-cut wings and stripes round them
 function warbird(mat) {
   const LIT = 0x8a9460, MID = 0x68724a, LOW = 0xb4bcc0, LINE = 0x3f4634, RED = 0xd9482f, surf = [], pylons = []
@@ -506,9 +531,9 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
-  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]],
+  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -524,6 +549,7 @@ const GEAR = {
   14: [[0, -4.6, .3, .2, 0, .16], [1.3, 1.9, .42, .3, .1, 0, .46]], // two behind each other
   15: [], // legs of its own
   16: [], // floats
+  17: [[0, -3.7, .26, .16, 0, .14], [1.15, .1, .42, .28]],
   12: [[0, 4.7, .19, .14], [.85, -1.75, .27, .18, .3]],
 }
 // Vapour: in a hard pull the air over the wing roots and the back goes white and tears off behind. One small dithered mesh, only drawn while it shows.
@@ -573,7 +599,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2
     })
-    const g = JETS[kind].fixed ? 1 : f.gear; wheels.visible = g > 0; wheels.scale.y = g // folds up into the belly
+    const g = JETS[kind].fixed ? 1 : f.wet ? 0 : f.gear; wheels.visible = g > 0; wheels.scale.y = g // folds up into the belly
     for (const p of props) if (p.blur.visible && !(f.cut > 0)) p.m.rotation.z = -t * (f.throttle > .02 || f.speed > 30 ? 23 : 5)
     for (const r of rotors) r.m.rotation[r.k] = (r.m.rotation[r.k] + DT * r.v * (cold ? 0 : f.landed ? f.throttle > .02 ? .5 : .3 : 1)) % (Math.PI * 2)
     if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = l.userData.y - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle

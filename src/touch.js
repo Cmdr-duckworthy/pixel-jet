@@ -1,4 +1,5 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
+import { career } from './career.js'
 import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 import { seasonCode } from './season.js'
@@ -170,7 +171,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
-  openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
+  openMenu = () => { if (menu.open) return; $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
   for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map) button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()

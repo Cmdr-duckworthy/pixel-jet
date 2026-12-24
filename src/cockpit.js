@@ -211,6 +211,15 @@ export const COCKPITS = {
     text('RPM', 418, 299, T.label, 1); text('ITT', 418, 334, T.label, 1)
     return [throttle(), stores(120, 303, GREEN, 72), speed(226, 329, 600, [['1', .167], ['2', .333], ['4', .667], ['5', .833]]), horizon(277, 329, 20, 20), altitude(328, 329), revs(417, 317), revs(446, 317, 1), heat(417, 351), heat(446, 351, 1), warnings(482, 306, 0, 13), stick(372, 334), sideless()]
   } },
+  // The flight deck of a CL-415: yellow frames round big flat panes, engine levers that hang from the roof, and in the middle the one instrument that matters: how full the tanks are
+  17: { T: { panel: '#3c3f4c', edge: '#6a6e80', deep: '#232530', label: '#c9c4b0' }, ramp: BLUES, glass: null, figures: false, draw() {
+    coaming(283, 13, '#f0b850'); bows(9, '#d0922f')
+    for (const s of [-1, 1]) for (let y = -FY; y < 286; y++) { const x = 320 + s * (112 + y * .1) - 4; px(x, y, 8, 1, y % 44 === 22 ? '#d0922f' : '#f0b850'); px(x, y, 1, 1, '#ffe0a0') }
+    px(-FX, -FY, 640 + FX * 2, FY + 26, T.panel); px(-FX, 26, 640 + FX * 2, 4, '#d0922f'); for (const x of [298, 334]) { px(x, 6, 8, 40, INK); px(x + 1, 6, 6, 38, '#a5a3b8') }
+    consoles(switches); switches(527, 3); switches(604, 3); panel(116, 296, 150); panel(272, 296, 96); panel(374, 296, 140); screen(280, 301, 80, 57)
+    const levers = s => { const v = s.f.throttle; for (const x of [298, 334]) { px(x - 2, 44 - v * 22, 12, 9, RED); px(x - 2, 44 - v * 22, 12, 1, CREAM) } }
+    return [throttle(), levers, speed(146, 329, 250, [['1', .4], ['2', .8]]), horizon(200, 329, 20, 20), altitude(246, 329), () => { text('WATER', 306, 303, CREAM, 1); const n = missileCount(); for (let i = 0; i < 6; i++) { px(286, 349 - i * 7, 68, 5, i < n ? '#7fe8ff' : '#242133'); if (i < n) px(286, 349 - i * 7, 68, 1, '#fffdf5') } }, revs(402, 325), revs(432, 325, 1), magnetic(476, 329), warnings(296, 285, 48), stick(204, 340), sideless()]
+  } },
   // The flight deck of a C-130J: a wall of flat panes that reaches down past the panel, four square screens in a row, and one page that shows what is left in the hold
   13: { T: { panel: '#4a5046', edge: '#747c6a', deep: '#262a28', label: '#bcc4a8' }, ramp: GREENS, glass: null, figures: false, draw() {
     coaming(283, 13, '#98a088'); bows(9, '#98a088')

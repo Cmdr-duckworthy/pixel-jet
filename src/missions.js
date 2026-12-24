@@ -8,7 +8,7 @@ import { TRAINS, wagon, loose, armour, timetable, railNear } from './rail.js'
 import { life, gone } from './life.js'
 import { skies } from './skies.js'
 import { spawn } from './foes.js'
-import { foes, explode, bang, puff, fire, spark, spray, buzz, jolt } from './fx.js'
+import { foes, hooks, topUp, explode, bang, puff, fire, spark, spray, buzz, jolt } from './fx.js'
 import * as sfx from './audio.js'
 
 const V = (x, y, z) => new Vector3(x, y, z), R = n => (Math.random() - .5) * n, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -67,39 +67,55 @@ export const runaway = {
 }
 
 // Fire creeps from tree to tree. The jet has one load of water, let go by itself when it passes low over the flames; skimming the sea fills it up again
-let spots = [], creep = 0, water = 0, pour = 0, sip = 0, told = false, tick = 0
-const MOST = 17, burns = (x, z, k = .47) => { const y = height(x, z); return y > 9 && y < 250 && wood(x, z) > k && baseDist(x, z) > 100 && cityDist(x, z) > 800 && !(railNear(x, z)?.d < 25) }
-const shore = (x, z) => { for (let r = 200; r < 2100; r += 190) for (let i = 0; i < 12; i++) if (height(x + Math.cos(i / 1.91) * r, z + Math.sin(i / 1.91) * r) < -9) return true }
+let spots = [], creep = 0, water = 0, sip = 0, told = false, tick = 0, wet = false, ok = null, most = 17
+// Water on its way down: { f, left, ghost }. The jets of a fire call let theirs go by themselves, the CL-415 when the player says so
+const pours = [], pouring = f => pours.some(p => p.f === f && !p.ghost)
+hooks.pour = (f, left, ghost) => { pours.push({ f, left, ghost }); if (!ghost) { sfx.clunk(); sfx.whoosh(); buzz(40); jolt(.3) } }
+export function stepWater(dt, f, alive) {
+  for (const p of [...pours]) {
+    if ((p.left -= dt) <= 0) pours.splice(pours.indexOf(p), 1); const { f } = p, wide = f.spec.scoop ? 1.5 : 1
+    for (let i = 0; i < 3 * wide; i++) spray(f.pos.x + R(6), f.pos.y - 3, f.pos.z + R(6), f.vel.x * .7 + R(16), -26 + R(8), f.vel.z * .7 + R(16), { size: 3 * wide, end: 9 * wide, life: 1.5, color: i ? 0xdfeceb : 0x9fd8ff, g: 22, drag: .8 }) // falls a little way ahead of where it was let go
+    if (!p.ghost && f.pos.y - surface(f.pos.x, f.pos.z) < 170) spots = spots.filter(s => { const hit = flat(s, f.pos) < 50 * wide; if (hit) for (let i = 0; i < 5; i++) puff(s.x, s.y + 6, s.z, 16, 6, 0xe6e9f2, 14); return !hit })
+  }
+  if (!alive || !f.spec.scoop) return
+  if (ground(f.pos.x, f.pos.z) < -2 && f.speed > 25 && f.pos.y - f.spec.stand < 9) {
+    sip += dt; for (const s of [-1, 1]) spray(f.pos.x + R(3), 1, f.pos.z + R(3), f.vel.z * s * .12 + R(6), 13 + R(5), -f.vel.x * s * .12 + R(6), { size: 1.6, end: 5, life: .7, color: 0xdfeceb, g: 30 })
+    if (sip > .28) { sip = 0; const i = topUp(); if (i >= 0) { sfx.notch(); buzz(12) } if (i === 5) { sfx.ratchet(); sfx.clunk(); buzz(40) } }
+  } else sip = 0
+}
+const burns = (x, z, k = .47) => { const y = height(x, z); return y > 9 && y < 250 && wood(x, z) > k && baseDist(x, z) > 100 && cityDist(x, z) > 800 && !(railNear(x, z)?.d < 25) }
+export const shore = (x, z) => { for (let r = 200; r < 2100; r += 190) for (let i = 0; i < 12; i++) if (height(x + Math.cos(i / 1.91) * r, z + Math.sin(i / 1.91) * r) < -9) return true }
 const heart = V(); const centre = () => { heart.set(0, 0, 0); for (const s of spots) heart.add(s); return heart.multiplyScalar(1 / (spots.length || 1)).setY(heart.y + 30) }
 export const blaze = {
   limit: 240, call: 'THE FOREST IS BURNING. YOU HAVE WATER ON BOARD. GO IN LOW', late: 'IT IS TOO BIG NOW. WE ARE LEAVING',
+  place: null, // career mode's own fires: { spots } for houses, or { x, z, ok } for anywhere else
   find(f) {
+    creep = 14; water = 1; sip = 0; told = wet = false; ok = burns; most = 17
+    if (this.place?.spots) { spots = this.place.spots.slice(0, 5).map(p => V(p.x, p.y, p.z)); const all = this.place.spots; most = all.length; ok = (x, z) => all.some(p => Math.hypot(p.x - x, p.z - z) < 24); return { name: this.place.name, p: centre() } }
+    if (this.place) { ok = this.place.ok; const { x, z } = this.place; spots = [V(x, height(x, z), z)]; for (let k = 0; k < 90 && spots.length < 8; k++) this.spread(); return { name: this.place.name, p: centre() } }
     for (let i = 0; i < 70; i++) {
       const a = Math.random() * 6.3, d = 900 + Math.random() * 1700, x = f.pos.x + Math.sin(a) * d, z = f.pos.z - Math.cos(a) * d; if (!burns(x, z, .53) || !shore(x, z)) continue
       spots = [V(x, height(x, z), z)]; for (let k = 0; k < 60 && spots.length < 7; k++) this.spread(); if (spots.length < 7) continue
-      creep = 14; water = 1; pour = sip = 0; told = false; return { name: 'FOREST', p: centre() }
+      return { name: 'FOREST', p: centre() }
     }
   },
-  spread() { const s = spots[Math.random() * spots.length | 0], a = Math.random() * 6.3, x = s.x + Math.cos(a) * 46, z = s.z + Math.sin(a) * 46; if (burns(x, z) && !spots.some(o => Math.hypot(o.x - x, o.z - z) < 34)) spots.push(V(x, height(x, z), z)) },
+  spread() { const s = spots[Math.random() * spots.length | 0], a = Math.random() * 6.3, x = s.x + Math.cos(a) * 46, z = s.z + Math.sin(a) * 46; if (ok(x, z) && !spots.some(o => Math.hypot(o.x - x, o.z - z) < 34)) spots.push(V(x, height(x, z), z)) },
   step(dt, t, f, on) {
-    tick++; let say = ''; const near = flat(f.pos, spots[0]) < 2600
+    tick++; let say = ''; const near = !!spots[0] && flat(f.pos, spots[0]) < 2600
     if (near) spots.forEach((s, i) => { if ((tick + i * 5) % 9 === 0) fire(s.x + R(26), s.y + 7, s.z + R(26), 8, 26 + Math.random() * 14, 1.1); if ((tick + i * 7) % 40 === 0) puff(s.x, s.y + 26, s.z, 10, 7, i % 2 ? 0x6f6488 : 0x5a5070, 16) })
     if (!on) return
-    if ((creep -= dt) <= 0) { creep = 11; for (let i = 0, n = spots.length; i < 12 && spots.length === n; i++) this.spread(); const s = spots[Math.random() * spots.length | 0], h = near && treeAt(s.x, s.y + 4, s.z, 12); if (h) fellTree(h, R(2), R(2)) }
-    const low = f.pos.y - surface(f.pos.x, f.pos.z)
-    if (water && low < 130 && spots.some(s => flat(s, f.pos) < 60 + f.speed * .25)) { water = 0; pour = 1; sfx.clunk(); sfx.whoosh(); buzz(40); jolt(.3) }
-    if (pour > 0) { // falls a little way ahead of where it was let go
-      pour -= dt; for (let i = 0; i < 3; i++) spray(f.pos.x + R(6), f.pos.y - 3, f.pos.z + R(6), f.vel.x * .7 + R(16), -26 + R(8), f.vel.z * .7 + R(16), { size: 3, end: 9, life: 1.5, color: i ? 0xdfeceb : 0x9fd8ff, g: 22, drag: .8 })
-      spots = spots.filter(s => { const hit = flat(s, f.pos) < 50; if (hit) for (let i = 0; i < 5; i++) puff(s.x, s.y + 6, s.z, 16, 6, 0xe6e9f2, 14); return !hit })
-      if (!spots.length) return { won: 'THE FIRE IS OUT. GOOD FLYING PILOT' }
-      if (pour <= 0 && !told) { told = true; say = 'MORE WATER. SKIM THE SEA TO FILL UP' }
-    } else if (!water && !f.landed && low < 24 && ground(f.pos.x, f.pos.z) < -2) {
+    if ((near || !this.place) && (creep -= dt) <= 0) { creep = 11; for (let i = 0, n = spots.length; i < 12 && spots.length === n; i++) this.spread(); const s = spots[Math.random() * spots.length | 0], h = near && treeAt(s.x, s.y + 4, s.z, 12); if (h) fellTree(h, R(2), R(2)) }
+    const low = f.pos.y - surface(f.pos.x, f.pos.z), was = wet, { scoop } = f.spec
+    if (!scoop && water && low < 130 && spots.some(s => flat(s, f.pos) < 60 + f.speed * .25)) { water = 0; hooks.pour(f, 1, false) }
+    wet = pouring(f); if (!spots.length) return { won: 'THE FIRE IS OUT. GOOD FLYING PILOT' }
+    if (was && !wet && !told) { told = true; say = scoop ? 'GOOD HIT. SKIM THE WATER TO FILL UP' : 'MORE WATER. SKIM THE SEA TO FILL UP' }
+    if (!scoop && !wet && !water && !f.landed && low < 24 && ground(f.pos.x, f.pos.z) < -2) {
       sip += dt; if (tick % 3 === 0) spray(f.pos.x, 1, f.pos.z, R(14), 16, R(14), { size: 2, end: 5, life: .7, color: 0xdfeceb, g: 30 })
       if (sip > .8) { sip = 0; water = 1; sfx.ratchet(); sfx.clunk(); buzz(40); say = 'FULL. NOW GO BACK' }
     }
-    if (spots.length >= MOST) return { lost: this.late }
+    if (spots.length >= most) return { lost: this.late }
     return { count: spots.length, say }
   },
-  stop() { spots = []; pour = 0; return [] },
+  stop() { spots = []; return [] },
   get state() { return { spots, water } },
 }

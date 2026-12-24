@@ -70,6 +70,13 @@ const CALLS = [
   { id: 'kestrel-hello', who: 'kestrel', note: 'RIVAL', when: c => c.flights >= 2, say: [['smug', 'YOU FLY THAT CRATE FOR MONEY. HOW SWEET'], ['happy', 'I PUT A TICKET ON YOUR BOARD. TRY TO KEEP UP']] },
   { id: 'june-tidy', who: 'june', note: 'HOME', when: c => c.flights >= 4, say: [['happy', 'SIXTY YEARS OF BILLS ON THIS DESK. TODAY I PAID ONE'], ['calm', 'KEEP YOUR ROWS TIDY AND I WILL PUT THE KETTLE ON']] },
   { id: 'toby-grey', who: 'toby', note: 'FERNWICK', when: c => c.flights >= 7, say: [['worried', 'THE NEW SEED CAME UP. THEN IT WENT GREY. SAME AS LAST TIME'], ['calm', 'IT IS NOT THE SEED. IT IS THE GROUND']] },
+  { id: 'magpie-hello', who: 'magpie', note: 'FOR HIRE', when: c => c.flights >= 10 && c.own.length > 2, say: [['smug', 'MAGPIE. I FLY ANYTHING. I HEAR YOU HAVE MORE PLANES THAN PILOTS'], ['happy', 'LEAVE ONE WITH ME. ASK OTIS IN THE HANGAR. I KEEP MY SHARE']] },
+  { id: 'june-company', who: 'june', note: 'HOME', when: c => c.own.includes(12), say: [['happy', 'PEOPLE RING HERE NOW. PEOPLE I HAVE NEVER MET'], ['calm', 'I WROTE AIR COMPANY ON THE GATE. IN PENCIL']] },
+  { id: 'finch-hello', who: 'finch', note: 'FOR HIRE', when: c => c.flights >= 18 && c.own.length > 3, say: [['worried', 'HELLO. FINCH. MAGPIE SAID YOU ARE NOT AS SCARY AS YOU SOUND'], ['happy', 'I DO DULL ROUTES. I LIKE DULL ROUTES. YOU CAN SEE THE COWS']] },
+  { id: 'otis-shed', who: 'otis', note: 'HANGAR', when: c => c.own.includes(13), say: [['worried', 'I BUILT A BIGGER SHED. I HAD TO. YOUR ELEPHANT ATE THE OLD ONE'], ['smug', 'IT IS NORTH OF THE HANGAR. DO NOT SCRATCH IT EITHER']] },
+  { id: 'toby-dust', who: 'toby', note: 'FERNWICK', when: c => c.flights >= 26, say: [['worried', 'THREE TOWNS ARE BUYING BREAD FROM US NOW. WE HAVE NO BREAD'], ['calm', 'MY GRANDMOTHER SAYS THE GROUND IS TIRED OF US. SHE MIGHT BE RIGHT']] },
+  { id: 'kestrel-tickets', who: 'kestrel', note: 'RIVAL', when: c => c.flights >= 9 && c.own.includes(8), say: [['smug', 'NICE BOARD YOU HAVE THERE. I READ IT TOO'], ['happy', 'WHEN I WANT A TICKET I GO AND GET IT. BE QUICKER']] },
+  { id: 'june-jet', who: 'june', note: 'HOME', when: c => c.own.includes(0) || c.own.includes(1), say: [['worried', 'THAT THING COST MORE THAN THE FIELD. TWICE'], ['happy', 'YOUR AG CAT IS STILL IN THE CORNER. SHE IS NOT JEALOUS. I ASKED']] },
 ]
 // p: { who, title, note, mood, line, said, open, ring, noise, push: [green, red] }. 124 wide, 86 tall when open
 const p = { who: 'june', title: '', note: '', mood: 'calm', line: '', said: 0, open: 0, ring: false, noise: 0, push: [0, 0] }
@@ -103,11 +110,11 @@ export function stepTalk(dt, t, free) { // free: in the air with nothing else go
 const button = document.getElementById('b-comms'); let was = ''
 export const quiet = () => { call = null; rest = 8; rise = p.open = 0; was = ''; button.hidden = true }
 export function drawPhone(inside, touch, key, t, shown) {
-  let box = ''
+  let box = ''; quest.box = null
   if (shown && rise > .02) {
     const k = touch ? 2 : 1, up = W < H, w = 124 * k, h = 86 * k, away = (1 - rise) * (w + 60)
     const bottom = up ? H * .46 : touch ? safe.b - 146 / scale : inside ? OY + 297 : H - 9
-    const x = Math.round(up ? safe.l + 6 - away : touch ? safe.r - w - 10 / scale + away : inside ? OX + 72 : 10), y = Math.round(bottom - h * (touch ? 1 : rise)), g = hudParts.g
+    const x = Math.round(up ? safe.l + 6 - away : touch ? safe.r - w - 10 / scale + away : inside ? OX + 72 : 10), y = Math.round(bottom - h * (touch ? 1 : rise)), g = hudParts.g; quest.box = [x, y + (52 - 52 * p.open) * k, x + w, y + h]
     g.save(); g.beginPath(); g.rect(0, 0, W, bottom); g.clip(); g.translate(x, y); g.scale(k, k); phoneAt(g, p, t, key); g.restore()
     box = [x + 68 * k, y + 60 * k, 56 * k, 26 * k].map(v => Math.round(v * scale) + 'px').join()
   }

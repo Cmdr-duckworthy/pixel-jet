@@ -21,7 +21,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // The jets by vehicle number (2 and 3 are the tanks). vector: how much its nozzles help when slow. They tilt, so it still turns when slow, and can swing its nose right past the way it is flying; stealth: hard to lock on to;
 // slow: how fast its air is compared to a jet's, so a propeller plane stalls, turns and lands at that share of a jet's speeds, in as much smaller circles. fixed: its wheels stay out; sit: how far back it leans on its tail wheel
 // steady: a big plane that flies itself level. The stick sets how far it banks and climbs, no rolls or loops, and it never pulls more g than this
-// float: on floats, so the sea is as good as a field
+// float: on floats, so the sea is as good as a field. scoop: fills its tanks by skimming water, see missions.js
 // tip: where the right wingtip is, for its trail
 // dry: jet engines without an afterburner. power: how many ordinary gun rounds one of its rounds is worth. gatling: one big gun in the nose, half as fast again
 // heli: held up by a rotor, so it hovers whenever it is off the ground and never flies on wings
@@ -40,6 +40,7 @@ export const JETS = {
   13: { stand: 1.35, thrust: .9, slow: .7, prop: true, steady: 1.9, tip: [8.4, .95, -.7] }, // C-130
   12: { stand: 1.45, thrust: .6, slow: .5, prop: true, heli: true, fixed: true, tip: [1.4, .3, 5.7] }, // MH-60T Jayhawk
   16: { stand: 2.65, thrust: .8, roll: .8, slow: .5, prop: true, fixed: true, float: true, tip: [6.7, 1.55, .9] }, // DHC-2 Beaver
+  17: { stand: 1.95, thrust: .9, roll: .85, slow: .6, prop: true, float: true, scoop: true, steady: 1.7, tip: [7.95, 1.5, -.9] }, // CL-415
   15: { stand: 23, rocket: true, thrust: 1, tip: [2.4, 0, 18] }, // rocket.js flies it
   14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, dash: 800, tip: [4.75, .75, 3.6] }, // Starling
 }
@@ -211,7 +212,7 @@ export class Flight {
   // Wheels drop near dry ground when the jet is slow or throttled right back. True once they are taking the weight.
   // ground(x, z) is the bare terrain, below 0 at sea
   touch(ground) {
-    const { pos, vel } = this, bed = ground(pos.x, pos.z), y = this.spec.float ? Math.max(bed, 0) : bed, up = pos.y - this.spec.stand - y, v = this.speed / this.spec.slow, dry = y > 1 || this.spec.float, sea = !dry && deckNear(pos.x, pos.z), high = sea ? up + y - CARRIER.y : up // over water they come down for the carrier
+    const { pos, vel } = this, bed = ground(pos.x, pos.z); this.wet = bed < 0 && !!this.spec.float; const y = this.spec.float ? Math.max(bed, 0) : bed, up = pos.y - this.spec.stand - y, v = this.speed / this.spec.slow, dry = y > 1 || this.spec.float, sea = !dry && deckNear(pos.x, pos.z), high = sea ? up + y - CARRIER.y : up // over water they come down for the carrier
     if (this.wheels ? high > 85 || (!dry && !sea) || (v > 140 && this.throttle > .3) : high < 60 && (dry || sea) && vel.y < 5 && (v < 125 || (this.throttle < .25 && v < 175))) this.wheels = !this.wheels
     this.gear = clamp(this.gear + (this.wheels ? 2 : -2) * DT, 0, 1)
     if (this.gear < 1) return false
@@ -229,6 +230,7 @@ export class Flight {
   }
   // Rolling on the wheels: throttle up to go, right down to brake, pull back to lift off
   taxi({ pitch, roll, yaw, throttle }, bare) {
+    if (this.spec.float) this.wet = bare(this.pos.x, this.pos.z) < 0
     const ground = this.spec.float ? (x, z) => Math.max(bare(x, z), 0) : bare
     const { pos, vel, spec } = this, { slow } = spec; this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     const a = this.heading += clamp(roll + yaw, -1, 1) * Math.min(Math.abs(this.v) / 9, .9 / (1 + Math.abs(this.v) / 40)) * DT // the nose wheel only steers while it rolls

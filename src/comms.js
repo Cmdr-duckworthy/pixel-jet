@@ -10,11 +10,11 @@ function lines(s, n) { const out = ['']; for (const w of s.split(' ')) { if ((ou
 // key: what is printed on the answer key, 'PAD' for a d-pad with its left arm lit, or nothing for a picture of a handset
 export function drawComms(inside, tank, touch, key, t, shown) {
   const q = quest, on = shown && q.rise > .02, k = touch ? 2 : 1, up = W < H, open = Math.max(0, Math.min(1, q.open)), lid = Math.round(LID * open), h = BASE + lid + 9
-  let at = ''
+  let at = ''; q.box = null
   if (on) {
     // Slides in from the side: on a phone right above the fire buttons, on an upright one from the left. Otherwise up from the lower left, in a cockpit from behind the panel
     const bottom = up ? H * .4 : touch ? safe.b - 170 / scale : inside && !tank ? OY + 297 : H - 9, away = (1 - q.rise) * (WIDE * k + 80)
-    const x = Math.round(up ? safe.l + 8 - away : touch ? safe.r - WIDE * k - 10 / scale + away : inside && !tank ? OX + 72 : 10), y = Math.round(bottom - h * k * (touch ? 1 : q.rise)), g = hudParts.g
+    const x = Math.round(up ? safe.l + 8 - away : touch ? safe.r - WIDE * k - 10 / scale + away : inside && !tank ? OX + 72 : 10), y = Math.round(bottom - h * k * (touch ? 1 : q.rise)), g = hudParts.g; q.box = [x, y, x + WIDE * k, y + h * k]
     const ring = q.stage === 'ring', buzz = ring && q.age % 2 < .45 ? Math.round(Math.sin(q.age * 95) * 1.4) : 0, lit = ring ? q.age % .5 < .25 : q.talk > 0
     g.save(); g.beginPath(); g.rect(0, 0, W, bottom); g.clip(); g.translate(x, y); g.scale(k, k); g.translate(buzz, 0)
     px(73, 1, 4, 12, INK); px(74, 2, 2, 11, EDGE); px(73, 0, 4, 4, INK); px(74, 1, 2, 2, lit ? '#ffe9a0' : RED) // aerial with a lamp

@@ -1,0 +1,40 @@
+// The jobs that only an air company gets: things to drop, a load to fly far away, and the big ones Kestrel does not want to do alone.
+// They run like the calls in missions.js: find, step, stop. harrow.js adds them to quests.js
+import { Vector3 } from 'three'
+import { career } from './career.js'
+import { cargo } from './cargo.js'
+import { fleet } from './fleet.js'
+import { giants } from './giants.js'
+import { height, baseDist, strip, BASE } from './height.js'
+import { life } from './life.js'
+
+const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), mark = new Vector3(), place = () => career.job.at
+const over = at => mark.set(at.x, Math.max(0, height(at.x, at.z)) + 45, at.z)
+// need: how many have to come down on land, r: how close to the middle of the town
+function drops(kind, need, r, lines) {
+  let from = 0, seen, good = 0, bad = 0
+  return {
+    limit: 420, ...lines,
+    find() { from = Math.max(0, ...cargo.map(c => c.at ?? 0)); seen = new Set(); good = bad = 0; return { name: place().name.toUpperCase().slice(0, 15), p: over(place()) } },
+    step(dt, t, f, on) {
+      if (!on) return
+      for (const c of cargo) if (c.kind === kind && c.state === 'down' && !c.ghost && c.at > from && !seen.has(c.at)) { seen.add(c.at); if (!c.wet && flat(c.p, place()) < r) good++; else bad++; if (good < need) return { count: need - good, say: good + bad === 1 ? good ? lines.hit : lines.miss : '' } }
+      return good >= need ? { won: lines.done } : { count: need - good }
+    },
+    stop: () => [],
+  }
+}
+export const supply = drops('crate', 3, 190, { call: 'NOTHING HAS GROWN HERE FOR A YEAR. DROP US THREE CRATES', late: 'WE WALKED TO THE NEXT TOWN FOR BREAD', hit: 'GOT ONE. IT SMELLS OF COFFEE', miss: 'THAT ONE IS IN A TREE. COME ROUND AGAIN', done: 'THAT IS ALL THREE. WE EAT TONIGHT' })
+export const jump = drops('diver', 4, 260, { call: 'SIX PEOPLE WANT TO JUMP OUT OF A GOOD PLANE. FOUR ON TARGET WILL DO', late: 'THEY WENT HOME ON THE BUS', hit: 'FIRST ONE IS DOWN AND WAVING', miss: 'THAT ONE IS WALKING BACK', done: 'ALL THE ONES THAT COUNT. THEY WANT TO GO AGAIN' })
+export const haul = {
+  limit: 600, call: 'IT IS HEAVY AND IT IS NOT MINE. LAND IT AT THE NEXT AIRSTRIP', late: 'THEY CLOSED FOR THE NIGHT',
+  find: () => ({ name: 'NORTH STRIP', p: over(place()) }),
+  step(dt, t, f, on, left, alive) { if (on && alive && f.landed && f.speed < 4 && baseDist(f.pos.x, f.pos.z) === 0 && flat(strip(f.pos.x, f.pos.z), place()) < 10) return { won: 'NOT A SCRATCH ON IT. TAKE A DIFFERENT ROAD HOME' } },
+  stop: () => [],
+}
+export const north = { x: BASE.x, z: strip(0, BASE.z - 6000).z, name: 'the north' }
+// Something big that is out there anyway. them(): what it is, now
+const hunt = (them, lines) => { let it = null; return { limit: 900, ...lines, find(f) { it = them(f); if (!it) return; mark.set(it.x, (it.y || 0) + 60, it.z); return { name: lines.name, p: mark } }, step(dt, t, f, on) { if (!it.on) return { won: lines.done }; mark.set(it.x, (it.y || 0) + 60, it.z) }, stop: () => [] } }
+export const ship = hunt(f => fleet.filter(s => s.on && !s.with).sort((a, b) => flat(a, f.pos) - flat(b, f.pos))[0], { name: 'WARSHIP', call: 'ONE BIG GREY SHIP. NO FLAG. MAKE IT A SMALLER SHIP', late: 'IT SAILED OFF. YOU WERE TOO POLITE', done: 'GLUB GLUB. HALF OF THAT WAS MY IDEA' })
+export const airship = hunt(() => giants.zep.on && giants.zep, { name: 'AIRSHIP', call: 'IT IS THE SIZE OF A TOWN AND IT IS IN MY SKY. MOVE IT', late: 'IT FLOATED AWAY. BIG THINGS DO', done: 'NOW THAT IS A LANDING. I SAW IT FROM HERE' })
+export const warTrain = hunt(() => giants.train.on && giants.train, { name: 'WAR TRAIN', call: 'GUNS ON RAILS. IT CANNOT TURN. YOU CAN', late: 'IT MADE ITS CONNECTION', done: 'NO MORE STOPS. NICELY DONE. ANNOYINGLY' })

@@ -312,8 +312,9 @@ const ARMS = [
   { name: 'HOMING', r: 34, tip: 4, icon: 13, hit: 45, light: true, salvo: 4, dart: true, cool: 1 }, // the space plane's: quicker and turning far harder than any missile
   { name: 'BEAM', r: 0, tip: 4, icon: 14, hit: 4, beam: 1.6, cool: 2.4 }, // see spacearms.js
   { name: 'MEGA', r: 300, tip: 1, icon: 15, hit: 200, bombs: true, count: 1, fat: 5, cool: 3, reload: 10 },
+  { name: 'WATER', r: 0, tip: 2, icon: 16, water: true, cool: .6, reload: Infinity }, // the CL-415's tanks: only skimming water fills them, see missions.js
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17], [0], [0, 9]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17], [0], [0, 9], [18]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
@@ -330,6 +331,7 @@ function stepReel(dt) {
   if (swapping > 0 && (swapping -= dt) <= 0) { swapping = 0; sfx.clunk(); jolt(.22); buzz(28) }
   racks.forEach((k, i) => { if (!k.includes(false)) reloads[i] = 0; else if ((reloads[i] += dt) >= (AMMO[i]?.reload ?? 4)) { reloads[i] = 0; k[k.lastIndexOf(false)] = true; if (i === sel) sfx.reloaded() } })
 }
+export const topUp = () => { const k = AMMO[sel].water && racks[sel], i = k ? k.indexOf(false) : -1; if (i >= 0) k[i] = true; return i } // one more tank full. Which one, or -1
 export const flying = Array.from({ length: 56 }, () => { const o = missileMesh(); o.scale.setScalar(1.5); o.visible = false; o.renderOrder = 2; scene.add(o); return { o, v: new THREE.Vector3(), to: new THREE.Vector3(), life: 0 } })
 let cool = 0
 // Mild aim assist: the enemy nearest the nose, if it is only a little off, and where to meet it. Homing needs none.
@@ -365,6 +367,7 @@ export function fireMissile(f, aim, lock) {
   const i = loaded.indexOf(true), A = AMMO[sel]
   if (cool > 0) return false
   if (i < 0 || swapping) { sfx.dry(); return false }
+  if (A.water) { const n = loaded.filter(Boolean).length; loaded.fill(false); cool = A.cool; hooks.pour(f, .3 + n * .25, false); return true } // all of it at once
   if (A.cargo) { if (f.landed) { sfx.dry(); return false } loaded[i] = false; cool = A.cool; hooks.drop(f, A, false); return true }
   if (A.shell) {
     loaded[i] = false; cool = A.cool ?? f.spec.cool; sfx.cannon(); jolt(.7 * f.spec.blast); buzz(30, 1)
@@ -414,6 +417,7 @@ function lured(e, p) { // true once a cloud has taken this missile
 }
 export function ghostFire(f, id, aim, lock) { // another player's missile or shell: flies the same way but only for show. lock: 'me' or a player
   const A = ARMS[id]; if (!A || (A.shell && !f.spec.gun)) return
+  if (A.water) return hooks.pour(f.live, 1.5, true)
   if (A.cargo) return hooks.drop(f.live, A, true)
   if (A.beam) return hooks.beam(f.live, A, true)
   if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs || A.rockets || A.spray) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }

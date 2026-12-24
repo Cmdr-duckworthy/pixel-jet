@@ -60,7 +60,9 @@ function run(dt, t, f, on, alive) {
   if (on && !alive) for (const p of who) if (p.state === 'hook' || p.state === 'in') { p.state = 'wait'; p.p.copy(p.at); say = 'WE JUMPED CLEAR. WE ARE BACK WHERE WE WERE' }
   for (const p of who) {
     if (p.state === 'wait') {
-      if (near && kind !== 'overboard') { const y = topOf(p.p.x, p.p.z, p.p.y); if (y < p.p.y - 4) lost = true; else p.p.y = p.at.y = y }
+      if (near && kind !== 'overboard' && chunks.has(Math.floor(p.p.x / SIZE) + ',' + Math.floor(p.p.z / SIZE))) { // a roof that has not been loaded yet is not gone
+        if (!p.set) { p.set = true; const low = surface(p.p.x, p.p.z, 0) + 5; for (const d of [0, 3, 6]) { const y = topOf(p.p.x, p.p.z, p.p.y - d); if (y > low) { p.p.y = y; break } } } // a house on a slope sits lower than its middle does
+        const y = topOf(p.p.x, p.p.z, p.p.y); if (y < p.p.y - 4) lost = true; else p.p.y = p.at.y = y }
       if (kind === 'overboard') p.p.y = -1.7 + Math.sin(t * 1.6 + p.id) * .4
       const hook = w.len > 2 && !w.load && flat(w.hook, p.p) < 15 && Math.abs(w.hook.y - 2 - p.p.y) < 8 && w.hook, ride = f.landed && flat(f.pos, p.p) < 30 && Math.abs(f.pos.y - p.p.y) < 7 && f.pos, to = on && alive && (hook || ride)
       if (to) { // over to it, on foot or swimming, but not over the edge

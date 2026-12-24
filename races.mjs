@@ -17,7 +17,7 @@ await g(() => {
     if (u >= n - .001) run(4); window.u = u; return [u, !!game.dead, f.pos.toArray().map(Math.round)]
   }
 })
-await p.click('#t-race'); await p.screenshot({ path: `${process.env.HOME}/shots/race-menu.png` }); await p.click('#t-jet'); ok('tanks are not offered', await p.locator('#t-pick label:visible').count() === 11); await p.click('#t-play')
+await p.click('#t-race'); await p.screenshot({ path: `${process.env.HOME}/shots/race-menu.png` }); await p.click('#t-jet'); ok('tanks are not offered', await p.locator('#t-pick label:visible').count() === 12); await p.click('#t-play')
 ok('the jet starts in the air before the first ring', await g(() => game.race.home === 0 && !game.race.active && !game.f.landed && game.f.pos.distanceTo(game.grid(0).p) < 5))
 const spots = { 0: [3, 12, 19.4], 1: [4.5, 7.5, 12], 2: [4, 10, 25] }
 for (const i of [0, 1, 2]) {

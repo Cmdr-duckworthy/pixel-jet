@@ -98,6 +98,7 @@ const ICON = [
   ['+  ###          ', ' ++  ######==   ', '+  ###          ', '        ###     ', '+     ++  ######', ' ++     ###     ', '+  ++           '], // darts of light
   ['                ', '##              ', '####  +  +  +   ', '####============', '####  +  +  +   ', '##              ', '                '], // beam
   ['##  #######     ', '#############   ', '##==##########+ ', '##==##########++', '##==##########+ ', '#############   ', '##  #######     '], // one very big bomb
+  ['       ##       ', '      ####      ', '     ######     ', '    ########    ', '    ##=#####    ', '     ##=###     ', '      ####      '], // a drop of water
 ]
 const TIP = [AMBER, RED, '#9eb6bc', '#a8c078', '#7fe8ff']
 // Little plan of the hull with the turret on it, so you can tell which way you are facing
@@ -177,6 +178,7 @@ function bracket(q, r, a, k, c) { // four corners round a target
   const C = [0, 1, 2, 3].map(i => [q.x + Math.cos(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4, q.y + Math.sin(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4])
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
 }
+const under = (x, y, m) => { const b = quest.box; return b && x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m } // the phone lies on top of whatever is there
 function drawTargets(f, seeker, inside, t) {
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
   if (player.hp < LOW && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
@@ -187,12 +189,13 @@ function drawTargets(f, seeker, inside, t) {
     if (e.p === quest.mark.p && e !== quest.mark || e.small) continue // one marker is enough, and a ship's small guns are too many to point at
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
     if (cs.z < 0 && e.quiet && q.x > 0 && q.x < W && q.y > 0 && q.y < H) continue // a ring shows itself
-    if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20)) {
+    if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20) && !under(q.x, q.y + 13, e.tag ? e.tag.length * 3 : 8)) {
       if (S.includes(e)) bracket(q, 9, Math.PI / 4, .5, RED)
       else if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
       name(e, km, q.x + 1, q.y + 13, RED)
     } else { // arrow at the edge of the screen
-      const a = Math.atan2(-cs.y, cs.x), x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - 70)
+      const a = Math.atan2(-cs.y, cs.x); let x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - 70)
+      if (under(x, y, 12)) { const b = quest.box; if (W < H) y = b[3] + 16; else x = b[0] > W / 2 ? b[0] - 16 : b[2] + 20 + (e.tag ? e.tag.length * 6 + 24 : 20) }
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
       if (S.includes(e)) bracket({ x: x + Math.cos(a) * 3, y: y + Math.sin(a) * 3 }, 9, Math.PI / 4, .5, RED)
       name(e, km, x - Math.cos(a) * (e.tag ? e.tag.length * 3 + 16 : 12), y - Math.sin(a) * 9 - 2, RED)
