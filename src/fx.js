@@ -475,6 +475,7 @@ function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight block
   return p.y < surface(p.x, p.z, p.y) ? { ground: true } : null
 }
 export const missileCount = () => loaded.filter(Boolean).length
+export const refill = () => { loaded.fill(true); cool = Math.min(cool, .15) }
 export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; player.flash = chaff.t = 0; clouds.length = 0; freshShield() }
 
 // Vortices: camera-facing ribbons in pairs, 2 s of history off the wingtips and a short thin pair off the nose
