@@ -63,4 +63,21 @@ for (const i of [13, 13, 13, 13, 13, 13, 12, 12, 12, 12, 12, 12]) { tap(i); r.pu
   await p.close()
 }
 await Promise.all([check('Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'XBOX'), check('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'PS5'), check('Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'XBOX in an older browser after the mouse:', true)])
+// Space, from behind and from the seat, on a controller and on keys: loops and rolls all the way round, stays the way it is left, comes upright near the ground
+{
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => ok('no page error', false, e.message))
+  await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; window.G = { id: 'Xbox 045e', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; window.plugged = true; navigator.getGamepads = () => [plugged ? G : null] })
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
+  for (const how of ['controller', 'keys']) for (const seat of [false, true]) {
+    const r = await p.evaluate(([how, seat]) => {
+      plugged = how === 'controller'; game.showTitle(); game.poll(); game.play(14); game.auto = false; game.quest.hold = true; const f = game.f, V = (x, y, z) => f.pos.clone().set(x, y, z), up = () => +V(0, 1, 0).applyQuaternion(f.q).y.toFixed(2)
+      const go = (x, y, n) => { let low = 1, nose = 1; G.axes = plugged ? [x, y, 0, 0] : [0, 0, 0, 0]; if (!plugged) { game.keys.clear(); if (x) game.keys.add(x > 0 ? 'KeyD' : 'KeyA'); if (y) game.keys.add(y > 0 ? 'KeyS' : 'KeyW') } const was = V(0, 0, -1).applyQuaternion(f.q); for (let i = 0; i < n; i++) { game.poll(); game.step(); low = Math.min(low, up()); nose = Math.min(nose, V(0, 0, -1).applyQuaternion(f.q).dot(was)) } game.draw(); return [low, +nose.toFixed(2)] }
+      const fresh = () => { game.airborne(); f.wheels = f.landed = false; f.reset(V(60000, 90000, 60000), 0); f.throttle = .5; go(0, 0, 40) }
+      fresh(); game.cockpit = seat; const pull = go(0, 1, 420), l = { pull }; fresh(); l.roll = go(1, 0, 150); fresh(); go(1, 0, 63); const a = up(); go(0, 0, 200); l.left = [a, up()]
+      f.pos.set(20000, 400400, 20000); go(0, 0, 200); l.back = up(); game.cockpit = false; return l
+    }, [how, seat]), n = `space, ${how}${seat ? ', from the seat' : ''}: `
+    ok(n + 'pulled back it loops right over', r.pull[0] < -.9 && r.pull[1] < -.9, JSON.stringify(r)); ok(n + 'sideways it rolls, nose where it was', r.roll[0] < -.9 && r.roll[1] > .9); ok(n + 'let go on its back it stays there', r.left[0] < -.5 && r.left[1] < -.5); ok(n + 'near the ground it comes upright', r.back > .5)
+  }
+  await p.close()
+}
 console.log('failures', fail); await b.close(); process.exit(fail ? 1 : 0)

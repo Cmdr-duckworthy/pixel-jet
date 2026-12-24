@@ -748,9 +748,11 @@ function fly() {
 }
 // Space, from behind: every kind of stick points the plane across the screen, and it stays the right way up
 let rising = false
-function spaceSteer(x, y) {
-  const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 40), s = input.steer = { x, y }; rising = y > .2; if (f.landed) return
-  s.free = (f.spec.any || pad.on && !gp.name) && !f.wheels && f.away <= 0 && (!f.spec.any || f.pos.y > EDGE || f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) > 60) && !(halo.station.built && halo.station.p.distanceTo(f.pos) < 2500) && !yard.near && !(aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 1500) // with a thumb, away from everything: loops and rolls, any way up
+const pilot = () => !f.spec.any && (!pad.on || !!gp.name) // the Guest has no wings to roll
+function spaceSteer(x, y, roll = 0) { // roll: keys and controllers fly it like a pilot there, so x is only the rudder until something is near
+  const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 40), s = input.steer = { x, y, roll }, own = pilot(); rising = y > .2; if (f.landed) return
+  s.free = !f.wheels && f.away <= 0 && (!f.spec.any || f.pos.y > EDGE || f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) > 60) && !(halo.station.built && halo.station.p.distanceTo(f.pos) < (own ? 1200 : 2500)) && !(yard.near && (!own || yard.dock.p.distanceTo(f.pos) < 1200)) && !(aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < (own ? 700 : 1500)) // away from everything: loops and rolls, any way up
+  if (!s.free) { if (own && cockpit) return input.steer = undefined; s.x = clamp(x + roll, -1, 1); s.roll = 0 }
   lineUp(); if (s.free) return
   const deck = !!dock && dock.strip !== false && f.pos.y > dock.p.y - 25; if (f.wheels && y < .4 && f.away <= 0 && (!deck || dock.floor(f.pos.x, f.pos.z) === dock.p.y)) { const here = level(f.pos.x, f.pos.z), side = level(f.pos.x - f.vel.z / v * 6, f.pos.z + f.vel.x / v * 6) - here, rise = (level(f.pos.x + f.vel.x * .3, f.pos.z + f.vel.z * .3) - here) / (v * .3); s.y = Math.abs(side) > 2.4 ? Math.max(s.y, .3) : Math.min(s.y, clamp((rise - .05 - f.vel.y / v) * 6, -1, 1)) } // with the wheels out it settles, though not on the side of a hill
   if (deck || aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 700) for (const t of [.25, .6, 1, 1.6]) { const X = f.pos.x + f.vel.x * t, Z = f.pos.z + f.vel.z * t, need = ((deck ? dock.floor(X, Z) + (f.wheels ? f.spec.stand - 3.5 : 10) : lowest(X, Z)) - f.pos.y) / (v * t) - f.vel.y / v; if (need > 0) s.y = clamp(Math.max(s.y, need * 5), -1, 1) } // held down there it means land, not dig
@@ -885,7 +887,7 @@ export function step() {
     if (pad.flip && !f.hovering && !f.spec.heli && !f.spec.rocket && !(pad.point && !gp.name)) input.pitch = -input.pitch
     // Only with a thumb on the glass: seen from behind, up on the stick is up on the screen, also when the plane lies on its back. Keys and controllers pull the nose the way a pilot would. Settled when the stick leaves the middle, so a loop held on keeps going over
     if (Math.abs(input.pitch) < .05) sense = 0; else if (!sense) sense = pad.on && !pad.point && !pad.hands && !gp.name && !cockpit && off.set(0, 1, 0).applyQuaternion(f.q).y < -.1 && Math.abs(fwd.set(0, 0, -1).applyQuaternion(f.q).y) < .9 ? -1 : 1
-    if (f.space && !cockpit && !input.steer && !f.hovering) { spaceSteer(THREE.MathUtils.clamp(input.roll + input.yaw, -1, 1), input.pitch); input.roll = input.pitch = input.yaw = 0 } else if (sense < 0) input.pitch = -input.pitch
+    if (f.space && (!cockpit || pilot()) && !input.steer && !f.hovering) { const own = pilot(), { roll, pitch, yaw } = input; spaceSteer(own ? yaw : THREE.MathUtils.clamp(roll + yaw, -1, 1), pitch, own ? roll : 0); if (input.steer) input.roll = input.pitch = input.yaw = 0 } else if (sense < 0) input.pitch = -input.pitch
   }
   foldWarp(DT); halo.stepStation(DT, net.on ? Date.now() / 1000 : t); stepOrbiters(); if (halo.station.near) left.forEach(v => carryAll(v, halo.carry)); if (!f.tank || f.spec.foot) carryAll(f, halo.carry); dock = stepYard(DT, f) ?? (halo.station.near ? HALO : null); if (f.spec.foot && halo.station.near && halo.station.d) { f.yaw += halo.station.d[2]; f.aimYaw += halo.station.d[2] }
   if (left.length) showLeft(); showPrints(away.at + ',' + globe.i)
