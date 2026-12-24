@@ -264,7 +264,14 @@ export function drawCockpit(s, input) { // s: the flight and its figures
   if (!made[s.f.ride]) { const c = document.createElement('canvas'); c.width = 640 + FX * 2; c.height = 360 + FY; const live = hudParts.swap(c.getContext('2d')); hudParts.g.translate(FX, FY); made[s.f.ride] = { c, parts: C.draw() }; hudParts.swap(live) }
   sx += ((s.f.barrel > 0 ? s.f.barrelDir : input.roll) * 9 - sx) * .25; sy += (input.pitch * 5 - sy) * .25
   s.pitch = Math.asin(d.set(0, 0, -1).applyQuaternion(s.f.q).y); const n = new Date(); s.clock = pad(n.getHours(), 2) + ':' + pad(n.getMinutes(), 2)
-  hudParts.g.drawImage(made[s.f.ride].c, -FX, -FY); for (const p of made[s.f.ride].parts) if (!s.dark || p.metal) p(s)
+  hudParts.g.drawImage(made[s.f.ride].c, -FX, -FY); made[s.f.ride].parts.forEach((p, i) => { if ((!s.dark || p.metal) && !(s.f.sick && i % 3 === 0)) p(s) }) // sick: an old plane that has not been mended, see barns.js
   return C
 }
+// The planes out of the barns. A Camel is wood and brass, and the others are painted the way they were
+COCKPITS[23] = { ...COCKPITS[7], T: { panel: '#7d5840', edge: '#b98f63', deep: '#4a3428', label: '#f0d594' } }
+COCKPITS[24] = { ...COCKPITS[7], T: { panel: '#a8382c', edge: '#d9482f', deep: '#2b2438', label: '#f4f1e4' } }
+COCKPITS[25] = { ...COCKPITS[8], T: { panel: '#242a2c', edge: '#7f9a78', deep: '#1b201e', label: '#d8e4d0' } }
+COCKPITS[26] = { ...COCKPITS[9], T: { panel: '#39403c', edge: '#7d8878', deep: '#20261f', label: '#d8d2a0' } }
+COCKPITS[27] = { ...COCKPITS[8], T: { panel: '#2b2c36', edge: '#6f8290', deep: '#1b1b24', label: '#e8d8a0' } }
+COCKPITS[28] = { ...COCKPITS[10], T: { panel: '#4a4f45', edge: '#7a8270', deep: '#23261f', label: '#e0d8a8' } }
 COCKPITS[19] = { ...COCKPITS[13], T: { panel: '#c9c4b0', edge: '#f3e4cf', deep: '#2f6a6e', label: '#110f1c' } } // the Albatross borrows the cargo plane's dials, in white

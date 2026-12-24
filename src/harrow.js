@@ -237,6 +237,6 @@ export function stepHarrow(dt, t, f, alive) {
     return
   }
   if (j.rival || chase.all) rivals(dt, f, alive, j)
-  if (quest.stage === 'bye' && !career.over) { const n = settle(quest.won, dusts(j) ? work.share : ['convoy', 'second', 'settle'].includes(j.kind) ? kept() : 1, dusts(j) ? work.extra : 0); if (n) say(`PAID ${n}${career.wages ? ' AND ' + career.wages : ''}`) }
+  if (quest.stage === 'bye' && !career.over) { const n = settle(quest.won, dusts(j) ? work.share : ['convoy', 'second', 'settle'].includes(j.kind) ? kept() : 1, dusts(j) ? work.extra : 0); if (n) say(`PAID ${n}${career.wages ? ' AND ' + career.wages : ''}`); if (career.part) setTimeout(say, 2600, `A PART FOR THE ${career.part.toUpperCase()}`) }
   if (!quest.stage) { settle(false); done(); begun = false; chase.all = 0; if (mustang) mustang.visible = false; blaze.place = null; if (AWAY.includes(j.kind)) return 'home' } // the last words are said, or the call was let go
 }

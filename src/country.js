@@ -18,7 +18,7 @@ const tower = new Build(); { const A = silo.map(([a, b]) => [a * 1.9, -8, b * 1.
 const blades = new Build(); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.2832, c = Math.cos(a), s = Math.sin(a), q = (r, w, z) => [s * r + c * w, c * r - s * w, z]; blades.poly([q(1, -.8, 0), q(8, -1.7, .3), q(28, -.4, .2), q(28, .3, 0), q(1, .8, 0)], 0xf9f4f3) } box(blades, 0, -1, 0, 2, 2, 1.4, 0xd9482f)
 const barns = many(barn, FARMS), cows = many(cow, FARMS * HERD), tractors = many(plough, FARMS), towers = many(tower, MILLS), sails = many(blades, MILLS), M = new THREE.Matrix4(), T = new THREE.Matrix4()
 const all = [barns, cows, tractors, towers, sails], herds = new Map(), ROWS = FIELD.w / 8, ROW = FIELD.d - 12, PACE = 7
-export const country = { barns, cows, tractors, towers, sails, herds }
+export const country = { barns, cows, tractors, towers, sails, herds } // own: the barn that barns.js draws. still: farms nobody works on. walk: the player is on foot, and every wall counts
 
 const pose = { x: 0, z: 0, a: 0 }
 function tractorAt(f, t) { // up one row and down the next, with a half circle in between, and at the end all the way back
@@ -32,8 +32,8 @@ export function stepCountry(t, dt, p, riders, things) {
     if (Math.hypot(k.x + 240 - p.x, k.z + 240 - p.z) > NEAR) { herds.delete(k.k); continue }
     if (f && b < FARMS) {
       const id = 'f' + k.k, x = f.x - 24, z = f.z + 34, y = f.y ??= Math.max(8, surface(x, z)), d = Math.hypot(p.x - f.x, p.z - f.z)
-      if (!gone(id)) { put(barns, b++, x, y, z, 0); things.push({ k: id, kind: 'barn', x, y, z, w: 12, h: 18, back: 120, boom: 22, frail: false }) }
-      const q = 'q' + k.k, w = tractorAt(f, t); if (!gone(q)) { const g = surface(w.x, w.z), ahead = surface(w.x + Math.sin(w.a) * 4, w.z - Math.cos(w.a) * 4); put(tractors, r++, w.x, g, w.z, w.a, 1, Math.atan2(ahead - g, 4)); things.push({ k: q, kind: 'tractor', x: w.x, y: g, z: w.z, w: 2.5, h: 5, back: 90, boom: 10, frail: true }); if (d < 800 && Math.random() < .12) puff(w.x - Math.sin(w.a) * 6, g + 1, w.z + Math.cos(w.a) * 6, 3, 1.6, 0xc4aa80, 1) }
+      if (!gone(id)) { if (id !== country.own) put(barns, b++, x, y, z, 0); things.push({ k: id, kind: 'barn', x, y, z, w: country.walk ? 19 : 12, h: 18, back: 120, boom: 22, frail: false }) }
+      const q = 'q' + k.k, w = tractorAt(f, t); if (!gone(q) && !country.still?.includes(k.k)) { const g = surface(w.x, w.z), ahead = surface(w.x + Math.sin(w.a) * 4, w.z - Math.cos(w.a) * 4); put(tractors, r++, w.x, g, w.z, w.a, 1, Math.atan2(ahead - g, 4)); things.push({ k: q, kind: 'tractor', x: w.x, y: g, z: w.z, w: 2.5, h: 5, back: 90, boom: 10, frail: true }); if (d < 800 && Math.random() < .12) puff(w.x - Math.sin(w.a) * 6, g + 1, w.z + Math.cos(w.a) * 6, 3, 1.6, 0xc4aa80, 1) }
       if (d > 900) { herds.delete(k.k); continue }
       let herd = herds.get(k.k); if (!herd) herds.set(k.k, herd = Array.from({ length: HERD }, (_, i) => { const a = hash(i, k.cx, 144) * 6.28, l = Math.sqrt(hash(i, k.cz, 145)) * 30; return { hx: f.x + 170 + Math.cos(a) * l, hz: f.z + 48 + Math.sin(a) * l, x: f.x + 170 + Math.cos(a) * l, z: f.z + 48 + Math.sin(a) * l, a: a * 3, id: hash(i, k.cx + k.cz, 146), fear: 0, gone: 0, y: 0 } }))
       for (const o of herd) {

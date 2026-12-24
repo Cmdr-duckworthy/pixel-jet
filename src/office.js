@@ -49,7 +49,7 @@ function turn(name) {
   if (name !== 'hangar') shown = career.data?.cash ?? 0
   box.className = ['board', 'hangar'].includes(name) ? '' : 'book'; box.ariaLabel = WORD[name].toLowerCase(); box.innerHTML = PAGES[name](); to.name($('#o-title'), WORD[name]); if ($('.odo')) $('.odo').ariaLabel = n(shown) + ' credits'
   for (const c of all('[data-find]')) picture(c.getContext('2d'), c.dataset.find)
-  for (const c of all('[data-icon]')) to.icon(c, +c.dataset.icon)
+  for (const c of all('[data-icon]')) { const r = +c.dataset.icon; if (planeOf(r).old !== undefined) to.look(r); to.icon(c, r) }
   since = t; update(); paint(); (name === 'board' ? $(`[data-ticket="${at}"]`) : name === 'hangar' ? all('.card')[at] : name === 'crew' || name === 'lend' ? $('.card') ?? $('.go') : $('button.go:not(:disabled)') ?? $('button'))?.focus({ focusVisible: false })
 }
 const history = ride => { const l = career.data.log[ride]; return l && (l.h > 60 || l.land) ? `<small>${l.h < 3600 ? Math.round(l.h / 60) + ' min' : (l.h / 3600).toFixed(1) + ' h'}, ${l.land} landing${l.land === 1 ? '' : 's'}${l.kill ? `, ${l.kill} kills` : ''}${l.patch.length ? `, ${l.patch.length} patch${l.patch.length > 1 ? 'es' : ''}` : ''}</small>` : '' }
@@ -59,9 +59,10 @@ function update() { // what is picked, without building the page again, so nothi
     const k = tickets[at], go = $('.go'); go.disabled = !k || k.ride === undefined; go.textContent = !k ? 'No jobs today' : k.ride === undefined ? 'Needs a ' + k.what : 'Fly: ' + k.title
   } else if (page === 'hangar') {
     const c = career.data, p = sale[at], mine = c.own.includes(p.ride), go = $('.go'), short = p.cost - c.cash
-    all('.card').forEach((b, i) => { const own = c.own.includes(sale[i].ride), g = b.querySelector('.tag'); b.classList.toggle('up', i === at); b.ariaPressed = i === at; g.textContent = own ? away(sale[i].ride) ? 'AWAY' : 'YOURS' : n(sale[i].cost); g.classList.toggle('mine', own && !away(sale[i].ride)) })
+    all('.card').forEach((b, i) => { const own = c.own.includes(sale[i].ride), g = b.querySelector('.tag'); b.classList.toggle('up', i === at); b.ariaPressed = i === at; g.textContent = own ? away(sale[i].ride) ? 'AWAY' : 'YOURS' : sale[i].old !== undefined && c.barn.p[sale[i].old] < 5 ? `${c.barn.p[sale[i].old] - 2} OF 3 PARTS` : n(sale[i].cost); g.classList.toggle('mine', own && !away(sale[i].ride)) })
     $('.crt').innerHTML = (sold === p.ride ? 'SOLD. ' : '') + p.says + (mine ? history(p.ride) : ''); $('[data-face]').dataset.mood = sold === p.ride ? 'happy' : p.mood
-    const out = away(p.ride); go.disabled = out || !mine && short > 0; go.textContent = out ? `The ${p.name} is out` : mine ? `Fly the ${p.name}` : short > 0 ? n(short) + ' short' : `Buy the ${p.name} for ${n(p.cost)}`
+    const out = away(p.ride), miss = !mine && p.old !== undefined ? 5 - c.barn.p[p.old] : 0; if (miss) { $('.crt').innerHTML = `${p.says} ${['', 'ONE MORE PART.', 'TWO MORE PARTS.', 'THREE PARTS.'][miss]} EACH FROM A KIND OF JOB THAT HAS NOT SENT ONE.`; go.disabled = true; go.textContent = `${miss} part${miss > 1 ? 's' : ''} to go`; return }
+    go.disabled = out || !mine && short > 0; go.textContent = out ? `The ${p.name} is out` : mine ? `Fly the ${p.name}` : short > 0 ? n(short) + ' short' : `${p.old === undefined ? 'Buy' : 'Finish'} the ${p.name} for ${n(p.cost)}`
   }
 }
 const say = s => { const e = $('#o-note'); if (e) e.textContent = s }
@@ -72,7 +73,7 @@ const DO = {
   fly() { const k = tickets[at]; if (!k || k.ride === undefined) return; const go = () => { box.close(); to.fly(k) }; if (k.who === 'kestrel' && !career.data.seen.includes('rival')) { box.close(); play('rival', () => to.fly(k)) } else go() },
   buy() {
     const p = sale[at]; if (career.data.own.includes(p.ride)) { box.close(); return to.pick(p.ride) }
-    const first = career.data.own.length === 1; if (!buy(p.ride)) return; sold = p.ride; since = t; sfx.fanfare(); sfx.clunk(); update()
+    const first = career.data.own.length === 1; if (!buy(p.ride)) return; sold = p.ride; since = t; if (p.old !== undefined) { to.look(p.ride); to.icon($(`[data-icon="${p.ride}"]`), p.ride) } sfx.fanfare(); sfx.clunk(); update()
     if (first) setTimeout(() => { box.close(); play('bought', () => { open('hangar') }) }, still.matches ? 300 : 1900) // once the money has rolled away
   },
   async copy() { const c = $('#o-code'); try { await navigator.clipboard.writeText(c.value); say('Copied. Keep it somewhere safe.') } catch { c.focus(); c.select(); say(document.execCommand?.('copy') ? 'Copied. Keep it somewhere safe.' : 'Select the code and copy it by hand.') } },

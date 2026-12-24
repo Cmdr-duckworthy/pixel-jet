@@ -35,6 +35,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // tug: carries things on two arms, see tow.js
 // glide: how much of the usual drag its long wings have
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed it holds in photo mode in a room, when nobody flies it; stand: how high it sits on its wheels
+// gyro: the spinning engine's push: rolls that much quicker to the right and slower to the left. whip: pull hard while the wings feel less than this speed and it lets go and spins, for spin seconds
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
   4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true, tip: [4.8, 0, 2.7] },
@@ -55,6 +56,12 @@ export const JETS = {
   20: { stand: 1.5, thrust: 2.9, roll: 1.8, pitch: 1.4, vector: 1, slick: .15, hyper: 800, orbit: true, drift: true, nimble: 1.2, cruise: 280, tip: [4, .95, -1] }, // Wren
   21: { stand: 2.5, thrust: 2.2, roll: .9, pitch: .85, slick: .16, hyper: 700, orbit: true, skim: true, nimble: .7, cruise: 280, wide: 3, len: 2.6, tip: [14.6, 2, 8] }, // Heron
   22: { stand: 1.5, thrust: 3.6, roll: 2, pitch: 1.6, vector: 1, slick: .08, hyper: 1200, corner: 296, orbit: true, drift: true, nimble: 1.6, agile: 1.5, cruise: 340, warp: 'short', tip: [6, .9, 5.3] }, // Peregrine
+  23: { stand: 1.55, thrust: .7, roll: 1.05, pitch: 1.25, slow: .43, prop: true, fixed: true, gyro: .5, sit: .2, tip: [4.7, 1.55, -1] }, // Sopwith Camel
+  24: { stand: 1.75, thrust: 1.35, roll: 1.35, slow: .85, prop: true, fixed: true, whip: 112, spin: .9, sit: .2, tip: [4.7, -.02, -.8] }, // Gee Bee R-1
+  25: { stand: 1.55, thrust: .88, pitch: 1.15, slow: .72, prop: true, glide: .85, sit: .16, tip: [4.7, .05, -.1] }, // Spitfire
+  26: { stand: 1.6, thrust: 1, roll: .8, pitch: 1.05, slow: .78, prop: true, nose: true, power: 2, tip: [6.1, .36, -.4] }, // P-38
+  27: { stand: 1.25, thrust: .95, roll: 1.5, slow: .85, dry: true, nose: true, tip: [4.75, .22, .4] }, // Vampire
+  28: { stand: 1.3, thrust: 1, roll: .85, pitch: 1.2, slow: .85, dry: true, glide: .75, stealth: true, whip: 92, spin: 2.2, tip: [6.2, .2, 2.2] }, // Ho 229
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
@@ -72,7 +79,7 @@ export class Flight {
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
     this.flat = this.q.clone() // coast(): the way it points, without the lean
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, whirl: 0, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, whirl: 0, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, strain: 0, spun: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -172,6 +179,8 @@ export class Flight {
     this.flip = clamp(this.flip + (this.armed > .25 ? 4 : -3) * DT, 0, 1)
     const round = aoa < -1.5 ? aoa + 2 * Math.PI : aoa, loose = this.loose = vector && this.barrel <= 0 ? ease((round - .4) / .4) : 0, nozzles = Math.max(this.flip, loose)
     lift *= 1 - loose // sideways or backwards through the air the wings carry nothing
+    const { whip = 0, gyro = 0 } = this.spec; this.strain = x > .85 && a < whip && !this.wheels && this.spun <= 0 && this.away <= 0 ? this.strain + DT : 0; if (this.strain > .4) { this.spun = this.spec.spin; this.spunDir = roll < 0 ? -1 : 1 }
+    if (this.spun > 0) { this.spun -= DT; lift *= .3 }
     this.stalled = (a < V_STALL || x > 1.15) && nozzles < .5
     const auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
 
@@ -191,9 +200,10 @@ export class Flight {
     }
     if (a < V_STALL && !this.kick) pr -= (1 - a / V_STALL) * 2.5
     if (nozzles) pr += ((pitch > .1 ? pitch * 2.7 * ease((2.8 - round) / .4) : pitch < -.1 ? pitch * 2 : ease((this.throttle - .2) / .3) * 1.1 - 1.1) - pr) * nozzles
-    let rr = roll ? roll * 3.3 * auth * this.spec.roll : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : 0
+    let rr = roll ? roll * 3.3 * auth * this.spec.roll * (1 + gyro * Math.sign(roll)) : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : 0
     if (steady) rr = clamp((roll * BANK - this.bank) * 1.5, -.8, .8) * auth
     const yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5 * (1 - loose)
+    if (this.spun > 0) { rr = this.spunDir * 5.5; pr = -.5 }
     const s = 1 - Math.exp(-8 * DT)
     this.pr += (pr - this.pr) * s; this.rr += (rr - this.rr) * s; this.yr += (yr - this.yr) * s
 

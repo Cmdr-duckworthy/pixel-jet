@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { scene, NOISE } from './render.js'
 import { JETS, DT, EDGE, burn, vapour } from './flight.js'
+import { camel, geebee, spitfire, forktail, vampire, horten } from './olds.js'
 
 // Paint jobs: `skin` holds where a panel is on the vehicle, and w which part it is: 2 bodywork, 3 fins and tips. Anything without it keeps its own colour
 const PATTERN = `
@@ -86,7 +87,7 @@ const flip = (o, s) => o.map(([x, z]) => [x * s, z])
 // A propeller: blades you can see while it is slow, and a see-through blur once it spins
 const blurMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 'varying vec2 p;void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `varying vec2 p;${NOISE}\nvoid main(){float r=length(p)*2.;if(bayer(gl_FragCoord.xy)>(r>.88?.42:.2))discard;gl_FragColor=vec4(r>.88?hex(0xf0b850):hex(0x3a3042),1.);}` })
-function propeller(mat, z, r, blades, y = 0, hub = 0xd9482f) {
+export function propeller(mat, z, r, blades, y = 0, hub = 0xd9482f) {
   const b = new Build().loft([[z - .55, .05, .05, -.05], [z - .2, .24, .24, -.24], [z + .15, .3, .3, -.3]], hub)
   for (let i = 0; i < blades; i++) { const c = Math.cos(i / blades * 6.2832), s = Math.sin(i / blades * 6.2832); for (const [from, to, col] of [[0, r - .25, 0x303048], [r - .25, r, 0xf0b850]]) b.slab([[-.13, from], [.13, from], [.13, to], [-.13, to]], z, .08, col, col, ([x, y, l]) => [x * c - l * s, x * s + l * c, y]) }
   const m = b.mesh(mat), blur = new THREE.Mesh(new THREE.CircleGeometry(r, 20), blurMat); m.position.y = y; blur.position.z = z; m.add(blur); return { m, blur }
@@ -96,7 +97,7 @@ export const missileMesh = () => new Build()
   .loft([[-1.75, .05, .05, -.05], [-1.1, .27, .27, -.27], [-.8, .27, .27, -.27]], RED)
   .slab([[-.7, 1.4], [0, .7], [.7, 1.4]], 0, .1, DARK).slab([[-.7, 1.4], [0, .7], [.7, 1.4]], 0, .1, DARK, DARK, ([x, y, z]) => [y, x, z]).mesh()
 
-const pivot = (mesh, x, y, z) => { mesh.geometry.translate(-x, -y, -z); mesh.position.set(x, y, z); return mesh }
+export const pivot = (mesh, x, y, z) => { mesh.geometry.translate(-x, -y, -z); mesh.position.set(x, y, z); return mesh }
 
 const LIT = 0xe6e9f2, MID = 0xa4abc2, LOW = 0x6a7092, LINE = 0x474a68
 // Su-27: after a three-view drawing of the Su-27. Drooping nose, a hooded canopy, wings that flow out of the body, two engines slung underneath and a sting between them
@@ -250,7 +251,7 @@ function comet(mat) {
   return { body, surf, pylons: inside(), flames: [[-.74, 5.15, .85, .95, .24], [.74, 5.15, .85, .95, .24]], low: -.24 }
 }
 // A bar between two points of a side view, [y, z] each, at x
-const strut = (b, x, [y, z], [Y, Z], c) => b.slab([[y, z - .055], [Y, Z - .055], [Y, Z + .055], [y, z + .055]], x, .1, c, c, ([a, t, l]) => [t, a, l])
+export const strut = (b, x, [y, z], [Y, Z], c) => b.slab([[y, z - .055], [Y, Z - .055], [Y, Z + .055], [y, z + .055]], x, .1, c, c, ([a, t, l]) => [t, a, l])
 // Grumman Ag Cat, a crop duster: after photos. A short deep body, a bare round engine, the seat perched high behind the hopper, square wings with the top one set forward, and a tall fin
 function duster(mat) {
   const LIT = 0xf0b850, MID = 0xd0922f, LOW = 0x9a6428, RED = 0xd9482f, LINE = 0x5a3f38, STEEL = 0x8a8894, surf = [], pylons = []
@@ -627,8 +628,9 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
   9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 19: [[0xf4f1e4, 0xd8d2c4, 0xb9b0a8], [0x7cc7c4]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]], 20: [[0xf4f2ee, 0xcdd0d9], [0xd9542f]], 22: [[0xb6ccc6, 0x7fa09e], [0xd9a93c]], 21: [[0xf0e2c8, 0xcdb79c], [0x3f8f96]],
+  23: [[0x8a8a4c, 0x6f6c3c, 0xe6d8b4], [0x34507a]], 24: [[0xf4f1e4, 0xcfc8bc], [0xd9482f, 0xa8382c]], 25: [[0x7f8a56, 0x7d5f42, 0xb6d2d2], [0xb6e0d8]], 26: [[0xc6ccd2, 0x98a0aa, 0x848c98], [0xd9482f, 0xb83a2e]], 27: [[0xb8c4c4, 0x8d9a9e, 0x6f8290], [0xe8b050]], 28: [[0x6f7a5c, 0x59624c, 0x9db4b8], [0xe8b050]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine, 23: camel, 24: geebee, 25: spitfire, 26: forktail, 27: vampire, 28: horten }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -651,6 +653,12 @@ const GEAR = {
   22: [[0, -3.4, .26, .16, 0, .14], [1.3, 2.4, .4, .28]],
   20: [[0, -3, .22, .14, 0, .12], [.7, 1.6, .28, .2, .4]],
   12: [[0, 4.7, .19, .14], [.85, -1.75, .27, .18, .3]],
+  23: [[0, 3.2, .1, .08, 0, 0, 0, -.5], [.8, -1.6, .42, .1, .1]],
+  24: [[0, 3, .16, .12, 0, 0, 0, -.6], [1.35, -1.3, .36, .2]],
+  25: [[0, 2.9, .16, .12, 0, 0, 0, -.5], [.6, -1.35, .36, .18, .5]],
+  26: [[0, -2.8, .32, .2], [1.75, .2, .42, .26]],
+  27: [[0, -2.9, .26, .18], [1.7, .2, .32, .2]],
+  28: [[0, -1.9, .44, .24], [1.3, .9, .32, .2]],
 }
 // Vapour: in a hard pull the air over the wing roots and the back goes white and tears off behind. One small dithered mesh, only drawn while it shows.
 // It leaves the ink outline's marks in the picture alone, or every speck of it would get a black edge
