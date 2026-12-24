@@ -71,7 +71,7 @@ f3e4cf f5d6a1 cbd5db eecd9a e7c499 e6c8b2 d5b19f dfb893 d7b5ad ceb084 9eb6bc cea
 958076 857695 8c6555 6f6e84 507392 55597a 425f85 964748 743a45 4e4e6a 34507a 3b436d 273663 2a3d6b 202f5b 1c2850 181d39
 c4402f d9542f 8f2a30 e08a35 d9a93c 7d8a4a 5a6b3f 3d5443 2e4a48 4fa0ae 7cc7c4 2f6f96 b0a45c e0603c f08a50 ffe9a0 fffdf5 c5cad6 8f95ab 5d6280
 fcc566 f8b552 f2a24c f6d08c eebb7a e8a566 dc9058
-5a7a40 6d8a45 7d9a4a a8a9b8 8fae56 e89aae f2bcc6 5fd8a0 3f9a80 2c5f62 6a4a9a`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
+5a7a40 6d8a45 7d9a4a a8a9b8 8fae56 e89aae f2bcc6 5fd8a0 3f9a80 2c5f62 6a4a9a 2f6ff0 6ab0ff`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
 const LUT = 48 // nearest-palette lookup cube, so the screen pass costs one texture read
 const cube = new Uint8Array(LUT ** 3 * 4)
 for (let b = 0, n = 0; b < LUT; b++) for (let g = 0; g < LUT; g++) for (let r = 0; r < LUT; r++, n += 4) {

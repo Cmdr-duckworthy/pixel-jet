@@ -1,0 +1,35 @@
+// The space planes' shield: takes hits before the hull does and grows back when left alone. Nothing shows until it is struck, then the plane's own skin lights up blue round the spot
+import * as THREE from 'three'
+import { NOISE } from './render.js'
+import * as sfx from './audio.js'
+
+const FULL = 60, REST = 3, GROW = 12, GLOW = .8, SPOTS = 6 // hull points it holds, seconds before it grows, points a second, how long a hit glows
+export const shield = { left: FULL, rest: 0 }
+const spots = Array.from({ length: SPOTS }, () => new THREE.Vector4(0, 0, 0, 9)), a = new THREE.Vector3(), q = new THREE.Quaternion() // where, on the plane, and how long ago
+const skin = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { spots: { value: spots } },
+  vertexShader: 'attribute vec4 skin;varying vec3 p;void main(){p=skin.xyz;vec4 v=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);v.xyz+=n*(dot(n,v.xyz)>0.?-.22:.22);gl_Position=projectionMatrix*v;}', // lifted off the skin towards whoever is looking
+  fragmentShader: `uniform vec4 spots[${SPOTS}];varying vec3 p;${NOISE}
+  void main(){float g=0.,e=0.;for(int i=0;i<${SPOTS};i++){float u=spots[i].w/${GLOW};if(u>=1.)continue;float d=distance(p,spots[i].xyz),r=2.4+u*5.;g=max(g,(1.-u*u)*smoothstep(r,r*.45,d));e=max(e,(1.-u)*step(abs(d-r),.35));}
+    vec2 c=vec2(p.x+p.y,p.z)*1.1;c.x+=step(1.,mod(floor(c.y),2.))*.5;vec2 k=abs(fract(c)-.5);float line=step(.38,max(k.x,k.y));
+    if(bayer(gl_FragCoord.xy)>max(g*(.8+line),e*1.1))discard;gl_FragColor=vec4(g>.85&&line<.5?hex(0xd8f0ff):line>.5||e>.3?hex(0x6ab0ff):hex(0x2f6ff0),.5);}` })
+export function setupShield(ride) { // over every part of the plane that has skin, so it moves with the flaps
+  const parts = ride.f.shell = []; ride.model.o.traverse(o => { if (o.geometry?.attributes.skin) parts.push(o) })
+  for (const [i, o] of parts.entries()) { const m = new THREE.Mesh(o.geometry, skin); m.userData.gear = true; m.visible = false; m.renderOrder = 3; o.add(m); parts[i] = m }
+}
+export function absorb(n, f, from) { // what gets through to the hull
+  if (!f?.shell) return n
+  shield.rest = REST; if (shield.left <= 0) return n
+  a.subVectors(from, f.pos).applyQuaternion(q.copy(f.q).invert()); let best = 1e9, x, y, z
+  for (const { geometry: { attributes: { skin: s } } } of f.shell) for (let i = 0; i < s.count; i++) { const d = (s.getX(i) - a.x) ** 2 + (s.getY(i) - a.y) ** 2 + (s.getZ(i) - a.z) ** 2; if (d < best) { best = d; x = s.getX(i); y = s.getY(i); z = s.getZ(i) } }
+  spots.reduce((o, s) => s.w > o.w ? s : o).set(x, y, z, 0)
+  const through = Math.max(0, n - shield.left); shield.left = Math.max(0, shield.left - n)
+  if (shield.left) sfx.beep(520 + shield.left * 9, .07, .07); else sfx.drain()
+  return through
+}
+export function stepShield(dt, f) {
+  if (!f.shell) return
+  if ((shield.rest -= dt) <= 0) shield.left = Math.min(FULL, shield.left + GROW * dt)
+  let lit = false; for (const s of spots) { s.w += dt; lit ||= s.w < GLOW }
+  for (const m of f.shell) m.visible = lit
+}
+export function freshShield() { shield.left = FULL; shield.rest = 0; for (const s of spots) s.w = 9 }

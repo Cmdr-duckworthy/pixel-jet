@@ -29,9 +29,10 @@ const airy = () => aloft(camera.position.y) ? world.i ? world.card.air > .1 ? 11
 const clear = f => f.space && !f.landed && !f.wheels && height(f) + f.vel.y * 1.6 > airy() && !(station.near && !aloft(f.pos.y))
 // go: { dark(), arrive(to), drop() } from main.js. Returns true while it does the flying
 let hum = 0
+export const foldWarp = dt => { warp.out = Math.max(0, warp.out - dt / 1.5) } // every tick, whatever else is going on, so they can never be left standing out
 export function stepWarp(dt, f, alive, go) {
   const w = warp, mine = alive && hasDrive(f), held = f.throttle >= (w.stage ? .6 : .95); w.ready = mine && clear(f); if (w.to) w.off = nose.set(0, 0, -1).applyQuaternion(f.q).dot(heading())
-  const on = !w.stage && !!w.to && w.ready && held && w.off > NEAR, open = mine && (w.stage || on); w.out = clamp(w.out + (open ? dt / 2.4 : -dt / 1.5), 0, 1); if (!mine) { w.stage = w.spin = 0; return false }
+  const on = !w.stage && !!w.to && w.ready && held && w.off > NEAR, open = mine && (w.stage || on); if (open) w.out = Math.min(1, w.out + dt / 2.4 + dt / 1.5); if (!mine) { w.stage = w.spin = 0; return false }
   if (planet.dark && !w.stage) f.pos.y = MOON + 26000 // nothing is near, so nothing moves
   if (!w.to) { w.spin = Math.max(0, w.spin - dt); return false }
   if (!w.stage) {

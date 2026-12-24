@@ -15,6 +15,7 @@ import { guns } from './flak.js'
 import { punchHole } from './clouds.js'
 import * as sfx from './audio.js'
 import { rumble } from './gamepad.js'
+import { absorb, stepShield, freshShield, shield } from './shield.js'
 
 const R = (a = 1) => (Math.random() - .5) * 2 * a
 const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), w = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color()
@@ -167,7 +168,7 @@ export const showWear = (model, o, hull, vel) => wear(model, hull, o.side ?? 1, 
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function hurt(n, f, from) { if (player.hp <= 0) return; if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n * player.tough * (player.guard ?? 1); if (was >= LOW && player.hp < LOW && player.hp > 0) say(f?.spec.ship ? 'HULL LOW - DOCK FOR REPAIRS' : 'HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function hurt(n, f, from) { if (player.hp <= 0) return; n *= player.tough * (player.guard ?? 1); const had = shield.left, n2 = absorb(n, f, from); if (n2 < n && !shield.left && had) say('SHIELD DOWN'); if (!n2) { jolt(.25); rumble(60, .5); return } if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n2; if (was >= LOW && player.hp < LOW && player.hp > 0) say(f?.spec.ship ? 'HULL LOW - DOCK FOR REPAIRS' : 'HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
 export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
 export function dust(f, look = {}) { // thrown up behind the tracks
   if (f.spec.ship) return
@@ -456,7 +457,7 @@ function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight block
   return p.y < surface(p.x, p.z, p.y) ? { ground: true } : null
 }
 export const missileCount = () => loaded.filter(Boolean).length
-export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; player.flash = chaff.t = 0; clouds.length = 0 }
+export function rearm() { racks.forEach(k => k.fill(true)); player.hp = 100; player.flash = chaff.t = 0; clouds.length = 0; freshShield() }
 
 // Vortices: camera-facing ribbons in pairs, 2 s of history off the wingtips and a short thin pair off the nose
 const tint = new Map(), tints = look => { if (!tint.has(look)) tint.set(look, look.c.map(h => new THREE.Color(h))); return tint.get(look) }
@@ -506,7 +507,7 @@ export function holdFire() {
 
 export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); news.t -= dt
-  player.flash = Math.max(0, player.flash - dt * 2.5)
+  player.flash = Math.max(0, player.flash - dt * 2.5); stepShield(dt, f)
   heat -= dt; cool = Math.max(0, cool - dt)
   const on = alive && firing
   if (on) while (heat <= 0) { shoot(gun); heat += f.tank ? .075 : f.spec.gatling ? 1 / 30 : .05 } else heat = Math.max(heat, 0)
