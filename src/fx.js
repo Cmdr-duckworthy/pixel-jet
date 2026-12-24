@@ -152,6 +152,7 @@ const few = n => Math.ceil(n * (1 - detail.level * .2)) // less of everything on
 const embers = [] // burning ground left by explosions
 export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
+export const guest = { p: null, hit: 0 } // a visitor's ship, which is nobody's enemy: it only wants to know that it was shot at
 export const foes = [] // live enemies: { p, v, hp }
 export const mates = [] // the player's wingmen (wing.js): { p, hp }
 export const share = { to: null }, tell = (...e) => share.to?.(e) // in an online room, what this player destroys is passed on
@@ -266,7 +267,7 @@ function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts
   if (foe) {
     if (struck(p, f, alive)) return true
     const o = mates.find(o => p.distanceToSquared(o.p) < 81); if (o) { mark(o, p); o.hp -= 9; for (let i = 0; i < 3; i++) ember(p.x, p.y, p.z, 14); return true }
-  } else if (winged(p, n)) return true
+  } else if (winged(p, n)) return true; else if (guest.p && p.distanceTo(guest.p) < 17) { guest.hit++; return true }
   let h = blockAt(p.x, p.y, p.z)
   if (h) {
     sfx.impact(p)
@@ -537,7 +538,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
       e.v.y -= e.g * dt; let hit = null
       for (let i = 0; i < 6 && !hit; i++) {
         p.addScaledVector(e.v, dt / 6)
-        if (e.ghost === true) {} else if (e.foe) { if (alive && off(p, f) < 7) hit = f } else hit = foes.find(o => !o.friend && gap(p, o) < (o.ground ? 8 : 10))
+        if (e.ghost === true) {} else if (e.foe) { if (alive && off(p, f) < 7) hit = f } else { hit = foes.find(o => !o.friend && gap(p, o) < (o.ground ? 8 : 10)); if (!hit && guest.p && p.distanceTo(guest.p) < 16) { guest.hit++; hit = guest } }
         if (e.A.rail) { hit = pierce(e, p, hit); if (i % 2) puffs.add(p.x, p.y, p.z, R(1), R(1), R(1), { size: 1.6, end: .5, life: .5, color: 0xcbe8ff, spin: 0 }) }
         else hit ||= solid(p.x, p.y, p.z)
       }
@@ -570,7 +571,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     }
     let hit = dist < sp * dt * 1.5
     if (hit) p.copy(e.to)
-    if (!e.ghost && !e.lock) { const o = foes.find(o => !o.friend && p.distanceTo(o.p) < 14); if (o) { hit = true; mark(o, p); wreck(o, e.A.hit, e.A.light) } }
+    if (!e.ghost && !e.lock) { const o = foes.find(o => !o.friend && p.distanceTo(o.p) < 14); if (o) { hit = true; mark(o, p); wreck(o, e.A.hit, e.A.light) } if (guest.p && p.distanceTo(guest.p) < 26) { hit = true; guest.hit++ } }
     for (let i = 0; i < 3 && !hit; i++) { p.addScaledVector(e.v, dt / 3); hit = solid(p.x, p.y, p.z) }
     e.o.quaternion.setFromUnitVectors(Z, v.copy(e.v).normalize().negate())
     if (hit || e.life <= 0) { e.life = 0; e.o.visible = false; if (!e.ghost) explode(p.clone(), e.r); else if (e.fooled || e.bite) explode(p.clone(), 16, false, 'net') }

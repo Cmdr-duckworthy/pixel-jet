@@ -20,6 +20,7 @@ export const PAINTS = [ // base, pattern colour, accent (fins and tips), pattern
   { name: 'Most Wanted', c: [0x242133, 0xf4f1e4, 0x4d7792], kind: 10, need: ['flee', 5], how: 'Shake off five police stars' },
   { name: 'High Roller', c: [0x2f6b56, 0xf4f1e4, 0xd9482f], kind: 11, need: ['combo', 500000], how: 'Free flight: make a 500,000 point combo' },
   { name: 'Old Legend', c: [0xb98f63, 0x6f4c38, 0x7cc7c4], kind: 6, need: ['points', 10000000], how: 'Score 10,000,000 points altogether' },
+  { name: 'Undecided', c: [0xcfc6d8, 0x9fdcff, 0xffa8d0], kind: 6, shift: true, need: ['guest', 1], how: 'Not from around here' }, // see shiftPaint in jet.js
 ]
 export const TRAILS = [ // colours one after another along the trail. fire: they follow its length instead
   { name: 'Vapour', c: [0xffffff] },

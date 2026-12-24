@@ -45,9 +45,11 @@ export function primed(model, body, accent) { // work out once which panels can 
   })
   return model
 }
+const restless = new Map(), tones = [0xcfc6d8, 0x9fdcff, 0x8fe0c0, 0xffd070, 0xffa8d0, 0xa890f0].map(c => new THREE.Color(c)) // a paint that never settles, on whoever wears it
+export function shiftPaint(t) { for (const [m, u] of restless) if (m.o.visible) [u.paintA, u.paintB, u.paintC].forEach((c, i) => { const k = t * .22 + i * 1.7, n = Math.floor(k); c.value.lerpColors(tones[n % 6], tones[(n + 1) % 6], THREE.MathUtils.smoothstep(k - n, .3, 1)) }) }
 export function paint(model, look, plain = 0xffffff) { // plain: the colour it has without a paint job
   const u = model.material.coat; u.kind.value = look.name === 'Factory' ? -1 : look.kind ?? 0; [u.paintA, u.paintB, u.paintC].forEach((c, i) => c.value.setHex(look.c[i]))
-  model.material.color.setHex(u.kind.value < 0 ? plain : 0xffffff); model.base = model.material.color.clone()
+  look.shift ? restless.set(model, u) : restless.delete(model); model.material.color.setHex(u.kind.value < 0 ? plain : 0xffffff); model.base = model.material.color.clone()
 }
 
 // Collects flat-coloured triangles; flat shading means winding does not matter.

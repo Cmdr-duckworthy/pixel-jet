@@ -148,6 +148,7 @@ export function beep(freq, dur, vol, from) { // from: where in the world it come
   const side = ctx.createStereoPanner(); if (from) { d.subVectors(from, ear); side.pan.value = clamp(d.dot(right) / (d.length() + 1), -.9, .9) }
   chain(o, filter('lowpass', 2600), g, side, tones); o.start(t); o.stop(t + dur + .03)
 }
+export function chime(freq, dur, from) { beep(freq, dur, .07, from); beep(freq * 1.5, dur * .6, .03, from) } // how the visitors talk
 const SCALE = [0, 2, 4, 7, 9]
 export const combo = (n, notes) => { for (let i = 0; i < notes; i++) { const k = n + i; setTimeout(beep, i * 65, 330 * 2 ** ((SCALE[k % 5] + 12 * Math.floor(k / 5) / 1.6) / 12), .07, .1) } } // climbs with the multiplier
 export const drain = () => { beep(300, .06, .06); setTimeout(beep, 70, 220, .09, .06) }

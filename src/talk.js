@@ -113,17 +113,22 @@ const CALLS = [
   { id: 'june-stars', who: 'june', note: 'HOME', when: c => Object.keys(c.sys).some(k => +k), say: [['happy', 'A DIFFERENT SUN. DOES IT COME UP THE SAME WAY'], ['calm', 'SEND ME A PICTURE. I WILL PUT IT NEXT TO THE CHICKENS']] },
   { id: 'kestrel-stars', who: 'kestrel', note: 'RIVAL', when: c => Object.keys(c.sys).filter(k => +k).length > 3, say: [['smug', 'FOUR STARS. I COUNTED. I AM NOT JEALOUS'], ['worried', 'IS THERE ROOM IN THE BACK']] },
   { id: 'toby-stars', who: 'toby', note: 'NEW FERNWICK', when: c => Object.entries(c.sys).some(([k, s]) => +k && Object.values(s.worlds).some(w => w.col > 3)), say: [['happy', 'MY COUSIN MOVED TO ANOTHER STAR. SHE SAYS THE LIGHT IS ODD AND THE BREAD IS GOOD'], ['calm', 'I USED TO THINK THE NEXT TOWN WAS FAR']] },
+  { id: 'vale-guests', who: 'vale', note: 'CONTROL', when: c => c.alien.m > 0, say: [['happy', 'YOU MET THEM. YOU STOOD THERE AND YOU MET THEM. I AM SITTING DOWN. I AM STANDING UP AGAIN'], ['calm', 'WRITE DOWN EVERY COLOUR. PLEASE. I WILL MAKE A BOOK']] },
+  { id: 'otis-guests', who: 'otis', note: 'HANGAR', when: c => c.seen.includes('vale-guests'), say: [['worried', 'SO THERE IS SOMEBODY. NO WINGS. NO WINDOWS. NO RIVETS. I DO NOT TRUST A THING WITHOUT RIVETS']] },
+  { id: 'june-guests', who: 'june', note: 'HOME', when: c => c.seen.includes('otis-guests'), say: [['worried', 'HAVE THEY EATEN'], ['happy', 'I PUT A CRATE OF APPLES BEHIND YOUR SEAT. TAKE IT TO THEM. NOBODY COMES ALL THAT WAY AND GOES HOME HUNGRY']] },
+  { id: 'otis-tyre', who: 'otis', note: 'HANGAR', when: c => c.alien.gave > 0, say: [['worried', 'JUNE SAYS THEY LIKE PRESENTS. I LEFT YOU A TYRE. FOUR THOUSAND LANDINGS ON IT'], ['calm', 'IT IS NOT THAT I TRUST THEM. IT IS A GOOD TYRE']] },
   { id: 'otis-shed', who: 'otis', note: 'HANGAR', when: c => c.own.includes(13), say: [['worried', 'I BUILT A BIGGER SHED. I HAD TO. YOUR ELEPHANT ATE THE OLD ONE'], ['smug', 'IT IS NORTH OF THE HANGAR. DO NOT SCRATCH IT EITHER']] },
   { id: 'toby-dust', who: 'toby', note: 'FERNWICK', when: c => c.flights >= 26, say: [['worried', 'THREE TOWNS ARE BUYING BREAD FROM US NOW. WE HAVE NO BREAD'], ['calm', 'MY GRANDMOTHER SAYS THE GROUND IS TIRED OF US. SHE MIGHT BE RIGHT']] },
   { id: 'kestrel-tickets', who: 'kestrel', note: 'RIVAL', when: c => c.flights >= 9 && c.own.includes(8), say: [['smug', 'NICE BOARD YOU HAVE THERE. I READ IT TOO'], ['happy', 'WHEN I WANT A TICKET I GO AND GET IT. BE QUICKER']] },
   { id: 'june-jet', who: 'june', note: 'HOME', when: c => fast(c), say: [['worried', 'THAT THING COST MORE THAN THE FIELD. TWICE'], ['happy', 'YOUR AG CAT IS STILL IN THE CORNER. SHE IS NOT JEALOUS. I ASKED']] },
 ]
 // p: { who, title, note, mood, line, said, open, ring, noise, push: [green, red] }. 124 wide, 86 tall when open
-const p = { who: 'june', title: '', note: '', mood: 'calm', line: '', said: 0, open: 0, ring: false, noise: 0, push: [0, 0] }
+const p = { dark: false, who: 'june', title: '', note: '', mood: 'calm', line: '', said: 0, open: 0, ring: false, noise: 0, push: [0, 0] }
 let call = null, at = 0, rest = 8, age = 0, rise = 0 // rest: seconds until the next call may come. age: how long this one has rung, or its line has been finished
 export const phone = p
 const line = k => { at = k; [p.mood, p.line] = call.say[k]; p.said = still.matches ? 999 : 0; age = 0 }
-const over = () => { career.data.seen.push(call.id); know(call.who); write(); call = null; rest = 25 }
+export function strange(text) { if (call) return; call = { say: [['calm', text]] }; Object.assign(p, { who: 'june', title: '', note: '', dark: true, ring: true, said: 0, line: '' }); age = 0 } // no name, no face, and words the player has said themselves
+const over = () => { if (call.id) { career.data.seen.push(call.id); know(call.who); write() } call = null; rest = 25 }
 export function pick() { // the green key: answer, finish the line, hear the next one. False if there is no call of our own
   if (!call) return false
   p.push[0] = 1; sfx.clunk(); buzz(20)
@@ -134,14 +139,14 @@ export function hang() { p.push[1] = 1; sfx.clunk(); buzz(20); if (call) p.ring 
 export function stepTalk(dt, t, free) { // free: in the air with nothing else going on
   const work = quest.stage && career.job, was = age; rest -= dt; age += dt
   p.push = p.push.map(v => Math.max(0, v - dt * 5)); p.noise = Math.max(0, p.noise - dt)
-  if (!call && !work && free && rest <= 0) { call = CALLS.find(c => !career.data.seen.includes(c.id) && c.when(career.data)); if (call) { Object.assign(p, { who: call.who, title: '', note: call.note, ring: true, said: 0, line: '' }); age = 0 } else rest = 5 }
+  if (!call && !work && free && rest <= 0) { call = CALLS.find(c => !career.data.seen.includes(c.id) && c.when(career.data)); if (call) { Object.assign(p, { dark: false, who: call.who, title: '', note: call.note, ring: true, said: 0, line: '' }); age = 0 } else rest = 5 }
   if (call && work) { if (p.ring) call = null; else over() } // work first
   if (call) {
     if (p.ring) { if (!age || Math.floor(was / 2) !== Math.floor(age / 2)) { for (let i = 0; i < 4; i++) setTimeout(sfx.beep, i * 75, i % 2 ? 1180 : 940, .05, .05); buzz(35, .2) } if (age > 25) { call = null; rest = 60 } }
     else if (!p.noise) { const n = Math.floor(p.said / 3); p.said += dt * 24; if (p.said < p.line.length) { age = 0; if (Math.floor(p.said / 3) > n) sfx.beep(210 + Math.random() * 130, .03, .035) } else if (age > 4) at + 1 < call.say.length ? line(at + 1) : over() } // hands full: it goes on by itself
   } else if (work) {
     const s = Math.max(0, Math.ceil(quest.left)), ring = quest.stage === 'ring'
-    Object.assign(p, { who: career.job.who, title: quest.mark.tag, line: quest.text, said: quest.said, ring, mood: quest.stage === 'bye' ? quest.won ? 'happy' : 'worried' : career.job.mood, note: quest.stage === 'bye' ? career.paid ? 'PAID ' + career.paid : 'NO PAY' : s > 3600 ? 'PAYS ' + career.job.pay : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${quest.count ? ' X' + quest.count : ''}` })
+    Object.assign(p, { dark: false, who: career.job.who, title: quest.mark.tag, line: quest.text, said: quest.said, ring, mood: quest.stage === 'bye' ? quest.won ? 'happy' : 'worried' : career.job.mood, note: quest.stage === 'bye' ? career.paid ? 'PAID ' + career.paid : 'NO PAY' : s > 3600 ? 'PAYS ' + career.job.pay : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}${quest.count ? ' X' + quest.count : ''}` })
   }
   const talking = call ? !p.ring : work && quest.talk > 0
   p.open += ((talking ? 1 : 0) - p.open) * (still.matches ? 1 : Math.min(1, dt * 12)); rise += ((call || work ? 1 : 0) - rise) * Math.min(1, dt * 9)
@@ -163,7 +168,7 @@ export function drawPhone(inside, touch, key, t, shown) {
 }
 // key: what is printed on the green key, 'PAD' for a d-pad with its left arm lit, or nothing for a picture of a handset
 function phoneAt(g, p, t, key) {
-  const lid = Math.round(52 * p.open), b = 9 + lid, w = 124, lit = p.ring ? t % .5 < .25 : p.said < p.line.length, name = CAST[p.who].name
+  const lid = Math.round(52 * p.open), b = 9 + lid, w = 124, lit = p.ring ? t % .5 < .25 : p.said < p.line.length, name = p.dark ? '...' : CAST[p.who].name
   g.save(); g.translate(p.ring && !still.matches && t % 2 < .45 ? Math.round(Math.sin(t * 95) * 1.4) : 0, 52 - lid); const q = pen(g)
   q(113, 1, 4, 12, INK); q(114, 2, 2, 11, EDGE); q(113, 0, 4, 4, INK); q(114, 1, 2, 2, lit ? '#ffe9a0' : RED)
   if (lid > 2) {

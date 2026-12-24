@@ -3,6 +3,8 @@
 import { career, settled, waiting, hire, spare, planeOf, called, GOODS, MAKES, FROM, LOADS } from './career.js'
 import { at, star, system, near, apart, isStar, idOf, sky, TANK } from './stars.js'
 import { fuel } from './yard.js'
+import { mine as theirs } from './visitors.js'
+import { WORDS } from './words.js'
 import { known, trip, been } from './scan.js'
 import { world } from './worlds.js'
 import { planet } from './planet.js'
@@ -42,6 +44,7 @@ function drawStars() {
   for (const id of ids) {
     const [x, y] = spot(id), s = star(id)
     if (been(id)) { disc(x, y, 5, id ? INK : '#8b8396'); disc(x, y, 4, id ? s.sun.map : '#fffdf5'); px(x - 2, y - 2, 2, 1, '#fffdf5'); if (s.twin) { disc(x + 6, y - 4, 2, s.sun.map) } if (career.on && folk(id)) for (let n = 0; n < 20; n++) px(round(x + sin(n / 10 * PI) * 8), round(y + cos(n / 10 * PI) * 8), 1, 1, GREEN); if (c.z > 20 || id === c.id) text(s.name, x + 1, y + 11, id === c.id ? CREAM : GREY, 1, true) } else { const ok = reach(id); for (let n = 0; n < 12; n += 2) px(round(x + sin(n / 6 * PI) * 4), round(y + cos(n / 6 * PI) * 4), 1, 1, ok ? GREY : DIM); if (ok) text('?', x - 1, y - 2, CREAM); else px(x, y, 1, 1, GREY) }
+    if (id && id === theirs().to && !been(id)) for (let n = 0; n < 16; n++) px(round(x + sin(n / 8 * PI + c.t * .4) * 9), round(y + cos(n / 8 * PI + c.t * .4) * 9), 1, 1, '#' + WORDS[n % 8].c.toString(16).padStart(6, '0')) // the one they drew
     if (id === c.id) frame(x, y, 11); if (id === sky.at) you(x, y - 16)
   }
 }
