@@ -39,6 +39,8 @@ function draw(b, l, m, on, boxes) {
   else if (m.kind === 6) { box(b, 0, 0, 0, 20, 20, 15, WHITE, PALE); box(b, 0, 0, 15.6, 16, 16, 1, COAL); box(lit, 0, 0, 16.8, 13, 13, .4, WARM); beam(b, P(14, 16, 14), P(24, 26, 30), 1.8, AMBER); beam(b, P(24, 26, 30), P(4, 20, 38), 1.5, AMBER); beam(b, P(20), P(30), 6, GREY) }
   else if (m.kind === 7) { box(b, -14, 0, 0, 4, 22, 22, WHITE, PALE); for (let i = 0; i < 8; i++) for (let k = 0; k < 3; k++) { const Q = (i, k) => { const e = i * Math.PI / 4, r = Math.cos(k * Math.PI / 6) * 21; return P(-10 + Math.sin(k * Math.PI / 6) * 30, Math.sin(e) * r, Math.cos(e) * r) }; (on && (i + k) % 3 ? l : b).poly([Q(i, k), Q(i + 1, k), Q(i + 1, k + 1), Q(i, k + 1)], on ? (i + k) % 2 ? LEAF : 0xa8d890 : (i + k) % 2 ? 0x4c5a58 : 0x3d4a4c) } boxes.push([0, 1, 2].flatMap(i => [c[i] - 22, c[i] + 22])) }
   else if (m.kind === 8) { drum('xyz'[a], ...P(-6), 14, 13); const Q = (i, r, u) => P(u, Math.sin(i * Math.PI / 5) * r, Math.cos(i * Math.PI / 5) * r); for (let i = 0; i < 10; i++) { b.poly([Q(i, 3, 10), Q(i + 1, 3, 10), Q(i + 1, 25, 24), Q(i, 25, 24)], i % 2 ? WHITE : PALE); b.poly([Q(i, 25, 24), Q(i + 1, 25, 24), Q(i + 1, 27, 23), Q(i, 27, 23)], COAL) } beam(b, P(10), P(34), 1, GREY); box(lit, 35, 0, 0, 1.6, 1.6, 1.6, 0xff6a4a) }
+  else if (m.kind === 11) { const Q = (i, r, w) => P(120 + Math.cos(i * Math.PI / 12) * r, Math.sin(i * Math.PI / 12) * r, w); beam(b, P(-16), P(48), 6, GREY); for (let i = 0; i < 24; i++) { const k = i % 4 ? 0xcfc6d8 : 0xf4f1e4; for (const e of [-1, 1]) { b.poly([Q(i, 58, e * 7), Q(i + 1, 58, e * 7), Q(i + 1, 76, e * 3), Q(i, 76, e * 3)], k); lit.poly([Q(i, 56, e * 7.4), Q(i + 1, 56, e * 7.4), Q(i + 1, 58, e * 7.4), Q(i, 58, e * 7.4)], on ? 0x9fdcff : COAL) } b.poly([Q(i, 58, -7), Q(i + 1, 58, -7), Q(i + 1, 58, 7), Q(i, 58, 7)], 0xa89ec0).poly([Q(i, 76, -3), Q(i + 1, 76, -3), Q(i + 1, 76, 3), Q(i, 76, 3)], 0x8b8396)
+      if (i % 2) boxes.push([Q(i, 60, -6), Q(i + 1, 76, 6)].reduce((A, B) => A.map((v, n) => [Math.min(v, B[n]) - 3, Math.max(v, B[n]) + 3])).flat()) } }
   else if (m.kind === 9) { box(b, -8, 0, 0, 8, 12, 12, GREY, PALE); box(b, 6, 0, 0, 7, 9, 10, WHITE, WHITE); for (const v of [-1, 1]) { beam(b, P(8, v * 4, 0), P(34, v * 4, 0), 1.7, BLACK); box(lit, 34.6, v * 4, 0, .6, 1.2, 1.2, 0xff6a4a) } box(lit, 6, 0, 10.6, 5, 6, .4, on ? WARM : COAL) }
   else if (m.kind === 10) { const y = c[1] + UP; for (const x of [-9, 9]) block(b, c[0] + x - 2, c[0] + x + 2, y - 6, y - 1, c[2] - 270, c[2] + 30, PALE); for (let i = 0; i < 10; i++) { const z = c[2] + 16 - i * 30; for (const x of [-15, 15]) block(b, c[0] + x - 3, c[0] + x + 3, y - 14, y + 13, z - 3, z + 3, i % 2 ? COAL : WHITE); block(b, c[0] - 18, c[0] + 18, y - 16, y - 10, z - 3, z + 3, COAL); for (const x of [-11.6, 11.6]) block(lit, c[0] + x - .4, c[0] + x + .4, y - 8, y + 11, z - 2, z + 2, 0x6fd0ff) } boxes.push([c[0] - 20, c[0] + 20, y - 18, y - 3, c[2] - 270, c[2] + 30]); for (const e of [-1, 1]) boxes.push([c[0] + e * 15 - 4, c[0] + e * 15 + 4, y - 14, y + 13, c[2] - 270, c[2] + 30]) }
 }
@@ -54,6 +56,13 @@ export const drop = g => { g.removeFromParent(); g.traverse(m => m.geometry?.dis
 
 const SITES = [0, 1, 2, 3, 4, 5].map(i => i ? new THREE.Vector3(9000, MOON + 30000, -6000) : new THREE.Vector3(0, 96000, -1500))
 export const siteOf = i => SITES[i], here = y => sky.at || planet.dark ? -1 : aloft(y) ? world.i || 5 : 0
+// The ring that works at a station: its middle seen from the middle of the station, and the way through
+export function ringOf(s) { const k = s.all.findIndex((m, i) => m.kind === 11 && s.on[i]); if (k < 0) return null; const m = s.all[k], D = DIRS[m.port], S = DIRS[across(m.port, m.turn)]; return { c: new THREE.Vector3(...mid(m.cells[0]).map((v, i) => v + D[i] * 120)), n: new THREE.Vector3(...[0, 1, 2].map(i => 1 - Math.abs(D[i]) - Math.abs(S[i]))) } }
+export const partner = i => { const l = PLACES.filter(k => k !== i && ringOf(stateOf(k))); return l.length ? l.find(k => PLACES.indexOf(k) > PLACES.indexOf(i)) ?? l[0] : -1 } // which one a ring leads to: the next in the row
+let ahead = 0
+function through(f) { // through the ring this step? 1 or -1: which way, or 0
+  const g = yard.gate; if (!g) return ahead = 0; v.copy(f.pos).sub(SITES[yard.at]).sub(g.c); const d = v.dot(g.n), was = ahead; ahead = d; return was && Math.sign(was) !== Math.sign(d) && Math.abs(d - was) < 400 && v.addScaledVector(g.n, -d).length() < 56 ? Math.sign(d) : 0
+}
 export const stateOf = i => { const all = build(yards()[i] ?? []) ?? []; return { all, ...balance(all) } }
 export const works = (i, kind) => { const s = stateOf(i); return s.all.filter((m, k) => m.kind === kind && s.on[k]).length } // how many of a kind work at that place
 // at: which place the one that is loaded belongs to. dock: its strip, for whoever comes near. gun: there is a railgun on it. shop: there is a workshop
@@ -61,10 +70,10 @@ export const yard = { at: -1, list: null, o: null, s: null, dock: null, gun: fal
 const v = new THREE.Vector3(), w = new THREE.Vector3(), star = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0xffe9a0, fog: false })); star.visible = false; scene.add(star)
 export function load(y) { // whichever hangs above where they are
   const i = here(y), list = i < 0 ? null : yards()[i] ?? null; if (i === yard.at && list === yard.list && yard.hold === yard.held) return; yard.held = yard.hold
-  if (yard.o) drop(yard.o); Object.assign(yard, { at: i, list, o: null, s: null, dock: null, gun: false, shop: false }); if (!list?.some(n => read(n).state)) return
-  const s = yard.s = stateOf(i), p = SITES[i], strip = s.all.find(m => m.kind === 3 && m.state), has = k => s.all.some((m, n) => m.kind === k && s.on[n]); if (!s.all.length) return
+  if (yard.o) drop(yard.o); Object.assign(yard, { at: i, list, o: null, s: null, dock: null, gun: false, shop: false, gate: null }); if (!list?.some(n => read(n).state)) return
+  const s = yard.s = stateOf(i); if (yard.off) s.on = s.on.map(() => false); const p = SITES[i], strip = s.all.find(m => m.kind === 3 && m.state), has = k => s.all.some((m, n) => m.kind === k && s.on[n]); if (!s.all.length) return
   yard.o = model(s.all.map((m, k) => k === yard.hold ? { ...m, state: 0 } : m), s.on); yard.o.visible = false; scene.add(yard.o); yard.shop = has(6); yard.gun = has(10) && has(3)
-  const c = strip ? v.set(...mid(strip.cells[22])).setY(strip.cells[0][1] * CELL + UP).add(p).clone() : p.clone(), local = (q, out = w) => out.subVectors(q, c), boxes = yard.o.boxes, off = c.clone().sub(p)
+  const c = strip ? v.set(...mid(strip.cells[22])).setY(strip.cells[0][1] * CELL + UP).add(p).clone() : p.clone(), local = (q, out = w) => out.subVectors(q, c), boxes = yard.o.boxes, off = c.clone().sub(p); yard.gate = ringOf(s)
   yard.dock = { p: c, a: 0, strip: !!strip, local, place: (x, y, z) => new THREE.Vector3(c.x + x, c.y + y, c.z + z), onStrip: q => !!strip && Math.abs(q.x - c.x) < WIDE && Math.abs(q.z - c.z) < HALF && Math.abs(q.y - c.y) < 8,
     floor: (x, z) => !strip ? -1e6 : Math.abs(x - c.x) < WIDE && Math.abs(z - c.z) < HALF ? c.y : Math.abs(x - c.x) < 120 && Math.abs(z - c.z) < HALF + 600 ? c.y - 30 : -1e6,
     hit(a, b) { const n = Math.min(80, Math.ceil(a.distanceTo(b) / 5)) || 1; for (let i = 1; i <= n; i++) { v.lerpVectors(a, b, i / n).add(off); if (boxes.some(([x0, x1, y0, y1, z0, z1]) => v.x > x0 && v.x < x1 && v.y > y0 && v.y < y1 && v.z > z0 && v.z < z1)) return true } return false } }
@@ -79,7 +88,7 @@ function guard(dt) {
 }
 export function spy() { const n = yard.s ? yard.s.all.filter((m, k) => m.kind === 8 && yard.s.on[k]).length : 0, l = n && [1, 2, 3, 4].map(i => known(i, 0)).filter(k => k.scan < 6).sort((a, b) => b.scan - a.scan)[0]; if (l) { l.scan = Math.min(6, l.scan + n * 2); learn() } } // free flight has no jobs to finish: the telescopes look when somebody lands
 export const fuel = () => sky.at ? 1 : 1 + Math.min(4, PLACES.reduce((n, i) => n + works(i, 5), 0)) * .15 // how much further a tank goes
-export function stepYard(dt, f) { load(f.pos.y); yard.near = !!yard.o && f.pos.distanceTo(SITES[yard.at]) < 3000; if (yard.near) guard(dt); return yard.near ? yard.dock : null }
+export function stepYard(dt, f) { load(f.pos.y); yard.near = !!yard.o && f.pos.distanceTo(SITES[yard.at]) < 3000; if (yard.near) { guard(dt); const way = through(f); if (way) yard.cross?.(way) } else ahead = 0; return yard.near ? yard.dock : null }
 export const berth = (y, strip = true) => { load(y); return yard.dock && (yard.dock.strip || !strip) ? yard.dock : null } // where somebody lost out here can start again
 export const middle = m => m.kind === 3 ? v.set(...mid(m.cells[22])).clone() : v.set(...m.cells[0]).add(w.set(...(m.kind === 1 ? m.cells[1] : m.cells[0]))).multiplyScalar(CELL / 2).clone() // roughly, from the middle of the station
 export function drawYard(t) {

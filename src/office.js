@@ -1,5 +1,5 @@
 // The panel career mode is run from: the logbook, the job board, the hangar and the save code, one page at a time.
-import { career, board, buy, begin, away, spare, hire, recall, ROUTES, LOADS, called, planeOf, next, know, pack, unpack, restore, PLANES, forSale, write, CHAPTERS } from './career.js'
+import { career, board, buy, takeStray, begin, away, spare, hire, recall, ROUTES, LOADS, called, planeOf, next, know, pack, unpack, restore, PLANES, forSale, write, CHAPTERS } from './career.js'
 import { fast, CAST, face, still } from './talk.js'
 import { play } from './scene.js'
 import { nameIt } from './scan.js'
@@ -9,6 +9,8 @@ import { where } from './harrow.js'
 import * as sfx from './audio.js'
 
 const box = document.getElementById('office'), n = v => Math.round(v).toLocaleString('en'), digits = v => String(Math.round(v)).padStart(7, '0').split('').map(d => `<span>${d}</span>`).join('')
+let view = 0 // which Stray is on show, once there are several
+const lone = () => career.data.strays.l[view], owns = p => p.stray ? !!lone()?.done : career.data.own.includes(p.ride), lack = p => owns(p) ? 0 : p.stray ? 3 - lone().k.length : p.old !== undefined ? 5 - career.data.barn.p[p.old] : 0
 let to = {}, page = '', at = 0, tickets = [], shown = 0, t = 0, since = 0, sold = -1, saving = null, sale = PLANES, hand = 'magpie', dest = 0
 export const office = { get open() { return box.open }, get page() { return page }, get tickets() { return tickets } }
 // go: { fly(ticket), pick(ride), leave(), name(canvas, text), icon(canvas, ride) } from main.js
@@ -46,7 +48,7 @@ const ORDER = ['june', 'otis', 'toby', 'kestrel', 'magpie', 'finch', 'vale'], HA
 const far = () => career.data.moon === LOADS.length
 function turn(name) {
   page = name; sale = PLANES.filter(p => forSale(p) || career.data?.own.includes(p.ride)); if (name === 'board') { tickets = board(where); at = Math.max(0, tickets.findIndex(k => k.ride !== undefined)) } if (name === 'hangar') { at = sale.indexOf(next(career.data)) ; if (sold >= 0) at = sale.indexOf(planeOf(sold)); if (at < 0) at = 0; sold = -1 }
-  if (name !== 'hangar') shown = career.data?.cash ?? 0
+  if (career.data) { view = career.data.strays.at; if (lone()) to.look(33, lone().id) } if (name !== 'hangar') shown = career.data?.cash ?? 0
   box.className = ['board', 'hangar'].includes(name) ? '' : 'book'; box.ariaLabel = WORD[name].toLowerCase(); box.innerHTML = PAGES[name](); to.name($('#o-title'), WORD[name]); if ($('.odo')) $('.odo').ariaLabel = n(shown) + ' credits'
   for (const c of all('[data-find]')) picture(c.getContext('2d'), c.dataset.find)
   for (const c of all('[data-icon]')) { const r = +c.dataset.icon; if (planeOf(r).old !== undefined) to.look(r); to.icon(c, r) }
@@ -58,11 +60,11 @@ function update() { // what is picked, without building the page again, so nothi
     all('.ticket').forEach((b, i) => { b.classList.toggle('up', i === at); b.ariaPressed = i === at; b.querySelector('canvas').dataset.mood = i === at ? 'happy' : tickets[i].mood })
     const k = tickets[at], go = $('.go'); go.disabled = !k || k.ride === undefined; go.textContent = !k ? 'No jobs today' : k.ride === undefined ? 'Needs a ' + k.what : 'Fly: ' + k.title
   } else if (page === 'hangar') {
-    const c = career.data, p = sale[at], mine = c.own.includes(p.ride), go = $('.go'), short = p.cost - c.cash
-    all('.card').forEach((b, i) => { const own = c.own.includes(sale[i].ride), g = b.querySelector('.tag'); b.classList.toggle('up', i === at); b.ariaPressed = i === at; g.textContent = own ? away(sale[i].ride) ? 'AWAY' : 'YOURS' : sale[i].old !== undefined && c.barn.p[sale[i].old] < 5 ? `${c.barn.p[sale[i].old] - 2} OF 3 PARTS` : n(sale[i].cost); g.classList.toggle('mine', own && !away(sale[i].ride)) })
-    $('.crt').innerHTML = (sold === p.ride ? 'SOLD. ' : '') + p.says + (mine ? history(p.ride) : ''); $('[data-face]').dataset.mood = sold === p.ride ? 'happy' : p.mood
-    const out = away(p.ride), miss = !mine && p.old !== undefined ? 5 - c.barn.p[p.old] : 0; if (miss) { $('.crt').innerHTML = `${p.says} ${['', 'ONE MORE PART.', 'TWO MORE PARTS.', 'THREE PARTS.'][miss]} EACH FROM A KIND OF JOB THAT HAS NOT SENT ONE.`; go.disabled = true; go.textContent = `${miss} part${miss > 1 ? 's' : ''} to go`; return }
-    go.disabled = out || !mine && short > 0; go.textContent = out ? `The ${p.name} is out` : mine ? `Fly the ${p.name}` : short > 0 ? n(short) + ' short' : `${p.old === undefined ? 'Buy' : 'Finish'} the ${p.name} for ${n(p.cost)}`
+    const c = career.data, p = sale[at], mine = owns(p), go = $('.go'), short = p.cost - c.cash
+    all('.card').forEach((b, i) => { const own = owns(sale[i]), g = b.querySelector('.tag'); b.classList.toggle('up', i === at); b.ariaPressed = i === at; g.textContent = own ? away(sale[i].ride) ? 'AWAY' : 'YOURS' : lack(sale[i]) ? `${3 - lack(sale[i])} OF 3 PARTS` : n(sale[i].cost); g.classList.toggle('mine', own && !away(sale[i].ride)) })
+    $('.crt').innerHTML = (sold === p.ride ? 'SOLD. ' : '') + (p.stray ? `${to.from(lone().id)}${c.strays.l.length > 1 ? `, ${view + 1} of ${c.strays.l.length}. Press the card for the next` : ''}. ` : '') + p.says + (mine ? history(p.ride) : ''); $('[data-face]').dataset.mood = sold === p.ride ? 'happy' : p.mood
+    const out = away(p.ride), miss = lack(p); if (miss) { $('.crt').innerHTML += ` ${['', 'ONE MORE PART.', 'TWO MORE PARTS.', 'THREE PARTS.'][miss]} EACH FROM A KIND OF JOB THAT HAS NOT SENT ONE.`; go.disabled = true; go.textContent = `${miss} part${miss > 1 ? 's' : ''} to go`; return }
+    go.disabled = out || !mine && short > 0; go.textContent = out ? `The ${p.name} is out` : mine ? `Fly the ${p.name}` : short > 0 ? n(short) + ' short' : `${p.old === undefined && !p.stray ? 'Buy' : 'Finish'} the ${p.name} for ${n(p.cost)}`
   }
 }
 const say = s => { const e = $('#o-note'); if (e) e.textContent = s }
@@ -72,8 +74,8 @@ const DO = {
   code: () => { saving = null; turn('code') }, back: () => { box.close(); to.leave(page) },
   fly() { const k = tickets[at]; if (!k || k.ride === undefined) return; const go = () => { box.close(); to.fly(k) }; if (k.who === 'kestrel' && !career.data.seen.includes('rival')) { box.close(); play('rival', () => to.fly(k)) } else go() },
   buy() {
-    const p = sale[at]; if (career.data.own.includes(p.ride)) { box.close(); return to.pick(p.ride) }
-    const first = career.data.own.length === 1; if (!buy(p.ride)) return; sold = p.ride; since = t; if (p.old !== undefined) { to.look(p.ride); to.icon($(`[data-icon="${p.ride}"]`), p.ride) } sfx.fanfare(); sfx.clunk(); update()
+    const p = sale[at]; if (owns(p)) { if (p.stray) takeStray(view); box.close(); return to.pick(p.ride) }
+    const first = career.data.own.length === 1; if (!(p.stray ? takeStray(view) : buy(p.ride))) return; sold = p.ride; since = t; if (p.old !== undefined) { to.look(p.ride); to.icon($(`[data-icon="${p.ride}"]`), p.ride) } sfx.fanfare(); sfx.clunk(); update()
     if (first) setTimeout(() => { box.close(); play('bought', () => { open('hangar') }) }, still.matches ? 300 : 1900) // once the money has rolled away
   },
   async copy() { const c = $('#o-code'); try { await navigator.clipboard.writeText(c.value); say('Copied. Keep it somewhere safe.') } catch { c.focus(); c.select(); say(document.execCommand?.('copy') ? 'Copied. Keep it somewhere safe.' : 'Select the code and copy it by hand.') } },
@@ -81,10 +83,11 @@ const DO = {
   load() { const c = unpack($('#o-code').value); if (!c) return say('That code is not right. Nothing has been changed.'); if (career.data) { saving = c; turn('code') } else { restore(c); turn('book') } },
   swap() { restore(saving); saving = null; turn('book') },
 }
+box.addEventListener('close', () => { if (career.data?.strays.l.length) to.look(33) }) // back to the one that is flown
 let down = false; box.addEventListener('pointerdown', () => { down = true }) // the finger that pressed Jobs comes up over the board, and that is not a tap on it
 box.addEventListener('click', e => {
   const b = e.target.closest('button'), own = down || !e.detail; down = false; if (!b || b.disabled || !own) return; sfx.notch()
-  if (b.dataset.ticket !== undefined) { at = +b.dataset.ticket; sfx.clunk(); update() } else if (b.dataset.plane !== undefined) { at = sale.indexOf(planeOf(+b.dataset.plane)); since = t; update() } 
+  if (b.dataset.ticket !== undefined) { at = +b.dataset.ticket; sfx.clunk(); update() } else if (b.dataset.plane !== undefined) { const p = planeOf(+b.dataset.plane), { l } = career.data.strays; if (p.stray && sale[at] === p && l.length > 1) { view = (view + 1) % l.length; to.look(33, lone().id); to.icon(b.querySelector('canvas'), 33) } at = sale.indexOf(planeOf(+b.dataset.plane)); since = t; update() } 
   else if (b.dataset.hand) { hand = b.dataset.hand; const h = career.data.hire[hand]; if (!h) { if (spare().length) turn('lend'); else say('No plane to spare. The Ag Cat stays, and so does the one you fly.') } else if (!h.back) { recall(hand); turn('crew') } }
   else if (b.dataset.call) { nameIt(b.dataset.call); DO.back() }
   else if (b.dataset.lend) { hire(hand, +b.dataset.lend, dest || undefined); sfx.clunk(); dest ? DO.map() : turn('crew') }

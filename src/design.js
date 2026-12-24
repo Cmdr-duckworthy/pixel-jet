@@ -2,6 +2,7 @@
 import { turntable } from './title.js'
 import { desk } from './touch.js'
 import { gp } from './gamepad.js'
+import { mine as theirs } from './visitors.js'
 import { career, yards, setYard, spend, pay, made, pays, PIECES, LOADS } from './career.js'
 import { known, nameOf } from './scan.js'
 import { sky } from './stars.js'
@@ -13,9 +14,9 @@ const $ = id => document.getElementById(id), { abs, hypot, min, max } = Math, n 
 // i: which place. kind: what is being added, or -1. port: where, from the list of free ones. pick: the module looked at, or -1
 const y = { i: 0, kind: -1, turn: 0, port: 0, pick: -1, all: [], ports: [], o: null, spin: .7, tilt: .45, zoom: 1, stale: true, view: { tilt: 0, zoom: 1 } }
 let go = {}
-export const design = y
+export const design = Object.assign(y, { spots: () => spots() })
 export const open = i => career.on ? i === 0 || (i === 5 ? career.data.moon === LOADS.length : !!known(i, 0).beacon) : i === 0 || i === 5 || known(i, 0).odd || !!known(i, 0).beacon // where may they build
-const where = i => i === 0 ? 'Home' : i === 5 ? 'Moon' : cap(nameOf(i)), say = s => { $('y-note').textContent = s }, price = k => career.on ? cost(k, made()) : 0
+const where = i => i === 0 ? 'Home' : i === 5 ? 'Moon' : cap(nameOf(i)), say = s => { $('y-note').textContent = s }, price = k => career.on ? cost(k, made()) : 0, mend = k => Math.round(price(k) / 4), strange = all => !career.on || theirs().parts > 0 || all.some(m => m.kind === 11)
 desk.may = () => !sky.at && !go.busy?.() && (!career.on || career.data.up === PIECES.length)
 desk.open = () => { desk.on = true; const h = here(go.ship().pos.y); y.i = h >= 0 && open(h) ? h : 0; y.kind = y.pick = -1; y.zoom = 1; say(''); fresh() }
 function fresh() { y.all = build(yards()[y.i] ?? []) ?? []; if (y.pick >= y.all.length) y.pick = -1; show() }
@@ -24,24 +25,25 @@ function show() {
   const { all, kind } = y, on = balance(all), later = balance(all, true); y.stale = y.fresh = true
   y.ports = kind > 0 ? free(all, kind, y.turn) : []; y.port = min(y.port, max(0, y.ports.length - 1))
   $('y-places').innerHTML = PLACES.filter(open).map(i => `<button data-place="${i}" aria-pressed="${i === y.i}">${where(i)}</button>`).join('')
-  $('y-kinds').hidden = !all.length; $('y-kinds').innerHTML = KINDS.map((k, i) => i ? `<button data-kind="${i}" class="${free(all, i, 0).length + free(all, i, 1).length ? '' : 'no'}" aria-pressed="${i === kind}">${k.name}</button>` : '').join('')
+  $('y-kinds').hidden = !all.length; $('y-kinds').innerHTML = KINDS.map((k, i) => i && (i < 11 || strange(all)) ? `<button data-kind="${i}" class="${free(all, i, 0).length + free(all, i, 1).length ? '' : 'no'}" aria-pressed="${i === kind}">${k.name}</button>` : '').join('')
   const K = KINDS[!all.length ? 0 : kind > 0 ? kind : y.pick >= 0 ? all[y.pick].kind : -1], m = all[y.pick], row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`, sum = s => K ? [['power', K.power], ['crew', K.crew]].filter(([, v]) => v * s > 0).map(([a, v]) => `${v * s} ${a}`).join(', ') : ''
   $('y-facts').innerHTML = K ? `<dt class="big">${K.name}</dt><dd class="all">${K.what}</dd>` + (sum(1) ? row('Gives', sum(1)) : '') + (sum(-1) ? row('Needs', sum(-1)) : '') + (all.length && kind < 0 && m ? row('Now', !m.state ? career.on ? 'On the ground. Goes up with your next finished flight' : 'On the ground' : m.state > 1 ? 'Damaged' : on.on[y.pick] ? 'Working' : 'Dark, there is not enough ' + (on.used - KINDS[m.kind].power > on.power ? 'power' : 'crew')) : row('Goods', cap(bill(KINDS.indexOf(K)))))
     : `<dt class="big">${where(y.i)} station</dt>` + row('Modules', `${all.filter(m => m.state).length} up${all.some(m => !m.state) ? `, ${all.filter(m => !m.state).length} on the ground` : ''}, room for ${MOST - all.length}`) + row('Power', `${on.used} of ${on.power}${later.on.includes(false) ? ', not enough for all of it' : ''}`) + row('Crew', `${on.busy} of ${on.crew}`) + (career.on ? row('Pays', `${n(pays(all))} a flight`) : '')
-  const b = $('y-go'), p = price(max(0, kind)), short = career.on && p > career.data.cash; b.hidden = all.length > 0 && kind < 0
+  const b = $('y-go'), p = price(max(0, kind)), short = career.on && p > career.data.cash; const broken = kind < 0 && m?.state === 2; b.hidden = all.length > 0 && kind < 0 && !broken
   b.disabled = short || all.length >= MOST || kind > 0 && !y.ports.length; b.textContent = all.length >= MOST ? 'It is full' : kind > 0 && !y.ports.length ? kind === 10 ? 'Needs a strip' : KINDS[kind].one && all.some(m => m.kind === kind) ? 'One is enough' : 'No free port for it' : short ? `${n(p - career.data.cash)} short` : (all.length ? 'Add' : 'Start here') + (career.on ? ` for ${n(p)}` : '')
-  $('y-turn').hidden = !(kind === 1 || kind === 2 || kind === 4 || kind === 6)
+  $('y-turn').hidden = !(kind === 1 || kind === 2 || kind === 4 || kind === 6 || kind === 11); if (broken) { const k = mend(m.kind); b.disabled = career.on && k > career.data.cash; b.textContent = 'Repair' + (career.on ? ` for ${n(k)}` : '') } else if (kind === 11 && career.on && theirs().parts < 1) { b.disabled = true; b.textContent = 'Needs an alien part' }
   $('y-hand').hidden = !(career.on && kind < 0 && m && !m.state && career.data.own.includes(18) && !career.job && (y.pick === 0 || all[m.from].state))
   $('y-off').hidden = !(kind < 0 && m && leaf(all, y.pick)); $('y-off').textContent = m && !m.state && career.on ? `Give it back for ${n(price(m.kind))}` : 'Take it off'
   $('y-fly').hidden = !(kind < 0 && all.some((m, i) => m.kind === 3 && m.state)); $('y-fly').disabled = !go.ship().spec.orbit || !!career.job; $('y-fly').title = 'Needs a space plane, and no job on'
 }
 function add() {
-  const first = !y.all.length, p = price(max(0, y.kind)), m = first ? build([0])[0] : trial(); if (!m || career.on && !spend(p)) return
+  if (y.kind < 0 && y.all[y.pick]?.state === 2) { const m = y.all[y.pick]; if (career.on && !spend(mend(m.kind))) return; m.state = 1; setYard(y.i, save(y.all)); sfx.ratchet(); sfx.fanfare(); say(''); return fresh() }
+  const first = !y.all.length, p = price(max(0, y.kind)), m = first ? build([0])[0] : trial(); if (!m || m.kind === 11 && career.on && theirs().parts < 1 || career.on && !spend(p)) return; if (m.kind === 11 && career.on) theirs().parts--
   m.state = career.on ? 0 : 1; if (!first && !y.all[m.from].state) m.state = 0; setYard(y.i, save([...y.all, m])); sfx.clunk(); sfx.fanfare(); say(career.on ? `${first ? 'The core' : KINDS[m.kind].name} is packed. It goes up with your next finished flight.` : ''); y.kind = -1; y.pick = -1; fresh()
 }
 function off() {
   const m = y.all[y.pick], l = without(y.all, y.pick) ?? (y.all.length === 1 ? [] : null); if (!l) return; if (m.state && go.aboard()) return say('Not while you are standing on it.')
-  if (!m.state && career.on) pay(price(m.kind)); setYard(y.i, save(l)); sfx.clunk(); y.pick = -1; say(''); fresh()
+  if (!m.state && career.on) pay(price(m.kind)); if (m.kind === 11 && career.on) theirs().parts++; setYard(y.i, save(l)); sfx.clunk(); y.pick = -1; say(''); fresh()
 }
 const mid = c => c.map(v => v * CELL), tip = ([i, p]) => mid(y.all[i].at).map((v, k) => v + DIRS[p][k] * 34), spots = () => y.kind > 0 ? y.ports.map((p, i) => [i, ...y.view.at(tip(p))]) : y.all.map((m, i) => [i, ...y.view.at(mid(m.cells[m.kind === 3 ? 22 : 0]))])
 const choose = i => { if (y.kind > 0) y.port = i; else { y.pick = i } sfx.notch(); say(''); show() }

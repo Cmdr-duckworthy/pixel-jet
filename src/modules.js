@@ -12,6 +12,7 @@ export const KINDS = [ // goods: metal, water, core parts, fuel. power, crew: wh
   { name: 'Observatory', what: 'Looks at far worlds and fills in their cards', goods: [2, 0, 3, 0], power: -2, crew: -1, pay: 1000 },
   { name: 'Turret', what: 'Shoots at whatever attacks', goods: [3, 0, 2, 0], power: -1, crew: -1, pay: 0 },
   { name: 'Railgun', what: 'Fires you at any world. It goes on the end of a strip', goods: [10, 0, 6, 4], power: -4, crew: -2, pay: 1000, one: true },
+  { name: 'Gate ring', what: 'Fly through it and come out of the ring at your next station', goods: [12, 0, 8, 0], power: -3, crew: -1, pay: 0, one: true, alien: 1 }, // alien: parts that only visitors have
 ]
 export const MOST = 24, PLACES = [0, 5, 1, 2, 3, 4], GOOD = ['metal', 'water', 'core parts', 'fuel'], PRICE = [5000, 4000, 20000, 8000] // PLACES: above home, the moon and the four worlds
 export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] // also what the ports are called, by number
@@ -26,6 +27,7 @@ function lie(kind, c, d, turn) {
   if (kind === 2) return { cells: [c, ...[-2, -1, 1, 2].map(n => add(c, s, n))], at: c, ports: [d] }
   if (kind === 3) { const l = []; for (let z = -LONG; z <= LONG; z++) for (let x = -1; x < 2; x++) l.push([c[0] + x, c[1], c[2] + z]); return { cells: l, at: add(c, 5, LONG), ports: [5] } }
   if (kind === 10) return { cells: Array.from({ length: RAIL }, (_, i) => add(c, d, i)), at: c, ports: [] }
+  if (kind === 11) { const l = [c]; for (let i = 1; i < 4; i++) for (const n of [-1, 0, 1]) l.push(add(add(c, d, i), s, n)); return { cells: l, at: c, ports: [] } } // a ring three cells wide on a stalk
   return { cells: [c], at: c, ports: kind === 4 || kind === 6 ? [d, s, back(s)] : kind === 5 ? [d] : [] }
 }
 export const write = m => m.kind + 12 * (m.port + 6 * (m.from + 24 * (m.turn + 2 * m.state))) // state: 0 waiting on the ground, 1 up there, 2 damaged

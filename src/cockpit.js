@@ -260,6 +260,8 @@ COCKPITS[22] = { ...COCKPITS[14], T: { panel: '#4a5560', edge: '#8fa0a4', deep: 
 COCKPITS[29] = { ...COCKPITS[14], T: { panel: '#5f6a62', edge: '#a3ab9a', deep: '#232a26', label: '#bfe89a' } } // and the three made for one world
 COCKPITS[30] = { ...COCKPITS[14], T: { panel: '#6a5638', edge: '#d9a43c', deep: '#20242c', label: '#fff3c0' } }
 COCKPITS[31] = { ...COCKPITS[14], T: { panel: '#3a3038', edge: '#d9733c', deep: '#1c1a24', label: '#f0b850' } }
+COCKPITS[32] = { ...COCKPITS[14], T: { panel: '#cfc6d8', edge: '#f4f1e4', deep: '#4a4460', label: '#4a4460' } }
+COCKPITS[33] = { ...COCKPITS[14], T: { panel: '#5f5346', edge: '#b8905a', deep: '#2a2430', label: '#f0d8a0' } }
 const made = {}
 export const cockpitOf = f => COCKPITS[f.ride] ?? COCKPITS[0]
 export function drawCockpit(s, input) { // s: the flight and its figures

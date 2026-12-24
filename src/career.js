@@ -33,6 +33,8 @@ export const PLANES = [
   { ride: 31, name: 'Salamander', job: 'Lives off heat', space: true, cost: 1500000, rate: 240000, extra: true, open: c => !!c.worlds[3]?.beacon, says: 'SHE PURRS IF YOU PARK HER ON THE STOVE. DO NOT ASK HOW I KNOW.', mood: 'happy' },
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
   { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: 'I DID NOT ORDER THIS. THE RECEIPT IS DATED NEXT YEAR.', mood: 'worried' }, // the last one: after three other stars
+  { ride: 32, name: 'Guest', job: 'Any way up', space: true, cost: 0, rate: 250000, extra: true, open: () => false, says: 'NO NOSE. NO TAIL. SO WHICH END DO I WASH.', mood: 'worried' }, // a present, see visitors.js
+  { ride: 33, name: 'Stray', job: 'Only one ever built', space: true, cost: 400000, rate: 200000, extra: true, stray: true, open: c => c.strays.l.length > 0, says: 'NO MAKER. NO PLATE. SOMEBODY LOVED IT, THOUGH.', mood: 'smug' }, // any of them, see strays.js
 ]
 // Old planes out of a barn, see barns.js. Three parts from three kinds of job, and then the price for the rest. Not in the hangar until one stands at home
 export const FIRST = 23, OLD = [
@@ -45,7 +47,8 @@ export const FIRST = 23, OLD = [
 ].map((p, i) => ({ ...p, ride: FIRST + i, old: i, extra: true, open: c => c.barn.p[i] > 1 }))
 PLANES.push(...OLD)
 function part(kind) { // whoever paid throws in a part for the first old plane that has none from that kind of job yet
-  const { p, k } = career.data.barn, n = Object.keys(JOBS).indexOf(kind), i = p.findIndex((v, i) => v > 1 && v < 5 && !k[i].includes(n)); career.part = i < 0 ? '' : OLD[i].name; if (i >= 0) { k[i].push(n); p[i]++ }
+  const { p, k } = career.data.barn, n = Object.keys(JOBS).indexOf(kind), i = p.findIndex((v, i) => v > 1 && v < 5 && !k[i].includes(n)); career.part = i < 0 ? '' : OLD[i].name; if (i >= 0) { k[i].push(n); p[i]++; return }
+  const s = career.data.strays.l.find(s => s.k.length < 3 && !s.k.includes(n)); if (s) { s.k.push(n); career.part = 'Stray' }
 }
 export const CHAPTERS = ['Harrow Field', 'Air company', 'First station', 'Moon railgun', 'Second planet', 'Colony ships', 'The far worlds', 'Other suns']
 export const DRIVE = ['Front ring', 'Back ring', 'Core', 'Fuel'] // of the hyperdrive, one from each world at home. drive: how many are at Halo
@@ -86,7 +89,7 @@ export const JOBS = { // only ever grows at the end: the parts of old planes cou
   sat: { who: 'vale', mood: 'calm', k: 1, rides: [15], title: () => 'Launch a satellite', more: 'Bring the booster home.' },
   build: { who: 'vale', mood: 'happy', pay: 25000, rides: [15], title: () => PIECES[career.data.up], more: 'This one is ours.' },
   moon: { who: 'vale', mood: 'happy', pay: 150000, rides: [18, 14], title: () => `Moon: ${LOADS[career.data.moon].toLowerCase()}`, more: 'Straight up. Then keep going.' },
-  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21, 22, 29, 30, 31], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
+  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21, 22, 29, 30, 31, 32, 33], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
   far: { who: 'vale', mood: 'happy', pay: 250000, rides: [14, 18], title: p => cap(called(p.w)), more: 'By railgun, from the moon. Leave a light on.' },
   survey: { who: 'vale', mood: 'calm', k: 1, rides: [19], title: () => `Survey ${career.data.worlds[1]?.name ? career.data.worlds[1].name[0] + career.data.worlds[1].name.slice(1).toLowerCase() : 'the red world'}`, more: 'Three pictures. Then land by the light.' },
   goods: { who: 'vale', mood: 'calm', pay: 120000, rides: [18, 14], title: p => `${GOODS[career.data.worlds[p.w].col ?? 0]} for ${p.w === 1 ? 'the colony' : called(p.w)}`, more: 'From the moon base. Drop it beside the light.' },
@@ -104,9 +107,10 @@ export const JOBS = { // only ever grows at the end: the parts of old planes cou
 }
 // drive: how many parts of the hyperdrive are at Halo, 4 is all of it. sys: other stars by number, see trip() in scan.js. worlds: what is known about each far world at home, see scan.js. finds: what is on the shelf, see finds.js
 // barn: s: which barns, 0 until it is drawn. p for each old plane: 0 under its sheet, 1 without it, 2 at home, up to 5 with each part, 6 done. k: which kinds of job the parts came from
-// What has come of the visitors, see visitors.js: m meetings, w words known, parts, cross, signs seen, danced with, gave: things given, to: the star they drew. Null if it cannot be
-export const visitor = o => { const c = { m: 0, w: 0, parts: 0, cross: 0, signs: 0, danced: 0, gave: 0, to: 0, ...plain(o) ? o : {} }; return num(c.m, 0, 9999) && num(c.w, 0, 511) && num(c.parts, 0, 999) && num(c.cross, 0, 9) && num(c.signs, 0, 7) && num(c.danced, 0, 3) && num(c.gave, 0, 9999) && num(c.to, -5e5, 5e5) && isStar(c.to) ? { m: c.m, w: c.w, parts: c.parts, cross: c.cross, signs: c.signs, danced: c.danced, gave: c.gave, to: c.to } : null }
-export const fresh = () => ({ v: 5, barn: { s: 0, p: OLD.map(() => 0), k: OLD.map(() => []) }, yards: {}, alien: visitor({}), sys: {}, drive: 0,  worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
+// What has come of the visitors, see visitors.js: m meetings, w words known, parts, cross, signs seen, danced with, gave: things given, to: the star they drew, moth: how many attacks are over, end: 1 the Queen is dead, 2 she has a star of her own. Null if it cannot be
+export const visitor = o => { const c = { m: 0, w: 0, parts: 0, cross: 0, signs: 0, danced: 0, gave: 0, to: 0, moth: 0, end: 0, ...plain(o) ? o : {} }; return num(c.m, 0, 9999) && num(c.w, 0, 511) && num(c.parts, 0, 999) && num(c.cross, 0, 9) && num(c.signs, 0, 7) && num(c.danced, 0, 3) && num(c.gave, 0, 9999) && num(c.to, -5e5, 5e5) && isStar(c.to) && num(c.moth, 0, 3) && num(c.end, 0, 2) ? { m: c.m, w: c.w, parts: c.parts, cross: c.cross, signs: c.signs, danced: c.danced, gave: c.gave, to: c.to, moth: c.moth, end: c.end } : null }
+const goodStrays = (s, own) => plain(s) && Array.isArray(s.l) && s.l.length <= 90 && num(s.at, 0, Math.max(0, s.l.length - 1)) && new Set(s.l.map(e => e?.id)).size === s.l.length && s.l.every(e => plain(e) && num(e.id, -5e5, 5e5) && e.id && isStar(e.id) && num(e.done, 0, 1) && Array.isArray(e.k) && e.k.length < 4 && e.k.every(n => num(n, 0, 63))) && own === !!s.l[s.at]?.done && { at: s.at, l: s.l.map(e => ({ id: e.id, k: [...e.k], done: e.done })) }
+export const fresh = () => ({ v: 5, barn: { s: 0, p: OLD.map(() => 0), k: OLD.map(() => []) }, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, sys: {}, drive: 0,  worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
 let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
 export const career = { part: '', on: false, job: null, over: false, data: null, paid: 0, wages: 0, bill: 0 }
@@ -118,6 +122,7 @@ export function begin() { career.data = fresh(); write() }
 
 export function pay(n) { career.data.cash += Math.round(n); write() }
 export function spend(n) { if (n > career.data.cash) return false; career.data.cash -= n; write(); return true }
+export function takeStray(i) { const c = career.data, s = c.strays.l[i]; if (!s || s.k.length < 3 || !s.done && !spend(planeOf(33).cost)) return false; s.done = 1; c.strays.at = i; if (!c.own.includes(33)) c.own.push(33); write(); return true } // a Stray finished, or taken out instead of the last one
 export function buy(ride) { const p = planeOf(ride), c = career.data; if (!p || c.own.includes(ride) || p.old !== undefined && c.barn.p[p.old] < 5 || !spend(p.cost)) return false; c.own.push(ride); if (p.old !== undefined) c.barn.p[p.old] = 6; c.at = ride; if (ride !== 16) c.ch = Math.max(c.ch, 2); write(); return true }
 export const next = c => PLANES.filter(p => !c.own.includes(p.ride) && !p.extra && (!p.open || p.open(c)) && !(p.ride < 2 && c.own.some(r => r < 2)))[0]
 export const know = (who, by = 0) => { const m = career.data.met; m[who] = Math.max(-9, Math.min(9, (m[who] ?? 0) + by)) }
@@ -216,24 +221,24 @@ export function clean(c) {
     const sys = {}; if (!plain(c.sys ?? {}) || Object.keys(c.sys ?? {}).length > MOST || !num(c.drive ?? 0, 0, 4)) return null
     for (const [id, s] of Object.entries(c.sys ?? {})) { if (!/^-?[0-9]{1,6}$/.test(id) || !isStar(+id) || !plain(s) || !num(s.n, 0, 1e6) || !num(s.left, 0, 1e6) || !plain(s.worlds)) return null; sys[+id] = { n: s.n, left: s.left, worlds: {} }; for (const [k, w] of Object.entries(s.worlds)) if (!(+id && +k < system(+id).length) || !one(k, w, sys[+id].worlds)) return null }
     const { s = 0, p = OLD.map(() => 0), k = OLD.map(() => []) } = c.barn ?? {}; if (!num(s, 0, 65535) || !Array.isArray(p) || p.length !== OLD.length || !p.every(n => num(n, 0, 6)) || !Array.isArray(k) || k.length !== OLD.length || !k.every(l => Array.isArray(l) && l.length < 4 && l.every(n => num(n, 0, 63)))) return null
-    const yards = goodYards(c.yards ?? {}); if (!yards) return null; const alien = visitor(c.alien ?? {}); if (!alien) return null
-    return { v: 5, barn: { s, p: [...p], k: k.map(l => [...l]) }, yards, alien, sys, drive: c.drive ?? 0, worlds, finds: [...finds], up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
+    const yards = goodYards(c.yards ?? {}); if (!yards) return null; const alien = visitor(c.alien ?? {}); if (!alien) return null; const strays = goodStrays(c.strays ?? { at: 0, l: [] }, c.own.includes(33)); if (!strays) return null
+    return { v: 5, barn: { s, p: [...p], k: k.map(l => [...l]) }, yards, alien, strays, sys, drive: c.drive ?? 0, worlds, finds: [...finds], up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
   } catch { return null }
 }
 // The save as a short code to keep somewhere else, with a few letters in it that give a typing mistake away
 const sum = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) }
 // Everything worth keeping, as few letters as it takes: every value is a digit of one big number, each with its own radix. What only looks nice stays behind: landings, wins and patches in the logbook, and hours are kept roughly.
 // The lists only ever grow at the end, or old codes come back wrong
-export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight drive vale-rings otis-rings june-stars kestrel-stars toby-stars otis-peregrine otis-barn june-barn otis-found vale-guests otis-guests june-guests otis-tyre'.split(' ')
+export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight drive vale-rings otis-rings june-stars kestrel-stars toby-stars otis-peregrine otis-barn june-barn otis-found vale-guests otis-guests june-guests otis-tyre june-moths vale-queen otis-queen vale-star'.split(' ')
 export const MET = ['june', 'otis', 'toby', 'kestrel', 'magpie', 'finch', 'vale'], ABC = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', LETTERS = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 // The one description of a code, for both ways: d(value, radix) writes the value down, or hands back the one that was there
 function layout(d, c, more = () => true) { // more: whether an old code has already come to its end
   const int = v => { const l = d(v ? 32 - Math.clz32(v) : 0, 32); return l && 2 ** (l - 1) + d(v - 2 ** (l - 1), 2 ** (l - 1)) }, far = v => { const s = d(+(v < 0), 2); return int(Math.round(Math.abs(v) / 4)) * (s ? -4 : 4) }
   const list = (l, one) => { const n = d(l.length, 128), out = []; for (let i = 0; i < n; i++) out.push(one(l[i])); return out }
   const some = (all, has) => { const n = d(all.findLastIndex(has) + 1, 128); return Array.from({ length: n }, (_, i) => d(+has(all[i]), 2) ? all[i] : 0).filter(Boolean) }
-  const o = { v: 5, yards: {}, alien: visitor({}), sys: {}, drive: 0, cash: int(c.cash), ch: d(c.ch - 1, 8) + 1, day: int(c.day), flights: int(c.flights), up: d(c.up, 16), moon: d(c.moon, 16), at: d(c.at, 32) }
+  const o = { v: 5, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, sys: {}, drive: 0, cash: int(c.cash), ch: d(c.ch - 1, 8) + 1, day: int(c.day), flights: int(c.flights), up: d(c.up, 16), moon: d(c.moon, 16), at: d(c.at < 32 ? c.at : 7, 32) }
   o.spot = d(+c.spot.some(Boolean), 2) ? c.spot.map(far) : [0, 0]
-  o.own = list(c.own, r => d(r, 32)); o.log = {}; for (const r of o.own) { const k = d(c.log[r]?.h >= 60 ? Math.min(63, 1 + Math.round(Math.log(c.log[r].h / 60) / .15)) : 0, 64); if (k) o.log[r] = { h: Math.round(60 * Math.exp((k - 1) * .15)), land: 0, kill: 0, patch: [] } }
+  o.own = list(c.own.filter(r => r < 32), r => d(r, 32)); o.log = {}; for (const r of o.own) { const k = d(c.log[r]?.h >= 60 ? Math.min(63, 1 + Math.round(Math.log(c.log[r].h / 60) / .15)) : 0, 64); if (k) o.log[r] = { h: Math.round(60 * Math.exp((k - 1) * .15)), land: 0, kill: 0, patch: [] } }
   o.met = {}; for (const w of some(MET, w => c.met[w] !== undefined)) o.met[w] = d((c.met[w] ?? 0) + 9, 19) - 9
   o.seen = some(TOLD, w => c.seen.includes(w)); o.hire = {}
   for (const w of ['magpie', 'finch']) { const r = d((c.hire[w]?.ride ?? -1) + 1, 33); if (r) o.hire[w] = d(+!!c.hire[w]?.back, 2) ? { ride: r - 1, back: true } : { ride: r - 1 } }
@@ -255,7 +260,12 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
   if (!more()) return o // a code from before the station yard
   for (const i of PLACES) { const l = c.yards[i] ?? []; const n = list(l, v => d(v, TOP)); if (n.length) o.yards[i] = n }
   if (!more()) return o // a code from before the visitors
-  if (d(+!!(c.alien.signs || c.alien.m), 2)) { const a = c.alien; o.alien = { m: int(a.m), w: d(a.w, 512), parts: int(a.parts), cross: d(a.cross, 10), signs: d(a.signs, 8), danced: d(a.danced, 4), gave: int(a.gave), to: int(Math.abs(a.to)) * (d(+(a.to < 0), 2) ? -1 : 1) } }
+  if (d(+!!(c.alien.signs || c.alien.m), 2)) { const a = c.alien; o.alien = { m: int(a.m), w: d(a.w, 512), parts: int(a.parts), cross: d(a.cross, 10), signs: d(a.signs, 8), danced: d(a.danced, 4), gave: int(a.gave), to: int(Math.abs(a.to)) * (d(+(a.to < 0), 2) ? -1 : 1), moth: 0, end: 0 } }
+  if (!more()) return o // a code from before the moths
+  if (d(+!!(c.alien.moth || c.alien.end), 2)) { o.alien.moth = d(c.alien.moth, 4); o.alien.end = d(c.alien.end, 3) }
+  if (!more()) return o // a code from before the Guest and the Strays
+  const kept = d(+c.own.includes(32) + 2 * c.own.includes(33), 4); if (kept & 1) o.own.push(32); if (kept & 2) o.own.push(33); if (kept) { const n = d(Math.max(0, c.at - 31), 3); if (n) o.at = 31 + n }
+  o.strays.l = list(c.strays.l, (s = { id: 0, k: [], done: 0 }) => ({ id: int(Math.abs(s.id)) * (d(+(s.id < 0), 2) ? -1 : 1), k: list(s.k, v => d(v, 64)), done: d(s.done, 2) })); if (o.strays.l.length) o.strays.at = d(c.strays.at, 128)
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }

@@ -66,6 +66,9 @@ export const JETS = {
   29: { stand: 3.5, thrust: 2.4, roll: 1, pitch: 1, slick: .3, hyper: 420, orbit: true, hop: true, fixed: true, nimble: .9, cruise: 220, tip: [1.8, .2, 1] }, // Cricket
   30: { stand: 1.6, thrust: 2.2, roll: 1.2, pitch: 1.1, slick: .2, hyper: 620, orbit: true, swim: true, nimble: .9, cruise: 260, tip: [5.2, -.7, 3.2] }, // Lantern
   31: { stand: 2, thrust: 2.5, roll: .9, pitch: .95, slick: .2, hyper: 700, orbit: true, warm: true, nimble: .8, cruise: 280, tip: [5, -.1, 2.6] }, // Salamander
+  // any: flies in air as it does in space, any way up and any way round, and can stop dead
+  32: { stand: 1.1, thrust: 2.6, roll: 1.8, pitch: 1.4, slick: .1, hyper: 700, orbit: true, drift: true, any: true, agile: 1.25, nimble: 1.4, cruise: 260, tip: [4.6, .6, 1] }, // the Guest
+  33: { stand: 1.7, thrust: 2, slick: .2, hyper: 600, orbit: true, nimble: 1, cruise: 260, drift: false, vector: 0, tip: [4.7, 0, 2] }, // a Stray: strays.js fills this in
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
@@ -141,7 +144,7 @@ export class Flight {
       }
     } else {
       this.pr += (pitch * 1.3 * agile - this.pr) * s; this.yr += (yaw * .9 * agile - this.yr) * s
-      this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
+      this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw || this.spec.any ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
       axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize()
     }
     this.vel.y += this.sink; let v = this.vel.length(); if (this.drifting && v > .5) { this.pos.addScaledVector(this.vel, DT); this.vel.y -= this.sink; this.retro *= .8; return Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false }) } // engines off the path: it keeps going, whatever the nose looks at
@@ -156,7 +159,7 @@ export class Flight {
   step({ pitch, roll, yaw, throttle, load: want, steer }) {
     if (this.leap) return this.spring({ roll, yaw, throttle, steer }); this.crouch *= .9
     if (this.hovering) return this.float({ pitch, roll, yaw, throttle })
-    if (this.spec.orbit && this.pos.y > EDGE) return this.coast({ pitch, roll, yaw, throttle, steer })
+    if (this.spec.orbit && (this.pos.y > EDGE || this.spec.any)) return this.coast({ pitch, roll, yaw, throttle, steer })
     this.space = false; this.retro = 0
     this.fan = Math.max(0, this.fan - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q)
@@ -262,7 +265,7 @@ export class Flight {
     const there = ground(pos.x + vel.x * .1, pos.z + vel.z * .1), climb = ((this.spec.float ? Math.max(there, 0) : there) - y) * 10, sink = climb - vel.y // how fast the ground is coming up
     if (up < 22 && sink > 6) vel.y += (sink - 6) * 5 * DT // ground effect softens the last few metres
     f.set(0, 0, -1).applyQuaternion(this.q)
-    if (up > 0 || sink > 26 || Math.abs(this.bank) > .6 || f.y < -.3 || Math.abs(climb) > this.speed * (this.space ? .55 : .35)) return false
+    if (up > 0 || sink > 26 || (Math.abs(this.bank) > .6 || f.y < -.3) && !(this.spec.any && this.speed < 70) || Math.abs(climb) > this.speed * (this.space ? .55 : .35)) return false
     this.settle(Math.atan2(f.x, -f.z), Math.hypot(vel.x, vel.z)); if (pos.y < 1000 && deck(pos.x, pos.z)) { this.wire = true; this.throttle = 0 }
     return true
   }

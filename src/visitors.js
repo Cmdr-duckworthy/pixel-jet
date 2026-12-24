@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { scene, clock } from './render.js'
 import { Build, makeMat } from './jet.js'
 import { box } from './life.js'
+import { folded, spine } from './paper.js'
 import { aloft, MOON } from './lunar.js'
 import { world } from './worlds.js'
 import { baseDist } from './height.js'
@@ -24,19 +25,9 @@ export const mine = () => career.on ? career.data.alien : own && saved.alien ===
 const keep = () => career.on ? write() : save()
 
 const paper = Object.assign(makeMat(0xffffff), { emissive: new THREE.Color(0x6a647c) }), glow = () => new THREE.MeshBasicMaterial({ color: 0xffe2b0, fog: false }), seam = glow(), COLD = new THREE.Color(0x9fdcff), WARM = new THREE.Color(0xffe2b0), RED = new THREE.Color(0xff5a48), tint = new THREE.Color()
-// The ship: six sheets on one spine, each with a second crease halfway out. Shut it is a sliver, open a star
-const ship = new THREE.Group(), sheets = []; ship.visible = false; ship.scale.setScalar(1.35); scene.add(ship)
-{
-  const b = new Build(); b.poly([[0, .5, -13], [.6, 0, 0], [0, .7, 11], [-.6, 0, 0]], 0xf4f1e4).poly([[0, -.5, -13], [.6, 0, 0], [0, -.7, 11], [-.6, 0, 0]], 0xcfc6d8); ship.add(b.mesh(paper))
-  const line = new THREE.Mesh(new THREE.OctahedronGeometry(1).scale(.35, .9, 12.4), seam); ship.add(line)
-  for (let i = 0; i < 6; i++) {
-    const s = i % 2 ? 1 : -1, k = i >> 1, a = new THREE.Group(), c = new THREE.Group(), L = [7, 6, 5][k], n = new Build(), m = new Build(), C = [[0xf4f1e4, 0xd9cfe0], [0xe6dfee, 0xf4f1e4], [0xcfc6d8, 0xe6dfee]][k]
-    n.poly([[0, 0, -12 + k * 3], [s * L, 0, -3 + k * 2], [s * L, 0, 5 + k], [0, 0, 10 - k]], C[0]); m.poly([[0, 0, -3 + k * 2], [s * (6 - k), 0, 3 + k], [0, 0, 5 + k]], C[1])
-    a.add(n.mesh(paper)); c.position.x = s * L; c.add(m.mesh(paper)); const e = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, 8), seam); e.position.z = 1 + k * 1.5; c.add(e); a.add(c); ship.add(a); sheets.push({ a, c, s, k })
-  }
-}
-const SHUT = [1.52, 1.56, 1.48], OPEN = [.18, .95, -.75], BENT = [-.55, .5, .8], LEGS = [.5, 1.1, -.95]
-function fold(u, down = 0) { for (const { a, c, s, k } of sheets) { a.rotation.z = s * lerp(SHUT[k], lerp(OPEN[k], LEGS[k], down), u); c.rotation.z = s * lerp(-3, lerp(BENT[k], k === 2 ? -.5 : BENT[k], down), u) } }
+// The ship, see paper.js
+const ship = new THREE.Group(); ship.visible = false; ship.scale.setScalar(1.35); scene.add(ship)
+ship.add(spine().mesh(paper)); const fold = folded(ship, paper, seam)
 
 // Two of them: tall, thin, and one soft light where a face would be
 const folk = [0, 1].map(i => {
@@ -124,6 +115,7 @@ export function meet() {
   const m = mine(), want = m.gave % 3, talk = talkAbout(m.m, m.w, w => { m.w |= 1 << w }), end = then => { m.m = min(9999, m.m + 1); keep(); then?.(); away() }
   converse(() => talk() ?? look(want, has(want), give => {
     if (!give) return thanks('THEY WILL BE BACK', () => end())
+    if (m.end && !(free() ? saved.tally?.oldG : career.data.own.includes(32))) { if (!free()) career.data.own.push(32); feat('oldG'); keep(); sfx.fanfare(true); return thanks('A SHIP NO BIGGER THAN A LEAF. IT UNFOLDS WHEN YOU LOOK AT IT', () => end()) }
     const first = !m.gave, map = m.gave % 2; m.gave = min(9999, m.gave + 1); m.parts = min(999, m.parts + 1); if (map) m.to = far(); if (first) feat('guest'); keep(); sfx.fanfare()
     return thanks(first ? 'A SMALL WARM STONE. IT HUMS. AND A POT OF PAINT THAT WILL NOT DECIDE' : map && m.to ? `ANOTHER WARM STONE. AND THEY DRAW YOU A STAR. ${star(m.to).name}` : 'ANOTHER WARM STONE. THIS ONE HUMS HIGHER', () => end())
   }), () => { if (v.what === 'land' && !v.leave) { keep(); away() } })

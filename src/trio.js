@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { Build, pivot, missileMesh } from './jet.js'
 
-const arms = (list, k = .7) => [-1, 1].flatMap(s => list.map(([x, y, z]) => { const m = missileMesh(); m.scale.setScalar(k); m.position.set(s * x, y, z); return m }))
+export const arms = (list, k = .7) => [-1, 1].flatMap(s => list.map(([x, y, z]) => { const m = missileMesh(); m.scale.setScalar(k); m.position.set(s * x, y, z); return m }))
 const up = x => ([y, a, z]) => [x + a, y, z] // a slab stood on its edge
 const A = new THREE.Vector3(), B = new THREE.Vector3(), K = new THREE.Vector3(), O = new THREE.Vector3()
 const bar = (mat, w, c, d) => new Build().slab([[-w, 0], [w, 0], [w * .7, 1], [-w * .7, 1]], 0, w * 2, c, d).mesh(mat)
