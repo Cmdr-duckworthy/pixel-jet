@@ -27,6 +27,7 @@ import { card, stepCard, turnCard, shutCard, fireCard, drawCard, setupCard } fro
 import { orbiters, slot, placeAt, stepOrbiters, carryAll, struck, drawOrbiters, hideOrbiters } from './orbiters.js'
 import { Rocket, arriving, padAt, haul, stepHaul, showHaul, showPad, arrive, skip, dig } from './rocket.js'
 import { stepArms, clearArms, watching, beaming } from './spacearms.js'
+import { Foot, print, showPrints, ROOMS, inside } from './foot.js'
 import { Tank, Ship, wrap } from './tank.js'
 import { jetModel } from './jet.js'
 import { tankModel, TANKS } from './armor.js'
@@ -50,7 +51,7 @@ import { stepGunner } from './gunner.js'
 import { wing, callWing, stepWing } from './wing.js'
 import { minimap } from './minimap.js'
 import { cargo, stepCargo, clearCargo } from './cargo.js'
-import { baseDist, deck, strip, CARRIER } from './height.js'
+import { baseDist, deck, strip, CARRIER, cityAt } from './height.js'
 import { life, lifeAt, carNear, stepLife, stepCables, cables, resetLife } from './life.js'
 import { COURSES, bored } from './racemap.js'
 import { wagon, loose, timetable, STOPS, railNear, at as railAt } from './rail.js'
@@ -78,11 +79,11 @@ import { stepOdd, odd } from './odd.js'
 import { stepSonic } from './sonic.js'
 import { parachute, down, goDown, stepDown, stopDown, eject } from './eject.js'
 import { showSet, showHangar, PARK, titleCamera, icon, turntable } from './title.js'
-import { career, LOADS, bind, did, wreck, write } from './career.js'
+import { career, LOADS, bind, did, wreck, write, away as hired } from './career.js'
 import { raise } from './raise.js'
 import { tow, stow, canTow, toggleTow, heavy, stepTow } from './tow.js'
 import { walk, reel, stepWalk, showWalk } from './walk.js'
-import { openHarrow, showShed, showCentre, showYard, showHall, home, stepHarrow, forget, rivalRun, age, dusting, where } from './harrow.js'
+import { JUNE, OTIS, openHarrow, showShed, showCentre, showYard, showHall, home, stepHarrow, forget, rivalRun, age, dusting, where } from './harrow.js'
 import { office, setupOffice, open as openOffice, stepOffice } from './office.js'
 import { scene as story, play as tellStory, stepScene } from './scene.js'
 import { pick as answerCall, hang, stepTalk, drawPhone, quiet, phone } from './talk.js'
@@ -128,6 +129,7 @@ const RIDES = [
   { f: new Flight(JETS[20]), model: jetModel(20), span: 8.2, show: 11, tough: 1.1 },
   { f: new Flight(JETS[21]), model: jetModel(21), span: 29.2, show: 30, tough: .8 },
   { f: new Flight(JETS[22]), model: jetModel(22), span: 12.4, show: 14, tough: .4 },
+  { f: new Foot(), model: tankModel(21), span: 2.9, show: 11, tough: 1.5 }, // somebody on foot: not in any list to pick from
 ]
 RIDES.forEach((r, i) => { r.f.ride = i }) // picks the cockpit
 let ride = RIDES[0], f = ride.f, body = ride.model.o
@@ -145,6 +147,8 @@ function act(code) {
   if (haul.on && haul.what === 'raise' && !['KeyP', 'KeyC', 'KeyM'].includes(code)) return skip()
   if (walk.on && !['KeyP', 'KeyM'].includes(code)) return code === 'KeyH' && !walk.reel ? reel() : undefined
   if (code === 'KeyM') muted = sfx.toggleMute()
+  if (f.spec.foot && !dead && !['KeyC', 'KeyR', 'KeyP', 'KeyB', 'KeyT', 'Signal', 'Digit4', 'Digit5', 'Digit6'].includes(code)) return code === 'KeyH' || code === 'KeyJ' ? errand()?.go() : undefined
+  if (code === 'KeyJ' && canLeave()) return climbOut()
   if (code === 'KeyC') { cockpit = !cockpit; if (opts.action) sfx.whoosh() }
   if (code === 'KeyR') rush.on ? rush.coop || fx.say('ONE LIFE - RESTART FROM THE MENU') : begin() // too close to the throttle to end a run by accident
   if (code === 'Again') rush.on ? rush.coop || endless() : begin()
@@ -177,7 +181,7 @@ function act(code) {
   if (code === 'KeyB') { keys.clear(); if (front.on) openMap(f); else if (!net.on) openMenu('map') }
 }
 const OUTRUN = 1000 // no wingman keeps up with this
-const solo = () => !rush.on && !net.on && !race.active && race.home < 0 // free flight by yourself
+const solo = () => !f.spec.foot && !rush.on && !net.on && !race.active && race.home < 0 // free flight by yourself
 // Signals to friends: 4, 5 and 6, or a small panel on a phone or controller that closes by itself
 let shut = 0
 function signals(on) { document.body.classList.toggle('signals', on); clearTimeout(shut); if (on) shut = setTimeout(signals, 4000, false) }
@@ -195,7 +199,7 @@ const slam = up => { if (t - pulled[up] < .3 && !dead && !down.on && !f.tank && 
 const padButtons = { // standard layout: bottom, right, left and top buttons, then L1 and R1
   0: () => act('Space'), 10: () => { if (t - stick < .5) act('KeyJ'); stick = t }, // pressing the left stick twice ejects
   1: () => !dead && !f.tank && f.startBarrel(gp.x < -.05 ? -1 : 1), 2: () => act('KeyF'), 3: () => act('KeyC'),
-  4: () => act('KeyZ'), 5: () => act('KeyX'), 6: () => slam(0), 7: () => slam(1), 8: () => act(net.on ? 'Signal' : front.on ? 'KeyB' : 'KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => act(f.spec.stovl || f.spec.heli || f.spec.rocket || canBoard() || canRail(f) || canPlant(f) || canName() || walk.on || tow.ready || canTow(f) || drifts() || career.on && home(f) ? 'KeyH' : 'KeyG'), 14: () => (career.on || quest.stage === 'ring') && act('KeyT'), // otherwise d-pad left only turns the nose
+  4: () => act('KeyZ'), 5: () => act('KeyX'), 6: () => slam(0), 7: () => slam(1), 8: () => act(net.on ? 'Signal' : front.on ? 'KeyB' : 'KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => act(f.spec.stovl || f.spec.heli || f.spec.rocket || canBoard() || canRail(f) || canPlant(f) || canName() || walk.on || f.spec.foot || tow.ready || canTow(f) || drifts() || career.on && home(f) ? 'KeyH' : 'KeyG'), 14: () => (career.on || quest.stage === 'ring') && act('KeyT'), // otherwise d-pad left only turns the nose
   11: () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }, // d-pad up, and pressing the right stick
 }
 const CARD = { 0: () => fireCard(f), 1: shutCard, 14: () => turnCard(-1), 15: () => turnCard(1) }, ringing = () => quest.stage === 'ring' || phone.ring; setupCard(() => fireCard(f)); setupWarp(RIDES.find(r => r.f.spec.warp).model.o); for (const r of RIDES) if (r.f.spec.orbit) setupShield(r)
@@ -237,19 +241,79 @@ for (const n of ['touchstart', 'touchend', 'touchcancel']) addEventListener(n, e
   const [q] = touches.values(); if (q) { orbit.id = q.pointerId; orbit.px = q.clientX; orbit.py = q.clientY } else { orbit.drag = false; orbit.idle = 0 }
 }, { capture: true, passive: true })
 
-const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYaw + x * k); f.aimPitch = THREE.MathUtils.clamp(f.aimPitch + y * k, -.2, .62) } // finer through the sight
+const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYaw + x * k); f.aimPitch = THREE.MathUtils.clamp(f.aimPitch + y * k, f.spec.foot ? -.8 : -.2, f.spec.foot ? 1 : .62) } // finer through the sight
 const racer = r => !r?.f.tank && !r?.f.spec.heli && !r?.f.spec.orbit && !r?.f.spec.rocket // fit for games and races. The space plane would win them all
 function setRide(i, at) { // at: { p, a } to be put there instead of at a starting place
   if (party.on) i = party.ship ? 11 : racer(RIDES[i]) ? i : 0
   if (RIDES[i]?.f.spec.rocket && (rush.on || front.on || race.home >= 0)) i = 0 // no use in a fight or a race
   const from = f.pos.clone(); arrive(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
-  document.body.classList.toggle('tank', !!f.tank); document.body.classList.toggle('rocket', !!f.spec.rocket); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
+  document.body.classList.toggle('tank', !!f.tank); document.body.classList.toggle('walk', !!f.spec.foot); document.body.classList.toggle('rocket', !!f.spec.rocket); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
   if (at) { updateWorld(at.p, 0, 999); reset(at.p, at.a); if (!f.tank) { f.settle(at.a) } } else begin(from)
   if (career.on) wearIn()
 }
 const dockAt = p => nearestDock(Math.floor(p.x / 480), Math.floor(p.z / 480))
 // A battleship can also be taken over from the shore: stop next to it and board. Back at any dock the way you came is waiting
 let ashore = null, offered = false
+// On foot: any vehicle that has stopped can be left where it is, and climbed into again. left: { i, pos, q, vel, landed, heading, hp }, the way carryAll() likes them
+const left = []; let mine = 0, ridden = null, bumped = 0
+const forgetLeft = () => { for (const v of left) if (RIDES[v.i] !== ride) RIDES[v.i].model.o.visible = false; left.length = 0; ridden = null }
+const canLeave = () => !title && !f.spec.foot && !f.spec.ship && !f.spec.rocket && !dead && !down.on && !rush.on && !party.on && !race.active && race.home < 0 && !gun.on && !haul.on && !walk.on && (f.tank || f.landed && f.throttle < .05) && f.speed < 3
+const thing = (x, y, z) => { const h = lifeAt(x, y, z); return h && ROOMS[h.k] ? inside(h, x, z) === 'wall' && h : h } // places with a room in them are only solid where the walls are
+const legs = { // what there is to walk on and into, see Foot.step
+  get g() { return aloft(f.pos.y) ? 30 * (globe.i ? globe.card.g : .17) : 30 },
+  wet: (x, z) => aloft(f.pos.y) ? globe.i && !globe.card.gas && wet(lunar(x, z, f.pos.y)) ? surface(x, z, f.pos.y) : undefined : !halo.station.near && ground(x, z) < -1.4 ? 0 : undefined,
+  floor(x, y, z) {
+    if (!aloft(y) && halo.station.near) return halo.floor(x, z)
+    const h = legs.wet(x, z) === undefined ? surface(x, z, y) : -1e6; if (aloft(y)) return h
+    const r = lifeAt(x, y + 1, z); if (r && ROOMS[r.k] && inside(r, x, z) === 'room') return r.y + ROOMS[r.k].up
+    for (let k = 5; k > -5; k--) { const at = y + k * .25; if (at <= h) break; if (blockAt(x, at, z) || thing(x, at, z)) return at + .25 } return h
+  },
+  free(x, y, z) {
+    if (aloft(y)) return !luna.hit(o.set(x, y + 2, z))
+    if (halo.station.near) { if (halo.floor(x, z) !== halo.station.p.y) return false; halo.local(o.set(x, y + 2, z), off); return !halo.hit(off, off) }
+    return ![1.45, 2.9].some(h => blockAt(x, y + h, z) || thing(x, y + h, z)) && (legs.wet(x, z) !== undefined || surface(x, z, y) < y + 1.45)
+  },
+}
+const stand = (i, pos, heading) => left.push({ i, pos, heading, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -heading), vel: new THREE.Vector3(), landed: true, hp: 100 })
+function spotBy(v) { // a clear spot next to it: left, right, in front, behind
+  const s = Math.sin(v.heading), c = Math.cos(v.heading), n = RIDES[v.i].span * .5 + 2.5
+  for (const [a, b] of [[-n, 0], [n, 0], [0, -n * 1.4], [0, n * 1.4], [0, 0]]) { const x = v.pos.x + c * a - s * b, z = v.pos.z + s * a + c * b, y = legs.floor(x, v.pos.y, z); if (!a && !b || y > v.pos.y - 9 && legs.free(x, y, z)) return new THREE.Vector3(x, Math.max(y, v.pos.y - 9), z) }
+}
+function climbOut() {
+  const i = mine = RIDES.indexOf(ride), a = f.tank ? f.yaw : f.heading; let v = left.find(v => v.i === i); if (v) left.splice(left.indexOf(v), 1); stand(i, f.pos.clone(), a); v = left.at(-1); v.q.copy(f.q); v.hp = fx.player.hp
+  if (!aloft(f.pos.y) && !halo.station.near) { // what else stands about: the tank out of the C-130's belly, the tanks next to the strip, or in a career everything you own
+    const s = Math.sin(a), c = Math.cos(a), add = (i, x, z, a) => { if (!left.some(v => v.i === i) && left.length < 7) stand(i, new THREE.Vector3(x, ground(x, z) + (RIDES[i].f.tank ? 0 : RIDES[i].f.spec.stand), z), a) }
+    if (i === 13 && !career.on) add(3, f.pos.x - s * 19, f.pos.z + c * 19, a + Math.PI)
+    if (career.on) { if (home(f)) career.data.own.filter(r => r !== i && !RIDES[r].f.spec.ship && !RIDES[r].f.spec.rocket && !hired(r)).forEach((r, n) => add(r, PARK.x + 13, PARK.z + 97 + n * 36, -Math.PI / 2)) }
+    else if (baseDist(f.pos.x, f.pos.z) === 0) { const s = strip(f.pos.x, f.pos.z); add(2, s.x - 60, s.z + 300, 0); add(3, s.x - 72, s.z + 300, 0) }
+  }
+  setRide(23, { p: spotBy(v), a: a - Math.PI / 2 }); f.aimYaw = a; f.point(); showLeft(); sfx.clunk(); fx.buzz(30); snap = true; if (!saved.walked) { saved.walked = true; save(); if (pad.on) fx.say('LEFT WALKS, RIGHT LOOKS') }
+}
+function climbIn(v) {
+  left.splice(left.indexOf(v), 1); if (career.on && !career.job) { career.data.at = v.i; write() }
+  setRide(v.i, { p: v.pos, a: v.heading }); fx.player.hp = v.hp; sfx.clunk(); fx.buzz(30); ridden = null; showLeft()
+}
+function showLeft() { for (const v of left) if (RIDES[v.i] !== ride) { const m = RIDES[v.i].model.o; m.visible = v.pos.distanceTo(f.pos) < 2500; m.position.copy(v.pos); m.quaternion.copy(v.q) } }
+function errand() { // what the job button does on foot: { say, go }
+  const v = left.filter(v => !career.job || v.i === career.job.ride).map(v => [v.pos.distanceTo(f.pos) - RIDES[v.i].span * .5, v]).sort((a, b) => a[0] - b[0])[0]
+  if (career.on && !aloft(f.pos.y)) { const m = [[JUNE, 'board'], [OTIS, 'hangar']].find(([p]) => Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < 9.5); if (m) return { say: 'Talk', go: () => openOffice(m[1]) } }
+  if (v && v[0] < 5) return { say: 'Get in', go: () => climbIn(v[1]) }
+  if (canBoard()) return { say: 'Board', go: board }
+  return left.length ? null : { say: 'Lift home', go: () => begin() } // the plane is gone
+}
+function faint(why = 'KNOCKED OUT') { // nobody dies on foot
+  punch(8); fx.buzz(90, 1); sfx.struck(); ridden = null; const v = left.find(v => v.i === mine); if (!v) begin()
+  else { const p = spotBy(v); updateWorld(p, 0, 999); reset(p, v.heading); fx.player.hp = 100 } fx.say(why)
+}
+function stroll(x, y) {
+  const p = f.pos, h = ridden; if (h) { const a = h.o.a - h.a, c = Math.cos(a), s = Math.sin(a), X = p.x - h.x, Z = p.z - h.z; p.x = h.o.x + X * c - Z * s; p.z = h.o.z + X * s + Z * c; f.yaw += a; f.aimYaw += a } // a train or a ship takes you along
+  const was = f.stride; f.step({ x, y, jump: !photo.on && (keys.has('Space') || gp.name && gp.fire) }, legs)
+  const u = !aloft(p.y) && !halo.station.near && !f.air ? lifeAt(p.x, p.y - .3, p.z) : null; ridden = u?.a !== undefined && u.x !== undefined ? { o: u, x: u.x, z: u.z, a: u.a } : null
+  if (Math.floor(f.stride / Math.PI) !== Math.floor(was / Math.PI) && f.speed > 2 && !f.air && !f.swim) { sfx.step(); if (aloft(p.y)) print(f, away.at + ',' + globe.i) }
+  if (f.hit > 12) { sfx.step(); fx.puff(p.x, p.y, p.z, 2, .6, 0xc4aa80); if (f.hit > 34) return faint() }
+  if ((bumped -= DT) < 0 && !aloft(p.y)) { const c = carNear(p, 2.4); if (c) { bumped = 1.5; f.vel.y = 9; f.air = true; fx.hurt(28, f, o.set(c.x, c.y, c.z)); sfx.struck() } }
+  if (globe.i && globe.card.id === 3 && f.swim) faint('THAT WAS LAVA')
+}
 const canBoard = () => !career.on && !dead && !down.on && !rush.on && !party.on && !race.active && f.speed < 4 && (f.spec.ship ? alongside(f.pos) : docks.free && (f.tank || f.landed) && alongside(f.pos, 190))
 function board() {
   sfx.clunk(); fx.buzz(30)
@@ -260,7 +324,7 @@ function board() {
 // Everyone starts at the nearest airstrip: jets lined up on the runway, tanks on the grass beside it
 const flies = f => !f.tank && !f.spec.heli && !f.spec.rocket && !f.spec.ship
 const camp = from => away.at && !!globe.i && aloft(from.y) && flies(f) ? true : career.on ? ['survey', 'field', 'scoop'].includes(career.job?.kind) || ['far', 'goods', 'trade', 'part'].includes(career.job?.kind) && !!globe.i && aloft(from.y) : !!globe.i && aloft(from.y) && flies(f) && !net.on // who starts on the far world, beside the light if there is one
-function visit(i) { if (globe.i === i) return; load(i); planet.dress(i); settleIn(); clearMeteors(); planet.planet.snap = true }
+function visit(i) { if (globe.i === i) return; forgetLeft(); load(i); planet.dress(i); settleIn(); clearMeteors(); planet.planet.snap = true }
 const { enter, sky: away } = stars
 function travel(id, i) { planet.planet.dark = false; if (away.at !== id) { enter(id); globe.i = -1 } visit(i) } // another star, and one of its worlds
 // What the hyperdrive asks for on the way, see warp.js
@@ -273,6 +337,7 @@ const jump = {
   },
 }
 function begin(from = f.pos) {
+  forgetLeft(); if (f.spec.foot) return setRide(mine)
   if (planet.planet.dark) { planet.planet.dark = false; if (away.at) visit(1) } warp.stage = 0
   stow(f); const mate = beside(); if (mate) { reset(mate.p, mate.a); f.vel.copy(mate.v); f.speed = mate.v.length(); return } // next to the colony ship
   if (camp(from)) {
@@ -409,6 +474,7 @@ function bail() {
 function plunge() {
   const flip = pad.flip ? -1 : 1, s = pad.on && !gp.name ? steer() : { x: 0, lift: 0 }, { clamp } = THREE.MathUtils
   const end = stepDown(DT, t, f, body, clamp(on('KeyD', 'KeyA') + s.x + gp.x, -1, 1), clamp(on('KeyS', 'KeyW') + (s.lift + gp.y) * flip, -1, 1))
+  if (down.flat > .4 && !rush.on && !party.on && !race.active && Math.hypot(on('KeyD', 'KeyA') + s.x + gp.x, on('KeyS', 'KeyW') + s.lift + gp.y) > .3) { const p = f.pos.clone(), a = Math.atan2(f.vel.x, -f.vel.z); mine = RIDES.indexOf(ride); forgetLeft(); stopDown(); return setRide(23, { p, a }) } // up and off on foot
   if (end === 'jet') { wreckage(ride.model, f.vel); punch(8); if (down.out === null) { stopDown(); dead = 2.4; f.vel.set(0, 0, 0) } }
   if (rush.on && !rush.over && (rush.coop ? down.on && down.out > 4.5 && !down.jet : end === 'home')) { if (!rush.coop) finish(); else { stopDown(); dead = 1e9 } } // a run ends here, but there are points for getting out and for where you land
   else if (end === 'home' && !rush.on) begin()
@@ -455,10 +521,10 @@ function moveCamera() {
   if (f.tank) tankChase(wide); else jetChase(wide)
   camera.fov = wide
   if (s > 0) { // dive into the seat, or shoot back out of it
-    if (f.spec.rocket) { seat.set(0, 5.5, -9).applyQuaternion(f.q).add(f.pos); seatQ.copy(f.q).multiply(q.setFromEuler(e.set(-.16, Math.PI, 0))) } else if (f.tank) { seat.copy(f.mount.pos); seat.y += .9; seatQ.setFromEuler(e.set(f.tilt + f.aimPitch, -f.aimYaw, 0)) } else { seat.set(0, 1.3, -2.6).applyQuaternion(f.q).add(f.pos); seatQ.copy(f.q).multiply(q.setFromEuler(e.set(-.26 * peer, 0, 0))) }
+    if (f.spec.rocket) { seat.set(0, 5.5, -9).applyQuaternion(f.q).add(f.pos); seatQ.copy(f.q).multiply(q.setFromEuler(e.set(-.16, Math.PI, 0))) } else if (f.tank) { seat.copy(f.mount.pos); if (!f.spec.foot) seat.y += .9; seatQ.setFromEuler(e.set(f.tilt + f.aimPitch, -f.aimYaw, 0)) } else { seat.set(0, 1.3, -2.6).applyQuaternion(f.q).add(f.pos); seatQ.copy(f.q).multiply(q.setFromEuler(e.set(-.26 * peer, 0, 0))) }
     camera.position.lerp(seat, s); camera.quaternion.slerp(seatQ, s)
-    camera.fov = wide + (tall((f.tank ? 30 + orbit.zoom * 14 : 62) + kick.x) - wide) * s + Math.sin(Math.PI * seen) * 16
-    if (f.spec.rocket) camera.clearViewOffset(); else camera.setViewOffset(W, H, 0, (H / 2 - OY - (f.tank ? 180 : 148)) * s, W, H) // line up with the glass
+    camera.fov = wide + (tall((f.tank && !f.spec.foot ? 30 + orbit.zoom * 14 : 62) + kick.x) - wide) * s + Math.sin(Math.PI * seen) * 16
+    if (f.spec.rocket || f.spec.foot) camera.clearViewOffset(); else camera.setViewOffset(W, H, 0, (H / 2 - OY - (f.tank ? 180 : 148)) * s, W, H) // line up with the glass
   } else camera.clearViewOffset()
   if (fx.shake) camera.position.add(o.set(Math.random() - .5, Math.random() - .5, 0).multiplyScalar(fx.shake * (seen === 1 ? .5 : 1.6)))
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(); snap = false
@@ -469,9 +535,9 @@ function jetChase(wide) {
     fwd.copy(f.vel).setY(0).normalize(); if (down.flat === null && fwd.lengthSq()) { want.setFromRotationMatrix(look.lookAt(o.set(0, 0, 0), fwd, up.set(0, 1, 0))); rig.slerp(want, 1 - Math.exp(-2.6 * DT)) }
   } else if (!dead || dead > 1e8 && rush.coop) {
     fwd.set(0, 0, -1).applyQuaternion(f.q); up.set(0, 1, 0).applyQuaternion(f.q); if (f.spec.rocket) fwd.set(Math.sin(f.heading), 0, -Math.cos(f.heading)) // seen from the side, whichever way it points
-    const steep = smoothstep(Math.abs(fwd.y), .75, .97) // near vertical, borrow the jet's own up
+    const loose = f.space && input.steer?.free, steep = smoothstep(Math.abs(fwd.y), .75, .97) // near vertical, borrow the jet's own up
     off.set(0, 1, 0).lerp(up, .12 + .88 * steep)
-    want.setFromRotationMatrix(look.lookAt(o.set(0, 0, 0), fwd, off))
+    want.setFromRotationMatrix(look.lookAt(o.set(0, 0, 0), fwd, off)); if (loose) want.copy(f.flat)
     rig.slerp(want, snap ? 1 : 1 - Math.exp(-3.4 * DT))
   }
   orbit.idle += DT
@@ -499,9 +565,9 @@ function tankChase(wide) {
   want.setFromEuler(e.set(f.tilt + Math.min(f.aimPitch - (f.spec.ship ? .2 : .1), .34 - elev), -f.aimYaw, -lean.x))
   o.copy(f.pos); o.y += f.spec.eye ?? 4
   let free = 1; const p = seat
-  for (let k = 2; k <= 16; k++) { p.copy(o).addScaledVector(off, k / 16); if (blockAt(p.x, p.y, p.z) || blockAt(p.x, p.y - 4, p.z) || p.y < surface(p.x, p.z) + 1.5) { free = (k - 1.5) / 16; break } }
+  for (let k = 2; k <= 16; k++) { p.copy(o).addScaledVector(off, k / 16); if (blockAt(p.x, p.y, p.z) || blockAt(p.x, p.y - 4, p.z) || p.y < surface(p.x, p.z, f.pos.y) + (f.spec.foot ? .5 : 1.5)) { free = (k - 1.5) / 16; break } }
   room = snap ? free : room + (free - room) * (free < room ? .3 : .04)
-  camera.position.copy(o).addScaledVector(off, Math.max(.3, room)); camera.position.y = Math.max(camera.position.y, surface(camera.position.x, camera.position.z) + 2)
+  camera.position.copy(o).addScaledVector(off, Math.max(.3, room)); camera.position.y = Math.max(camera.position.y, surface(camera.position.x, camera.position.z, f.pos.y) + (f.spec.foot ? .7 : 2))
   rig.copy(want); camera.quaternion.copy(want)
 }
 
@@ -580,8 +646,9 @@ function driveTank() {
   const g = gp.name && !photo.on ? gp : { x: 0, y: 0, throttle: 0, yaw: 0, lookX: 0, lookY: 0 }, s = pad.on && !photo.on ? steer() : { x: 0, y: 0 }, { clamp } = THREE.MathUtils, flip = pad.flip ? -1 : 1
   input.throttle = clamp(on('KeyW', 'KeyS') - s.y - g.y + g.throttle, -1, 1); input.roll = clamp(on('KeyD', 'KeyA') + s.x + g.x, -1, 1); input.pitch = input.yaw = 0
   if (dead) return f.founder?.(DT)
-  if (!f.spec.ship && f.speed > 6) { const c = carNear(f.pos, 5.5); if (c) { fx.explode(o.set(c.x, c.y + 1, c.z).clone(), 8, false); punch(3) } } // cars lose to tanks
+  if (!f.spec.ship && !f.spec.foot && f.speed > 6) { const c = carNear(f.pos, 5.5); if (c) { fx.explode(o.set(c.x, c.y + 1, c.z).clone(), 8, false); punch(3) } } // cars lose to tanks
   turnGun((clamp(on('ArrowRight', 'ArrowLeft') + on('KeyE', 'KeyQ'), -1, 1) * 1.3 + g.lookX * Math.abs(g.lookX) * 2.4) * DT, (on('ArrowUp', 'ArrowDown') * .7 - g.lookY * Math.abs(g.lookY) * 1.3) * flip * DT)
+  if (f.spec.foot) return stroll(input.roll, input.throttle)
   if (f.spec.ship) return sail()
   f.step({ drive: input.throttle, steer: input.roll }, world); fx.dust(f, fx.wearing.trail)
   if (f.pos.y < -2) return crash() // the bridge went from under it
@@ -590,7 +657,7 @@ function driveTank() {
     if (h) { fx.felled(h, o, fwd.copy(f.vel)); f.v *= .9 }
   }
 }
-const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !f.spec.rocket && !walk.on && !(f.cut > 0) && !gun.on && !card.on && (keys.has('Space') || gp.fire)
+const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !f.spec.rocket && !f.spec.foot && !walk.on && !(f.cut > 0) && !gun.on && !card.on && (keys.has('Space') || gp.fire)
 const drifts = () => f.spec.drift && f.space && !f.landed && !gun.on // the Wren and the Peregrine: hold the job button
 const outward = () => ['far', 'goods', 'trade', 'convoy', 'second'].includes(career.job?.kind) || career.job?.kind === 'part' && !part.have ? career.job.at.w ?? 1 : 0 // these aim the moon's railgun by themselves
 const level = (x, z) => aloft(f.pos.y) ? MOON + lunar(x, z, f.pos.y) : halo.station.near ? halo.floor(x, z) : race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
@@ -629,14 +696,17 @@ function fly() {
 let rising = false
 function spaceSteer(x, y) {
   const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 40), s = input.steer = { x, y }; rising = y > .2; if (f.landed) return
-  lineUp()
+  s.free = pad.on && !gp.name && !f.wheels && f.away <= 0 && !(halo.station.built && halo.station.p.distanceTo(f.pos) < 2500) && !(aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 1500) // with a thumb, away from everything: loops and rolls, any way up
+  lineUp(); if (s.free) return
   const { near, p } = halo.station, deck = near && f.pos.y > p.y - 25; if (f.wheels && y < .4 && f.away <= 0 && (!deck || halo.floor(f.pos.x, f.pos.z) === p.y)) { const here = level(f.pos.x, f.pos.z), side = level(f.pos.x - f.vel.z / v * 6, f.pos.z + f.vel.x / v * 6) - here, rise = (level(f.pos.x + f.vel.x * .3, f.pos.z + f.vel.z * .3) - here) / (v * .3); s.y = Math.abs(side) > 2.4 ? Math.max(s.y, .3) : Math.min(s.y, clamp((rise - .05 - f.vel.y / v) * 6, -1, 1)) } // with the wheels out it settles, though not on the side of a hill
   if (deck || aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 700) for (const t of [.25, .6, 1, 1.6]) { const X = f.pos.x + f.vel.x * t, Z = f.pos.z + f.vel.z * t, need = ((deck ? halo.floor(X, Z) + (f.wheels ? f.spec.stand - 3.5 : 10) : lowest(X, Z)) - f.pos.y) / (v * t) - f.vel.y / v; if (need > 0) s.y = clamp(Math.max(s.y, need * 5), -1, 1) } // held down there it means land, not dig
 }
 // How fast a full throttle goes here: slower the closer the ground or the station gets, as long as it is flying that way
 function pace() {
   const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 1)
-  if (aloft(f.pos.y)) { const h = f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y); return Math.max(105, h * .5 + (f.vel.y > .1 * v && (h > 150 || rising) ? 300 + h * 2 : 0)) }
+  if (aloft(f.pos.y)) { const h = f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y); const { hyper = 300, corner = hyper * .8 } = f.spec, air = globe.i ? globe.card.air : 0
+    if (!globe.i && h < 500 && Math.hypot(f.pos.x, f.pos.z) < 3000 && f.away <= 0 && !rising) return Math.max(105, h * .5) // coming in to the moon base
+    return Math.max(corner / Math.max(.15, air) ** .35, h * .5 + (f.vel.y > .1 * v && (h > 150 || rising) ? 300 + h * 2 : 0)) } // low over another world it flies as fast as it does at home, faster in thin air and slower in thick
   const { station } = halo; if (!station.built) return Infinity
   const d = off.subVectors(station.p, f.pos).length(), on = off.dot(f.vel) / v // how far off it is, and how far until the closest it will get
   if (d < 1100 && f.away <= 0 && Math.abs(station.p.y - f.pos.y) < 200) return 105 // over the strip
@@ -656,7 +726,8 @@ function lineUp() {
 }
 function toward(close) { // lane: which way
   fwd.set(0, 0, -1).applyQuaternion(f.q); const rest = 1 - Math.hypot(input.steer.x, input.steer.y); if (lane.dot(fwd) < close || rest <= 0) return false
-  const turn = Math.atan2(lane.x, -lane.z) - Math.atan2(fwd.x, -fwd.z), clamp = THREE.MathUtils.clamp
+  const clamp = THREE.MathUtils.clamp; if (input.steer.free) { lane.applyQuaternion(q.copy(f.flat).invert()); fwd.set(0, 0, -1) } // seen from the plane, whichever way up it is
+  const turn = Math.atan2(lane.x, -lane.z) - Math.atan2(fwd.x, -fwd.z)
   input.steer.x = clamp(input.steer.x + Math.atan2(Math.sin(turn), Math.cos(turn)) * 3 * rest, -1, 1); input.steer.y = clamp(input.steer.y + (Math.asin(lane.y) - Math.asin(clamp(fwd.y, -1, 1))) * 3 * rest, -1, 1); return true
 }
 // Phones: the jet banks, turns and climbs towards where the thumb points by itself. x right, y up, both -1 to 1
@@ -759,13 +830,14 @@ export function step() {
     if (Math.abs(input.pitch) < .05) sense = 0; else if (!sense) sense = pad.on && !pad.point && !pad.hands && !gp.name && !cockpit && off.set(0, 1, 0).applyQuaternion(f.q).y < -.1 && Math.abs(fwd.set(0, 0, -1).applyQuaternion(f.q).y) < .9 ? -1 : 1
     if (f.space && !cockpit && !input.steer && !f.hovering) { spaceSteer(THREE.MathUtils.clamp(input.roll + input.yaw, -1, 1), input.pitch); input.roll = input.pitch = input.yaw = 0 } else if (sense < 0) input.pitch = -input.pitch
   }
-  foldWarp(DT); halo.stepStation(DT, net.on ? Date.now() / 1000 : t); stepOrbiters(); if (!f.tank) carryAll(f, halo.carry)
+  foldWarp(DT); halo.stepStation(DT, net.on ? Date.now() / 1000 : t); stepOrbiters(); if (halo.station.near) left.forEach(v => carryAll(v, halo.carry)); if (!f.tank || f.spec.foot) carryAll(f, halo.carry); if (f.spec.foot && halo.station.near && halo.station.d) { f.yaw += halo.station.d[2]; f.aimYaw += halo.station.d[2] }
+  if (left.length) showLeft(); showPrints(away.at + ',' + globe.i)
   if (down.on) plunge()
   else if (dead) { dead -= DT; if (dead <= 0) { if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
   else { if (!f.tank) { fly(); if (!gun.on && !f.spec.rocket && !waiting()) collide()
     const n = Math.floor(f.throttle * 4 + .001); if (n !== notch) { if (pad.sliding || input.throttle) n >= 3 && notch < 3 ? (sfx.clunk(), fx.buzz(22)) : tick(); notch = n } } // detents, with a heavier one into the burner
     if (parked()) { if (rush.on && !rush.coop && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
-    if (!dead && fx.player.hp <= 0) f.tank || f.spec.rocket || f.landed ? crash() : shotDown() }
+    if (!dead && fx.player.hp <= 0) f.spec.foot ? faint() : f.tank || f.spec.rocket || f.landed ? crash() : shotDown() }
   stepStorm(net.on ? Date.now() / 1000 : t, DT, f, detail.level, [
     ...(dead || f.tank || f.landed ? [] : [{ k: net.id, p: f.pos, o: f }]), ...net.others().filter(o => !o.tank && !o.down).map(o => ({ k: o.id, p: o.pos, o })), // numbered as in net.js: players first, then everyone the computer flies
     ...craft().filter(e => !e.ground && e.hp > 0).map(e => ({ k: e.slot + 10, p: e.p, o: e })), ...skies.flying])
@@ -778,7 +850,7 @@ export function step() {
   stepHaul(DT, f, !dead); stepArms(DT, !dead); stepSeeker(DT, f, fwd.set(0, 0, -1).applyQuaternion(f.mount.q), !dead && !f.spec.rocket && fx.sel === 0 && !fx.AMMO[0].cargo && !fx.AMMO[0].salvo && !(f.cut > 0), ticks++)
   if (!down.on) ride.model.pose(f, input, fx.loaded, t, fx.AMMO[fx.sel].tip, fx.swapping / .42)
   const crew = ride.model.crew && stepGunner(DT, t, ride.model.crew, f, dead || parked() || photo.on ? [] : fx.foes.filter(e => !e.friend && !e.wing && !e.quit && e.hp > 0)) // the rival is not shot at before the duel
-  if (!dead || down.jet) fx.showWear(ride.model, fx.player, fx.player.hp / 100, f.vel)
+  if ((!dead || down.jet) && !f.spec.foot) fx.showWear(ride.model, fx.player, fx.player.hp / 100, f.vel)
   fx.player.safe = parked(); stepThreat(DT, f, !dead)
   if (net.on && seeker.target?.net && net.hostile(seeker.target.id) && fx.sel === 0 && seeker.lock > .3 && ticks % 45 === 0) fx.tell('l', -1, seeker.target.id) // warn a friend who is being locked on to
   if (f.barrel > 0 !== rolling) { rolling = !rolling; if (rolling) fx.hooks.feat('roll') }
@@ -786,14 +858,14 @@ export function step() {
   if (rush.free && ticks % 30 === 0) fx.hooks.feat('combo', rush.score, true)
   if (unlocked.length && (shown -= DT) <= 0) { const l = unlocked.shift(); fx.say(`${l.name} ${PAINTS.includes(l) ? 'PAINT' : 'TRAIL'} UNLOCKED`.toUpperCase()); shown = 2.2 } // one after another
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0, fx.AMMO[fx.sel].count)
-  const T = [{ f, alive: !dead && !parked() && wanted(0) }, ...net.others().map(f => ({ f, alive: !f.down && !parked(f) && wanted(f.id) }))] // nobody attacks you while you are parked at an airstrip
+  const T = [{ f, alive: !dead && !parked() && !f.spec.foot && wanted(0) }, ...net.others().map(f => ({ f, alive: !f.down && !parked(f) && wanted(f.id) }))] // nobody attacks you while you are parked at an airstrip
   if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } setStep(TICK * rush.rate) } else if (race.active) rush.heat = 0; else stepFree(DT, f, !dead)
   stepParty(DT, f, !dead && !down.on); stepRace(DT, f, !dead && !down.on, !rush.on)
   if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 }
   rock(f, body); stepEmotes(DT, fx.wearing.trail.name === 'Vapour' ? PAINTS[worn()[0]].c : fx.wearing.trail.c)
   if (rush.on && !rush.over) { const foes = craft(); record(DT, f, !dead && firing(), [...turrets(ride.model), ...foes.flatMap(e => turrets(e.jet ?? e.m)), ...fx.flying.map(m => m.o)], foes) }
   moveCamera(); body.visible = (!dead || f.spec.ship && dead < 9) && (seen < .8 || f.spec.rocket) || down.jet // a ship can be seen going down
-  { const on = canBoard() && !f.spec.ship; if (on && !offered && !pad.on) fx.say(gp.name ? 'D-PAD DOWN TO BOARD' : 'H TO BOARD'); offered = on }
+  { const on = f.spec.foot ? !dead && errand()?.say : canBoard() && !f.spec.ship && 'Board'; if (!on || on === offered || fx.news.t <= 0 || pad.on) { if (on && on !== offered && !pad.on) fx.say((gp.name ? 'D-PAD DOWN TO ' : 'H TO ') + (on === 'Lift home' ? 'GET A LIFT HOME' : on.toUpperCase())); offered = on } }
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets) }
     const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on, !dead) } stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
@@ -828,7 +900,7 @@ export function draw() {
   showHaul(t, orbit); if (walk.on) showWalk(orbit, t); drawOrbiters(arriving()); halo.drawStation(); luna.drawMoon(); planet.drawPlanet(t); drawFinds(t); drawStrange(t); drawColony(t); drawConvoy(t); drawMeteors(); showRail(f, dead ? 0 : t); showWarp(f, t, !dead); planet.planet.who = f.pos
   if (halo.station.near || aloft(f.pos.y)) aimSun(o.copy(f.pos).setY(halo.station.near ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y))); else aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
-  const view = f.spec.rocket ? 0 : seen
+  const view = f.spec.rocket || f.spec.foot ? 0 : seen
   drawHud({ dock: f.spec.orbit && !dead && !f.landed && !gun.on && f.pos.y > HIGH ? haven() : null, f, input, view, seeker, aim, alive: !dead && !haul.on && !walk.on, out: walk.on, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: gun.on ? f.pos.y - 99999 : halo.station.near && f.pos.y > halo.station.p.y ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
   drawCard(pad.on, !dead && !haul.on && !walk.on); drawWarp(f, pad.on, !dead && !haul.on && !walk.on && !net.on)
   { const key = gp.name ? 'PAD' : pad.on ? '' : 'T'; if (career.on) drawPhone(view > .55 && !dead, pad.on, key, t, !replay.on); else drawComms(view > .55 && !dead, !!f.tank, pad.on, key, t, !replay.on) }
@@ -836,7 +908,7 @@ export function draw() {
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
   drawRace(view, pad.on, !dead); drawFront(view, pad.on, !dead); drawParty(view, pad.on)
   drawRush(view, pad.on, !dead || down.on, dead > 1e8 && friend()?.owner.name)
-  drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.coop ? 'Guns' : 'Skip' : walk.on ? 'Jets' : f.spec.rocket ? 'Engine' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0), !dead && solo() && !f.spec.rocket && !waiting() && wing, haul.on && haul.what === 'raise' ? 'Skip' : walk.on ? 'Reel in' : f.canDrop || tow.ready ? 'Drop' : canTow(f) ? tow.held ? 'Let go' : 'Grab' : canBoard() ? f.spec.ship ? 'Ashore' : 'Board' : career.on && !dead && home(f) ? 'Jobs' : !dead && (gun.on ? false : canRail(f) ? !card.on && 'Railgun' : canPlant(f) ? 'Light' : canName() ? 'Name' : drifts() && 'Drift'), winch.on, !!quest.box)
+  drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.coop ? 'Guns' : 'Skip' : walk.on ? 'Jets' : f.spec.foot ? 'Jump' : f.spec.rocket ? 'Engine' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0), !dead && solo() && !f.spec.rocket && !waiting() && wing, haul.on && haul.what === 'raise' ? 'Skip' : walk.on ? 'Reel in' : f.spec.foot ? offered : f.canDrop || tow.ready ? 'Drop' : canTow(f) ? tow.held ? 'Let go' : 'Grab' : canBoard() ? f.spec.ship ? 'Ashore' : 'Board' : career.on && !dead && home(f) ? 'Jobs' : !dead && (gun.on ? false : canRail(f) ? !card.on && 'Railgun' : canPlant(f) ? 'Light' : canName() ? 'Name' : drifts() && 'Drift'), winch.on, !!quest.box, canLeave())
 }
 
 // Fixed 60 Hz steps; a frame is drawn only when the simulation moved.
@@ -870,5 +942,5 @@ function loop(now) {
   if (owed > (idle() ? 1 : 0)) { draw(); game.frames++; owed = 0 }
 }
 const talkOn = dt => { if (story.open) stepScene(dt); else if (office.open) stepOffice(dt) }
-const game = window.game = { shield, stepArms, warp, chart, stepChart, part, CARDS: stars.system, course, heading, trip, travel, enter, kinds: planet.KINDS, stars, account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { top: p => surface(p.x, p.z, p.y), shield, stepArms, updateWorld, legs, cityAt, left, climbOut, climbIn, errand, warp, chart, stepChart, part, CARDS: stars.system, course, heading, trip, travel, enter, kinds: planet.KINDS, stars, account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

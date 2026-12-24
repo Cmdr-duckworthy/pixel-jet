@@ -68,7 +68,7 @@ export function stepFolk(t, dt, p, riders, level) { // riders: every jet and tan
     if (n >= MOST || !o.late && o.id * 7 % 1 > about) continue
     // Who is the closest, and is that too close?
     let best = 1e9, who = null; for (const r of riders) { const d = Math.hypot(r.pos.x - o.px, r.pos.y - o.py, r.pos.z - o.pz); if (d < best) { best = d; who = r } }
-    if (who) { const v = who.vel.length(); if (best < (who.tank ? v > 4 ? 26 : 0 : v > 222 ? 170 : v > 40 ? 70 + o.id * 35 : 25)) scare(o, who.pos, 2 + o.id * 3) }
+    if (who) { const v = who.vel.length(); if (best < (who.tank ? v > 4 && !who.spec?.foot ? 26 : 0 : v > 222 ? 170 : v > 40 ? 70 + o.id * 35 : 25)) scare(o, who.pos, 2 + o.id * 3) }
     const calm = o.fear <= 0, wave = calm && who && Math.abs(o.e) < 6 && best < (who.tank ? 80 : 300) && o.id * 13 % 1 < .7
     o.glad += ((wave ? 1 : 0) - o.glad) * Math.min(1, dt * 4)
     const down = !calm && o.id * 17 % 1 < .22 // some just duck

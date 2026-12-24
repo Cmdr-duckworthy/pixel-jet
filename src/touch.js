@@ -200,7 +200,7 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   for (const b of nav.children) b.onclick = () => { if (garage.open) $('t-back').click(); tab(b.dataset.tab, true) }
   menu.addEventListener('close', () => { chart.on = false })
   garage.addEventListener('close', () => { if (nav.parentElement !== garage) return; menu.querySelector('h1').after(nav); if (menu.open) tab(before) })
-  hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
+  hold($('b-out'), () => act('KeyJ')); hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
   for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map,#garage,#account) button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
   $('m-restart').onclick = () => { act('Again'); menu.close() }
@@ -225,6 +225,7 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
 // Hints for someone's first flight and first drive, one at a time, gone once they have done it
 let done = 0, shown = 0
 function coach(f) {
+  if (f.spec.foot) return
   const el = $('hint'), k = f.tank ? 'drove' : 'flew', busy = pad.x || pad.y; let s = ''
   if (!saved[k] && (f.tank || pad.point && !f.landed && !f.hovering && !f.spec.heli && !f.spec.rocket)) {
     if (busy) done++
@@ -244,11 +245,12 @@ if (navigator.standalone) {
 }
 let placed = ''
 let filled = ''
-export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch, phone) { // phone: whether one lies on the screen. board: what the button by a dock says, if it is there. winch: whether the helicopter's is down
+export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch, phone, out) { // out: may they climb out here? // phone: whether one lies on the screen. board: what the button by a dock says, if it is there. winch: whether the helicopter's is down
   // wing: the wingmen, or false where there are none
   if ($('m-wing').hidden === !!wing) $('m-wing').hidden = !wing; if (wing) { const s = wing.up < 2 ? 'Call a wingman' : 'Send wingmen home'; if ($('m-wing').textContent !== s) $('m-wing').textContent = s }
   if ($('b-map').hidden === front.on) { $('b-map').hidden = !front.on; tabOf('map').textContent = front.on ? 'War map' : 'Star map' }
   if (!pad.on) return
+  if ($('b-out').hidden === !!out) $('b-out').hidden = !out
   const lone = !wing || phone && innerWidth > innerHeight; if ($('b-wing').hidden !== !!lone) $('b-wing').hidden = !!lone // the phone lies there. It is in the menu too
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
   const h = $('b-hover'); const there = !!(f.spec.stovl || f.spec.heli || board); if (h.hidden === there) h.hidden = !there; if (there) { const s = board ? board : f.spec.heli ? winch ? 'Reel in' : 'Winch' : f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }

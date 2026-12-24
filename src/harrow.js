@@ -6,6 +6,7 @@ import { box, paint, life } from './life.js'
 import { chunks, ground, surface, resetWorld, BH } from './world.js'
 import { BASE, CARRIER, VOLCANO, hash, height, baseDist } from './height.js'
 import { FIELD, plots } from './farms.js'
+import { figure } from './foot.js'
 import { career, mist, patched, settle, done, flown, write, planeOf, JOBS, ACROSS, DOWN } from './career.js'
 import { quest, offer, answer, drop, giveUp, route, nameOf, JOBS as CALLS } from './quests.js'
 import { onStrip } from './station.js'
@@ -28,8 +29,9 @@ import * as sfx from './audio.js'
 const PORCH = new THREE.Vector3(BASE.x + 112, BASE.h, BASE.z + 6), INK = 0x303048, WOOD = 0xa87850, DARKER = 0x7d5840, CREAM = 0xf3e4cf
 const floor = (x, z) => world.i ? MOON + lunar(x, z) : ground(x, z), dusts = j => j.kind === 'dust' || j.kind === 'field' // the first field on another planet is dusted like any other
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), title = s => s[0] + s.slice(1).toLowerCase()
-export const home = f => f.landed && f.speed < 4 && !canRail(f) && (onStrip(f.pos) || luna.onStrip(f.pos)) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
+export const home = f => f.spec.foot ? false : f.landed && f.speed < 4 && !canRail(f) && (onStrip(f.pos) || luna.onStrip(f.pos)) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
 
+export const JUNE = { x: PORCH.x - 1.6, z: PORCH.z + 3.4 }, OTIS = { x: PORCH.x - 7, z: PORCH.z - 13 }
 // The porch faces the runway, so the plane that taxis up sees the board and June next to it
 const porch = new THREE.Group(); porch.visible = false; scene.add(porch)
 let arm
@@ -46,7 +48,7 @@ let arm
   porch.add(b.mesh(paint))
   const j = new Build(), a = new Build(); for (const s of [-1, 1]) box(j, s * .3, 0, 0, .5, 1.3, .55, 0x3f5f8a); box(j, 0, 1.25, 0, 1.3, 1.3, .7, CREAM); box(j, 0, 1.2, .1, 1.1, .8, .7, 0x3f5f8a); box(j, -.85, 1.2, 0, .35, 1.3, .45, CREAM)
   box(j, 0, 2.6, 0, .75, .8, .75, 0xe0a987); box(j, 0, 3.2, 0, 1.9, .16, 1.9, 0xf0d594); box(j, 0, 3.3, 0, .95, .5, .95, 0xe9c47e); box(j, 0, 2.6, -.42, .8, .9, .2, 0xdcd8e4)
-  box(a, 0, -1.2, 0, .35, 1.35, .45, CREAM); const m = j.mesh(paint); m.position.set(3.4, .8, 1.6); m.scale.setScalar(1.15); arm = a.mesh(paint); arm.position.set(.85, 2.45, 0); m.add(arm); porch.add(m)
+  box(a, 0, -1.2, 0, .35, 1.35, .45, CREAM); const m = j.mesh(paint); m.position.set(3.4, .8, 1.6); m.scale.setScalar(1.15); { const k = figure(paint, { top: 0x4d7792, low: 0x3f5f8a, hat: 0xd9542f, visor: 0, pack: 0x4d7792, stripe: CREAM, bulk: 1.2 }); k.o.position.set(-13, 0, 7); k.o.scale.setScalar(1.12); k.o.rotation.y = 2.6; k.arms[1].rotation.x = 1.1; porch.add(k.o) } /* Otis, on his way back to the shed */ arm = a.mesh(paint); arm.position.set(.85, 2.45, 0); m.add(arm); porch.add(m)
   porch.position.copy(PORCH); porch.rotation.y = -Math.PI / 2
 }
 const solid = [{ k: 'porch', kind: 'porch', x: PORCH.x, y: PORCH.y, z: PORCH.z, w: 9, h: 13 }, { k: 'hangar', kind: 'porch', x: BASE.x + 113, y: BASE.h, z: BASE.z - 72, w: 21, h: 17 }].map(o => ({ ...o, bear: () => true })) // not to be blown up: it is all she has

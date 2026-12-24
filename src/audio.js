@@ -50,7 +50,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   set(loops.rain.g, wet * .07)
   canopy.forEach((c, i) => set(c.frequency, cockpit && alive ? i < 2 ? 340 : 1000 : 2e4))
   if (f.tank) { // diesel clatter and a turret motor instead of a jet
-    const on = alive ? 1 : 0, r = f.throttle, k = f.spec.ship ? .5 : cockpit ? .6 : 1
+    const on = alive && !f.spec.foot ? 1 : 0, r = f.throttle, k = f.spec.ship ? .5 : cockpit ? .6 : 1
     set(loops.roar.f, (170 + r * 300 + f.speed * 2) * k); set(loops.roar.g, on * (.05 + r * .09)); set(loops.burner.g, 0); set(loops.wind.g, 0)
     set(loops.rumble.f, f.spec.ship ? 26 + r * 10 : 34 + r * 34); set(loops.rumble.g, on * (.07 + r * .08)); set(loops.whine.f, 420 + f.slew * 260); set(loops.whine.g, on * f.slew * .02)
     set(loops.buffet.f, 90 + f.speed * 2); set(loops.buffet.g, on * clamp(f.speed / 70, 0, 1) * .45); return
@@ -134,6 +134,7 @@ export const flak = p => every('flak', .05) && hit({ p, vol: .7, dur: .28, f0: 1
 export const rubble = p => every('rubble', .09) && hit({ p, vol: .7, dur: .7, f0: 650, f1: 90, thump: 65, range: 330 })
 export const snap = p => every('snap', .08) && hit({ p, vol: .5, dur: .22, f0: 1900, f1: 350, type: 'bandpass', q: 2, range: 160 })
 export const notch = () => hit({ vol: .28, dur: .03, f0: 3000, f1: 1500, type: 'bandpass', q: 4 })
+export const step = () => hit({ vol: .16, dur: .05, f0: 700, f1: 180, type: 'bandpass', q: 1.5 })
 export const dry = () => hit({ vol: .22, dur: .04, f0: 2600, f1: 1400, type: 'bandpass', q: 5 })
 export const ratchet = () => { hit({ vol: .5, dur: .035, f0: 4200, f1: 1800, type: 'bandpass', q: 3 }); hit({ vol: .3, dur: .05, f0: 900, f1: 400, type: 'bandpass', q: 4 }) }
 export const clunk = () => { hit({ vol: .65, dur: .13, f0: 1500, f1: 160, thump: 150 }); hit({ vol: .35, dur: .05, f0: 3600, f1: 2200, type: 'bandpass', q: 6 }) }

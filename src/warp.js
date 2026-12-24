@@ -87,7 +87,7 @@ const veil = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 20), new THREE.Sh
     for(int i=0;i<2;i++){float w=i<1?170.:90.,s=floor(az*w),h=hs(vec2(s,float(i)*7.+3.)),v=e*(1.1+h*.9)-t*(1.1+h)+h*9.,f=fract(v),len=mix(.05,.7,smoothstep(.4,2.8,e));
       if(hs(vec2(s,floor(v)))>.45&&f<len&&abs(fract(az*w)-.5)<mix(.34,.2,smoothstep(.5,3.,e)))q=e<1.5?(h>.5?hex(0xfffdf5):hex(0xbfffe0)):e<2.5?hex(0xcbe8ff):h>.5?hex(0xe07060):hex(0x9a3a4a);}
     float glow=smoothstep(.24,.03,g);if(bayer(gl_FragCoord.xy)<glow)q=g<.05?hex(0xfffdf5):raw>.5?hex(0xffc860):hex(0x86f0a8);
-    if(raw>.5&&g>=.05)q=q.r+q.g+q.b<.1?hex(0x241226):hs(vec2(floor(az*70.),floor(t*24.)))>.93?hex(0xfffdf5):q.b>q.r*1.2?hex(0xe89aae):hex(0xf0a050);if(abs(g-k*3.3)<.05&&k<1.)q=hex(0x7fe8ff);gl_FragColor=vec4(q,1.);}` }))
+    if(raw>.5&&g>=.05)q=q.r+q.g+q.b<.1?hex(0x241226):g>.4&&hs(vec2(floor(az*70.),floor(t*24.)))>.93?hex(0xfffdf5):q.b>q.r*1.2?hex(0xe89aae):hex(0xf0a050);if(abs(g-k*3.3)<.05&&k<1.)q=hex(0x7fe8ff);gl_FragColor=vec4(q,1.);}` }))
 veil.frustumCulled = false; veil.visible = false; veil.renderOrder = 1; scene.add(veil)
 export function showWarp(f, now, shown) {
   const w = warp; run.t.value = now * (.4 + w.spin * 3) % 60; run.k.value = w.stage ? 1 : w.spin; pose(); veil.visible = shown && !!w.stage; if (!veil.visible) return

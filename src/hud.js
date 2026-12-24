@@ -202,6 +202,7 @@ function drawTargets(f, seeker, inside, t, dock) {
       const a = Math.atan2(-cs.y, cs.x); let x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - (W < H ? 150 : 70))
       if (under(x, y, 12)) { const b = quest.box; if (W < H) y = b[3] + 16; else x = b[0] > W / 2 ? b[0] - 16 : b[2] + 20 + (e.tag ? e.tag.length * 6 + 24 : 20) }
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
+      if (S.includes(e)) bracket({ x, y }, 9, Math.PI / 4, .5, RED) // locked on to, without being in sight
       if (S.includes(e)) bracket({ x: x + Math.cos(a) * 3, y: y + Math.sin(a) * 3 }, 9, Math.PI / 4, .5, RED)
       name(e, km, x - Math.cos(a) * (e.tag ? e.tag.length * 3 + 16 : 12), y - Math.sin(a) * 9 - 2, RED)
     }
@@ -233,6 +234,7 @@ const HELI_KEYS = 'W/S FORWARD/BACK   A/D TURN   E/Q UP/DOWN   ARROWS SIDEWAYS  
 const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F FIRE   X SWAP AMMO   V SMOKE   C SIGHT   P MENU   R RESET'
 const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   D-PAD UP SMOKE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
+const FOOT_KEYS = 'W/A/S/D WALK   MOUSE LOOK   SPACE JUMP   H OPEN, TALK, GET IN   P MENU', footPad = ps => `L STICK WALK   R STICK LOOK   ${ps ? 'CROSS' : 'A'} JUMP   D-PAD DOWN OPEN, TALK, GET IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const WALK_KEYS = 'W/A/S/D TURN   SPACE MORE GAS   Q STOP   H REEL IN   P MENU', walkPad = ps => `L STICK TURN   ${ps ? 'R2' : 'RT'} MORE GAS   D-PAD DOWN REEL IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock }) { // out: on a spacewalk
@@ -241,7 +243,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = (f.pos.y - (aloft(f.pos.y) ? MOON + (buried(f.pos.y) ? CAVE : 0) : 0)) * 3, quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = (f.pos.y - floor) * 3
   const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
   if (inside && !f.tank) sweep(f, az, t)
-  if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive) drawTank(f, hd, touch) }
+  if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive && !f.spec.foot) drawTank(f, hd, touch) }
   else if (inside) {
     const cab = cockpitOf(f), glass = cab.glass, low = f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5
     g.save(); g.translate(OX, OY); const project = p => { const q = toScreen(p); q.x -= OX; q.y -= OY; return q }, dirAt = (az, el) => project(ray(az, el))
@@ -282,22 +284,22 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
   if (alive) {
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
-    if (p.ok && !f.spec.rocket && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
+    if (p.ok && !f.spec.rocket && !f.spec.foot && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
     if (f.spec.rocket) { const y = touch ? safe.t + 56 : 66, x = touch ? safe.l + 84 : 10; if (!f.landed) { text('FUEL', x, y, f.fuel < .25 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, f.fuel * 40, 3, f.fuel < .25 ? RED : AMBER) } }
     else if (f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
     else if (f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
-  if (alive) { if (!dark) drawMinimap(f, inside, touch, t); if (!f.spec.rocket) drawReel(inside, touch) }
+  if (alive) { if (!dark) drawMinimap(f, inside, touch, t); if (!f.spec.rocket && !f.spec.foot) drawReel(inside, touch) }
   drawHeat(touch, t)
-  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket) drawTargets(f, seeker, inside, t, dock); drawThreat(f, inside, touch, controller) }
-  if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
+  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock); drawThreat(f, inside, touch, controller) }
+  if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text(f.spec.foot ? 'YOU' : 'HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (going) { big('EJECT', mid, top, blink ? RED : '#ffe9a0', 1); if (!touch) text(controller ? controller[0] === 'P' ? 'CROSS' : 'A' : 'SPACE', mid, top + 11, CREAM, 1, true) }
   if (news.t > 0 && (news.t < 1.6 || blink)) big(news.text, mid + (touch && W < H && quest.stage ? 40 : 0), top + 16, AMBER, 1)
   if (f.wheels && !f.landed && !f.tank && alive) for (let i = 0; i < 3; i++) { px(mid - 13 + i * 9, top + 28, 7, 7, INK); px(mid - 12 + i * 9, top + 29, 5, 5, f.gear > .3 + i * .33 ? GREEN : EDGE) } // one lamp per wheel
   if (alive && mark) { const p = project(mark), n = project(d.set(0, 0, -300).applyQuaternion(f.q).add(f.pos)); if (p.ok && n.ok) { for (const k of [.3, .55, .8]) px(n.x + (p.x - n.x) * k - 1, n.y + (p.y - n.y) * k - 1, 2, 2, CREAM); disc(Math.round(p.x), Math.round(p.y), 4, INK); disc(Math.round(p.x), Math.round(p.y), 3, CREAM) } } // where the thumb is sending the jet
   if (!touch) {
-  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(out ? controller ? walkPad(controller[0] === 'P') : WALK_KEYS : controller ? f.spec.rocket ? `L STICK LEAN   ${controller[0] === 'P' ? 'R2' : 'RT'} ENGINE   D-PAD DOWN DROP STAGE   ${controller[0] === 'P' ? 'TRIANGLE' : 'Y'} BOOSTER CAMERA   ${controller[0] === 'P' ? 'OPTIONS' : 'MENU'} MENU` : (f.tank ? tankPad : padKeys)(controller[0] === 'P').replace(f.spec.steady || f.spec.heli ? / \S+ BARREL ROLL  / : '', '') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : f.spec.heli ? '   D-PAD DOWN WINCH' : '') : f.spec.rocket ? ROCKET_KEYS : f.spec.ship ? SHIP_KEYS : f.tank ? TANK_KEYS : (f.spec.steady ? KEYS.replace('2X A/D BARREL ROLL   ', '') : f.spec.heli ? HELI_KEYS : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS).replace('R RESET', room ? '4-6 SIGNAL' : front.on ? 'B MAP' : 'R RESET'), 4, H - 6, LABEL)
+  px(0, H - 7, W, 7, 'rgba(17,15,28,.88)'); text(f.spec.foot ? controller ? footPad(controller[0] === 'P') : FOOT_KEYS : out ? controller ? walkPad(controller[0] === 'P') : WALK_KEYS : controller ? f.spec.rocket ? `L STICK LEAN   ${controller[0] === 'P' ? 'R2' : 'RT'} ENGINE   D-PAD DOWN DROP STAGE   ${controller[0] === 'P' ? 'TRIANGLE' : 'Y'} BOOSTER CAMERA   ${controller[0] === 'P' ? 'OPTIONS' : 'MENU'} MENU` : (f.tank ? tankPad : padKeys)(controller[0] === 'P').replace(f.spec.steady || f.spec.heli ? / \S+ BARREL ROLL  / : '', '') + (f.spec.stovl ? '   D-PAD DOWN HOVER' : f.spec.heli ? '   D-PAD DOWN WINCH' : '') : f.spec.rocket ? ROCKET_KEYS : f.spec.ship ? SHIP_KEYS : f.tank ? TANK_KEYS : (f.spec.steady ? KEYS.replace('2X A/D BARREL ROLL   ', '') : f.spec.heli ? HELI_KEYS : f.spec.stovl ? KEYS.replace('2X A/D BARREL ROLL', 'H HOVER') : KEYS).replace('R RESET', room ? '4-6 SIGNAL' : front.on ? 'B MAP' : 'R RESET'), 4, H - 6, LABEL)
   text(muted ? 'M MUTED' : 'M SOUND', W - 34, H - 6, muted ? RED : LABEL)
   }
   if (!focused) { const x = W / 2 - 50, y = H / 2 - 12; px(x, y, 100, 21, INK); px(x, y, 100, 1, AMBER); px(x, y + 20, 100, 1, AMBER); big(touch ? 'TAP TO PLAY' : 'CLICK TO PLAY', mid, y + 7, AMBER, 1) }

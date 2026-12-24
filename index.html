@@ -54,11 +54,12 @@ body.walk :is(#throttle,#b-missile,#b-swap){display:none!important}
 #b-signal,#b-wing{right:calc(var(--r) + 10px);top:calc(var(--t) + 62px);width:60px;height:44px}body:not(.room) #b-signal,#pad #b-wing[hidden]{display:none}
 #signals{display:none;position:fixed;top:calc(env(safe-area-inset-top) + 60px);right:calc(env(safe-area-inset-right) + 78px);gap:6px}body.signals #signals{display:flex}
 #signals button{min-width:72px;min-height:48px;padding:0 10px;color:#f3e4cf;background:#242133d9;border:2px solid #e8b050;border-radius:4px;font:700 13px/1 ui-monospace,Menlo,monospace}#signals i{display:none;margin-left:8px;color:#e8b050;font-style:normal}.gamepad #signals i{display:inline}
+#b-out{right:calc(var(--r) + 78px);top:calc(var(--t) + 62px);width:84px;height:44px}#pad #b-out[hidden]{display:none}
 body.tank #throttle,body.tank #m-level{display:none}
 body.tank #pad #b-hover{right:calc(var(--r) + 14px);bottom:calc(var(--b) + 180px)}body.tank #b-guns{right:calc(var(--r) + 14px)}body.tank #b-missile{right:calc(var(--r) + 112px)}
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
 body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
-@media(orientation:portrait){#b-signal,#b-wing{top:calc(var(--t) + 172px)}#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
+@media(orientation:portrait){#b-signal,#b-wing,#b-out{top:calc(var(--t) + 172px)}#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
 @media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-hover{right:calc(var(--r) + 132px);bottom:calc(var(--b) + 126px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
 body.title #hud,body.title #pad{visibility:hidden}
 :is(#photo,#tape){display:none;position:fixed;inset:0;pointer-events:none;justify-content:center;align-items:end;gap:10px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
@@ -197,7 +198,7 @@ body:not(.career) #m-hangar,body.title #m-hangar,body.career #m-ride,body.rush #
 <div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
 <p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
-<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-signal">Signal</button><button id="b-wing" hidden aria-label="Call a wingman, or send both home">Wing</button><button id="b-map" hidden>Map</button><button id="b-view">View</button><button id="b-menu">Menu</button>
+<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-out" hidden>Get out</button><button id="b-signal">Signal</button><button id="b-wing" hidden aria-label="Call a wingman, or send both home">Wing</button><button id="b-map" hidden>Map</button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
 <button id="b-rail" hidden aria-label="Railgun: swipe for another world, tap its foot to fire"></button><button id="b-comms" hidden aria-label="Answer the phone"></button>
 <div id="signals"><button>Flares<i>X</i></button><button>Smoke<i>Y</i></button><button>Wave<i>B</i></button></div>

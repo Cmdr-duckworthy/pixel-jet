@@ -20,5 +20,6 @@ export function stepEmotes(dt, colours) { // colours: the player's own smoke. Fr
 }
 export function rock(f, o) { // after the model has been posed: wings rock from side to side, a tank bows
   const e = live.get(f); if (e?.kind !== 2) return
+  if (f.spec?.foot) { f.wave = +(e.t > .1); return }
   const u = 1 - e.t / LAST[2], a = Math.sin(u * Math.PI * 6) * Math.sin(u * Math.PI); o.quaternion.multiply(f.tank ? q.setFromAxisAngle(X, a * .16) : q.setFromAxisAngle(Z, a * .85))
 }

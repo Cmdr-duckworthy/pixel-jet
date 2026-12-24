@@ -73,7 +73,7 @@ export function stepDown(dt, t, f, body, x, y) {
         if (!on && pos.y > floor && !solid(pos.x, pos.y + vel.y * dt, pos.z)) { vel.x *= -.7; vel.z *= -.7; sfx.impact(pos) } // only a wall: bounces off and floats on down beside it
         else { if (on) { pos.x = x; pos.z = z } settle(pos, on); vel.multiplyScalar(.001); sfx.impact(pos); for (let i = 0; i < 5; i++) puff(pos.x, pos.y + 1, pos.z, 4, .8, floor > 0 ? 0xc4aa80 : 0xf3f8f8) }
       }
-    } else { ride(pos); if ((down.flat += dt) > (down.spot ? 3.4 : 1.7)) end = 'home' }
+    } else { ride(pos); if ((down.flat += dt) > (down.spot ? 3.4 : 2.6)) end = 'home' }
     f.speed = vel.length(); f.bank = 0; heading(f.q, aimed.copy(vel).setY(0), UP); me.pose(pos, vel, t, dt, vel.y < 0 && drop < 20, down.flat !== null)
   }
   return end
