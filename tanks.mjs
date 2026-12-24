@@ -39,7 +39,7 @@ async function drive() {
     await g(() => { put(67, -2130, 0); game.cockpit = true; run(60) }); await shot('t-' + n + '-sight'); ok(n + ' sight view', await g(() => { const r = game.view === 1 && !game.jet.visible; game.cockpit = false; run(40); return r }))
   }
   await p.keyboard.press('KeyP'); await p.screenshot({ path: process.env.HOME + '/shots/t-menu.png' })
-  await p.locator('[name=ride]').nth(1).click(); await p.locator('[name=ride]').nth(0).click(); const back = await g(() => { run(2); return [!game.f.tank, game.jet.visible, localStorage['pixel-jet'], game.fx.sel] }); ok('menu switches back to the jet', back[0] && back[1] && /"ride":0/.test(back[2]) && back[3] === 0, back)
+  await p.click('#m-ride'); await p.locator('[name=pick][value="0"]').click(); await p.click('#t-play'); const back = await g(() => { run(2); return [!game.f.tank, game.jet.visible, localStorage['pixel-jet'], game.fx.sel] }); ok('menu switches back to the jet', back[0] && back[1] && /"ride":0/.test(back[2]) && back[3] === 0, back)
 }
 async function fight() {
   const { g, shot } = await open(), out = {}

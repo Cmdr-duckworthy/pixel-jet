@@ -82,12 +82,22 @@ export function showEnd(r, stunt, { again, home }) {
   $('e-again').onclick = () => { end.close(); again() }; $('e-main').onclick = () => { end.close(); home() }; end.oncancel = e => { e.preventDefault(); $('e-main').click() }
   end.showModal(); $('e-again').focus({ focusVisible: false })
 }
-export function setupTitle({ courses, play, preview, dress, name, icons, net, join, leave }) {
+export const garage = $('garage')
+export function setupTitle({ courses, play, preview, dress, name, icons, net, join, leave, swap }) {
   room = net; pixelName = name
   const page = $('title'), home = $('t-home'), races = $('t-races'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
-  const step = (picking, quiet) => { friends.hidden = races.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $(quiet ? 't-career' : 't-start')).focus(quiet ? { focusVisible: false } : {}) }
-  name($('t-name')); icons(document.querySelectorAll('#t-pick canvas,#m-ride canvas'))
-  for (const r of rides) r.onchange = () => { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() }
+  // The vehicle page. From the main menu the choice also parks outside; from the pause menu nothing changes until Fly it
+  let swapping = false
+  const tabs = [...$('g-tabs').children].map(b => [b, b.dataset.rides.split(' ').map(Number)]), at = () => rides.find(r => r.checked) ?? rides[0], there = r => getComputedStyle(r.parentElement).display !== 'none'
+  const mark = () => { const [n, ...about] = at().parentElement.querySelectorAll('b,small'); $('g-name').textContent = n.textContent; $('g-about').textContent = about.map(s => s.textContent).join('\n'); for (const [b, l] of tabs) { const on = l.includes(+at().value); b.classList.toggle('on', on); b.ariaPressed = on; b.hidden = !rides.some(r => l.includes(+r.value) && there(r)) } }
+  for (const [b, l] of tabs) b.onclick = () => { const r = rides.find(r => l.includes(+r.value) && there(r)); r.checked = true; r.onchange(); if (!shop.hidden) return; r.focus({ preventScroll: true }); r.parentElement.scrollIntoView({ block: 'start' }) }
+  const show = on => { if (on) { if (!garage.open) garage.showModal(); mark(); at().parentElement.scrollIntoView({ block: 'nearest' }) } else { swapping = false; pick.hidden = shop.hidden = true; if (garage.open) garage.close() } }
+  $('m-ride').onclick = () => { swapping = true; garage.classList.remove('racing', 'earthly'); for (const r of rides) r.checked = +r.value === opts.ride; $('t-legend').textContent = 'Change vehicle'; $('t-share').hidden = true; pick.hidden = false; shop.hidden = true; show(true); at().focus({ focusVisible: false }) }
+  garage.oncancel = e => { e.preventDefault(); shop.hidden ? $('t-back').onclick() : visit(false) }
+  name($('g-title'), 'VEHICLES')
+  const step = (picking, quiet) => { friends.hidden = races.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); show(picking); (picking ? rides.find(r => r.checked) : $(quiet ? 't-career' : 't-start')).focus(quiet ? { focusVisible: false } : {}) }
+  name($('t-name')); icons(document.querySelectorAll('#t-pick canvas'))
+  for (const r of rides) r.onchange = () => { if (!swapping) { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() } mark() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
   const shop = $('t-shop'), chosen = () => [PAINTS, TRAILS].map((_, k) => +shop.querySelector(`[name=${['paint', 'trail'][k]}]:checked`).value)
   const tell = (list, i) => { const l = list[i]; $('t-look').textContent = `${l.name}. ${l.how ? got(l) ? 'Earned: ' + l.how.replace(/^.*: /, '').toLowerCase() : l.how + progress(l) : 'Yours from the start'}` }
@@ -96,17 +106,17 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
     for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { g.fillStyle = '#' + l.c[k ? Math.floor(x / 12 * n) : x + y < 11 ? 0 : x + y < 17 ? 1 : 2].toString(16).padStart(6, '0'); g.fillRect(x, y, 1, 1) }
     r.onchange = () => { dress(...chosen()); tell(list, i); if (got(l)) { saved[r.name] = i; save() } }; b.append(r, c); $('t-' + r.name + 's').append(b)
   }
-  const visit = on => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(PAINTS, worn()[0]); (on ? shop.querySelector(':checked') : $('t-paint')).focus() }
-  $('t-paint').onclick = () => visit(true); shop.onsubmit = e => { e.preventDefault(); visit(false) }
-  const choose = (run, c = -1, w = false) => { endless = run; course = c; fight = w; roomUi(); page.classList.toggle('racing', c >= 0); page.classList.toggle('earthly', run || w || c >= 0); if ((run || w || c >= 0) && opts.ride === 15) { rides[0].checked = true; rides[0].onchange() } if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
+  const visit = (on, k = 0) => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(k ? TRAILS : PAINTS, worn()[k]); (on ? shop.querySelectorAll(':checked')[k] : $('t-paint')).focus() }
+  $('t-paint').onclick = () => visit(true); $('t-trail').onclick = () => visit(true, 1); shop.onsubmit = e => { e.preventDefault(); visit(false) }
+  const choose = (run, c = -1, w = false) => { endless = run; course = c; fight = w; roomUi(); garage.classList.toggle('racing', c >= 0); garage.classList.toggle('earthly', run || w || c >= 0); if ((run || w || c >= 0) && opts.ride === 15) { rides[0].checked = true; rides[0].onchange() } if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
   $('t-start').onclick = () => choose(false); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
   // Air races: a course, then a jet
   $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
   races.onsubmit = e => { e.preventDefault(); choose(false, +races.querySelector(':checked').value) }; $('t-races-back').onclick = () => step(false)
-  const back = () => { if (net.on) leave(); step(false) }
+  const back = () => { if (swapping) return show(false); if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { endless = fight = false; course = -1; page.classList.remove('racing', 'earthly'); home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
+  const meet = () => { endless = fight = false; course = -1; garage.classList.remove('racing', 'earthly'); home.hidden = pick.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
     saved.name = $('t-name-in').value.trim(); saved.police = $('t-police').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
@@ -119,18 +129,18 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   const copy = async b => { const was = b.textContent; try { if (navigator.share && pad.on) await navigator.share({ url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied' } } catch (e) { if (e.name !== 'AbortError') b.textContent = 'Code: ' + net.code } setTimeout(() => { b.textContent = was }, 2500) }
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
-  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !$('album').open && home.hidden) shop.hidden ? back() : visit(false) })
-  pick.onsubmit = e => { e.preventDefault(); play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course, fight && !net.on) }
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !garage.open && !$('album').open && home.hidden) back() })
+  pick.onsubmit = e => { e.preventDefault(); if (swapping) { opts.ride = saved.ride = +at().value; save(); show(false); menu.close(); return swap(opts.ride) } play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course, fight && !net.on) }
   return {
-    picking: () => !pick.hidden || !shop.hidden,
+    chosen: () => +at().value,
     show() { page.hidden = false; dress(...worn()); document.body.classList.add('title'); for (const r of rides) r.checked = +r.value === opts.ride; step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
-    hide() { page.hidden = true; dress(...worn()); document.body.classList.remove('title'); document.activeElement?.blur(); for (const r of document.querySelectorAll('[name=ride]')) r.checked = +r.value === opts.ride },
+    hide() { show(false); page.hidden = true; dress(...worn()); document.body.classList.remove('title'); document.activeElement?.blur() },
   }
 }
 
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
-export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSound, isMuted, setLevel }) {
+export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMuted, setLevel }) {
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -173,7 +183,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
   openMenu = () => { if (menu.open) return; $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
-  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map) button')) tick(12) }, true) // every lever and button clicks
+  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map,#garage) button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
   $('m-restart').onclick = () => { act('Again'); menu.close() }
   $('m-level').onclick = () => { level = lean; note('Level set.') }
@@ -182,7 +192,6 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   // Swap: flick up or down and it ratchets once per 24 px, or just tap for the next one
   let sy = 0, moved = false
   hold($('b-swap'), e => { sy = e.clientY; moved = false }, e => { while (Math.abs(e.clientY - sy) > 24) { const d = Math.sign(e.clientY - sy); sy += d * 24; moved = true; swap(-d) } }, () => { if (!moved) swap(1) })
-  for (const el of document.querySelectorAll('[name=ride]')) { el.checked = +el.value === opts.ride; el.onchange = () => { opts.ride = saved.ride = +el.value; save(); setRide(opts.ride) } }
   // iPhones only give a web page the whole screen from the Home Screen icon
   const full = $('m-full'); if (document.fullscreenEnabled) full.parentElement.hidden = false; else if (!matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches && !navigator.standalone) $('m-home').hidden = false
   full.onchange = () => (full.checked ? document.documentElement.requestFullscreen({ navigationUI: 'hide' }) : document.exitFullscreen()).catch(() => { full.checked = !!document.fullscreenElement })

@@ -1,4 +1,4 @@
-// Checks for the moon and the two railguns: there and back at Mach 100, the flight there without one, low gravity, landing anywhere, craters from bombs. Saves pictures to ~/shots.
+// Checks for the moon and the two railguns: there and back at Mach 300, the flight there without one, low gravity, landing anywhere, craters from bombs. Saves pictures to ~/shots.
 import { createRequire } from 'module'
 import { writeFileSync } from 'fs'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
@@ -22,17 +22,17 @@ await g(() => {
 })
 await g(() => dock())
 let s = await g(() => ({ can: game.canRail(game.f), ...at() })); ok('the railgun is ready on the station', s.can && !s.dead, s); await shot('rail')
-if (phone) { s = await g(() => { game.draw(); const h = document.getElementById('b-hover'); return { hidden: h.hidden, text: h.textContent, h: h.getBoundingClientRect().height } }); ok('with a button for it on a phone', !s.hidden && s.text === 'Railgun' && s.h > 30, s); await p.tap('#b-hover') } else await g(() => game.act('KeyH'))
+if (phone) { await g(() => { game.draw(); game.draw() }); const r = await p.locator('#b-rail').boundingBox(); ok('with its card on a phone', !!r && r.height > 120, r); await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height * .9) } else await g(() => game.act('KeyH'))
 s = await g(() => { run(150); return at() }); ok('it loads', s.on && s.mach === 0, s); await shot('loading')
 await g(() => run(62)); await shot('launch'); await g(() => run(60)); await shot('away')
 s = await g(() => { let top = 0, n = 0, turned = 0, was = game.camera.quaternion.clone(); while (game.gun.on && !game.dead && n++ < 6000) { run(1); top = Math.max(top, game.f.speed / 222); if (n === 420) window.mid = at() } return { sec: n / 60, top, mid: window.mid, ...at() } })
-ok('Mach 100 to the moon in under half a minute', s.top > 99 && s.top < 101 && s.sec < 30 && !s.dead && s.y > 400000 && s.up < 3000, s); await shot('arrive')
+ok('Mach 300 to the moon in about ten seconds', s.top > 299 && s.top < 301 && s.sec < 12 && !s.dead && s.y > 400000 && s.up < 3000, s); await shot('arrive')
 s = await g(phone => { const f = game.f; let n = 0; const clamp = x => Math.max(-1, Math.min(1, x)); while (!f.landed && !game.dead && n++ < 4000) { const to = V(0, 400000 + (f.pos.z > 1100 ? 25 : -2), Math.min(560, f.pos.z - 260)); if (phone) { const m = V(0, 0, 0).subVectors(to, f.pos).normalize(), h = Math.atan2(m.x, -m.z) - Math.atan2(f.vel.x, -f.vel.z), k = Math.asin(m.y) - Math.asin(clamp(f.vel.y / Math.max(f.speed, 1))); game.pad.x = clamp(Math.atan2(Math.sin(h), Math.cos(h)) * 3); game.pad.y = -clamp(k * 3) } else { steer(to); f.throttle = Math.sqrt(Math.max(105, Math.min(600, up() * .5)) / 1000) } run(1); if (n === 200) window.near = true } game.pad.x = game.pad.y = 0; const touch = at(); for (let i = 0; i < 900; i++) { if (!phone) f.throttle = 0; run(1) } return { n, touch, ...at() } }, phone)
 ok('lands on the strip there', !s.touch.dead && s.landed && !s.dead && s.mach === 0 && Math.abs(s.x) < 45, s); await shot('landed')
 s = await g(() => { game.fx.player.hp = 40; run(600); return { hp: game.fx.player.hp, can: game.canRail(game.f) } }); ok('repaired there, and the railgun home is ready', s.hp > 99 && s.can, s)
 await g(() => { game.act('KeyH'); run(170) }); await shot('ramp'); await g(() => run(50)); await shot('ramp2')
 s = await g(() => { let top = 0, n = 0; while (game.gun.on && !game.dead && n++ < 6000) { run(1); top = Math.max(top, game.f.speed / 222) } const l = game.halo.local(game.f.pos, V(0, 0, 0)); return { sec: n / 60, top, lx: l.x, ly: l.y, lz: l.z, ...at() } })
-ok('and back to the station, lined up with its strip', s.top > 99 && s.sec < 32 && !s.dead && Math.abs(s.lx) < 200 && s.lz > 1200 && s.lz < 2300, s); await shot('back')
+ok('and back to the station, lined up with its strip', s.top > 299 && s.sec < 16 && !s.dead && Math.abs(s.lx) < 200 && s.lz > 1200 && s.lz < 2300, s); await shot('back')
 if (!phone) {
   s = await g(() => { const f = game.f; f.reset(V(3000, 130000, 500), 0); f.q.setFromAxisAngle(V(1, 0, 0), 1.45); let n = 0; while (f.pos.y < 350000 && n++ < 6000) { f.throttle = 1; run(1) } const q = game.camera.quaternion.clone(); run(1); const spin = q.angleTo(game.camera.quaternion); let m = 0; while (up() > 3000 && m++ < 6000) { f.throttle = Math.sqrt(Math.min(1, Math.max(up() * .5, 300) / 6700)); run(1) } return { n: n / 60, m: m / 60, spin, ...at() } })
   ok('it can be flown without one, about a minute', !s.dead && s.n + s.m > 40 && s.n + s.m < 110, s)

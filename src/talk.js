@@ -138,7 +138,7 @@ export function drawPhone(inside, touch, key, t, shown) {
   let box = ''; quest.box = null
   if (shown && rise > .02) {
     const k = touch ? 2 : 1, up = W < H, w = 124 * k, h = 86 * k, away = (1 - rise) * (w + 60)
-    const bottom = up ? H * .46 : touch ? safe.b - 146 / scale : inside ? OY + 297 : H - 9
+    const bottom = up ? Math.max(H * .46, (quest.under ?? 0) + 54) : touch ? safe.b - 146 / scale : inside ? OY + 297 : H - 9
     const x = Math.round(up ? safe.l + 6 - away : touch ? safe.r - w - 10 / scale + away : inside ? OX + 72 : 10), y = Math.round(bottom - h * (touch ? 1 : rise)), g = hudParts.g; quest.box = [x, y + (52 - 52 * p.open) * k, x + w, y + h]
     g.save(); g.beginPath(); g.rect(0, 0, W, bottom); g.clip(); g.translate(x, y); g.scale(k, k); phoneAt(g, p, t, key); g.restore()
     box = [x + 68 * k, y + 60 * k, 56 * k, 26 * k].map(v => Math.round(v * scale) + 'px').join()

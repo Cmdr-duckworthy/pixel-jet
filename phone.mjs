@@ -54,14 +54,14 @@ async function touch() {
 }
 async function tank() {
   const d = await phone(844, 390), pos = () => d.g('[game.f.pos.x,game.f.pos.z,game.f.yaw,game.f.aimYaw,game.f.aimPitch]')
-  await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.waitForTimeout(150); await d.p.locator('label:has([name=ride][value="3"])').tap(); await d.p.locator('#m-close').tap(); await d.g('game.auto=false'); await run(d, 30)
+  await d.p.touchscreen.tap(400, 150); await d.p.locator('#b-menu').tap(); await d.p.waitForTimeout(150); await d.p.locator('#m-ride').tap(); await d.p.locator('label:has([name=pick][value="3"])').tap(); await d.p.locator('#t-play').tap(); await d.g('game.auto=false'); await run(d, 30)
   ok('menu puts you in the light tank', await d.g('game.f.tank && game.f.spec.max === 66') && !await d.p.locator('#throttle').isVisible() )
   const a = await pos(); await pull(d, 0, -45); await d.down(2, { x: 420, y: 170 }); await d.move(2, { x: 480, y: 150 }); await run(d, 90); const c = await pos()
   ok('stick up drives forward', Math.hypot(c[0] - a[0], c[1] - a[1]) > 25, Math.hypot(c[0] - a[0], c[1] - a[1]).toFixed(0)); ok('second finger aims right and up while driving', c[3] > a[3] + .15 && c[4] > a[4] + .03); await d.p.screenshot({ path: S + 'p-tank.png' }); await d.up(2); await d.up(1); await d.p.waitForTimeout(300)
   await pull(d, 45, 0); await run(d, 60); ok('stick right turns right', (await pos())[2] > c[2] + .3, [c[2], (await pos())[2]]); await d.up(1); await run(d, 120); ok('stops when released', await d.g('game.f.speed') < 1)
   await d.down(1, await d.at('#b-swap')); await d.up(1); await run(d, 40); await d.down(1, await d.at('#b-missile')); await d.up(1); await run(d, 2); ok('swaps and fires a shell', await d.g('game.fx.sel') === 2 && await d.g('game.fx.missileCount()') < 6, await d.g('game.fx.missileCount()'))
   await d.p.locator('#b-view').tap(); await run(d, 60); await d.p.screenshot({ path: S + 'p-tank-sight.png' }); ok('sight opens', await d.g('game.inCockpit'))
-  await d.p.reload(); await d.p.waitForTimeout(700); await d.g('game.play()'); ok('tank remembered after reload', await d.g('game.f.tank === true') && await d.p.locator('[name=ride][value="3"]').isChecked())
+  await d.p.reload(); await d.p.waitForTimeout(700); await d.g('game.play()'); ok('tank remembered after reload', await d.g('game.f.tank === true') && await d.g('game.opts.ride === 3'))
 }
 async function tilt() { // landscape, top of phone to the left: beta 0, gamma -60 is a comfortable hold
   const d = await phone(844, 390, () => { window.ori = { beta: 0, gamma: -60 }; Object.defineProperty(screen.orientation, 'angle', { get: () => 90 }); setInterval(() => dispatchEvent(new DeviceOrientationEvent('deviceorientation', window.ori)), 30)

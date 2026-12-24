@@ -15,7 +15,8 @@ import { meteors, stepMeteors, drawMeteors, clearMeteors, shower } from './meteo
 import { town, place as colonyAt, hideColony, stepColony, drawColony, relay } from './colony.js'
 import { convoy, beside, slowNear, ran, stepConvoy, drawConvoy, hideConvoy } from './convoy.js'
 import * as luna from './moonbase.js'
-import { gun, canRail, fireRail, aimRail, stepRail, showRail, stopRail } from './railgun.js'
+import { gun, canRail, stepRail, showRail, stopRail } from './railgun.js'
+import { card, stepCard, turnCard, shutCard, fireCard, drawCard, setupCard } from './railcard.js'
 import { orbiters, slot, placeAt, stepOrbiters, carryAll, struck, drawOrbiters, hideOrbiters } from './orbiters.js'
 import { Rocket, arriving, padAt, haul, stepHaul, showHaul, showPad, arrive, skip, dig } from './rocket.js'
 import { stepArms, clearArms, watching, beaming } from './spacearms.js'
@@ -69,7 +70,7 @@ import { winch, crew, toggleWinch, stepWinch, topOf, rooftop, flood, overboard }
 import { stepOdd, odd } from './odd.js'
 import { stepSonic } from './sonic.js'
 import { parachute, down, goDown, stepDown, stopDown, eject } from './eject.js'
-import { showSet, showHangar, PARK, titleCamera, icon } from './title.js'
+import { showSet, showHangar, PARK, titleCamera, icon, turntable } from './title.js'
 import { career, bind, did, wreck, write } from './career.js'
 import { raise } from './raise.js'
 import { tow, stow, canTow, toggleTow, heavy, stepTow } from './tow.js'
@@ -92,7 +93,7 @@ import { duel } from './rival.js'
 import { drawComms } from './comms.js'
 import { party, startGame, stopGame, leaveGame, stepParty, drawParty, spot, wanted } from './party.js'
 import { race, best as bestRace, time as raceTime, grid, stepRace, drawRace, leaveRace } from './races.js'
-import { saved, save, end, showEnd, pad, opts, openMenu, roomUi, steer, menu, setupTouch, setupTitle, drawPad } from './touch.js'
+import { saved, save, end, showEnd, pad, opts, openMenu, roomUi, steer, menu, garage, setupTouch, setupTitle, drawPad } from './touch.js'
 
 const aim = new THREE.Vector3()
 // What you can play as. span: width the camera frames, show: the same for the main menu, tough: how much damage gets through
@@ -148,8 +149,8 @@ function act(code) {
   if (code === 'KeyJ' && !f.tank && !f.landed && (!dead || down.on)) bail()
   if (code === 'Space' && down.on && down.t > .5) down.out === null ? bail() : down.out > 2 && (rush.on ? !rush.coop && !rush.over && finish() : begin()) // the trigger has nothing left to fire: first it ejects, then it skips the rest of the way down
   if (code === 'KeyV' && !dead) fx.fireChaff(f)
-  if (gun.on) return code === 'KeyP' ? openMenu() : code === 'KeyH' ? aimRail() : undefined // strapped in
-  if (code === 'KeyH' && !dead && canRail(f)) return fireRail(f, outward() ? 1 : 0)
+  if (gun.on) return code === 'KeyP' ? openMenu() : undefined // strapped in
+  if (code === 'KeyH' && !dead && canRail(f)) { if (card.shut) { card.shut = false; return } stepCard(f, true, outward() && 1); return fireCard(f) }
   if (code === 'KeyH' && !dead && canPlant(f)) return plant(f)
   if (code === 'KeyH' && !dead && canName()) return openOffice('name')
   if (code === 'KeyH' && !dead && canTow(f)) return toggleTow(f)
@@ -174,7 +175,7 @@ function signals(on) { document.body.classList.toggle('signals', on); clearTimeo
 function wave(kind) { signals(false); if (net.on && !dead && signal(f, kind)) fx.buzz(20) }
 document.querySelectorAll('#signals button').forEach((b, i) => { b.onclick = () => wave(i) })
 const tick = (ms = 8) => { sfx.notch(); fx.buzz(ms) } // a small click you can hear and, where the device can, feel
-setupTouch({ act, tick, name: drawName, setRide, swap: fx.swapAmmo, keys, ride: () => photo.on ? {} : f, startSound: sfx.start, isMuted: () => muted, setLevel: sfx.setLevel })
+setupTouch({ act, tick, name: drawName, swap: fx.swapAmmo, keys, ride: () => photo.on ? {} : f, startSound: sfx.start, isMuted: () => muted, setLevel: sfx.setLevel })
 // Phones report focus unreliably inside a frame, so any tap or key wakes the game and leaving the page pauses it.
 let active = document.hasFocus() && !pad.on
 const sleep = () => { active = false; keys.clear(); sfx.pause() }
@@ -185,10 +186,11 @@ const slam = up => { if (t - pulled[up] < .3 && !dead && !down.on && !f.tank && 
 const padButtons = { // standard layout: bottom, right, left and top buttons, then L1 and R1
   0: () => act('Space'), 10: () => { if (t - stick < .5) act('KeyJ'); stick = t }, // pressing the left stick twice ejects
   1: () => !dead && !f.tank && f.startBarrel(gp.x < -.05 ? -1 : 1), 2: () => act('KeyF'), 3: () => act('KeyC'),
-  4: () => act('KeyZ'), 5: () => act('KeyX'), 6: () => slam(0), 7: () => slam(1), 8: () => act(net.on ? 'Signal' : front.on ? 'KeyB' : 'KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => act(f.spec.stovl || f.spec.heli || f.spec.rocket || canBoard() || canRail(f) || gun.on || canPlant(f) || canName() || walk.on || tow.ready || canTow(f) || drifts() || career.on && home(f) ? 'KeyH' : 'KeyG'), 14: () => (career.on || quest.stage === 'ring') && act('KeyT'), // otherwise d-pad left only turns the nose
+  4: () => act('KeyZ'), 5: () => act('KeyX'), 6: () => slam(0), 7: () => slam(1), 8: () => act(net.on ? 'Signal' : front.on ? 'KeyB' : 'KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => act(f.spec.stovl || f.spec.heli || f.spec.rocket || canBoard() || canRail(f) || canPlant(f) || canName() || walk.on || tow.ready || canTow(f) || drifts() || career.on && home(f) ? 'KeyH' : 'KeyG'), 14: () => (career.on || quest.stage === 'ring') && act('KeyT'), // otherwise d-pad left only turns the nose
   11: () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }, // d-pad up, and pressing the right stick
 }
-const padHooks = { press: i => { if (tape.on) ({ 0: playTape, 1: closeTape, 9: closeTape, 2: keepFlight, 14: () => seekTape(tape.u - 2), 15: () => seekTape(tape.u + 2) })[i]?.(); else if (photo.on) [() => act('Space'), closePhoto][i === 9 ? 1 : i]?.(); else if (document.body.classList.contains('signals') && i > 0 && i < 4) wave([2, 3, 1].indexOf(i)); else if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }
+const CARD = { 0: () => fireCard(f), 1: shutCard, 14: () => turnCard(-1), 15: () => turnCard(1) }, ringing = () => quest.stage === 'ring' || phone.ring; setupCard(() => fireCard(f))
+const padHooks = { press: i => { if (tape.on) ({ 0: playTape, 1: closeTape, 9: closeTape, 2: keepFlight, 14: () => seekTape(tape.u - 2), 15: () => seekTape(tape.u + 2) })[i]?.(); else if (photo.on) [() => act('Space'), closePhoto][i === 9 ? 1 : i]?.(); else if (document.body.classList.contains('signals') && i > 0 && i < 4) wave([2, 3, 1].indexOf(i)); else if (card.on && !title && i in CARD && !(i === 14 && ringing())) CARD[i](); else if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }
 const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyC', 'KeyV', 'KeyH', 'KeyJ', 'KeyR', 'KeyM', 'KeyT', 'KeyX', 'KeyZ', 'KeyP', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']
 addEventListener('keydown', e => {
   if (replay.on) return e.repeat || skipReplay()
@@ -196,6 +198,7 @@ addEventListener('keydown', e => {
   if (map.open) { if (e.code === 'KeyB') map.close(); return }
   if (tape.on) { const jump = { ArrowLeft: -1, ArrowRight: 1 }[e.code]; if (jump) seekTape(tape.u + jump); else if (!e.repeat) act(e.code); if (jump || e.code === 'Space') e.preventDefault(); return }
   if (photo.on) { photo.keys.add(e.code); if (!e.repeat && ['KeyP', 'Escape', 'Space'].includes(e.code)) { e.preventDefault(); act(e.code) } return }
+  if (card.on && !title && !menu.open) { const i = { Space: 0, Enter: 0, Escape: 1, ArrowLeft: 14, ArrowRight: 15 }[e.code]; if (i !== undefined) { e.preventDefault(); if (!e.repeat) { active = true; sfx.start(); CARD[i]() } return } }
   if (title || menu.open || end.open || office.open || story.open || !USED.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault(); if (e.repeat) return
   pad.hands = true; keys.add(e.code); active = true; sfx.start(); act(e.code)
@@ -335,7 +338,7 @@ document.getElementById('t-career').onclick = () => { document.getElementById('t
 const dress = (p, t) => { for (const r of RIDES) paint(r.model, PAINTS[p]); fx.wearing.trail = TRAILS[t] }
 fx.hooks.feat = (k, n, best) => { did(k, n); for (const l of feat(k, n, best)) { unlocked.push(l); sfx.fanfare() } }
 const unlocked = []; let shown = 0, rolling = false
-const titleUi = setupTitle({ dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach((c, i) => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
+const titleUi = setupTitle({ swap: setRide, dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach(c => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
 document.getElementById('m-wing').onclick = () => { menu.close(); act('KeyG') }
 document.getElementById('m-photo').onclick = () => { menu.close(); if (title) return; cockpit = false; seen = 0; keys.clear(); if (!net.on) sfx.pause(); openPhoto(() => { snap = true; if (active) sfx.resume() }) }
 // Black box: watched on the spot when alone. A room does not stand still, so there it goes into the album for later
@@ -560,14 +563,14 @@ function driveTank() {
     if (h) { fx.felled(h, o, fwd.copy(f.vel)); f.v *= .9 }
   }
 }
-const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !f.spec.rocket && !walk.on && !(f.cut > 0) && (keys.has('Space') || gp.fire)
+const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !f.spec.rocket && !walk.on && !(f.cut > 0) && !gun.on && !card.on && (keys.has('Space') || gp.fire)
 const drifts = () => f.spec.drift && f.space && !f.landed && !gun.on // the Wren: hold the job button
 const outward = () => ['far', 'goods', 'trade', 'convoy', 'second'].includes(career.job?.kind) // these aim the moon's railgun by themselves
 const level = (x, z) => aloft(f.pos.y) ? MOON + lunar(x, z) : halo.station.near ? halo.floor(x, z) : race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
 const regolith = { c: [0x8b8396, 0xa1a0ac, 0xc5cad6] }, HALF = new THREE.Quaternion(1, 0, 0, 0)
 function over() { // half way to the moon up and down change places, see lunar.js. The camera turns over with everything else, so nothing shows
   if (!lost(f.pos)) return
-  if (gun.on && gun.to && aloft(f.pos.y) && !globe.i) { past(f.pos); visit(gun.to) } else { flip(f.pos); visit(0) } // another world takes the moon's place while there is nothing to see but streaks
+  if (gun.on && gun.to && !globe.i) { (aloft(f.pos.y) ? past : flip)(f.pos); visit(gun.to) } else { flip(f.pos); visit(0) } // another world takes the moon's place while there is nothing to see but streaks
   wasAt.copy(f.pos); f.vel.set(f.vel.x, -f.vel.y, -f.vel.z); f.q.premultiply(HALF); rig.premultiply(HALF); fx.clearRibbons()
 }
 function ride_() { // the rocket
@@ -585,7 +588,7 @@ function fly() {
   if (f.spec.rocket) return ride_()
   if (f.spec.heli) return lift()
   wasAt.copy(f.pos)
-  if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(canRail(f) && t % 8 < 4 ? (gp.name ? 'D-PAD DOWN' : pad.on ? 'TAP RAILGUN' : 'H') + (aloft(f.pos.y) ? outward() ? ' TO RAILGUN TO ' + nameOf(1) : gun.far && t % 16 < 8 ? ' TWICE FOR ' + nameOf(1) : ' TO RAILGUN HOME' : ' TO RAILGUN TO THE MOON') : gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, halo.station.near ? halo.floor : aloft(f.pos.y) ? level : ground); if (f.throttle < .1 && f.v > 20 && !halo.station.near) fx.dust(f, regolith); return }
+  if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, halo.station.near ? halo.floor : aloft(f.pos.y) ? level : ground); if (f.throttle < .1 && f.v > 20 && !halo.station.near) fx.dust(f, regolith); return }
   if (gun.on) { stepRail(DT, f, { punch }); over(); return }
   f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f)) : Infinity; const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
@@ -771,7 +774,7 @@ export function step() {
   stepHeat(DT, t, T, !!dead, !rush.on && !front.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepTow(DT, f, !dead); stepWater(DT, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && (!f.spec.ship && !f.spec.rocket || career.job)) // a ship can't get to the towns that ring
   if (career.on) careerStep()
   stepConvoy(DT, f, !dead); stepColony(DT)
-  gun.far = gun.free && !net.on && career.job?.kind !== 'moon'; stepScan(DT, f, !dead); stepFinds(DT, f, !dead, f.landed && f.speed < 4 && !baseDist(f.pos.x, f.pos.z)); stepMeteors(DT, f, !dead)
+  gun.far = gun.free && !net.on && career.job?.kind !== 'moon'; stepCard(f, !dead && !title, outward() && 1); stepScan(DT, f, !dead); stepFinds(DT, f, !dead, f.landed && f.speed < 4 && !baseDist(f.pos.x, f.pos.z)); stepMeteors(DT, f, !dead)
   showDust(f, f.space && !f.landed && !dead && !gun.on, camera.position, scene)
   { const hot = stepGlow(DT, f, !dead && !f.tank ? body : null, NOISE); if (hot > .1) fx.jolt(hot * .3); reach(f.pos.y) }
   stepSonic(DT, dead || gun.on ? null : f, net.others(), seen > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
@@ -780,12 +783,17 @@ export function step() {
   fx.stepFx(DT, f, !dead, firing(), camera.position)
   recordTape(net.on ? Date.now() / 1000 : t, f, RIDES.indexOf(ride), ride.model, PAINTS[worn()[0]], input, !dead, firing(), net.others())
 }
+const live = document.getElementById('g-live')
+function spin() { // the vehicle page's one live model. What is behind the page waits
+  const r = RIDES[titleUi.chosen()], now = performance.now() / 1000; if (r !== ride) { r.f.throttle = 0; r.f.gear = 1; r.model.pose(r.f, STILL, 9, now, 0, 0) } turntable(r.model.o, live, .6 + now * .5)
+}
 export function draw() {
+  if (garage.open) { spin(); if (title || !net.on) return }
   showPad(f, !front.on)
   if (tape.on) { placeTape(); luna.drawMoon(); planet.drawPlanet(t); aimSun(tape.eye); render(detail.level); return }
   halo.model.visible = false; luna.hide(); planet.hidePlanet(); hideFinds(); hideOrbiters(); hideColony(); hideConvoy()
   if (title) { // no sky ahead to light, so the shadows can be fine
-    ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); if (f.spec.ship) titleCamera(ride.show, t, titleUi.picking(), stage, -1, 12); else if (f.spec.rocket) titleCamera(ride.show, t, titleUi.picking(), stage, 0, 22); else titleCamera(ride.show, t, titleUi.picking()); aimSun(stage, f.spec.ship ? 200 : 70); render(detail.level); return
+    ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); if (f.spec.ship) titleCamera(ride.show, t, stage, -1, 12); else if (f.spec.rocket) titleCamera(ride.show, t, stage, 0, 22); else titleCamera(ride.show, t); aimSun(stage, f.spec.ship ? 200 : 70); render(detail.level); return
   }
   if (replay.on) { aimSun(o.copy(replay.best.p)); render(detail.level); return drawReplay() }
   if (photo.on) { // the whole screen is the picture
@@ -795,13 +803,14 @@ export function draw() {
   if (halo.station.near || aloft(f.pos.y)) aimSun(o.copy(f.pos).setY(halo.station.near ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y))); else aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
   const view = f.spec.rocket ? 0 : seen
-  drawHud({ dock: f.spec.orbit && !dead && !f.landed && f.pos.y > HIGH ? haven() : null, f, input, view, seeker, aim, alive: !dead && !haul.on && !walk.on, out: walk.on, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: gun.on ? f.pos.y - 99999 : halo.station.near && f.pos.y > halo.station.p.y ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
+  drawHud({ dock: f.spec.orbit && !dead && !f.landed && !gun.on && f.pos.y > HIGH ? haven() : null, f, input, view, seeker, aim, alive: !dead && !haul.on && !walk.on, out: walk.on, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: gun.on ? f.pos.y - 99999 : halo.station.near && f.pos.y > halo.station.p.y ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
+  drawCard(pad.on, !dead && !haul.on && !walk.on)
   { const key = gp.name ? 'PAD' : pad.on ? '' : 'T'; if (career.on) drawPhone(view > .55 && !dead, pad.on, key, t, !replay.on); else drawComms(view > .55 && !dead, !!f.tank, pad.on, key, t, !replay.on) }
   drawScan(pad.on, !dead && view < .5 && !haul.on && !convoy.stage)
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
   drawRace(view, pad.on, !dead); drawFront(view, pad.on, !dead); drawParty(view, pad.on)
   drawRush(view, pad.on, !dead || down.on, dead > 1e8 && friend()?.owner.name)
-  drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.coop ? 'Guns' : 'Skip' : walk.on ? 'Jets' : f.spec.rocket ? 'Engine' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0), !dead && solo() && !f.spec.rocket && !waiting() && wing, haul.on && haul.what === 'raise' ? 'Skip' : walk.on ? 'Reel in' : f.canDrop || tow.ready ? 'Drop' : canTow(f) ? tow.held ? 'Let go' : 'Grab' : canBoard() ? f.spec.ship ? 'Ashore' : 'Board' : career.on && !dead && home(f) ? 'Jobs' : !dead && (gun.on ? !gun.stage && gun.moon && gun.far && 'Aim' : canRail(f) ? 'Railgun' : canPlant(f) ? 'Light' : canName() ? 'Name' : drifts() && 'Drift'), winch.on, !!quest.box)
+  drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.coop ? 'Guns' : 'Skip' : walk.on ? 'Jets' : f.spec.rocket ? 'Engine' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0), !dead && solo() && !f.spec.rocket && !waiting() && wing, haul.on && haul.what === 'raise' ? 'Skip' : walk.on ? 'Reel in' : f.canDrop || tow.ready ? 'Drop' : canTow(f) ? tow.held ? 'Let go' : 'Grab' : canBoard() ? f.spec.ship ? 'Ashore' : 'Board' : career.on && !dead && home(f) ? 'Jobs' : !dead && (gun.on ? false : canRail(f) ? !card.on && 'Railgun' : canPlant(f) ? 'Light' : canName() ? 'Name' : drifts() && 'Drift'), winch.on, !!quest.box)
 }
 
 // Fixed 60 Hz steps; a frame is drawn only when the simulation moved.
@@ -825,7 +834,7 @@ function loop(now) {
   if (photo.on) { stepPhoto(dt, f.pos); if (!net.on) { if ((acc += dt) >= TICK - 1e-6) { draw(); acc = 0 } slow = 0; return } }
   if (map.open) { if (active) stepMap(dt); acc = 0; slow = 0; return }
   if (office.open || story.open) { if ((acc += dt) < TICK * 2 - 1e-6) return; talkOn(acc); acc = slow = 0; if (now - still > 250) { draw(); still = now } return }
-  if (!net.on && (!active || menu.open)) { if (now - still > 250) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
+  if (!net.on && (!active || menu.open)) { if (now - still > (garage.open ? 30 : 250)) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
   // Frames that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
   if (dt > .021) { slow++; late += dt } else if (slow) { late -= late / slow; slow-- }
   if (slow > 90 && before >= 0) { const each = late / slow; if (before && each > before * .95) { setDetail(detail.level - 1); before = -1 } else if (detail.level < 3) { before = each; setDetail(detail.level + 1) } slow = late = 0 }
@@ -834,5 +843,5 @@ function loop(now) {
   if (owed > (idle() ? 1 : 0)) { draw(); game.frames++; owed = 0 }
 }
 const talkOn = dt => { if (story.open) stepScene(dt); else if (office.open) stepOffice(dt) }
-const game = window.game = { convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

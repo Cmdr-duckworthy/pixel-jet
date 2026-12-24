@@ -1,6 +1,6 @@
 // Xbox and PlayStation controllers, read once per frame through the browser's standard button layout.
-import { menu, end } from './touch.js'
-const title = document.getElementById('title'), album = document.getElementById('album'), war = document.getElementById('map'), office = document.getElementById('office'), scene = document.getElementById('scene'), page = () => scene.open ? scene : office.open ? office : album.open ? album : war.open ? war : end.open ? end : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
+import { menu, end, garage } from './touch.js'
+const title = document.getElementById('title'), album = document.getElementById('album'), war = document.getElementById('map'), office = document.getElementById('office'), scene = document.getElementById('scene'), page = () => scene.open ? scene : office.open ? office : album.open ? album : war.open ? war : end.open ? end : garage.open ? garage : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
 export const gp = { name: '', x: 0, y: 0, yaw: 0, throttle: 0, lookX: 0, lookY: 0, fire: false }
 const AXES = ['x', 'y', 'yaw', 'throttle', 'lookX', 'lookY']
 const dead = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86
@@ -18,7 +18,7 @@ export function pollGamepad({ press, wake, found }) {
   was = b
   if (pressed.length) wake()
   if (page()) { // the left stick moves through a menu like the d-pad
-    const y = Math.abs(g.axes[1]) > .6 ? Math.sign(g.axes[1]) : 0; if (y && y !== tilted) { pressed.push(y < 0 ? 12 : 13); wake() } tilted = y
+    const [x, z] = g.axes, y = Math.abs(z) > .6 ? z < 0 ? 12 : 13 : Math.abs(x) > .6 ? x < 0 ? 14 : 15 : 0; if (y && y !== tilted) { pressed.push(y); wake() } tilted = y
     still(); for (const i of pressed) if (page()) inMenu(i); return
   }
   gp.x = dead(g.axes[0]); gp.y = dead(g.axes[1]); gp.lookX = dead(g.axes[2]); gp.lookY = dead(g.axes[3])
@@ -32,7 +32,9 @@ function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu b
   if (album.open && (i === 1 || i === 9)) return album.close()
   if (war.open && (i === 1 || i === 8 || i === 9)) return war.close()
   if (end.open && (i === 1 || i === 9)) return document.getElementById('e-main').click()
-  if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : !document.getElementById('t-shop').hidden ? document.getElementById('t-shop').requestSubmit() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
+  if (garage.open && (i === 1 || i === 9)) return garage.dispatchEvent(new Event('cancel', { cancelable: true }))
+  if (garage.open && (i === 4 || i === 5)) { const l = [...document.getElementById('g-tabs').children].filter(b => !b.hidden); return l[(l.findIndex(b => b.matches('.on')) + (i > 4 ? 1 : -1) + l.length) % l.length].click() } // the shoulder buttons turn the tabs
+  if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
   const on = document.activeElement, items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent), at = items.indexOf(on)
   if (i > 13 && on.type === 'range') { i > 14 ? on.stepUp() : on.stepDown(); on.oninput(); return on.onchange() }
   let to
@@ -45,7 +47,7 @@ function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu b
   }
   to?.focus({ focusVisible: true })
   const now = document.activeElement
-  if (i > 11 && now.type === 'radio' && at0.id === 'title') now.click() // in the picker, moving is choosing
+  if (i > 11 && now.type === 'radio' && (at0 === title || at0 === garage)) now.click() // in the picker, moving is choosing
   if (i === 0) now.name === 'pick' ? now.form.requestSubmit() : now.click()
 }
 // The arrow keys do the same between buttons. Lists, sliders and text have their own use for them

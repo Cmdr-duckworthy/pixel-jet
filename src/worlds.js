@@ -13,16 +13,19 @@ const LANDS = {
   4: { name: 'FROST FIELDS', js: (x, z, s) => ss(.6, .64, noise(x / 300, z / 300, s + 8)) * 30 + ss(.72, .75, noise(x / 640, z / 640, s + 9)) * 60, glsl: 'return ss(.6,.64,en(p/300.,s+8))*30.+ss(.72,.75,en(p/640.,s+9))*60.;' },
 }
 // Hand made. ground: which lands lie where one slow noise is high, where it is low, and the same for a second one in between. air: how thick, against home. g: how heavy things are
-// map: its colours on the round map, low to high
+// far: how many moon trips away it is. map: its colours on the round map, low to high
 // mist: what the air does over each of them: colour, how fast it swallows what is far off, dust blowing. rows: what a scan says, in the order it finds out
 export const WORLDS = [null, {
-  id: 1, seed: 500, ground: [1, 2, 3, 4], air: .4, g: .4, low: 0xd9a07a, high: 0x906752, halo: 0xe8b48c, rim: 0xd18f67,
+  id: 1, far: 4, seed: 500, ground: [1, 2, 3, 4], air: .4, g: .4, low: 0xd9a07a, high: 0x906752, halo: 0xe8b48c, rim: 0xd18f67,
   mist: [[0xcf9478, 5.2, .3], [0xe0a468, 11, 1], [0xecd6bc, 3.2, .1], [0xb0b4bc, 6.5, .45]],
   odd: 'THE DUST FALLS UP', rows: [['SHAPE', 'SOLID, SMALL'], ['GROUND', 'DUNES, SALT, ROCKS'], ['AIR', 'THIN. LONG WINGS ONLY'], ['GRAVITY', 'UNDER HALF OF HOME'], ['LIGHT', 'PALE SUN, RED HAZE'], ['LIFE', 'GLOWS IN DEEP CANYONS']],
   map: [[70, 44, 46], [176, 96, 70], [204, 132, 92], [150, 84, 70]],
   finds: [['wreck', 'Wing with no name'], ['lamp', 'Lamp, still warm'], ['stone', 'Stone that hums']], // left about by somebody, see finds.js. Nobody is told
   names: ['EMBER', 'RUST', 'TERRACOTTA', 'NEW HARROW', 'BISCUIT', 'JUNE'],
 }]
+// The two everybody knows already. They have cards too
+export const HOMECARD = { name: 'HOME', odd: 'PEOPLE WAVE BACK', map: ['#2f5f8f', '#4f8cb8', '#7fae5a'], rows: [['SHAPE', 'ROUND, MOSTLY WET'], ['GROUND', 'SEA, FARMS, CITIES'], ['AIR', 'JUST RIGHT'], ['GRAVITY', 'NORMAL'], ['LIGHT', 'GOLDEN'], ['LIFE', 'JUNE, MOSTLY']] }
+export const MOONCARD = { name: 'THE MOON', odd: 'NO WEATHER, EVER', map: ['#686077', '#a8a9b8', '#c5cad6'], rows: [['SHAPE', 'SOLID, GREY'], ['GROUND', 'DUST, CRATERS'], ['AIR', 'NONE'], ['GRAVITY', 'A SIXTH OF HOME'], ['LIGHT', 'HARSH, BLACK SKY'], ['LIFE', 'YOUR BASE']] }
 export const world = { i: 0, get card() { return WORLDS[world.i] } } // which one is in the far slot. 0: the moon
 // How much of each of its lands there is at a place, 0 to 1. What is left over is plain gravel
 export function lands(x, z, c = world.card) {
