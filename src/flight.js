@@ -28,6 +28,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // heli: held up by a rotor, so it hovers whenever it is off the ground and never flies on wings
 // hyper: engines that go on breathing at the edge of space, and about how fast they get it there
 // orbit: a thruster for space, see coast(). nimble: how fast it can swing its flight path round (radians a second) however fast it is going. Its engines ease off in a hard turn, or it would run wide
+// drift: can go on the way it was going while its nose looks somewhere else, see drifting in coast()
 // tug: carries things on two arms, see tow.js
 // glide: how much of the usual drag its long wings have
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds, dash: the same high up; stand: how high it sits on its wheels
@@ -48,6 +49,7 @@ export const JETS = {
   14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, dash: 800, tip: [4.75, .75, 3.6] }, // Starling
   19: { stand: 1.25, thrust: .55, roll: .6, slow: .4, prop: true, steady: 1.5, glide: .4, tip: [10.2, 1.8, -.5] }, // Albatross
   18: { stand: 2.6, thrust: 2, roll: .8, pitch: .8, slick: .2, hyper: 700, orbit: true, nimble: .6, cruise: 260, dash: 600, tug: true, tip: [5, 0, 3.5] }, // Mule
+  20: { stand: 1.5, thrust: 2.9, roll: 1.8, pitch: 1.4, vector: 1, slick: .15, hyper: 800, orbit: true, drift: true, nimble: 1.2, cruise: 280, dash: 700, tip: [4, .95, -1] }, // Wren
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
@@ -116,7 +118,8 @@ export class Flight {
       this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
       axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize()
     }
-    this.vel.y += this.sink; let v = this.vel.length(); if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
+    this.vel.y += this.sink; let v = this.vel.length(); if (this.drifting && v > .5) { this.pos.addScaledVector(this.vel, DT); this.vel.y -= this.sink; this.retro *= .8; return Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false }) } // engines off the path: it keeps going, whatever the nose looks at
+    if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
     this.retro += (clamp((v - want - 4) / 60, 0, 1) - this.retro) * .2
     v += clamp(want - v, -(1900 + Math.max(0, v - top) * 2) * DT, 1500 * DT)
     const weight = aloft(this.pos.y) ? 1 - ease((this.pos.y - MOON - 500) / 3000) : 0; this.sink += clamp(24 * weight * (1 - ease((v - 20) / 90)) - this.sink, -20 * DT, G * (world.card?.g ?? 1 / 6) * DT)

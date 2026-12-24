@@ -25,6 +25,15 @@ const TALKS = {
     up: ['vale', 'happy', 'I HAVE A ROCKET. USED. ONE OWNER. IF WE FLY OTHER PEOPLES SATELLITES IT PAYS FOR OUR OWN STATION', ['OUR OWN STATION', 'june', 1], ['USED', 'june']],
     june: ['june', 'happy', 'THERE IS ROOM BESIDE THE RUNWAY. MIND THE CHICKENS', ['LET US BUILD IT', null, 1], ['WE HAVE CHICKENS', null]],
   },
+  field: { // the first harvest on another world is over, and everybody has crowded into the porch, or onto the screen
+    start: ['toby', 'happy', 'IT CAME UP GREEN. ACTUAL GREEN. MY GRANDMOTHER SAT DOWN IN IT AND WILL NOT MOVE', ['GIVE HER A CHAIR', 'name', 1], ['HOW DOES IT TASTE', 'taste']],
+    taste: ['toby', 'calm', 'LIKE FERNWICK. BEFORE. I DID NOT EXPECT TO TASTE THAT AGAIN', ['ME NEITHER', 'name', 1], ['WHAT NOW', 'name']],
+    name: ['toby', 'happy', 'WE HAD A VOTE. IT IS CALLED NEW FERNWICK. THE GOAT ABSTAINED', ['GOOD NAME', 'finch', 1], ['POOR GOAT', 'finch', 1]],
+    finch: ['finch', 'worried', 'I WAS ONLY GOING TO DROP OFF THE POST. BUT THEY HAVE A SKY WITH NOTHING IN IT. I AM STAYING', ['WE WILL MISS YOU', 'kes', 1], ['WHO DOES THE COWS', 'kes']],
+    kes: ['kestrel', 'smug', 'SO THE BIG SHIP NEEDS A PILOT. FOUR HUNDRED MORE PEOPLE ARE PACKED. DO NOT MAKE ME ASK', ['IT IS YOURS', 'yes', 1], ['ASK', 'ask']],
+    ask: ['kestrel', 'worried', 'PLEASE. THERE. YOU HEARD IT ONCE', ['IT IS YOURS', 'yes', 1], ['WELCOME ABOARD', 'yes', 1]],
+    yes: ['kestrel', 'happy', 'THEN FLY NEXT TO ME. NOT BEHIND ME. I HAVE HAD ENOUGH OF THAT VIEW', ['SEE YOU THERE', null, 1], ['WE WILL SEE', null]],
+  },
   rival: {
     start: ['kestrel', 'smug', 'FIRST ONE THROUGH THE LAST RING GETS PAID. THE OTHER ONE GETS A NICE VIEW OF MY TAIL', ['YOU TALK A LOT', 'talk', 1], ['WHY RACE ME', 'why']],
     why: ['kestrel', 'calm', 'BECAUSE EVERYONE ELSE ROUND HERE STOPPED FLYING. SO DO NOT STOP', ['I WILL NOT', null, 1], ['EAT MY SMOKE', null]],

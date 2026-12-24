@@ -14,6 +14,10 @@ import { canRail } from './railgun.js'
 import { podMesh } from './raise.js'
 import { blaze, shore } from './missions.js'
 import { supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, north, far, survey } from './company.js'
+import { goods, hullJob, boarding, escort as convoyed, share as kept } from './convoy.js'
+import { place as town, FIELD_AT, gate } from './colony.js'
+import { world } from './worlds.js'
+import { MOON, aloft, lunar } from './lunar.js'
 import { race } from './races.js'
 import { COURSES, bored } from './racemap.js'
 import { LOOK } from './rival.js'
@@ -22,6 +26,7 @@ import { say, misting, player, swapTo, AMMO } from './fx.js'
 import * as sfx from './audio.js'
 
 const PORCH = new THREE.Vector3(BASE.x + 112, BASE.h, BASE.z + 6), INK = 0x303048, WOOD = 0xa87850, DARKER = 0x7d5840, CREAM = 0xf3e4cf
+const floor = (x, z) => world.i ? MOON + lunar(x, z) : ground(x, z), dusts = j => j.kind === 'dust' || j.kind === 'field' // the first field on another planet is dusted like any other
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), title = s => s[0] + s.slice(1).toLowerCase()
 export const home = f => f.landed && f.speed < 4 && !canRail(f) && (onStrip(f.pos) || luna.onStrip(f.pos)) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
 
@@ -88,9 +93,20 @@ const yard = new THREE.Group(), YARD = { k: 'yard', kind: 'porch', x: BASE.x - 1
 }
 export function showYard() { const c = career.data; yard.visible = !!career.on && c.up > 5 && (c.own.includes(14) || c.own.includes(18)); boxes.forEach((m, i) => { m.visible = i >= c?.moon + (career.job?.kind === 'moon') }) }
 
+// The departure hall, from the day the ship is ready: a long glass front, a clock and a roof like a wing. The families wait in front of it, see colony.js
+const hall = new THREE.Group(), HALL = { k: 'hall', kind: 'porch', x: gate.hall.x, y: BASE.h, z: gate.hall.z, w: 17, h: 14, bear: () => true }; hall.visible = false; scene.add(hall)
+{
+  const b = new Build(); box(b, 0, -1, 3, 52, 1.5, 42, 0x8b8396, 0x6f6e84); box(b, 0, .5, -4, 46, 9, 18, CREAM, 0xc9b99c); box(b, 0, 1.4, 5.1, 40, 6.8, .4, 0x2f6a6e); for (let i = 0; i < 9; i++) { box(b, -18 + i * 4.5, 1.6, 5.4, 3.7, 4.4, .2, i % 4 === 1 ? 0xffe9a0 : 0x7cc7c4); box(b, -20.2 + i * 4.5, .5, 5.5, .5, 8.6, .5, CREAM) } box(b, 0, .5, 5.8, 7, 5.6, .3, 0xffe9a0)
+  b.poly([[-26, 10, 12], [26, 10, 12], [26, 13.4, -2], [-26, 13.4, -2]], 0x2f8a86).poly([[-26, 13.4, -2], [26, 13.4, -2], [26, 9.6, -15], [-26, 9.6, -15]], 0x236a66).poly([[-26, 9.5, 12], [26, 9.5, 12], [26, 12.9, -2], [-26, 12.9, -2]], 0x1c4a52); for (const x of [-24, 24]) box(b, x, .5, 11, .9, 9.6, .9, CREAM)
+  box(b, -13, 10.6, 12.2, 21, 3, .5, 0x1c2850); for (let i = 0; i < 6; i++) box(b, -21.4 + i * 3.3, 11.4, 12.5, 2.2, 1.5, .2, 0xe8b050); box(b, 14, 10, 12.2, 5, 5, .6, CREAM, 0xe8b050); box(b, 14, 12.4, 12.6, .5, 2, .2, INK); box(b, 14.8, 12.2, 12.6, 1.8, .5, .2, INK)
+  for (const [x, z, c] of [[-16, 17, 0xd9542f], [-14, 19, 0x4d7792], [16, 18, 0xe8b050], [18.6, 16.6, 0x7d5840], [17, 21, 0xd9542f]]) { box(b, x, .5, z, 2.2, 1.8, 1.2, c); box(b, x, 2.3, z, .9, .3, .3, INK) } for (const x of [-8, 8]) { box(b, x, 1.3, 9, 7, .4, 1.6, WOOD); for (const s of [-1, 1]) box(b, x + s * 2.8, .5, 9, .4, .8, 1.4, INK) }
+  hall.add(b.mesh(paint)); hall.position.set(HALL.x, HALL.y, HALL.z); hall.rotation.y = Math.PI / 2
+}
+export const showHall = () => { hall.visible = !!career.on && (career.data.worlds[1]?.col ?? 0) > 4 }
+
 // The practice fields are farms like any other, only that nobody but a career has them
 const OWN = [{ x: 240, z: -112, name: 'east field' }, { x: 240, z: 16, name: 'south field' }], MINE = { '0,-1': { ...OWN[0], tone: .3 }, '0,0': { ...OWN[1], tone: .7 } }
-export function openHarrow(on) { if (!!plots.own !== on) { plots.own = on ? MINE : null; resetWorld() } porch.visible = on; showShed(); showCentre(); showYard(); if (!on) { sheet.visible = poles.visible = false; begun = false } }
+export function openHarrow(on) { if (!!plots.own !== on) { plots.own = on ? MINE : null; resetWorld() } porch.visible = on; showShed(); showCentre(); showYard(); showHall(); if (!on) { sheet.visible = poles.visible = false; begun = false } }
 
 // Where a job is, out of what is around: the same all day
 const ISLES = ['Gull Rock', 'Heron Isle', 'Little Skerry', 'Lantern Isle', 'Teapot Island', 'Seal Point']
@@ -103,6 +119,7 @@ export function where(kind, seed, day, ride) {
   if (kind === 'parcel' || kind === 'mail') { const p = route(BASE, r(2), r(3), far); return p && { ...p, quick: kind === 'mail', name: title(p.to.name) } }
   if (JOBS[kind].town || kind === 'jump') { const p = route(BASE, r(4 + kind.length), r(3), far, ride === 2 || ride === 3); return p && { x: p.town.x, z: p.town.z, town: p.town, heavy: kind === 'front', name: title(p.town.name) } }
   if (kind === 'haul') return north
+  if (kind === 'field') { const p = town(); return p && { x: p.x + FIELD_AT.x, z: p.z + FIELD_AT.z, name: 'first field' } }
   if (kind === 'fire') {
     if (day % 3 === 1) { const a = r(5) * 6.28, x = VOLCANO.x + Math.sin(a) * 370, z = VOLCANO.z + Math.cos(a) * 370; return { x, z, name: 'volcano slope', ok: (x, z) => { const d = Math.hypot(x - VOLCANO.x, z - VOLCANO.z); return d > 230 && d < 520 && height(x, z) > 8 } } }
     if (day % 3 === 2) for (let i = 0; i < 6; i++) { const p = route(BASE, r(20 + i), .5, far); if (p && shore(p.town.x, p.town.z)) return { x: p.town.x, z: p.town.z, name: title(p.town.name) + ' fire', spots: p.town.houses.map(h => ({ x: h.x + 7, z: h.z + 7, y: height(h.x + 7, h.z + 7) + BH })) } }
@@ -123,29 +140,30 @@ const poles = new THREE.Group(); poles.visible = false; scene.add(poles) // a fl
 { const b = new Build(); for (let i = 0; i < 6; i++) box(b, 0, i * 6, 0, 1.6, 6, 1.6, i % 2 ? CREAM : 0xe8622e, i % 2 ? 0xd8c9a8 : 0xb8481e); box(b, 5.4, 28, 0, 9, 7, .5, 0xffb02e, 0xe8622e); for (let i = 0; i < 4; i++) poles.add(b.mesh(paint)) }
 function lay(f) { // follows the ground
   const at = [], uv = [], idx = [], W = FIELD.w / 8, D = FIELD.d / 8
-  for (let k = 0; k <= D; k++) for (let i = 0; i <= W; i++) { at.push(f.x + i * 8, ground(f.x + i * 8, f.z + k * 8) + .45, f.z + k * 8); uv.push(i / W, k / D); if (i < W && k < D) { const n = k * (W + 1) + i; idx.push(n, n + W + 1, n + 1, n + 1, n + W + 1, n + W + 2) } }
+  for (let k = 0; k <= D; k++) for (let i = 0; i <= W; i++) { at.push(f.x + i * 8, floor(f.x + i * 8, f.z + k * 8) + .45, f.z + k * 8); uv.push(i / W, k / D); if (i < W && k < D) { const n = k * (W + 1) + i; idx.push(n, n + W + 1, n + 1, n + 1, n + W + 1, n + W + 2) } }
   const g = sheet.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); ink.fillStyle = '#ffdf9c'; ink.fillRect(0, 0, FIELD.w, FIELD.d); ink.fillStyle = '#f2c274'; for (let z = 8; z < FIELD.d; z += 16) ink.fillRect(0, z - 1, FIELD.w, 2); ink.fillStyle = '#ff7a2a'; for (const [x, z, w, d] of [[0, 0, FIELD.w, 3], [0, FIELD.d - 3, FIELD.w, 3], [0, 0, 3, FIELD.d], [FIELD.w - 3, 0, 3, FIELD.d]]) ink.fillRect(x, z, w, d)
-  dye.needsUpdate = true; sheet.visible = poles.visible = true; poles.children.forEach((o, i) => { const x = f.x + (i % 2) * FIELD.w, z = f.z + (i >> 1) * FIELD.d; o.position.set(x, ground(x, z), z) })
+  dye.needsUpdate = true; sheet.visible = poles.visible = true; poles.children.forEach((o, i) => { const x = f.x + (i % 2) * FIELD.w, z = f.z + (i >> 1) * FIELD.d; o.position.set(x, floor(x, z), z) })
 }
 const squares = new Uint8Array(ACROSS * DOWN), work = { share: 1, extra: 0, n: 0, near: false, laid: false, level: 0, all: 0, told: 0 }
 const SAY = [[.25, 'THAT IS A TIDY START'], [.5, 'HALF WAY. MIND THE TRACTOR'], [.75, 'I CAN SMELL IT FROM THE PORCH. LOVELY']]
 export const dusting = { squares, work, sheet }
+const grown = () => { career.data.worlds[1].col = 8; write(); return 'SOMETHING GREEN. ON ANOTHER PLANET. YOU DID THAT' }
 export const dust = {
-  limit: 1e6, late: '', get call() { return career.data.flights ? `DUST THE ${career.job.at.name.toUpperCase()}. LOW AND LEVEL` : 'DUST THE EAST FIELD. FLY LOW AND PRESS FIRE. ROWS NOT CIRCLES' },
-  find() { const f = career.job.at; squares.fill(0); Object.assign(work, { share: 0, extra: 0, n: 0, near: false, laid: false, level: 0, all: 0, told: 0 }); return { name: f.name.toUpperCase(), p: new THREE.Vector3(f.x + FIELD.w / 2, Math.max(0, height(f.x + FIELD.w / 2, f.z + FIELD.d / 2)) + 26, f.z + FIELD.d / 2) } },
+  limit: 1e6, late: '', get call() { return career.job.kind === 'field' ? 'THE FIRST FIELD. IT IS RED AND IT IS OURS. LOW AND LEVEL' : career.data.flights ? `DUST THE ${career.job.at.name.toUpperCase()}. LOW AND LEVEL` : 'DUST THE EAST FIELD. FLY LOW AND PRESS FIRE. ROWS NOT CIRCLES' },
+  find() { const f = career.job.at; squares.fill(0); Object.assign(work, { share: 0, extra: 0, n: 0, near: false, laid: false, level: 0, all: 0, told: 0 }); return { name: f.name.toUpperCase(), p: new THREE.Vector3(f.x + FIELD.w / 2, (world.i ? floor(f.x + 64, f.z + 48) : Math.max(0, height(f.x + FIELD.w / 2, f.z + FIELD.d / 2))) + 26, f.z + FIELD.d / 2) } },
   step(dt, t, f, on, left, alive) {
     if (!alive) work.near = false; if (!on || !alive) return
     const at = career.job?.at; if (!at) return; const dx = f.pos.x - at.x, dz = f.pos.z - at.z, far = Math.hypot(dx - FIELD.w / 2, dz - FIELD.d / 2)
     if (far < 1200 && !work.laid && chunks.size) { work.laid = true; lay(at) }
     if (far < 400 && !f.landed) work.near = true
-    const high = f.pos.y - f.spec.stand - surface(f.pos.x, f.pos.z), over = misting(f) && dx > -20 && dz > -20 && dx < FIELD.w + 20 && dz < FIELD.d + 20
+    const high = f.pos.y - f.spec.stand - surface(f.pos.x, f.pos.z, f.pos.y), over = misting(f) && dx > -20 && dz > -20 && dx < FIELD.w + 20 && dz < FIELD.d + 20
     if (over && high >= 70) { if ((work.high = (work.high ?? 0) - dt) <= 0) { work.high = 2; say('TOO HIGH') } } else if (over) {
       const was = Uint8Array.from(squares), n = mist(squares, dx, dz, 11 + high * .07) // the higher, the wider it drifts
       if (n) { work.n += n; work.share = work.n / squares.length; ink.fillStyle = '#8fb07e'; squares.forEach((v, i) => { if (v && !was[i]) ink.fillRect(i % ACROSS * 8, Math.floor(i / ACROSS) * 8, 8, 8) }); dye.needsUpdate = true; work.all++; work.level += Math.abs(f.bank) < .22 }
     }
     work.extra = work.all ? .2 * Math.max(0, work.level / work.all - .5) * 2 : 0
-    if (work.share > .97) { work.share = 1; return { won: 'EVERY LAST ROW. THE KETTLE IS ON' } }
-    if (work.near && work.share > .08 && (f.landed || far > 750 && work.share > .7)) return { won: work.share > .7 ? 'THAT WILL DO NICELY. COME HOME' : 'I PAY FOR WHAT YOU SPRAY. IT IS A START' }
+    if (work.share > .97) { work.share = 1; return { won: career.job.kind === 'field' ? grown() : 'EVERY LAST ROW. THE KETTLE IS ON' } }
+    if (work.near && work.share > .08 && (f.landed || far > 750 && work.share > .7)) return { won: career.job.kind === 'field' && work.share > .7 ? grown() : work.share > .7 ? 'THAT WILL DO NICELY. COME HOME' : 'I PAY FOR WHAT YOU SPRAY. IT IS A START' }
     const s = SAY[work.told]; if (s && work.share > s[0]) { work.told++; return { say: s[1] } }
   },
   stop() { sheet.visible = poles.visible = false; return [] },
@@ -158,7 +176,7 @@ export const isle = {
   stop: () => [],
 }
 
-Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, far, survey })
+Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, far, survey, goods, hull: hullJob, board: boarding, convoy: convoyed })
 
 // Someone to race: Kestrel in a Mustang, round the course at a pace that suits what you fly, and a little better every time you win
 let mustang = null; const ace = () => mustang ??= (() => { const j = jetModel(8, true); coat(j, LOOK); return j.o })()
@@ -194,11 +212,12 @@ function rivals(dt, f, alive, j) {
   if (alive && flat(f.pos, c.to) < 420) { c.beaten = true; c.off = u; j.pay = Math.round(j.pay * .12) * 10; say('YOU WERE FIRST') } else if (u >= 1) { c.beaten = true; c.off = u; career.job.who = 'kestrel'; giveUp('TOO SLOW. THIS ONE IS MINE') }
 }
 // Seeing a job through. Returns 'home' when a race is over and it is time to go back
+const AWAY = ['survey', 'goods', 'trade', 'convoy', 'second', 'field'] // these end far from home, so home comes to you
 let begun = false, hurt = false, wait = 0, tries = 0
 export function forget() { settle(false); done(); begun = false; tries = chase.all = 0; if (mustang) mustang.visible = false; race.rival = null; drop() } // the player starts over, or leaves
 export function stepHarrow(dt, t, f, alive) {
   const j = career.job, near = flat(f.pos, PORCH)
-  if (near < 1800) { life.things.push(...solid); if (shed.visible) life.things.push(SHED); if (centre.visible) life.things.push(CENTRE); if (yard.visible) life.things.push(YARD); arm.rotation.z = near < 160 && !f.landed || near < 60 ? 2.5 + Math.sin(t * 9) * .4 : .1 }
+  if (near < 1800) { life.things.push(...solid); if (shed.visible) life.things.push(SHED); if (centre.visible) life.things.push(CENTRE); if (yard.visible) life.things.push(YARD); if (hall.visible) life.things.push(HALL); arm.rotation.z = near < 160 && !f.landed || near < 60 ? 2.5 + Math.sin(t * 9) * .4 : .1 }
   if (f.landed && !f.tank && Math.abs(f.pos.x - PORCH.x) < 11 && Math.abs(f.pos.z - PORCH.z) < 15) { f.pos.x = PORCH.x - 11.5; f.v = 0; f.throttle = 0 } // nobody drives into the porch
   if (alive && !f.landed && !f.tank) flown(dt)
   if (player.hp < 80) hurt = true; else if (hurt && player.hp >= 100) { hurt = false; if (alive) { patched(player.side * (1 + Math.random() * 2.4), (Math.random() - .5) * 1.2 - .8); write(); return 'aged' } }
@@ -212,10 +231,10 @@ export function stepHarrow(dt, t, f, alive) {
   if (!begun) {
     if (!alive || (wait -= dt) > 0) return; const as = [JOBS[j.kind].as ?? j.kind].flat(); wait = 1
     blaze.place = j.kind === 'fire' && j.at.x !== undefined ? j.at : null; const found = offer(f, as[(career.data.day + tries++) % as.length], j.at) // not every call has a place for it at once
-    if (found) { begun = quest.mark.plate = true; tries = 0; if (j.kind !== 'duel') answer(f); if (j.kind === 'dust') swapTo(AMMO.findIndex(a => a.spray)); if (j.kind === 'supply') swapTo(1); if (j.kind === 'jump') swapTo(2) } else if (tries > 40) { tries = 0; say('THEY SORTED IT OUT'); done() }
+    if (found) { begun = quest.mark.plate = true; tries = 0; if (j.kind !== 'duel') answer(f); if (dusts(j)) swapTo(AMMO.findIndex(a => a.spray)); if (j.kind === 'supply') swapTo(1); if (j.kind === 'jump') swapTo(2) } else if (tries > 40) { tries = 0; say('THEY SORTED IT OUT'); done() }
     return
   }
   if (j.rival || chase.all) rivals(dt, f, alive, j)
-  if (quest.stage === 'bye' && !career.over) { const n = settle(quest.won, j.kind === 'dust' ? work.share : 1, j.kind === 'dust' ? work.extra : 0); if (n) say(`PAID ${n}${career.wages ? ' AND ' + career.wages : ''}`) }
-  if (!quest.stage) { settle(false); done(); begun = false; chase.all = 0; if (mustang) mustang.visible = false; blaze.place = null; if (j.kind === 'survey') return 'home' } // the last words are said, or the call was let go
+  if (quest.stage === 'bye' && !career.over) { const n = settle(quest.won, dusts(j) ? work.share : ['convoy', 'second'].includes(j.kind) ? kept() : 1, dusts(j) ? work.extra : 0); if (n) say(`PAID ${n}${career.wages ? ' AND ' + career.wages : ''}`) }
+  if (!quest.stage) { settle(false); done(); begun = false; chase.all = 0; if (mustang) mustang.visible = false; blaze.place = null; if (AWAY.includes(j.kind)) return 'home' } // the last words are said, or the call was let go
 }

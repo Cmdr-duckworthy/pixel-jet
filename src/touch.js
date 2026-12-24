@@ -167,7 +167,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
     put('--x', ox - r.left + 'px'); put('--y', oy - r.top + 'px'); put('--dx', x * REACH + 'px'); put('--dy', y * REACH + 'px')
   }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; stick.removeAttribute('style') })
   hold($('b-guns'), () => { keys.add('Space'); act('Space') }, null, () => keys.delete('Space'))
-  hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => act('KeyH'))
+  hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => { keys.add('KeyH'); act('KeyH') }, null, () => keys.delete('KeyH'))
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap

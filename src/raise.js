@@ -5,16 +5,18 @@ import * as THREE from 'three'
 import { camera } from './render.js'
 import { Build, shipMesh } from './jet.js'
 import { box, paint } from './life.js'
-import { station, model as halo, assemble, piece, PARTS, light, hull, block, beam, WHITE, PALE, GREY, BLACK, GLASS } from './station.js'
+import { station, model as halo, assemble, piece, PARTS, light, hull, block, beam, place as halfway, WHITE, PALE, GREY, BLACK, GLASS } from './station.js'
 import { shape, slot, make } from './orbiters.js'
 import * as luna from './moonbase.js'
 import { MOON } from './lunar.js'
 import { glow } from './railgun.js'
+import { ship as vessel, section, BERTH, SHIP_AT, place as town, low, show as liner, dressShip, out as people } from './colony.js'
+import { puff, jolt } from './fx.js'
 import * as sfx from './audio.js'
 
 const { smoothstep, clamp } = THREE.MathUtils, SPIN = .03, still = matchMedia('(prefers-reduced-motion: reduce)')
-const LONG = [22, 24, 26, 26, 28, 32, 20, 27, 27, 25, 34, 24, 15] // seconds: the small station, the five parts of Halo, the six loads for the moon and its railgun coming on
-export const raise = { n: 0, t: 0, get long() { return LONG[raise.n - 1] } } // n: 0 for nothing, 1 for the small station, 2 to 6 for Halo, 7 to 12 for the moon, 13 for the lights
+const LONG = [22, 24, 26, 26, 28, 32, 20, 27, 27, 25, 34, 24, 15, 30, 27] // seconds: the small station, the five parts of Halo, the six loads for the moon and its railgun coming on, the colony ship put together and the colony ship landing
+export const raise = { n: 0, t: 0, get long() { return LONG[raise.n - 1] } } // n: 0 for nothing, 1 for the small station, 2 to 6 for Halo, 7 to 12 for the moon, 13 for the lights, 14 and 15 for the colony ship
 export const DROP = [-62, 0, 450] // where a load comes down, from the middle of the base
 let parts = [], root = null, locks = [], lit = [], done = 0, base = null
 const at = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0)
@@ -72,6 +74,10 @@ const SCENES = [
     WIRES.forEach(([x0, z0, x1, z1], i) => { const g = wire(x0, z0, x1, z1); parts.gs.push(g); go(g, 10.4 + i * 2, 12.6 + i * 2, u => { g.visible = u > 0; g.scale.z = Math.max(.001, u) }, V(x1, 2, z1)) })
   },
   () => { const g = new THREE.Group(), b = new Build(); block(b, -3, 3, 1, 6, -4, 4, 0xd9a441, 0xe8b050); block(b, -3.2, 3.2, 3, 4, -4.2, 4.2, BLACK); g.add(b.mesh(hull)); base.add(g); parts.gs = [g]; const p = V(0, 0, 0); go(g, 8.6, 11.2, u => { const s = u ** 2.2 * 5200, k = Math.min(s, luna.railLong); luna.rail(k, p); g.position.copy(p); if (s > k) g.position.add(V(0, Math.sin(.85), -Math.cos(.85)).multiplyScalar(s - k)); g.rotation.x = Math.max(0, k - 760) / 900; g.visible = u < 1 }, V(112, 700, -900)) },
+  () => { // the colony ship: from the middle outwards, every piece from another side, and the lights come on home by home
+    parts.gs = [3, 2, 4, 1, 5, 0, 6, 7].map((k, i) => { const g = section(k), s = i % 2 ? 1 : -1; g.home = V(0, 0, 0); root.add(g); if (g.lit) { g.lit.visible = false; lit.push(g.lit) } go(g, 2 + i * 2.7, 5.4 + i * 2.7, k > 6 ? u => { g.visible = u > 0; const e = Math.max(.01, out(u)); g.scale.y = e; g.position.y = -20 * (1 - e) } : hang(g, V(s * 420, i % 3 * 160 - 120, (k - 3) * 90), s * .8), V(0, 24, [-180, -146, -88, -30, 25, 90, 158, 0][k])); return g })
+  },
+  () => { parts.gs = [] }, // it lands by itself, see show()
 ]
 const WIRES = [[-400, 130, -340, -190], [-340, -190, -110, -230], [-110, -230, 60, -420], [60, -420, 104, -860]]
 const wire = (x0, z0, x1, z1) => { const g = new THREE.Group(), b = new Build(); block(b, -1, 1, 0, 1.4, 0, 1, 0xd9542f, 0xe8803c); g.add(b.mesh(hull)); const l = Math.hypot(x1 - x0, z1 - z0); g.children[0].scale.z = l; g.position.set(x0, .3, z0); g.rotation.y = Math.atan2(x1 - x0, z1 - z0); base.add(g); return g }
@@ -96,43 +102,55 @@ const VIEWS = [
   [[9, .8, .2, 210, .03, [112, 20, 420]], [21, 1.1, .16, 760, .03, [112, 30, -150]], [99, 1.7, .1, 620, .04, [112, 190, -760]]],
   [[8, -.7, .35, 420, .03, [-440, 0, 20]], [12, -.5, .1, 300, .03, [-230, 40, -300]], [99, .5, .3, 900, .02, [-60, 60, -500]]],
   [[8.4, .5, .3, 620, .03, [112, 60, -60]], [99, .5, .08, 760, .01, [112, 260, -700]]],
+  [[9, .9, .25, 520, .04, [0, 0, -40]], [18, 2.2, .15, 480, .04, [0, 0, 20]], [99, .8, .2, 640, .04, [0, 0, 0]]],
+  [[10.5, .9, .06, 520, .02, [0, 120, 0]], [16, 1.25, .1, 330, .03, [20, 40, 60]], [99, 1.35, .16, 190, .03, [70, 14, 135]]],
 ]
-const CREW = [[14, 24, 20], [0, -10, 130], [20, 12, 6], [220, -10, 440], [175, 178, 26], [-300, 300, 54], [-300, 0, 285], [-90, 0, 470], [128, 0, 380], [140, 0, 300], [150, 0, 420], [-330, 0, 60], [150, 0, 480]] // where the people are busy
+const CREW = [[14, 24, 20], [0, -10, 130], [20, 12, 6], [220, -10, 440], [175, 178, 26], [-300, 300, 54], [-300, 0, 285], [-90, 0, 470], [128, 0, 380], [140, 0, 300], [150, 0, 420], [-330, 0, 60], [150, 0, 480], [40, 30, 0], [0, 0, 0]] // where the people are busy
 
-export function start(n) {
+export function start(n, hurt = [0, 0, 0]) {
   stop(); raise.n = n; raise.t = 0; done = 0; parts = []; lit = []
-  if (n > 6) { luna.assemble(Math.min(6, n - 7)); luna.site.busy = n > 12 ? 'power' : true; base = luna.model; const gs = n > 12 ? [] : luna.PARTS[n - 7].map(luna.piece); parts.gs = [...gs]; SCENES[n - 1](gs); if (n > 7 && n < 13) { base.add(box_); box_.add(jets) } }
+  if (n === 14) { root = new THREE.Group(); root.position.set(...BERTH); halo.add(root); base = root; liner.mode = 'off'; SCENES[13]() } else if (n > 14) { base = vessel; liner.mode = 'scene'; liner.hurt = hurt; people.t = -1; SCENES[14]() } else if (n > 6) { luna.assemble(Math.min(6, n - 7)); luna.site.busy = n > 12 ? 'power' : true; base = luna.model; const gs = n > 12 ? [] : luna.PARTS[n - 7].map(luna.piece); parts.gs = [...gs]; SCENES[n - 1](gs); if (n > 7 && n < 13) { base.add(box_); box_.add(jets) } }
   else if (n === 1) SCENES[0](); else { assemble(n - 2); halo.busy = true; base = halo; const gs = PARTS[n - 2].map(piece); root = null; SCENES[n - 1](gs); parts.gs = gs; lit = gs.filter(g => g.lit).map(g => g.lit); if (n > 4) for (const l of lit) l.visible = false }
-  base.add(ship, spark, ...crew); spark.visible = true; ship.visible = n < 7; for (const c of crew) c.visible = true
+  base.add(ship, spark, ...crew); spark.visible = true; ship.visible = n < 7 || n === 14; for (const c of crew) c.visible = n < 15
   sfx.whoosh()
 }
 export function stop() { // tidies up, wherever it was. rocket.js then shows the station as it really is
-  if (!raise.n) return; if (root) { slot(1).body.visible = true; root.traverse(o => o.geometry?.dispose()); root.removeFromParent() } for (const g of parts.gs ?? []) { g.traverse(o => o.geometry?.dispose()); g.removeFromParent() }
+  if (!raise.n) return; if (raise.n > 13) { liner.mode = ''; people.t = -1 } if (root) { if (raise.n === 1) slot(1).body.visible = true; root.traverse(o => o.geometry?.dispose()); root.removeFromParent() } for (const g of parts.gs ?? []) { g.traverse(o => o.geometry?.dispose()); g.removeFromParent() }
   for (const o of [ship, spark, ...crew]) { o.visible = false; o.removeFromParent() } box_.removeFromParent(); halo.busy = luna.site.busy = false; glow.geometry.setDrawRange(0, Infinity); halo.lag = 0; raise.n = 0; root = null; parts = []; for (const b of bits) b.t = 9
 }
 export function step(dt) { // true when it is over
   const { n } = raise; raise.t += dt; const { t } = raise, big = n > 1
-  for (const p of parts) { const u = clamp((t - p.a) / (p.b - p.a), 0, 1); p.move(u); if (u === 1 && !p.shut) { p.shut = true; lock(p.where.x, p.where.y, p.where.z, n > 6 ? 1.2 : big ? 2.2 : .8); sfx.clunk(); if (p.g.lit && n > 1 && n < 7) p.g.lit.visible = true } }
+  for (const p of parts) { const u = clamp((t - p.a) / (p.b - p.a), 0, 1); p.move(u); if (u === 1 && !p.shut) { p.shut = true; lock(p.where.x, p.where.y, p.where.z, n === 14 ? 2 : n > 6 ? 1.2 : big ? 2.2 : .8); sfx.clunk(); if (p.g.lit && n > 1 && n < 7) p.g.lit.visible = true } }
   if (n === 1) { const l = lit[0].geometry, all = l.attributes.position.count; l.setDrawRange(0, Math.floor(clamp((t - 16.2) / 3.4, 0, 1) * all / 6) * 6) } // one window after the other
   if (n > 4 && n < 7) { // the rings stand still until they are closed, then pick up speed until they are where the clock says
     const a = n === 5 ? 19 : 2, b = n === 5 ? 24 : 3, left = n === 6 ? 0 : t > b ? 0 : t > a ? (b - t) ** 2 / (2 * (b - a)) : a - t + (b - a) / 2; halo.lag = -SPIN * left // shortcut: only the first ring has to start from a stop
   }
   if (n === 6 && t > 24.5) { const lamps = halo.children.find(c => c.material === light), all = lamps.geometry.attributes.position.count; lamps.geometry.setDrawRange(0, Math.floor(clamp((t - 24.8) / 4.6, 0, 1) * all / 72) * 72); if (done < 1) { done = 1; sfx.whoosh() } } // from one end of the strip to the other
   if (n === 13) { glow.geometry.setDrawRange(0, Math.floor(clamp((t - 1.2) / 6, 0, 1) * glow.geometry.attributes.position.count / 24) * 24); if (t > 1.2 && t < 7 && Math.floor(t * 5) !== Math.floor((t - dt) * 5)) sfx.beep(110 * 2 ** (t / 3), .2, .08); if (t > 8.6 && done < 1) { done = 1; sfx.cannon() } }
+  if (n === 14 && t > 24.5) { const k = clamp((t - 24.5) / 3, 0, 1) * 3; [1, 0, 2].forEach((i, o) => { const g = lit[i].geometry, u = clamp(k - o, 0, 1); lit[i].visible = u > 0; g.setDrawRange(0, Math.round(u * g.attributes.position.count / 24) * 24) }) }
+  if (n === 15) { // down on its own fire, a wall of dust, then the ramp and everybody at once
+    const y = GROUND.p.y; if (t > 6 && t < 12.4) { jolt(.3 * smoothstep(t, 6, 11)); for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = 40 + (t - 6) * 26 * Math.random(); puff(GROUND.p.x + Math.sin(a) * r, y + 5, GROUND.p.z + Math.cos(a) * r * 2, 13 + (t - 6) * 2, 3, i ? 0xd18f67 : 0xb36852, 5) } }
+    if (t > 11 && done < 1) { done = 1; sfx.cannon(); jolt(1) } people.t = t > 16.5 ? t - 16.5 : -1
+  }
   for (const b of bits) if (b.t < 1.4) { b.t += dt; b.p.addScaledVector(b.v, dt); b.v.multiplyScalar(1 - 1.4 * dt) }
   const over = t > raise.long; if (!over && t > raise.long - 2.6 && done < 2) { done = 2; sfx.fanfare() }
   return over
 }
+function landing(t, now) { // what the colony ship does while it comes down
+  const p = town(), k = clamp(t / 11, 0, 1), y = 900 * (1 - k) ** 2.2; GROUND.p.set(p.x + SHIP_AT.x, MOON + p.y + low(SHIP_AT.x, SHIP_AT.z), p.z + SHIP_AT.z)
+  vessel.position.copy(GROUND.p).add(at.set(0, 48.6 + y, y * .4)); vessel.quaternion.setFromAxisAngle(at.set(1, 0, 0), .1 * (1 - k)); vessel.scale.setScalar(1); dressShip({ legs: smoothstep(t, 3, 5.5), ramp: smoothstep(t, 13, 16), burn: t < 11.6 ? 1 : 0, hurt: liner.hurt }, now)
+}
+const DOCK = { p: V(0, 0, 0), a: 0 }
 const GROUND = { p: V(0, MOON, 0), a: 0 }
 export function show(orbit, now) { // orbit: how far the player has turned the camera
-  const { n, t } = raise, big = n > 1, i = VIEWS[n - 1].findIndex(w => t < w[0]), [, yaw, pitch, far, turn, to] = VIEWS[n - 1][i], since = t - (i ? VIEWS[n - 1][i - 1][0] : 0)
-  const come = 1 - out(t, 0, 2.4), leave = Math.max(0, t - (n === 1 ? 9 : 6)) ** 2 * 14, moon = n > 6, size = big ? 5 : 1; ship.scale.setScalar(size)
+  const { n, t } = raise; if (n === 15) landing(t, now); const big = n > 1, i = VIEWS[n - 1].findIndex(w => t < w[0]), [, yaw, pitch, far, turn, to] = VIEWS[n - 1][i], since = t - (i ? VIEWS[n - 1][i - 1][0] : 0)
+  const come = 1 - out(t, 0, 2.4), leave = Math.max(0, t - (n === 1 ? 9 : 6)) ** 2 * 14, moon = n > 6 && n !== 14, size = big ? 5 : 1; ship.scale.setScalar(size)
   if (n === 1) ship.position.set(0, 0, 178 + come * 260 + leave); else ship.position.set(-150 - leave * .3, 210 + leave * .2, 420 + come * 700 + leave)
   if (moon) { const k = Math.max(0, 1 - t / 3.2), h = k * k * 260; box_.position.set(DROP[0], h, DROP[2]); jets.visible = k > .02; jets.scale.y = .8 + .3 * Math.sin(now * 50) }
   ship.visible = !moon && leave < 4000; ship.userData.flame.visible = come > .05 && t < 1.6 || leave > 0; doors.forEach((d, k) => { d.rotation.y = (k ? -1 : 1) * 1.9 * (smoothstep(t, 1.6, 3) - smoothstep(t, n === 1 ? 8 : 5.2, n === 1 ? 9 : 6)) })
   const busy = CREW[n - 1]; crew.forEach((c, k) => { c.position.set(busy[0] + Math.sin(now * .23 + k * 1.7) * 9 + (k - 1.5) * 9, busy[1] + Math.sin(now * .31 + k * 2.3) * 6, busy[2] + Math.cos(now * .19 + k) * 8); c.rotation.set(Math.sin(now * .2 + k) * .6, now * .12 * (k % 2 ? 1 : -1) + k, Math.sin(now * .17 + k * 2) * .7); c.scale.setScalar(big ? 1.5 : 1); if (moon) { const s = now * .5 + k * 1.6; c.position.set(busy[0] + Math.sin(s) * 13 + k * 5, 4.2 + Math.abs(Math.sin(now * 1.7 + k)) * 2.2, busy[2] + Math.cos(s * .8 + k) * 13); c.rotation.set(.1, Math.atan2(-Math.cos(s), Math.sin(s * .8 + k)), 0); c.visible = t > (n === 7 ? 11.5 : 3.4) } })
   bits.forEach((b, k) => { const s = b.t < 1.4 ? (1.4 - b.t) * 1.6 * (b.s ?? 1) * (Math.sin(now * 40 + k) * .3 + .7) : 0; M.makeScale(s, s, s).setPosition(b.p); spark.setMatrixAt(k, M) }); spark.instanceMatrix.needsUpdate = true
-  const a = yaw + since * turn - orbit.x, b = clamp(pitch + orbit.y, -1.3, 1.3), tall = camera.aspect < 1 ? 1.45 : 1, R = far * tall * (1 - (still.matches ? 0 : since * .006)), s = moon ? GROUND : big ? station : slot(1)
+  const a = yaw + since * turn - orbit.x, b = clamp(pitch + orbit.y, -1.3, 1.3), tall = camera.aspect < 1 ? 1.45 : 1, R = far * tall * (1 - (still.matches ? 0 : since * .006)), s = moon ? GROUND : n === 14 ? DOCK : big ? station : slot(1); if (n === 14) { DOCK.p.copy(halfway(...BERTH)); DOCK.a = station.a } else if (n < 15) GROUND.p.set(0, MOON, 0)
   const place = (x, y, z, o) => o.set(s.p.x + x * Math.cos(s.a) - z * Math.sin(s.a), s.p.y + y, s.p.z + x * Math.sin(s.a) + z * Math.cos(s.a))
   camera.clearViewOffset(); place(to[0] + Math.sin(a) * Math.cos(b) * R, to[1] + Math.sin(b) * R, to[2] + Math.cos(a) * Math.cos(b) * R, camera.position); camera.up.copy(Y); camera.lookAt(place(...to, at)); camera.fov = 50; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
 }

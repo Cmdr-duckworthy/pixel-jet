@@ -90,6 +90,7 @@ box.addEventListener('click', e => {
 export const back = () => ({ sure: DO.keep, hangar: DO.board, crew: DO.hangar, lend: DO.crew, code: DO.book, shelf: DO.hangar }[page] ?? DO.back)()
 box.oncancel = e => { e.preventDefault(); back() }
 export function open(name) {
+  if (name === 'board' && career.data.worlds[1]?.col === 8 && !career.data.seen.includes('field')) { box.close(); return play('field', () => open('board')) }
   if (name === 'board' && fast(career.data) && career.data.flights > 9 && !career.data.seen.includes('vale')) { box.close(); return play('vale', () => { career.data.ch = 3; write(); to.news(); open('board') }) }
   saving = null; if (!box.open) box.showModal(); if (career.data && name === 'hangar') shown = career.data.cash; turn(name) }
 let drawn = 0

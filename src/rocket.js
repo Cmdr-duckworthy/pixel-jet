@@ -97,16 +97,17 @@ const v = new THREE.Vector3(), SHOW = 7
 // A satellite, for whoever pays for one. It goes where the seventh small station would be
 const sat = Object.create(slot(7)); { const b = new Build(); block(b, -5, 5, -5, 5, -7, 7, 0xd9a441, 0xe8b050); for (const s of [-1, 1]) { beam(b, [s * 5, 0, 0], [s * 11, 0, 0], .5, GREY); block(b, s * 11, s * 47, -.4, .4, -7, 7, PALE); for (let i = 0; i < 4; i++) block(b, s * (12 + i * 9), s * (20 + i * 9), -.7, .7, -6, 6, i % 2 ? 0x24305a : 0x34507a) } for (let i = 0; i < 10; i++) { const P = (k, r, z) => [Math.sin(k * Math.PI / 5) * r, Math.cos(k * Math.PI / 5) * r, z]; b.poly([P(i, .5, -9), P(i + 1, .5, -9), P(i + 1, 7, -13), P(i, 7, -13)], WHITE) } beam(b, [0, 0, -7], [0, 0, -15], .4, COAL); sat.o = new THREE.Group(); sat.body = new THREE.Group(); sat.body.add(b.mesh(hull)); sat.o.add(sat.body); sat.o.visible = false; scene.add(sat.o) }
 const load = () => haul.what === 'sat' ? sat : slot(saved.parts)
-function launch(f) { arrive(); haul.t = 0; haul.on = 0; ship.position.set(0, 0, -33).applyQuaternion(f.q).add(f.pos); ship.quaternion.copy(f.q); v.copy(f.vel); haul.what = !career.on ? 'station' : career.job?.kind === 'build' ? 'raise' : 'sat'; if (haul.what === 'station') { saved.parts = (saved.parts ?? 0) + 1; save() } } // parts: how many stations it has put up
+function launch(f) { arrive(); haul.t = 0; haul.on = 0; ship.position.set(0, 0, -33).applyQuaternion(f.q).add(f.pos); ship.quaternion.copy(f.q); v.copy(f.vel); haul.what = !career.on ? 'station' : ['build', 'hull'].includes(career.job?.kind) ? 'raise' : 'sat'; if (haul.what === 'station') { saved.parts = (saved.parts ?? 0) + 1; save() } } // parts: how many stations it has put up
 export function arrive() { // whatever was going on is over: the sky is as it is written down. In career mode that is the player's own
   stopRaise(); if (haul.on && haul.what !== 'raise') load().body.scale.setScalar(1); sat.o.visible = false; haul.t = -1; haul.on = 0; ship.visible = false; if (ship.parent !== scene) scene.add(ship); orbiters.shown = career.on ? Math.min(1, career.data.up) : saved.parts ?? 0; assemble(career.on ? Math.max(0, career.data.up - 1) : 5)
   stopWalk(); const c = career.on && career.data, n = c ? c.moon : 6; luna.assemble(n); gun.free = n > 5; if (c) spot.set(...c.spot, +(n > 0)); else spot.set(0, 0, 1)
 }
 arrive()
 const OVER = { raise: () => career.data.up < 2 ? 'OUR FIRST STATION' : career.data.up < 6 ? `HALO, PART ${career.data.up - 1} OF 5` : 'HALO IS FINISHED', sat: () => 'SATELLITE IN ORBIT', station: () => `STATION ${saved.parts} IN ORBIT` }
-const finish = () => { const { n } = raise, s = n > 6 ? n > 12 ? 'THE RAILGUN WORKS' : `MOON BASE, LOAD ${n - 6} OF 6` : OVER[haul.what](); arrive(); say(s); if (n === 12) { luna.assemble(6); startWalk(haul.f) } }
+const finish = () => { const { n } = raise, s = n > 13 ? n > 14 ? 'THEY ARE HOME' : 'THE COLONY SHIP IS READY' : n > 6 ? n > 12 ? 'THE RAILGUN WORKS' : `MOON BASE, LOAD ${n - 6} OF 6` : OVER[haul.what](); arrive(); say(s); if (n === 12) { luna.assemble(6); startWalk(haul.f) } }
 // Load n has been let go over the moon. n 7: the last cable is in, so the lights come on
 export function dig(n, f) { if (n === 7) { career.data.moon = 6; write() } arrive(); Object.assign(haul, { t: 0, on: 1e-3, what: 'raise', f }); asked = -9; startRaise(6 + n) }
+export function land(f, hurt) { arrive(); Object.assign(haul, { t: 0, on: 1e-3, what: 'raise', f }); asked = -9; startRaise(15, hurt) } // the colony ship comes down, see convoy.js
 export const arriving = () => !haul.on ? null : haul.what === 'raise' ? raise.n === 1 ? slot(1) : null : load()
 let asked = -9
 export function skip() { if (haul.t - asked < 2) finish(); else { asked = haul.t; say('AGAIN TO SKIP') } } // a scene, twice so that nobody loses one by accident
@@ -115,7 +116,7 @@ export function stepHaul(dt, f, alive) {
   haul.t += dt
   if (haul.on) { haul.on += dt; if (haul.what === 'raise' ? stepRaise(dt) : haul.on > SHOW || !alive || !f.landed) finish(); return }
   if (haul.t < 10) { v.addScaledVector(up.set(0, 0, -1).applyQuaternion(ship.quaternion), (haul.t > .7 ? 260 : 25) * dt); ship.position.addScaledVector(v, dt) }
-  if (alive && f.stage === 4 && f.t > 2.2) { haul.on = 1e-3; haul.out = false; asked = -9; if (haul.what === 'raise') { ship.visible = false; return startRaise(career.data.up) } make(load()).add(ship); sfx.whoosh(); return }
+  if (alive && f.stage === 4 && f.t > 2.2) { haul.on = 1e-3; haul.out = false; asked = -9; if (haul.what === 'raise') { ship.visible = false; return startRaise(career.job?.kind === 'hull' || career.data.worlds[1]?.col === 5 ? 14 : career.data.up) } make(load()).add(ship); sfx.whoosh(); return }
   if (haul.t > 100) finish()
 }
 export function showHaul(t, orbit) { // moves the camera up there while the ship lets the new station go and it unfolds

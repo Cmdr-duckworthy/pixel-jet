@@ -254,6 +254,7 @@ function lift(s, x, y) { // side view: the nozzle swings down and the fan spins 
 }
 
 COCKPITS[18] = { ...COCKPITS[14], T: { panel: '#b8682c', edge: '#e8963c', deep: '#2b2d36', label: '#f3e4cf' } } // the Mule has the Starling's three pages in a truck's cabin
+COCKPITS[20] = { ...COCKPITS[14], T: { panel: '#39395a', edge: '#6f6e84', deep: '#1c1a2b', label: '#f08a70' } } // and so does the Wren, in the dark
 const made = {}
 export const cockpitOf = f => COCKPITS[f.ride] ?? COCKPITS[0]
 export function drawCockpit(s, input) { // s: the flight and its figures

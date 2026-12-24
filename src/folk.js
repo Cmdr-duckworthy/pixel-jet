@@ -11,7 +11,7 @@ import { STOPS, STATION, at, slope } from './rail.js'
 import { fairs } from './fairs.js'
 
 const MOST = 320, RANGE = 380, BLOCK = 60, INK = 0x4a4a68, SKIN = 0xf3e4cf
-const mat = makeMat(0xffffff), outline = mat.onBeforeCompile
+export const mat = makeMat(0xffffff); const outline = mat.onBeforeCompile
 // mood: how much they wave, how wide they step, where in the step they are, and the tone of their skin
 mat.onBeforeCompile = s => {
   outline(s); s.uniforms.now = skyTime
@@ -25,7 +25,7 @@ mat.onBeforeCompile = s => {
     }else if(position.y<1.15)transformed.z-=side*step1*(1.15-position.y);
     transformed.z+=mood.x*max(0.,position.y-1.1)*.22;`)
 }
-const body = new Build(); for (const s of [-1, 1]) { box(body, s * .27, 0, 0, .44, 1.1, .5, INK); box(body, s * .75, .95, 0, .3, 1.1, .4, 0xffffff) }
+export const body = new Build(); for (const s of [-1, 1]) { box(body, s * .27, 0, 0, .44, 1.1, .5, INK); box(body, s * .75, .95, 0, .3, 1.1, .4, 0xffffff) }
 box(body, 0, 1.16, 0, 1.1, 1.02, .6, 0xffffff); box(body, 0, 2.25, 0, .62, .62, .62, SKIN)
 const crowd = many(body, MOST, mat), moods = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); crowd.geometry.setAttribute('mood', moods)
 const WEAR = [0xd9482f, 0xf0b850, 0x4d7792, 0xf4f1e4, 0x7d9a5a, 0xcf8f78, 0x7cc7c4, 0x9a2c34].map(c => new THREE.Color(c)); crowd.setColorAt(0, WEAR[0])

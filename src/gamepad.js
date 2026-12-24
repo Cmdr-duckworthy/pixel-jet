@@ -7,7 +7,7 @@ const dead = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86
 const brand = id => /dualsense|playstation|054c/i.test(id) ? /0ce6|0df2|dualsense/i.test(id) ? 'PS5' : 'PLAYSTATION' : /xbox|xinput|045e/i.test(id) ? 'XBOX' : 'GAME'
 let was = [], device = null, tilted = 0
 
-const still = () => { for (const k of AXES) gp[k] = 0; gp.fire = false }
+const still = () => { for (const k of AXES) gp[k] = 0; gp.fire = gp.job = false }
 export function pollGamepad({ press, wake, found }) {
   let g; try { g = [...navigator.getGamepads()].find(g => g?.connected && g.mapping === 'standard') } catch {} // some embedded pages forbid it
   if (!g || !document.hasFocus()) { still(); was = []; if (!g && gp.name) { gp.name = ''; device = null; document.body.classList.remove('gamepad') } return }
@@ -23,7 +23,7 @@ export function pollGamepad({ press, wake, found }) {
   }
   gp.x = dead(g.axes[0]); gp.y = dead(g.axes[1]); gp.lookX = dead(g.axes[2]); gp.lookY = dead(g.axes[3])
   gp.throttle = g.buttons[7].value - g.buttons[6].value
-  gp.yaw = (b[15] ? 1 : 0) - (b[14] ? 1 : 0); gp.fire = b[0]
+  gp.yaw = (b[15] ? 1 : 0) - (b[14] ? 1 : 0); gp.fire = b[0]; gp.job = b[13]
   for (const i of pressed) press(i)
 }
 function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu button closes
