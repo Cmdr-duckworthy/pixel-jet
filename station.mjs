@@ -31,15 +31,15 @@ if (process.argv.includes('phone')) { // an iPhone on its side: only a thumb say
   const snap = async n => { await d.evaluate(() => game.draw()); await d.screenshot({ path: `${process.env.HOME}/shots/h-p-${n}.png` }) }
   await d.evaluate(() => {
     game.play(14); game.auto = false; game.quest.hold = true; const V = (x, y, z) => game.f.pos.clone().set(x, y, z), clamp = x => Math.max(-1, Math.min(1, x)); window.n = 0
-    window.tick = (x, y) => { game.pad.x = x; game.pad.y = -y; game.step(); n++ }
+    window.tick = (x, y) => { game.pad.x = x; game.pad.y = -y; game.f.throttle = lever; game.step(); n++ }; window.lever = 1 // the other thumb: nothing works the throttle by itself
     window.thumb = to => { const f = game.f, m = V(0, 0, 0).subVectors(to, f.pos).normalize(), h = Math.atan2(m.x, -m.z) - Math.atan2(f.vel.x, -f.vel.z), up = Math.asin(m.y) - Math.asin(Math.max(-1, Math.min(1, f.vel.y / Math.max(f.speed, 1)))); tick(clamp(Math.atan2(Math.sin(h), Math.cos(h)) * 3), clamp(up * 3)) }
     window.at = () => { const f = game.f, l = game.halo.local(f.pos, V(0, 0, 0)); return { point: game.pad.point, sec: n / 60, ft: Math.round(f.pos.y * 3), v: Math.round(f.speed), dead: !!game.dead, landed: f.landed, x: +l.x.toFixed(1), y: +l.y.toFixed(1), z: +l.z.toFixed(1) } }
   })
   let r = await d.evaluate(() => { while (!game.f.space && !game.dead && n < 9000) tick(0, .85); for (let i = 0; i < 60; i++) tick(0, .85); return at() }); ok('a thumb held up climbs into space', !r.dead && r.ft > 60000, r); await snap('space')
   r = await d.evaluate(() => { const { place } = game.halo; let to; while (!game.dead && n < 16000 && game.f.pos.distanceTo(to = place(0, 90, 1700)) > 150) thumb(to); return at() }); ok('and flies to the station', !r.dead && r.z > 1400, r)
   const down = until => d.evaluate(until => { const { place, local } = game.halo, f = game.f; const V = f.pos.clone(); while (!game.dead && !f.landed && n < 22000 && local(f.pos, V).z > until) { const z = local(f.pos, V).z; thumb(place(0, z > 700 ? 14 : -2, z - 250)) } return at() }, until); await down(1150); await snap('near'); r = await down(-600); ok('and lands on the strip', r.landed && !r.dead, r)
-  r = await d.evaluate(() => { for (let i = 0; i < 500; i++) tick(0, 0); return at() }); ok('and stops there', r.landed && r.v === 0 && !r.dead, r); await snap('landed')
-  r = await d.evaluate(() => { const f = game.f; let i = 0; while (i++ < 1500 && !game.dead && (f.landed || f.pos.distanceTo(game.halo.station.p) < 1200)) tick(0, f.landed ? 1 : 0); return at() }); ok('and leaves again', !r.landed && !r.dead, r)
+  r = await d.evaluate(() => { lever = 0; for (let i = 0; i < 500; i++) tick(0, 0); return at() }); ok('and stops there', r.landed && r.v === 0 && !r.dead, r); await snap('landed')
+  r = await d.evaluate(() => { lever = 1; const f = game.f; let i = 0; while (i++ < 1500 && !game.dead && (f.landed || f.pos.distanceTo(game.halo.station.p) < 1200)) tick(0, f.landed ? 1 : 0); return at() }); ok('and leaves again', !r.landed && !r.dead, r)
   console.log('failures', fail); await b.close(); process.exit(fail ? 1 : 0)
 }
 let s = await g(() => { const r = {}; for (const [n, y] of [['low', 300], ['high', 9000]]) { put(1500, y, 1500, 700); const f = game.f; for (let i = 0; i < 2400; i++) { f.throttle = 1; f.pos.y = y; f.q.identity(); game.fx.player.hp = 100; run(1) } r[n] = at().mach } return r })

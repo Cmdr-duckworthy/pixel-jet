@@ -950,7 +950,7 @@ export function draw() {
   if (garage.open) { spin(); if (title || !net.on) return } else if (menu.open && menu.dataset.at === 'ride' && !title) turntable(ride.model.o, document.getElementById('r-live'), .6 + performance.now() / 2000)
   showPad(f, !front.on)
   if (tape.on) { placeTape(); luna.drawMoon(); planet.drawPlanet(t); drawStrange(t); aimSun(tape.eye); render(detail.level); return }
-  if (f.spec.orbit) warmDeep() // it may leave for another world at any time
+  if (f.spec.orbit && !title) warmDeep() // it may leave for another world at any time. Not on the menu, where the game is still getting going
   halo.model.visible = false; luna.hide(); planet.hidePlanet(); hideFinds(); hideBarns(); hideVisitors(); hideStrays(); hideMoths(); hideStrange(); hideOrbiters(); hideYard(); hideColony(); hideSettled(); hideConvoy()
   if (title) { // no sky ahead to light, so the shadows can be fine
     ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); if (f.spec.ship) titleCamera(ride.show, t, stage, -1, 12); else if (f.spec.rocket) titleCamera(ride.show, t, stage, 0, 22); else titleCamera(ride.show, t); aimSun(stage, f.spec.ship ? 200 : 70); render(detail.level); return

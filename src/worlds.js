@@ -133,7 +133,10 @@ vec3 tone(int i,vec2 p,float h,float steep,float fine){
   return slots.x==7?mix(hex(0x33293a),hex(0x55444c),step(.5,en(p/260.,seed+38))):state.x>.5?mix(hex(0x4d6a8c),hex(0x7a96b0),en(p/700.,seed+38)):mix(hex(0x9f5f48),hex(0xb87552),en(p/700.,seed+38));
 }
 vec3 sea_(vec2 p,float fine){float w=en(p/70.+vec2(sea.z*.05,sea.z*.03),seed+61)*.6+en(p/23.-vec2(sea.z*.09,0.),seed+62)*.4*fine+.2*(1.-fine);return seaTone*(.7+.5*step(.52,w)+.9*step(.66,w));}
-vec3 soil(vec2 p,float h,float steep,float fine){if(slots.x==10)return tone(10,p,h,steep,fine);vec4 w=lands(p);float rest=1.;vec3 c=vec3(0.);for(int i=0;i<4;i++)if(w[i]>0.){c+=tone(slots[i],p,h,steep,fine)*w[i];rest-=w[i];}if(rest>.01)c+=tone(0,p,h,steep,fine)*rest;return c*dye.rgb*(.88+.24*mix(.5,en(p/26.,seed+39),fine));}
+vec3 soil(vec2 p,float h,float steep,float fine){ // hi and lo never meet, and neither do the other two, so there are three grounds at most in one place. Each tone() written here is a whole copy of it for the browser to build, so there is one, in a loop
+  bool gas=slots.x==10;vec4 w=gas?vec4(1.,0.,0.,0.):lands(p);vec3 c=vec3(0.),k=vec3(max(w.x,w.y),max(w.z,w.w),0.);k.z=1.-k.x-k.y;ivec3 g=ivec3(w.x>0.?slots.x:slots.y,w.z>0.?slots.z:slots.w,0);
+  for(int i=0;i<3;i++)if(k[i]>(i==2?.01:0.))c+=tone(g[i],p,h,steep,fine)*k[i];
+  return gas?c:c*dye.rgb*(.88+.24*mix(.5,en(p/26.,seed+39),fine));}
 vec3 glows(vec2 p){return light.x*mix(hex(0x2fd8b0),hex(0x9a6aff),step(.5,en(p/1700.,seed+56)))*smoothstep(.62,.8,en(p/90.,seed+55));} // ground that shines by itself
 `
 // The air, and the world as a ball from far away. mist: colour here and how thick, by[4]: low, high, halo and rim of the card
@@ -159,9 +162,9 @@ vec3 globe(vec3 c,vec3 d,vec3 at){ // like moonball(): straight below at, which 
   if(q<=0.||b>=0.)return c;float t=-b-sqrt(q);
   vec3 n=vec3(d.x*t,R+at.y+d.y*t,d.z*t)/R;float l=length(n.xz),wide=t*.0024/max(-dot(n,d),.06);vec2 p=at.xz+n.xz/max(l,1e-5)*asin(min(l,1.))*R;
   float cap=smoothstep(.72,.8,abs(n.z)+(en(p/5000.,seed+41)-.5)*.16),dark=smoothstep(.46,.6,en(p/26000.,seed+42)*.7+en(p/7000.,seed+43)*.3),near=smoothstep(3000.,300.,wide);
-  vec3 g=state.x>.5?tone(state.x>1.5?slots.y:5,p,0.,0.,smoothstep(8.,2.,wide))*dye.rgb:soil(p,120.*en(p/1700.,seed+3),0.,smoothstep(8.,2.,wide));if(state.x<.5&&sea.x>-1e5)g=mix(g,seaTone*1.3,smoothstep(.475,.455,en(p/5200.,seed+1)));g=mix(g,g*vec3(.55,.45,.5),(slots.x==10?.0:1.)*dark*smoothstep(4000.,20000.,at.y));g=mix(g,hex(0xf3e4e0),cap*sea.w*smoothstep(6000.,30000.,at.y));
+  bool isles=state.x>1.5,shell=state.x>.5;vec3 g,u;if(isles||!shell)u=soil(p,isles?60.:120.*en(p/1700.,seed+3),0.,isles?0.:smoothstep(8.,2.,wide));g=shell?tone(isles?slots.y:5,p,0.,0.,smoothstep(8.,2.,wide))*dye.rgb:u;if(state.x<.5&&sea.x>-1e5)g=mix(g,seaTone*1.3,smoothstep(.475,.455,en(p/5200.,seed+1)));g=mix(g,g*vec3(.55,.45,.5),(slots.x==10?.0:1.)*dark*smoothstep(4000.,20000.,at.y));g=mix(g,hex(0xf3e4e0),cap*sea.w*smoothstep(6000.,30000.,at.y));
   float cloud=smoothstep(.6,.78,en(vec2(p.x/9000.+en(p/14000.,seed+44)*3.,p.y/3800.),seed+45))*smoothstep(5000.,16000.,at.y)*(slots.x==10?.2:.5);g=mix(g,tint[2],cloud);
-  g*=(max(dot(n,LAMP),0.)*1.25+.05)*sunTone.rgb;g+=glows(p)*.5+hex(0xff8a50)*sunTone.a*max(dot(n,LAMP2),0.)*.18;if(state.x>.5){float e=gap(p);g=mix(state.x>1.5?soil(p,60.,0.,0.)*.5+mist.rgb*.12:seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}float rim=1.-max(-dot(n,d),0.);
+  g*=(max(dot(n,LAMP),0.)*1.25+.05)*sunTone.rgb;g+=glows(p)*.5+hex(0xff8a50)*sunTone.a*max(dot(n,LAMP2),0.)*.18;if(state.x>.5){float e=gap(p);g=mix(isles?u*.5+mist.rgb*.12:seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}float rim=1.-max(-dot(n,d),0.);
   return mix(mix(g,tint[3]*(max(dot(n,LAMP),0.)+.08),rim*rim*rim*.7),airy(vec3(d.x,0.,d.z)),veil(at.y,dot(n,d))*smoothstep(9000.,2900.,at.y));
 }
 `

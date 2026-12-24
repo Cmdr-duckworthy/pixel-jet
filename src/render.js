@@ -162,8 +162,14 @@ const dome = deep => new THREE.ShaderMaterial({
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
     ${deep ? 'if(on>.5)c*=mix(vec3(1.),sunTone.rgb,smoothstep(.98,.99,s));' : ''}if(s>.9938&&E>0.)c=n.y>.128||away>.5?hex(0xfffdf5)${deep ? '*mix(vec3(1.),sunTone.rgb,on)' : ''}:mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
     ${deep ? `vec3 at=vec3(cameraPosition.x,cameraPosition.y-400000.,cameraPosition.z);
-    if(on>1.5);else if(on>.5&&state.y>.5){if(state.x>1.5)c=heavens(mix(c,airy(v),veil(at.y+2200.,max(v.y,0.))),v,at,time);c=inside(c,v,at,time);}else if(on>.5&&slots.x==10&&at.y<0.)c=mix(airy(v),mist.rgb,min(1.,.3-at.y/300.)*step(-.9,v.y));else if(on>.5){c=globe(c,v,at);float b=(60000.+at.y)*v.y;if(b>0.||b*b<at.y*(120000.+at.y))c=mix(c,airy(v),veil(at.y,max(v.y,0.)));else if(at.y<2900.)c=mix(c,airy(vec3(v.x,0.,v.z)),veil(at.y,v.y));if(sunTone.a+light.y+twin.a+dye.a>0.)c=heavens(c,v,at,time);}
-    else{if(trip>0.)c=mix(c,globe(c,vec3(v.x,-v.yz),vec3(at.x,400000.-at.y,-at.z)),trip);c=moonball(c,v,at);}` : `if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);c=mix(c,moonball(c,m?v:vec3(v.x,-v.yz),q),smoothstep(12000.,30000.,cameraPosition.y));}`} // the moon you can fly to, or the world past it
+    bool far_=on>.5&&on<1.5,in_=far_&&state.y>.5,deck=far_&&!in_&&slots.x==10&&at.y<0.,ball=far_&&!in_&&!deck,trip_=on<=.5&&trip>0.; // globe(), heavens() and inside() are called from one place each: every call written here is a whole copy for the browser to build
+    if(ball||trip_)c=mix(c,globe(c,ball?v:vec3(v.x,-v.yz),ball?at:vec3(at.x,400000.-at.y,-at.z)),ball?1.:trip);
+    if(deck)c=mix(airy(v),mist.rgb,min(1.,.3-at.y/300.)*step(-.9,v.y));
+    if(ball){float b=(60000.+at.y)*v.y;if(b>0.||b*b<at.y*(120000.+at.y))c=mix(c,airy(v),veil(at.y,max(v.y,0.)));else if(at.y<2900.)c=mix(c,airy(vec3(v.x,0.,v.z)),veil(at.y,v.y));}
+    if(in_&&state.x>1.5)c=mix(c,airy(v),veil(at.y+2200.,max(v.y,0.)));
+    if(in_&&state.x>1.5||ball&&sunTone.a+light.y+twin.a+dye.a>0.)c=heavens(c,v,at,time);
+    if(in_)c=inside(c,v,at,time);
+    if(on<=.5){c=moonball(c,v,at);}` : `if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);c=mix(c,moonball(c,m?v:vec3(v.x,-v.yz),q),smoothstep(12000.,30000.,cameraPosition.y));}`} // the moon you can fly to, or the world past it
     gl_FragColor=vec4(bank(mix(c,skyCol(v),sky[12].z*.95*(1.-away)),v,3000.),1.);}`, // a storm hides the sun and everything else up there
 })
 const near_ = dome(false), deep_ = dome(true), sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), near_)
