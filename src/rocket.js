@@ -1,4 +1,4 @@
-// The rocket: up from a pad beside the airstrip, drop the ship, turn the booster round and set it down on its legs. The ship takes a new part up to the station by itself.
+// The rocket: up from a pad beside the airstrip, drop the ship, turn the booster round and set it down on its legs. The ship puts a new station in orbit by itself, see orbiters.js.
 // main.js calls fly() instead of flying a jet, stepHaul() once per step and showHaul() once per picture
 import * as THREE from 'three'
 import { scene, camera } from './render.js'
@@ -7,7 +7,8 @@ import { surface, blockAt, treeAt } from './world.js'
 import { strip, deck, ss } from './height.js'
 import { topOf } from './winch.js'
 import { Build, shipMesh } from './jet.js'
-import { model as halo, place, parts, showParts, block, hull, light, WHITE, PALE, GREY, BLACK, COAL } from './station.js'
+import { orbiters, slot, make, placeAt } from './orbiters.js'
+import { block, hull, light, WHITE, PALE, GREY, BLACK, COAL } from './station.js'
 import { saved, save } from './touch.js'
 import * as sfx from './audio.js'
 import { say, jolt, buzz, puff } from './fx.js'
@@ -85,26 +86,28 @@ export class Rocket extends Flight {
 
 // The ship after it has let go: away into the sky, and later at the station
 const ship = shipMesh(); ship.visible = false; scene.add(ship)
-export const haul = { t: -1, on: 0, ship } // t: since it left, on: seconds into the picture of it arriving
+export const haul = { t: -1, on: 0, out: false, ship } // t: since it left, on: seconds into the picture of it arriving
 const v = new THREE.Vector3(), SHOW = 7
-function launch(f) { arrive(); haul.t = 0; haul.on = 0; ship.position.set(0, 0, -33).applyQuaternion(f.q).add(f.pos); ship.quaternion.copy(f.q); v.copy(f.vel); saved.parts = (saved.parts ?? 0) + 1; save() }
-export function arrive() { haul.t = -1; haul.on = 0; ship.visible = false; if (ship.parent !== scene) scene.add(ship); showParts(saved.parts ?? 0) }
+function launch(f) { arrive(); haul.t = 0; haul.on = 0; ship.position.set(0, 0, -33).applyQuaternion(f.q).add(f.pos); ship.quaternion.copy(f.q); v.copy(f.vel); saved.parts = (saved.parts ?? 0) + 1; save() } // parts: how many stations it has put up
+export function arrive() { if (haul.on) slot(saved.parts).body.scale.setScalar(1); haul.t = -1; haul.on = 0; ship.visible = false; if (ship.parent !== scene) scene.add(ship); orbiters.shown = saved.parts ?? 0 }
 arrive()
+export const arriving = () => haul.on ? slot(saved.parts) : null
 export function stepHaul(dt, f, alive) {
   if (haul.t < 0) return
   haul.t += dt
-  if (haul.on) { haul.on += dt; if (haul.on > SHOW || !alive || !f.landed) { arrive(); say(`PART ${saved.parts} DELIVERED`) } return }
+  if (haul.on) { haul.on += dt; if (haul.on > SHOW || !alive || !f.landed) { arrive(); say(`STATION ${saved.parts} IN ORBIT`) } return }
   if (haul.t < 10) { v.addScaledVector(up.set(0, 0, -1).applyQuaternion(ship.quaternion), (haul.t > .7 ? 260 : 25) * dt); ship.position.addScaledVector(v, dt) }
-  if (alive && f.stage === 4 && f.t > 2.2) { haul.on = 1e-3; halo.add(ship); showParts(saved.parts - 1); sfx.whoosh(); return }
-  if (haul.t > 100) { arrive(); say(`PART ${saved.parts} DELIVERED`) }
+  if (alive && f.stage === 4 && f.t > 2.2) { haul.on = 1e-3; haul.out = false; make(slot(saved.parts)).add(ship); sfx.whoosh(); return }
+  if (haul.t > 100) { arrive(); say(`STATION ${saved.parts} IN ORBIT`) }
 }
-export function showHaul(t) { // moves the camera up to the station while it arrives
-  ship.visible = haul.t >= 0 && (haul.on > 0 || haul.t < 10); ship.userData.flame.visible = !haul.on && haul.t > .7; ship.userData.flame.scale.z = .9 + .3 * Math.abs(Math.sin(t * 47))
+export function showHaul(t) { // moves the camera up there while the ship lets the new station go and it unfolds
+  ship.visible = haul.t >= 0 && (haul.on > 0 || haul.t < 10); ship.userData.flame.visible = haul.on ? haul.on > 4.4 : haul.t > .7; ship.userData.flame.scale.z = .9 + .3 * Math.abs(Math.sin(t * 47))
   if (!haul.on) return
-  const to = parts.spot(saved.parts - 1), k = ss(0, 4.6, haul.on), back = ss(5.2, SHOW + 1, haul.on) * 90
-  ship.position.set(to.x, to.y - (1 - k) * 60, to.z + 42 + (1 - k) * 260 + back); ship.quaternion.identity()
-  if (haul.on > 4.8 && parts.shown < saved.parts) { showParts(saved.parts); sfx.clunk(); sfx.fanfare() }
-  camera.clearViewOffset(); camera.position.copy(place(to.x - 150, to.y - 38, to.z + 120 - haul.on * 6)); camera.lookAt(place(to.x, to.y + 14, to.z + 10)); camera.fov = 48; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
+  const s = slot(saved.parts), come = 1 - ss(0, 2.4, haul.on), open = ss(2.4, 4, haul.on), away = Math.max(0, haul.on - 4.4) ** 2 * 60
+  ship.quaternion.identity(); ship.position.set(-34 * open, 118 * open - come * 30, 62 + come * 330 - away - open * 20)
+  s.body.scale.setScalar(Math.max(.001, open * (1 + .12 * Math.sin(open * Math.PI))))
+  if (open > .05 && !haul.out) { haul.out = true; sfx.clunk(); sfx.fanfare() }
+  camera.clearViewOffset(); camera.position.copy(placeAt(s, -230 + haul.on * 9, 95, 300 - haul.on * 12)); camera.lookAt(placeAt(s, 0, 12, 10)); camera.fov = 50; camera.updateProjectionMatrix(); camera.updateMatrixWorld()
 }
 
 // The pad itself: concrete, a ring to aim for, lamps and the stand that holds the rocket. One set, always at the airstrip nearest to whoever is looking

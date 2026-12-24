@@ -81,22 +81,7 @@ const o = new THREE.Group(), turning = new THREE.Group(), body = still.mesh(hull
 const star = new THREE.Mesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0xfffdf5, fog: false })) // far off it is a bright point of light
 o.visible = star.visible = false; scene.add(o, star)
 export const model = o
-export { block, beam, hull, light, WHITE, PALE, GREY, BLACK, COAL, GLASS, WARM, COLD } // moonbase.js is built the same way
-
-// What the rocket has brought up: a row of modules under the hull, one more for every part, on a spine that comes with the first
-const SLOTS = 8, tub = (b, x, y, z0, z1, r, col, end = BLACK) => { for (let i = 0; i < 12; i++) { const P = (k, z) => [x + Math.sin(k * Math.PI / 6) * r, y + Math.cos(k * Math.PI / 6) * r, z]; b.poly([P(i, z0), P(i + 1, z0), P(i + 1, z1), P(i, z1)], typeof col === 'number' ? col : col(i)); for (const z of [z0, z1]) b.tri([x, y, z], P(i, z), P(i + 1, z), end) } }
-export const parts = { shown: 0, spot: n => ({ x: 0, y: -84, z: 96 + (n % SLOTS) * 50 }), o: [] }
-for (let n = 0; n < SLOTS; n++) {
-  const b = new Build(), lit = new Build(), { y, z } = parts.spot(n), g = new THREE.Group()
-  tub(b, 0, y, z - 20, z + 20, 13, n % 4 === 1 ? PALE : i => n % 4 === 2 && i % 3 === 0 ? BLACK : WHITE); tub(b, 0, y, z - 24, z - 20, 8, BLACK); tub(b, 0, y, z + 20, z + 26, 8, COAL); beam(b, [0, y + 12, z], [0, -58, z], 3, COAL)
-  for (const s of [-1, 1]) {
-    for (let k = -1; k < 2; k++) block(lit, s * 12.8, s * 13.4, y - 1.5, y + 2, z + k * 11 - 2.5, z + k * 11 + 2.5, (n + k) % 3 ? WARM : COLD)
-    if (n % 2) { beam(b, [s * 13, y, z], [s * 24, y, z], 1.4, GREY); block(b, s * 24, s * 64, y - .5, y + .5, z - 9, z + 9, PALE); for (let k = 0; k < 4; k++) for (const e of [-1, 1]) block(b, s * (25.5 + k * 9.6), s * (33.5 + k * 9.6), y - .9, y + .9, z + e * 4.4 - 3.6, z + e * 4.4 + 3.6, (k + n) % 3 ? 0x24305a : 0x34507a) }
-    else if (n % 4 === 2) { beam(b, [s * 12, y, z], [s * 22, y, z], 5, PALE); tub(b, s * 27, y, z - 9, z + 9, 7, WHITE) }
-  }
-  const l = lit.mesh(light); l.castShadow = false; g.add(b.mesh(hull), l); g.visible = false; parts.o.push(g); o.add(g)
-}
-export function showParts(n) { parts.shown = n; parts.o.forEach((g, i) => { g.visible = i < n }) }
+export { block, beam, ring, hull, light, WHITE, PALE, GREY, BLACK, COAL, GLASS, WARM, COLD } // moonbase.js is built the same way
 
 export function stepStation(dt, now) { // now: the time everyone shares. It is followed smoothly, because it does not tick as evenly as the game
   const s = station; s.t = s.t === null || Math.abs(now - s.t) > 1 ? now : s.t + dt + (now - s.t - dt) * .02
@@ -120,7 +105,6 @@ export function floor(x, z) { at.set(x, station.p.y, z); local(at); return Math.
 function solid({ x, y, z }) {
   const Z = Math.abs(z), X = Math.abs(x)
   if (Z < LONG && (X < WIDE + 3 && y < -.8 && y > -22 || Z < 520 && Math.hypot(x, y + 38) < 24)) return true
-  if (y < -62 && y > -98 && X < 14 && z > 72 && z < 72 + Math.min(parts.shown, SLOTS) * 50) return true
   if (x > 51 && x < 77 && z > -174 && z < -126 && y > -8 && y < 50) return true
   if (X > 86 && X < 444 && Math.abs(Z - 440) < 58 && Math.abs(y + 24 - (z - Math.sign(z) * 440) * Math.tan(TILT)) < 4) return true
   if (Z > 48) return false

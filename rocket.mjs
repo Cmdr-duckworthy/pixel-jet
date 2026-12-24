@@ -1,4 +1,4 @@
-// Checks for the rocket: launch, dropping the ship, bringing the booster home, landing, crashing and the part it takes to the station. Saves pictures to ~/shots. `node rocket.mjs phone` flies it with a thumb.
+// Checks for the rocket: launch, dropping the ship, bringing the booster home, landing, crashing and the station it puts in orbit. Saves pictures to ~/shots. `node rocket.mjs phone` flies it with a thumb.
 import { createRequire } from 'module'
 import { writeFileSync } from 'fs'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
@@ -30,12 +30,17 @@ let took = await g(() => { let n = 0; while (game.f.stage === 2 && n++ < 3000) r
 await shot('high'); took = await g(() => pilot(f => f.pos.y < 1500)); s = await g(() => at()); ok('comes down near the pad, not on it', !s.dead && took < 60 && s.off < 400, [took, s]); await shot('fall')
 await g(() => pilot(f => f.pos.y < 190)); await shot('burn'); await g(() => { game.cockpit = true; pilot(f => f.pos.y < 105) }); await shot('camera'); await g(() => { game.cockpit = false })
 await g(() => pilot()); s = await g(() => at()); ok('lands on its legs at the pad', s.stage === 4 && s.landed && !s.dead && s.off < 24 && s.fuel > .1, s); await g(() => run(30)); await shot('landed')
-await g(() => run(120)); await g(() => run(200)); await shot('docking'); await g(() => run(110)); await shot('part'); await g(() => run(160)); s = await g(() => ({ parts: game.saved.parts, on: game.haul.on, ...at() })); ok('the ship brings a part to the station', s.parts === 1 && !s.on, s)
+await g(() => run(120)); await g(() => run(200)); await shot('docking'); await g(() => run(110)); await shot('part'); await g(() => run(160)); s = await g(() => ({ parts: game.saved.parts, up: game.orbiters.shown, on: game.haul.on, ...at() })); ok('the ship puts a new station in orbit', s.parts === 1 && s.up === 1 && !s.on, s)
 await g(() => { for (let i = 0; i < 40; i++) run(1, 0, 0, true) }); s = await g(() => at()); ok('and the next rocket stands ready', s.stage <= 1 && !s.dead, s)
 if (!phone) {
   s = await g(() => { game.act('KeyR'); run(100, 0, 0, true); while (game.f.pos.y < 3000) run(1); game.act('KeyH'); const early = game.f.stage; pilot(null, false); return { early, ...at() } }); ok('H drops the ship early', s.early === 2, s)
   s = await g(() => { game.act('KeyR'); run(100, 0, 0, true); while (game.f.pos.y < 3000) run(1); game.act('KeyH'); let n = 0; while (!game.dead && n++ < 9000) run(1); const dead = at().dead; run(200); return { ...at(), crashed: dead } }); ok('without the engine it crashes, and a new one is ready', s.crashed && s.stage === 0 && !s.dead, s)
   s = await g(() => { game.act('KeyF'); game.act('KeyJ'); run(30); const free = !game.dead; game.showTitle(); game.play(15, true); const r = !game.f.spec.rocket; game.showTitle(); game.play(0); run(5); return { free, r, jet: !game.f.spec.rocket && game.f.landed } }); ok('no weapons, no endless, and jets still work', s.free && s.r && s.jet, s)
-  s = await g(() => { game.saved.parts = 11; game.showTitle(); game.play(15); run(2); return game.saved.parts }); ok('a full station stays full', s === 11, s)
+  await g(() => { game.saved.parts = 13; game.showTitle(); game.play(14); game.auto = false; run(2); window.by = (n, x, y, z) => { const s = game.slot(n), f = game.f; f.reset(game.placeAt(s, x, y, z), s.a); f.vel.set(0, 0, 0); f.speed = 0; f.throttle = 0; f.space = true } })
+  s = await g(() => game.orbiters.up.length); ok('twelve at most', s === 12, s)
+  s = await g(() => { const r = []; for (let n = 1; n <= 12; n++) { by(n, 0, 60, 420); run(5); const a = game.f.pos.distanceTo(game.slot(n).p); run(300); r.push(Math.abs(game.f.pos.distanceTo(game.slot(n).p) - a)) } return { r: Math.max(...r), dead: !!game.dead } }); ok('a plane stays beside each of them', s.r < 25 && !s.dead, s)
+  s = await g(() => { let low = 1e9; const { all } = game.orbiters; for (let i = 0; i < 4000; i++) { const T = i * 1.9, P = all.map(s => { const k = T / s.lap * 6.28318 + s.start; return [Math.sin(k) * s.R, s.y, Math.cos(k) * s.R] }); P.forEach((a, x) => P.forEach((b, y) => { if (y > x) low = Math.min(low, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])) })) } return Math.round(low) }); ok('they keep clear of each other', s > 1500, s)
+  for (const n of [1, 2, 3, 4]) { await g(n => { by(n, 0, 70, 330); run(40) }, n); await shot('station' + n) }
+  s = await g(() => { by(3, 0, 0, 300); const f = game.f, d = game.slot(3).p.clone().sub(f.pos).normalize(); f.vel.copy(d).multiplyScalar(300); let n = 0; while (!game.dead && n++ < 200) { f.throttle = .25; run(1) } return { dead: !!game.dead, n } }); ok('and are solid', s.dead, s)
 }
 console.log('failures', fail); await b.close(); process.exit(fail ? 1 : 0)
