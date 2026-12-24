@@ -29,6 +29,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // hyper: engines that go on breathing at the edge of space, and about how fast they get it there
 // orbit: a thruster for space, see coast(). nimble: how fast it can swing its flight path round (radians a second) however fast it is going. Its engines ease off in a hard turn, or it would run wide
 // drift: can go on the way it was going while its nose looks somewhere else, see drifting in coast()
+// skim: its mouths take in fuel under the cloud tops of a gas giant, and its hull stands twice the depth, see strange.js
 // tug: carries things on two arms, see tow.js
 // glide: how much of the usual drag its long wings have
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed it holds in photo mode in a room, when nobody flies it; stand: how high it sits on its wheels
@@ -50,6 +51,7 @@ export const JETS = {
   19: { stand: 1.25, thrust: .55, roll: .6, slow: .4, prop: true, steady: 1.5, glide: .4, tip: [10.2, 1.8, -.5] }, // Albatross
   18: { stand: 2.6, thrust: 2, roll: .8, pitch: .8, slick: .2, hyper: 700, orbit: true, nimble: .6, cruise: 260, tug: true, tip: [5, 0, 3.5] }, // Mule
   20: { stand: 1.5, thrust: 2.9, roll: 1.8, pitch: 1.4, vector: 1, slick: .15, hyper: 800, orbit: true, drift: true, nimble: 1.2, cruise: 280, tip: [4, .95, -1] }, // Wren
+  21: { stand: 2.5, thrust: 2.2, roll: .9, pitch: .85, slick: .16, hyper: 700, orbit: true, skim: true, nimble: .7, cruise: 280, wide: 3, len: 2.6, tip: [14.6, 2, 8] }, // Heron
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then

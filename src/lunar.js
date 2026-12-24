@@ -3,19 +3,20 @@
 // flip() turns a place on one side into the same place on the other. How high something is always says which side it is on: see aloft()
 import { Vector3, Vector4 } from 'three'
 import { hash, noise, ss } from './height.js'
-import { world, terrain } from './worlds.js'
+import { world, terrain, crust, gap, ROOF, DECK } from './worlds.js'
 export const MOON = 400000, HALFWAY = 300000, SPLIT = 350000, LUNE = 60000 // LUNE: the moon's radius. SPLIT: nothing is ever this high, it only tells the two sides apart
 const BOTH = 900000 // a height on one side plus the same height on the other
 export const aloft = y => y > SPLIT
 export const lost = p => p.y > HALFWAY && p.y < SPLIT || p.y > BOTH - HALFWAY // past the middle, so it belongs to the other side
 export const flip = p => p.set(p.x, BOTH - p.y, -p.z)
 export const past = p => p.set(p.x, 2 * (BOTH - HALFWAY) - p.y, -p.z) // the same from one far world to the next: still aloft, but coming down
-export function load(i) { if (world.i === i) return; world.i = i; for (const d of dents) d.w = 0 } // another world in the far slot
+export function load(i) { if (world.i === i) return; world.i = i; for (const d of dents) d.w = 0; tide.y = DECK.y } // another world in the far slot
 // How big craters get, how likely, how deep for their width, and the seed. The same list is written into the shader below
 const PITS = [[14000, .75, .05, 301], [4200, .7, .09, 311], [1300, .6, .12, 321], [420, .6, .14, 331], [140, .55, .14, 341]]
 export const dents = Array.from({ length: 8 }, () => new Vector4(0, 0, 1, 0)) // craters the player made: x, z, radius, depth
 let dent = 0
 export function bomb(x, z, r) { if (!world.i && Math.hypot(x, z) < 900 + r) return; // the base mends itself
+  if (world.card?.gas) return
   dents[dent++ % dents.length].set(x, z, r, r * .22) }
 // Where on the moon the base stands. It is at 0, 0 in every sum, so it is the craters that move. z: 1 if the ground is level there, 0 before anyone has landed
 export const spot = new Vector3(0, 0, 1)
@@ -25,8 +26,12 @@ function pit(x, z, [S, many, deep, s]) {
   const r = S * (.1 + .14 * hash(i, k, s + 1)), m = .5 * S - 1.6 * r
   return bowl(Math.hypot(x - (i + .5) * S - (hash(i, k, s + 2) * 2 - 1) * m, z - (k + .5) * S - (hash(i, k, s + 3) * 2 - 1) * m) / r, deep * r)
 }
-export function lunar(x, z) { // height of the ground, from MOON, on whichever world is there
-  if (world.i) { let h = terrain(x, z); for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w); return h }
+export const tide = { y: DECK.y } // how high the platform is just now: it rises and falls
+export const onDeck = (x, z, by = 0) => !!world.card?.gas && Math.abs(x - DECK.x) < DECK.w + by && Math.abs(z - DECK.z) < DECK.l + by
+export const under = y => aloft(y) && !!world.card?.hollow && y < MOON + ROOF // inside a hollow world
+export function lunar(x, z, y) { // height of the ground, from MOON, on whichever world is there. y: how high whoever asks is, for whoever may be on the outside of a hollow one
+  if (world.card?.gas) return onDeck(x, z) && !(y < MOON + tide.y - 30) ? tide.y : terrain(x, z)
+  if (world.i) { let h = world.card.hollow && y >= MOON + ROOF && gap(x, z) > 0 ? crust(x, z) : terrain(x, z); for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w); return h }
   const wild = spot.z ? ss(900, 2600, Math.hypot(x, z)) : 1, X = x + spot.x, Z = z + spot.y; let h = 0 // level around the base
   if (wild) { h = (noise(X / 3000, Z / 3000, 351) - .5) * 110 + (noise(X / 800, Z / 800, 352) - .5) * 26; for (const p of PITS) h += pit(X, Z, p); h *= wild }
   for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w)

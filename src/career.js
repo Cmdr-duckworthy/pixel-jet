@@ -21,16 +21,22 @@ export const PLANES = [
   { ride: 4, name: 'F-22', job: 'Escort', cost: 200000, rate: 30000, extra: true, says: 'I CANNOT SEE HER ON THE RADAR. I CANNOT FIND MY SPANNER EITHER.', mood: 'smug' },
   { ride: 6, name: 'SR-72', job: 'Far and fast', cost: 260000, rate: 32000, extra: true, says: 'THE PAINT GETS HOT. SO DO I WHEN YOU SCRATCH IT.', mood: 'smug' },
   { ride: 15, name: 'Rocket', job: 'Launches', cost: 400000, rate: 100000, open: c => c.met.vale !== undefined, says: 'IT IS A FIREWORK WITH A DOOR. I LOVE IT. I HATE IT.', mood: 'worried' },
-  { ride: 14, name: 'Starling', job: 'Space', cost: 1000000, rate: 120000, open: c => c.up > 5, says: 'SHE FLIES TO SPACE. FROM HERE. FROM MY SHED.', mood: 'happy' },
-  { ride: 18, name: 'Mule', job: 'Heavy loads', cost: 300000, rate: 125000, extra: true, open: c => c.up > 5, says: 'TWO ARMS. NO WINGS. SHE LIFTS MORE THAN I DO.', mood: 'smug' },
+  { ride: 14, name: 'Starling', job: 'Space', space: true, cost: 1000000, rate: 120000, open: c => c.up > 5, says: 'SHE FLIES TO SPACE. FROM HERE. FROM MY SHED.', mood: 'happy' },
+  { ride: 18, name: 'Mule', job: 'Heavy loads', space: true, cost: 300000, rate: 125000, extra: true, open: c => c.up > 5, says: 'TWO ARMS. NO WINGS. SHE LIFTS MORE THAN I DO.', mood: 'smug' },
   { ride: 19, name: 'Albatross', job: 'Thin air', cost: 500000, rate: 150000, open: c => !!c.worlds[1]?.beacon, says: 'SHE WEIGHS LESS THAN MY LUNCH. DO NOT SNEEZE.', mood: 'worried' },
   { ride: 20, name: 'Wren', job: 'Space fights', cost: 700000, rate: 160000, extra: true, open: c => c.worlds[1]?.col > 4, says: 'SHE FLIES ONE WAY AND LOOKS THE OTHER. LIKE ME IN THE KITCHEN.', mood: 'smug' },
+  { ride: 21, name: 'Heron', job: 'Cloud skimming', space: true, cost: 1200000, rate: 220000, open: c => !!c.worlds[4]?.beacon, says: 'SHE DRINKS CLOUDS. NOW THE SHED IS DAMP.', mood: 'worried' },
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
 ]
-export const CHAPTERS = ['Harrow Field', 'Air company', 'First station', 'Moon railgun', 'Second planet', 'Colony ships']
+export const CHAPTERS = ['Harrow Field', 'Air company', 'First station', 'Moon railgun', 'Second planet', 'Colony ships', 'The far worlds']
 export const PIECES = ['A small station', 'Halo: the hull', 'Halo: the strip', 'Halo: solar wings', 'Halo: inner ring', 'Halo: outer ring'] // what the rocket carries up for the player's own, in this order. up: how many are there
 export const LOADS = ['The lander', 'Rovers and homes', 'The diggers', 'The rails', 'The coils', 'The power'] // for the moon, in this order. moon: how many are there. spot: where on it
 export const GOODS = ['Food', 'Shelter', 'Power', 'Water'] // for the colony, in this order. col in worlds[1]: how many steps are done, see colony.js
+export const MAKES = ['', 'metal', 'water', 'core parts', 'fuel'], FROM = [0, 2, 4, 1, 3] // what each settled world sends out, and which one has what it wants: a ring, so each needs the next
+const PLAIN = ['', 'the red world', 'the ice moon', 'the lava world', 'the gas giant'], cap = s => s[0].toUpperCase() + s.slice(1)
+export const lit = i => !!career.data?.worlds[i]?.beacon, settled = i => (career.data?.worlds[i]?.col ?? 0) >= (i === 1 ? 8 : 4) // the first got its people by ship, the others come by themselves once there is water
+export const called = i => { const n = career.data?.worlds[i]?.name; return n ? n.split(' ').map(s => s && cap(s.toLowerCase())).join(' ') : PLAIN[i] }
+export const nextWorld = () => [1, 2, 3, 4].find(i => !settled(i) && (i < 2 || settled(i - 1))) // the one there is work on
 export const forSale = p => !p.open || !!career.data && p.open(career.data)
 export const planeOf = ride => PLANES.find(p => p.ride === ride)
 const WINGS = [7, 16, 8, 9, 13, 17, 10, 1, 0, 5, 4, 6], ARMED = [8, 10, 1, 0, 5, 4], BIG = [10, 1, 0, 5, 4]
@@ -58,15 +64,16 @@ export const JOBS = {
   sat: { who: 'vale', mood: 'calm', k: 1, rides: [15], title: () => 'Launch a satellite', more: 'Bring the booster home.' },
   build: { who: 'vale', mood: 'happy', pay: 25000, rides: [15], title: () => PIECES[career.data.up], more: 'This one is ours.' },
   moon: { who: 'vale', mood: 'happy', pay: 150000, rides: [18, 14], title: () => `Moon: ${LOADS[career.data.moon].toLowerCase()}`, more: 'Straight up. Then keep going.' },
-  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
-  far: { who: 'vale', mood: 'happy', pay: 250000, rides: [14, 18], title: () => 'The red world', more: 'By railgun, from the moon. Leave a light on.' },
+  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
+  far: { who: 'vale', mood: 'happy', pay: 250000, rides: [14, 18], title: p => cap(called(p.w)), more: 'By railgun, from the moon. Leave a light on.' },
   survey: { who: 'vale', mood: 'calm', k: 1, rides: [19], title: () => `Survey ${career.data.worlds[1]?.name ? career.data.worlds[1].name[0] + career.data.worlds[1].name.slice(1).toLowerCase() : 'the red world'}`, more: 'Three pictures. Then land by the light.' },
-  goods: { who: 'vale', mood: 'calm', pay: 120000, rides: [18, 14], title: () => `${GOODS[career.data.worlds[1].col ?? 0]} for the colony`, more: 'From the moon base. Drop it beside the light.' },
+  goods: { who: 'vale', mood: 'calm', pay: 120000, rides: [18, 14], title: p => `${GOODS[career.data.worlds[p.w].col ?? 0]} for ${p.w === 1 ? 'the colony' : called(p.w)}`, more: 'From the moon base. Drop it beside the light.' },
   hull: { who: 'vale', mood: 'happy', pay: 200000, rides: [15], title: () => 'The colony ship', more: 'The last big launch. This one is for people.' },
   board: { who: 'toby', mood: 'worried', pay: 150000, rides: [14, 18], title: () => 'Families for the ship', more: 'They are at the hall. Take them to Halo.' },
   convoy: { who: 'toby', mood: 'worried', pay: 300000, rides: [20, 14], title: () => 'Bring them all there', more: 'Fly with the ship. Keep everything off it.' },
   field: { as: 'dust', place: true, who: 'toby', mood: 'happy', pay: 100000, rides: [7], title: () => 'The first field', more: 'Low and level. You know how.' },
-  trade: { as: 'goods', who: 'finch', mood: 'happy', k: 1.2, rides: [18, 14], title: () => 'Trade with New Fernwick', more: 'From the moon base. Drop it beside the light.' },
+  trade: { as: 'goods', who: 'finch', mood: 'happy', k: 1.2, rides: [18, 14, 21], title: p => p.what ? `${cap(p.what)} for ${called(p.w)}` : 'Trade with New Fernwick', more: 'From the moon base. Drop it beside the light.' },
+  scoop: { who: 'vale', mood: 'worried', k: 1, rides: [21], title: () => 'Drink a cloud', more: 'Dive, fill the tanks, come back up.' },
   second: { as: 'convoy', who: 'kestrel', mood: 'smug', k: 1.3, rides: [20, 14], title: () => 'Fly with my ship', more: 'More people. More raiders. Me.' },
   warTrain: { who: 'kestrel', mood: 'smug', k: 1.2, rides: BIG, title: () => 'Break the war train', more: 'Hit the engine or every wagon.' },
 }
@@ -96,9 +103,9 @@ export const patched = (x, z) => { const { patch } = book(career.data.at); patch
 export const away = ride => Object.values(career.data.hire).some(h => h.ride === ride)
 export function board(where) {
   const c = career.data, d = c.day, out = [], mine = c.own.filter(r => !away(r)), rate = r => planeOf(r).rate, r = n => hash(d, n, 600)
-  const pin = (kind, seed = 0, ride = mine.includes(c.at) && JOBS[kind].rides.includes(c.at) ? c.at : JOBS[kind].rides.find(r => mine.includes(r)), need = '') => {
-    const j = JOBS[kind], at = j.place ? where(kind, seed, d, ride) : {}; if (!at || j.knows && c.met[j.who] === undefined || c.flights < (j.from ?? 0)) return
-    const pay = Math.max(j.pay ?? 0, Math.round((j.k ?? 0) * rate(ride ?? JOBS[kind].rides[0]) / 50) * 50)
+  const pin = (kind, seed = 0, ride = mine.includes(c.at) && JOBS[kind].rides.includes(c.at) ? c.at : JOBS[kind].rides.find(r => mine.includes(r)), need = '', to = {}) => {
+    const j = JOBS[kind], at = j.place ? where(kind, seed, d, ride) : to; if (!at || j.knows && c.met[j.who] === undefined || c.flights < (j.from ?? 0)) return
+    const pay = Math.max(j.pay ?? 0, Math.round((j.k ?? 0) * rate(ride ?? JOBS[kind].rides[0]) / 50 * (1 + ((to.w ?? 1) - 1) * .2)) * 50)
     out.push({ kind, at, who: j.who, mood: j.mood, pay, title: j.title(at), what: need || j.what || planeOf(ride).name, more: j.more, ride: need ? undefined : ride, rival: false })
   }
   const best = mine.filter(r => rate(r) >= 1000).sort((a, b) => rate(b) - rate(a)), little = () => { pin('dust'); if (c.flights < 2) pin('dust', 1); pin('parcel') }
@@ -107,9 +114,13 @@ export function board(where) {
   if (!best.length) { little(); rival(); pin('isle'); return out.slice(0, 4) }
   if (c.up < PIECES.length && mine.includes(15)) pin('build', 0, 15)
   if (c.up === PIECES.length && c.moon < LOADS.length && (mine.includes(14) || mine.includes(18))) pin('moon', 0, mine.includes(c.at) && JOBS.moon.rides.includes(c.at) ? c.at : mine.includes(18) ? 18 : 14)
-  if (c.moon === LOADS.length && !c.worlds[1]?.beacon && (mine.includes(14) || mine.includes(18))) pin('far', 0, mine.includes(c.at) && JOBS.far.rides.includes(c.at) ? c.at : mine.includes(14) ? 14 : 18)
-  const w = c.worlds[1], some = kind => pin(kind, 0, undefined, JOBS[kind].rides.some(r => mine.includes(r)) ? '' : planeOf(JOBS[kind].rides[0]).name) // a ticket nobody has the plane for yet still shows what is next
-  if (w?.beacon) some(['goods', 'goods', 'goods', 'goods', 'hull', 'board', 'convoy', 'field', d % 3 === 2 ? 'second' : 'trade'][w.col ?? 0])
+  const go = nextWorld(); if (c.moon === LOADS.length && go && !lit(go) && (mine.includes(14) || mine.includes(18))) pin('far', 0, mine.includes(c.at) && JOBS.far.rides.includes(c.at) ? c.at : mine.includes(14) ? 14 : 18, '', { w: go })
+  const w = c.worlds[1], some = (kind, to) => pin(kind, 0, undefined, JOBS[kind].rides.some(r => mine.includes(r)) ? '' : planeOf(JOBS[kind].rides[0]).name, to) // a ticket nobody has the plane for yet still shows what is next
+  if (go > 1 && lit(go)) some('goods', { w: go })
+  if (w?.beacon) {
+    const kind = ['goods', 'goods', 'goods', 'goods', 'hull', 'board', 'convoy', 'field', d % 3 === 2 ? 'second' : 'trade'][w.col ?? 0], ring = [1, 2, 3, 4].filter(i => settled(i) && settled(FROM[i])), i = ring[d % ring.length]
+    some(kind, kind === 'trade' && i ? { w: i, what: MAKES[FROM[i]] } : { w: 1 })
+  }
   const one = work(best[0], 21, []), two = best[1] ?? best[0], other = work(two, 22, [one]); if (one) pin(one, 0, best[0]); if (other) pin(other, 1, two)
   if (d % 3 === 1 && mine.includes(16)) pin('isle'); else if (d % 2) pin('parcel'); else pin('dust')
   const p = next(c); if (d % 3 === 0 && p) { const k = work(p.ride, 23, [one, other]); if (k) pin(k, 2, p.ride, p.name) } else rival()
@@ -117,9 +128,9 @@ export function board(where) {
   return out.slice(0, 4)
 }
 // Magpie and Finch fly planes you can spare on dull routes. Each flight you finish brings in a fifth of what theirs would. hire: { who: { ride, back } }, back: on the way home, free again tomorrow
-export const ROUTES = { 16: 'Island post', 8: 'Parcels', 12: 'Coast watch', 3: 'Guard duty', 9: 'Museum tours', 13: 'Cargo run', 2: 'Guard duty', 17: 'Fire watch', 10: 'Patrol', 1: 'Patrol', 0: 'Patrol', 5: 'Patrol', 4: 'Patrol', 6: 'Survey run', 11: 'Harbour watch' }
-export const spare = () => { const c = career.data; return c.own.filter(r => ROUTES[r] && r !== c.at && !away(r)) }
-export function hire(who, ride) { if (career.data.hire[who] || !spare().includes(ride)) return false; career.data.hire[who] = { ride }; write(); return true }
+export const ROUTES = { 16: 'Island post', 8: 'Parcels', 12: 'Coast watch', 3: 'Guard duty', 9: 'Museum tours', 13: 'Cargo run', 2: 'Guard duty', 17: 'Fire watch', 10: 'Patrol', 1: 'Patrol', 0: 'Patrol', 5: 'Patrol', 4: 'Patrol', 6: 'Survey run', 11: 'Harbour watch', 14: 'Trade route', 18: 'Heavy freight', 21: 'Fuel run' } // the last three go to another world and back. hire then has to: which one
+export const spare = () => { const c = career.data; return c.own.filter(r => ROUTES[r] && r !== c.at && !away(r) && (!planeOf(r).space || settled(1))) }
+export function hire(who, ride, to = [4, 3, 2, 1].find(settled)) { if (career.data.hire[who] || !spare().includes(ride)) return false; career.data.hire[who] = planeOf(ride).space ? { ride, to } : { ride }; write(); return true }
 export function recall(who) { const h = career.data.hire[who]; if (h) { h.back = true; write() } }
 // A job is over. share: how much of it was done, extra: on top for doing it well. A day goes by either way
 export function settle(won, share = 1, extra = 0) {
@@ -150,7 +161,7 @@ export function clean(c) {
     if (!c.own.includes(7) || new Set(c.own).size !== c.own.length || !c.own.every(planeOf) || !c.own.includes(c.at)) return null
     if (c.seen.length > 500 || !c.seen.every(s => typeof s === 'string' && /^[a-z0-9-]{1,24}$/.test(s))) return null
     const log = {}, met = {}, hire = {}
-    for (const [who, h] of Object.entries(c.hire ?? {})) { if (!['magpie', 'finch'].includes(who) || !plain(h) || h.ride === 7 || h.ride === c.at || !c.own.includes(h.ride) || Object.values(hire).some(o => o.ride === h.ride)) return null; hire[who] = h.back ? { ride: h.ride, back: true } : { ride: h.ride } }
+    for (const [who, h] of Object.entries(c.hire ?? {})) { if (!['magpie', 'finch'].includes(who) || !plain(h) || h.ride === 7 || h.ride === c.at || !c.own.includes(h.ride) || Object.values(hire).some(o => o.ride === h.ride)) return null; if (h.to !== undefined && !num(h.to, 1, 99)) return null; hire[who] = { ride: h.ride }; if (h.back) hire[who].back = true; if (planeOf(h.ride).space) hire[who].to = h.to ?? 1 }
     for (const [k, l] of Object.entries(c.log)) { if (!planeOf(+k) || !plain(l) || !num(l.h, 0, 1e9, false) || !num(l.land, 0, 1e7) || !num(l.kill, 0, 1e7) || !Array.isArray(l.patch) || l.patch.length > 8 || !l.patch.every(p => Array.isArray(p) && p.length === 2 && p.every(v => num(v, -20, 20, false)))) return null; log[+k] = { h: l.h, land: l.land, kill: l.kill, patch: l.patch.map(p => [...p]) } }
     for (const [k, v] of Object.entries(c.met)) { if (!/^[a-z]{1,12}$/.test(k) || !num(v, -9, 9)) return null; met[k] = v }
     const worlds = {}, finds = c.finds ?? []; if (!plain(c.worlds ?? {}) || Object.keys(c.worlds ?? {}).length > 60 || !Array.isArray(finds) || finds.length > 90 || new Set(finds).size !== finds.length || !finds.every(s => typeof s === 'string' && /^[a-z0-9-]{1,16}$/.test(s))) return null
@@ -162,7 +173,7 @@ export function clean(c) {
 const sum = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) }
 // Everything worth keeping, as few letters as it takes: every value is a digit of one big number, each with its own radix. What only looks nice stays behind: landings, wins and patches in the logbook, and hours are kept roughly.
 // The lists only ever grow at the end, or old codes come back wrong
-export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second'.split(' ')
+export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight'.split(' ')
 export const MET = ['june', 'otis', 'toby', 'kestrel', 'magpie', 'finch', 'vale'], ABC = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', LETTERS = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 // The one description of a code, for both ways: d(value, radix) writes the value down, or hands back the one that was there
 function layout(d, c, more = () => true) { // more: whether an old code has already come to its end
@@ -179,6 +190,7 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
   o.finds = list(c.finds, (id = '0-') => { const [i, kind] = id.split('-'), k = d(+i, 100); return `${k}-${WORLDS[k]?.finds?.[d(WORLDS[k]?.finds?.findIndex(f => f[0] === kind) ?? 0, 8)]?.[0]}` })
   if (!more()) return o
   for (const [k, w] of Object.entries(o.worlds)) { const was = c.worlds[k] ?? {}, n = d(was.col ?? 0, 16); if (n) Object.assign(w, { col: n, hurt: d(was.hurt ?? 0, 64), town: int(was.town ?? 0) }) }
+  if (Object.values(o.hire).some(h => planeOf(h.ride)?.space) && more()) for (const [who, h] of Object.entries(o.hire)) if (planeOf(h.ride)?.space) h.to = d(c.hire[who]?.to ?? 1, 100)
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }

@@ -1,7 +1,7 @@
 // Meteor showers on the far worlds. Big stones come in low with a burning trail, straight, so the trail shows where one will land. Shot, a big one breaks into small ones
 import * as THREE from 'three'
 import { scene } from './render.js'
-import { MOON, aloft, lunar } from './lunar.js'
+import { MOON, aloft, lunar, under } from './lunar.js'
 import { world } from './worlds.js'
 import { stuff } from './planet.js'
 import { foes, hurt, explode, bang, puff, spark, say, jolt } from './fx.js'
@@ -21,7 +21,7 @@ export function shower(f) { // one more, somewhere ahead of the plane
   const b = a + R(1.6); at.set(to.x + Math.sin(b) * 900, to.y + 1000, to.z + Math.cos(b) * 900); return throwOne(at, at.clone().sub(to).multiplyScalar(-1 / t), 1)
 }
 export function stepMeteors(dt, f, alive) {
-  const here = world.i && aloft(f.pos.y) && (meteors.high || f.pos.y - MOON < 4000); if (!here) { if (mesh.visible || meteors.left) clearMeteors(); return }
+  const here = world.i && !world.card.gas && !under(f.pos.y) && aloft(f.pos.y) && (meteors.high || f.pos.y - MOON < 4000); if (!here) { if (mesh.visible || meteors.left) clearMeteors(); return }
   if (meteors.left > 0) { if ((meteors.left -= dt) <= 0) meteors.wait = 100 + Math.random() * 140; else if ((meteors.n -= dt) <= 0) { meteors.n = .9 + Math.random() * 1.4; shower(f) } }
   else if (alive && !f.landed && !meteors.high && (meteors.wait -= dt) <= 0) { meteors.left = 24; meteors.n = 0; say('METEORS'); sfx.beep(330, .4, .08) }
   for (const m of pile) {

@@ -11,14 +11,15 @@ import { buzz } from './fx.js'
 import { quest } from './quests.js'
 import * as sfx from './audio.js'
 
-export const card = { on: false, shut: false, i: 0, list: [], boxes: [] } // shut: put away until the plane has left. list: the world numbers, -1 for the moon. boxes: where each one is drawn, the tests look here
+export const card = { course: 0, on: false, shut: false, i: 0, list: [], boxes: [] } // course: the world picked on the system map, 0 for none. shut: put away until the plane has left. list: the world numbers, -1 for the moon. boxes: where each one is drawn, the tests look here
 const here = () => card.up ? -1 : 0 // the world this railgun stands on
 export const cardOf = i => i > 0 ? WORLDS[i] : i ? MOONCARD : HOMECARD
 const reach = () => [0, -1, ...gun.far && (!career.on || career.data.moon === LOADS.length) ? WORLDS.map((_, i) => i).slice(1) : []]
 export function stepCard(f, alive, want) { // want: the world a job is about
   const ready = alive && canRail(f); if (!ready) { card.on = card.shut = false; return }
+  if (card.on && card.up !== aloft(f.pos.y)) card.on = false // a job has put them on the other strip
   if (card.shut || card.on) return
-  card.on = true; card.up = aloft(f.pos.y); card.list = reach(); card.i = Math.max(0, card.list.indexOf(want && gun.far ? want : card.up ? 0 : -1)); sfx.clunk()
+  card.on = true; card.up = aloft(f.pos.y); card.list = reach(); card.i = Math.max(0, card.list.indexOf((want || card.course) && gun.far ? want || card.course : card.up ? 0 : -1)); sfx.clunk()
 }
 export function turnCard(n) { card.i = (card.i + n + card.list.length) % card.list.length; sfx.beep(520 + card.i * 60, .05, .04); buzz(12) }
 export function shutCard() { card.on = false; card.shut = true; sfx.clunk() }
@@ -35,7 +36,7 @@ export function setupCard(go) { // a finger or a mouse: swipe to turn, the sides
   }
   button.onpointercancel = () => { from = null }
 }
-function ball(x, y, i, seen) { // a small picture of the world
+export function ball(x, y, i, seen) { // a small picture of the world
   if (!seen) { for (let k = 0; k < 24; k += 2) { const a = k / 12 * Math.PI; px(x + Math.sin(a) * 9, y + Math.cos(a) * 9, 2, 1, LABEL) } return text('?', x - 1, y - 2, CREAM) }
   const c = cardOf(i), [dark, mid, light] = i > 0 ? c.map.map(m => `rgb(${m})`) : c.map; disc(x, y, 9, dark); disc(x + 1, y - 1, 8, mid)
   if (i < 0) for (const [a, b, r] of [[-3, -2, 2], [4, 2, 1], [1, 5, 1], [4, -4, 1]]) disc(x + a, y + b, r, dark); else for (const [a, b, w] of [[-5, -4, 7], [-1, -3, 6], [-7, 1, 6], [0, 3, 7], [-3, 6, 5]]) px(x + a, y + b, w, 2, light)
@@ -45,7 +46,7 @@ function one(i, chosen) { // drawn from its own corner
   px(0, 0, WIDE, TALL, '#110f1cd9'); px(0, 0, WIDE, 1, rim); px(0, TALL - 1, WIDE, 1, rim); px(0, 0, 1, TALL, rim); px(WIDE - 1, 0, 1, TALL, rim)
   ball(24, 13, i, seen); t(!k ? c.name : k.name || (seen ? 'UNNAMED WORLD' : '???'), 40, 11, AMBER)
   const rows = c.rows.map(([a, b], n) => [a, !k || k.scan > n ? b : '???']).filter(([a]) => ['GROUND', 'AIR', 'GRAVITY', 'LIFE'].includes(a))
-  if (k?.beacon) rows[3] = ['LIFE', k.col > 7 ? 'YOUR TOWN' : 'YOUR LIGHT, BLINKING']
+  if (k?.beacon) rows[3] = ['LIFE', k.col > (i > 1 ? 3 : 7) ? 'YOUR TOWN' : 'YOUR LIGHT, BLINKING']
   rows.push(['TRIP', i === here() ? 'YOU ARE HERE' : 'MACH ' + mach(i)]); rows.forEach(([a, b], n) => { t(a, 5, 27 + n * 8, LABEL); t(b, 39, 27 + n * 8, b === '???' ? LABEL : CREAM) })
   const no = i === here(); px(4, 68, WIDE - 8, 13, INK); px(5, 69, WIDE - 10, 11, no ? DEEP : chosen ? '#3f8a62' : PANEL); if (!no) px(5, 69, WIDE - 10, 1, chosen ? GREEN : EDGE); text(no ? 'HERE' : seen ? 'FIRE' : 'FIRE BLIND', WIDE / 2, 72, no ? LABEL : CREAM, 1, true)
 }

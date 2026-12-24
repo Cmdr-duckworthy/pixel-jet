@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { scene, camera } from './render.js'
 import { Build } from './jet.js'
 import { box } from './life.js'
-import { MOON, aloft, lunar } from './lunar.js'
+import { MOON, aloft, lunar, under } from './lunar.js'
 import { world, WORLDS, site } from './worlds.js'
 import { planet, stuff, forget } from './planet.js'
 import { known, learn } from './scan.js'
@@ -32,9 +32,10 @@ export function settleIn() { // whenever another world comes, or the light has b
   for (const a of all) if (a.w === was) { const [x, z] = site(40 + a.i, world.card, HERE); spots.push({ ...a, x, z }); planet.clear.push([x, z, 90]) }
   const b = known().beacon; planet.clear.push(b ? [...b, 260] : [...site(0), 260]); forget()
 }
-export const canPlant = f => !!world.i && !!f.landed && f.speed < 4 && !gun.on && (!known().beacon || Math.hypot(known().beacon[0] - f.pos.x, known().beacon[1] - f.pos.z) > 600)
+export const canPlant = f => !!world.i && !!f.landed && f.speed < 4 && !gun.on && (!world.card.hollow || under(f.pos.y)) && (!known().beacon || Math.hypot(known().beacon[0] - f.pos.x, known().beacon[1] - f.pos.z) > 600)
 export function plant(f) { // beside the plane, not under it
-  const x = Math.round(f.pos.x + Math.cos(f.heading) * 26), z = Math.round(f.pos.z + Math.sin(f.heading) * 26); known().beacon = [x, z]; learn(); settleIn(); say('LIGHT LEFT ON'); sfx.clunk(); sfx.fanfare(); buzz(60, 1)
+  let x = Math.round(f.pos.x + Math.cos(f.heading) * 26), z = Math.round(f.pos.z + Math.sin(f.heading) * 26); if (world.card.gas) { x = 70; z = Math.max(-600, Math.min(600, z)) } // on the edge of the platform, clear of the strip
+  known().beacon = [x, z]; learn(); settleIn(); say('LIGHT LEFT ON'); sfx.clunk(); sfx.fanfare(); buzz(60, 1)
 }
 export function stepFinds(dt, f, alive, home) {
   if (was !== world.i) settleIn()

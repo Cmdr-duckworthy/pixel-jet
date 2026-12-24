@@ -361,7 +361,7 @@ function sample(H, lx, lz) { // same triangle split as the mesh
 }
 const sample2 = (E, lx, lz, k = 0) => E[(clamp(Math.round(lz / CELL), 0, N) * N1 + clamp(Math.round(lx / CELL), 0, N)) * 4 + k]
 export function ground(x, z) { const d = deck(x, z); if (d) return d; const c = chunkAt(x, z); return c ? sample(c.H, x - c.x, z - c.z) : height(x, z) }
-export const surface = (x, z, y) => y > SPLIT ? MOON + lunar(x, z) : (y === undefined ? y : bored(x, y, z)) ?? Math.max(0, ground(x, z)) // y: how high whoever asks is, for whoever may be in a tunnel
+export const surface = (x, z, y) => y > SPLIT ? MOON + lunar(x, z, y) : (y === undefined ? y : bored(x, y, z)) ?? Math.max(0, ground(x, z)) // y: how high whoever asks is, for whoever may be in a tunnel
 
 export function blockAt(x, y, z) {
   const c = chunkAt(x, z); if (!c) return null

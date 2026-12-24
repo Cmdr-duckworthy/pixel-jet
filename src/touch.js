@@ -1,5 +1,5 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
-import { career } from './career.js'
+import { career, LOADS } from './career.js'
 import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 import { seasonCode } from './season.js'
@@ -229,7 +229,8 @@ let filled = ''
 export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch, phone) { // phone: whether one lies on the screen. board: what the button by a dock says, if it is there. winch: whether the helicopter's is down
   // wing: the wingmen, or false where there are none
   if ($('m-wing').hidden === !!wing) $('m-wing').hidden = !wing; if (wing) { const s = wing.up < 2 ? 'Call a wingman' : 'Send wingmen home'; if ($('m-wing').textContent !== s) $('m-wing').textContent = s }
-  if ($('m-map').hidden === front.on) $('m-map').hidden = $('b-map').hidden = !front.on
+  if ($('b-map').hidden === front.on) { $('b-map').hidden = !front.on; $('m-map').textContent = front.on ? 'War map' : 'System map' }
+  const none = !front.on && (room?.on || career.on && career.data.moon < LOADS.length); if ($('m-map').hidden !== none) $('m-map').hidden = none
   if (!pad.on) return
   const lone = !wing || phone && innerWidth > innerHeight; if ($('b-wing').hidden !== !!lone) $('b-wing').hidden = !!lone // the phone lies there. It is in the menu too
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }

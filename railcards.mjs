@@ -16,7 +16,7 @@ async function part(kind) {
     window.state = () => ({ on: game.card.on, i: game.card.i, list: game.card.list.join(), fired: game.gun.on, to: game.gun.to })
     window.key = k => { dispatchEvent(new KeyboardEvent('keydown', { code: k })); dispatchEvent(new KeyboardEvent('keyup', { code: k })); steps(1); game.draw() }
   })
-  await g(() => halo()); let s = await g(() => state()); ok(kind + ': it opens by itself at Halo, on the moon', s.on && s.i === 1 && s.list === '0,-1,1' && !s.fired, s); await p.screenshot({ path: S + kind + '-halo.png' })
+  await g(() => halo()); let s = await g(() => state()); ok(kind + ': it opens by itself at Halo, on the moon', s.on && s.i === 1 && s.list === '0,-1,1,2,3,4' && !s.fired, s); await p.screenshot({ path: S + kind + '-halo.png' })
   if (kind === 'keys') {
     s = await g(() => { key('ArrowRight'); const r = state(), w = game.known(1).scan; return { ...r, w, hits: game.fx.flying.length } }); ok('an arrow key turns it to a world nobody knows', s.i === 2 && s.w === 0, s); await p.screenshot({ path: S + 'blind.png' })
     s = await g(() => { key('Escape'); const shut = state().on; steps(30); const still = state().on; key('KeyH'); steps(2); return [shut, still, state().on, menu.open] }); ok('Escape puts it away, H brings it back', s.join() === 'false,false,true,false', s)

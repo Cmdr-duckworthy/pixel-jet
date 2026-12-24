@@ -10,8 +10,9 @@ import { station, onStrip } from './station.js'
 import { padAt, dig } from './rocket.js'
 import { tow } from './tow.js'
 import { walk } from './walk.js'
-import { MOON, aloft, lunar, spot } from './lunar.js'
-import { world, site } from './worlds.js'
+import { MOON, aloft, lunar, spot, tide, under } from './lunar.js'
+import { world, site, DECK, ROOF, GAP } from './worlds.js'
+import { strange } from './strange.js'
 import { known } from './scan.js'
 import * as sfx from './audio.js'
 import * as luna from './moonbase.js'
@@ -78,15 +79,19 @@ export const moon = {
 }
 // The way to the next world: up to the moon, down its railgun, and a light left wherever it was good to land
 let told = 0
+const HAIL = ['', 'THERE IS A RED DOT PAST THE MOON. THE GUN CAN REACH IT. WE SHOULD KNOCK FIRST', 'A WHITE MOON WITH HOLES IN IT. SOMETHING IS SHINING OUT OF THEM. GO AND LOOK', 'THIS ONE IS ON FIRE. PARTS OF IT ARE NOT. FIND ME ONE OF THOSE PARTS', 'THERE IS NOTHING TO STAND ON THERE. SO WE THREW SOMETHING. LAND ON THAT']
 export const far = {
-  limit: 1e6, call: 'THERE IS A RED DOT PAST THE MOON. THE GUN CAN REACH IT. WE SHOULD KNOCK FIRST', late: '',
-  find(f) { told = 0; career.data.ch = Math.max(career.data.ch, 5); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'MOON', p: mark } },
+  limit: 1e6, get call() { return HAIL[career.job.at.w ?? 1] }, late: '',
+  find(f) { told = 0; career.data.ch = Math.max(career.data.ch, career.job.at.w > 1 ? 7 : 5); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'MOON', p: mark } },
   step(dt, t, f, on, left, alive) {
     const { mark: m } = quest, tell = (n, say) => { if (told < n) { told = n; return { say } } }; if (!alive) return
     if (!aloft(f.pos.y)) { m.tag = 'MOON'; mark.copy(f.pos).setY(f.pos.y + 3000); return }
     if (!world.i) { luna.rail(0, mark); mark.y += MOON + 12; m.tag = 'RAILGUN'; return tell(1, 'LAND ON THE STRIP. I HAVE TURNED THE GUN ROUND FOR YOU') }
+    if (world.i !== (career.job.at.w ?? 1)) { m.tag = 'NOT THIS ONE'; mark.copy(f.pos).setY(f.pos.y + 3000); return }
     if (known().beacon) return { won: 'I CAN SEE IT. ONE LIGHT ON A WHOLE WORLD. COME HOME AND TELL ME' }
-    const h = Math.max(60, f.pos.y - MOON - lunar(f.pos.x, f.pos.z)), k = Math.min(400, h) / Math.max(20, f.speed); mark.set(f.pos.x + f.vel.x * k, 0, f.pos.z + f.vel.z * k); mark.y = MOON + lunar(mark.x, mark.z) + 14; m.tag = f.landed ? 'HERE' : 'ANYWHERE'
+    if (world.card.gas) { m.tag = 'PLATFORM'; mark.set(DECK.x, MOON + tide.y + 14, DECK.z); return f.landed ? tell(3, 'IT IS HOLDING. LEAVE THE LIGHT ON') : tell(2, 'IT GOES UP AND DOWN A LITTLE. SO WILL YOU') }
+    if (world.card.hollow && !under(f.pos.y)) { const n = Math.round(f.pos.x / GAP - .5), k = Math.round(f.pos.z / GAP - .5); m.tag = 'OPENING'; mark.set((n + .5) * GAP, MOON + ROOF, (k + .5) * GAP); return tell(2, 'THERE IS LIGHT COMING OUT OF THAT HOLE. FLY IN') }
+    const h = Math.max(60, f.pos.y - MOON - lunar(f.pos.x, f.pos.z, f.pos.y)), k = Math.min(400, h) / Math.max(20, f.speed); mark.set(f.pos.x + f.vel.x * k, 0, f.pos.z + f.vel.z * k); mark.y = MOON + lunar(mark.x, mark.z, f.pos.y) + 14; m.tag = f.landed ? 'HERE' : 'ANYWHERE'
     return f.landed ? tell(3, 'YOU ARE STANDING ON IT. LEAVE THE LIGHT ON. THAT IS WHERE HOME WILL BE') : tell(2, 'KEEP IT IN THE MIDDLE OF THE GLASS. THE CARD FILLS ITSELF IN. THEN LAND ANYWHERE FLAT')
   }, stop: () => [],
 }
@@ -102,5 +107,16 @@ export const survey = {
     if (!on || !alive || !world.i) return; const { mark: m } = quest, b = known().beacon ?? site(0), to = places[shots] ?? b; mark.set(to[0], MOON + lunar(...to) + 40, to[1]); m.tag = shots < 3 ? 'PICTURE ' + (shots + 1) : 'THE LIGHT'
     if (shots > 2) return f.landed && f.speed < 4 && flat(f.pos, mark) < 420 ? { won: 'GOOD GROUND. RED GROUND. I AM PUTTING THESE ON MY WALL' } : undefined
     if (flat(f.pos, mark) < 170 && f.pos.y - mark.y < 260) { shots++; sfx.notch(); sfx.snap(); return { say: ['ONE. LOVELY. A BIT LOWER NEXT TIME', 'TWO. IS THAT DUST GOING UP', 'THREE. NOW COME DOWN BY THE LIGHT'][shots - 1] } }
+  }, stop: () => [],
+}
+// The Heron starts on the platform, drinks under the cloud tops and brings it back
+export const scoop = {
+  limit: 1e6, call: 'THE GOOD STUFF IS UNDER THE CLOUD TOPS. OPEN THE MOUTHS AND GO DOWN. NOT TOO FAR DOWN', late: '',
+  find() { told = strange.fill = 0; mark.set(0, MOON - 300, -2200); return { name: 'CLOUDS', p: mark } },
+  step(dt, t, f, on, left, alive) {
+    if (!on || !alive || !world.card?.gas) return; const full = strange.fill >= 1; quest.mark.tag = full ? 'PLATFORM' : `TANKS ${Math.floor(strange.fill * 100)}`
+    if (full) mark.set(DECK.x, MOON + tide.y + 14, DECK.z); else mark.set(f.pos.x + f.vel.x * 6, MOON - 420, f.pos.z + f.vel.z * 6)
+    if (full && f.landed && f.speed < 4) return { won: 'FULL TO THE TOP. IT SMELLS OF EGGS. IT IS PERFECT' }
+    if (full && told < 1) { told = 1; return { say: 'THAT IS ALL SHE HOLDS. COME BACK UP' } }
   }, stop: () => [],
 }

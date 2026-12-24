@@ -20,19 +20,20 @@ import { foes, foeShoot, bang, puff, spark, say, jolt, hurt, fire } from './fx.j
 import * as sfx from './audio.js'
 
 const { clamp, smoothstep } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), R = n => (Math.random() - .5) * n
-const mark = V(), a = V(), b = V(), O = V(), UP = V(0, 1, 0), look = new THREE.Matrix4(), here = () => career.data.worlds[1]
-const toGun = f => { const m = quest.mark; if (!aloft(f.pos.y)) { m.tag = 'MOON'; mark.copy(f.pos).setY(f.pos.y + 3000) } else { rail(0, mark); mark.y += MOON + 12; m.tag = 'RAILGUN' } }
+const mark = V(), a = V(), b = V(), O = V(), UP = V(0, 1, 0), look = new THREE.Matrix4(), here = () => career.data.worlds[career.job?.at?.w ?? 1]
+const toGun = f => { const m = quest.mark; if (!aloft(f.pos.y)) { m.tag = 'MOON'; mark.copy(f.pos).setY(f.pos.y + 3000) } else if (world.i) { m.tag = 'NOT THIS ONE'; mark.copy(f.pos).setY(f.pos.y + 3000) } else { rail(0, mark); mark.y += MOON + 12; m.tag = 'RAILGUN' } }
 const first = f => { toGun(f); return { name: aloft(f.pos.y) ? 'RAILGUN' : 'MOON', p: mark } }
 
 // A box let go over the settlement, and after the first field anything they buy
 const pod = podMesh(), box = { t: -1, v: V(), y: 0 }; pod.visible = false; scene.add(pod)
 const LINES = [['THEY FOUND THE FOOD. THEY FOUND THE CHOCOLATE FIRST', 'NO WALLS YET. MAKE IT QUICK'], ['TENTS ARE UP. ONE OF THEM IS UP TWICE', 'IT IS COLD THERE AT NIGHT. BRING A PLUG'], ['THE LIGHTS ARE ON. I CAN NEARLY SEE THEM FROM HERE', 'WATER NEXT. IT DOES NOT RAIN THERE. YET'], ['WATER. IT CAME OUT OF THE TAP. THEY ALL CLAPPED', 'THREE ROUND HOUSES. ROOM FOR A LOT OF PEOPLE']]
+const FAR = { 2: ['THEY ATE IT ALL AND ASKED WHAT SOUP IS MADE OF', 'THE TENTS ARE BLUE NOW. EVERYTHING IS BLUE THERE', 'THE LAMPS ARE ON. YOU CAN SEE THEM THROUGH THE HOLES', 'PIPES IN, AND WATER COMES OUT. THEY WILL SHARE'], 3: ['IT ARRIVED WARM. EVERYTHING ARRIVES WARM', 'ROOFS. GOOD. IT RAINS ASH THERE', 'THEY HAD PLENTY OF POWER. NOW IT IS IN A WIRE', 'COLD WATER. SOMEBODY CRIED. IT WAS A GROWN MAN'], 4: ['LUNCH ON A BALCONY. NO FLOOR FOR NINE THOUSAND FEET', 'WALLS. THE WIND WAS IN THE BEDS', 'THE LIFT BAGS HAVE HEATERS NOW. IT IS A GOOD DAY', 'WATER. THEY WILL SEND FUEL BACK IN THE SAME CANS'] }
 export const goods = {
-  limit: 1e6, late: '', get call() { return career.job.kind === 'trade' ? 'THEY HAVE MONEY NOW. AND TASTE. FLY THIS OVER' : ['BEFORE PEOPLE THERE HAS TO BE LUNCH. TAKE THIS TO THE LIGHT', 'WALLS AND ROOFS. SOFT ONES. TAKE THEM TO THE LIGHT', 'THIS BOX HUMS. PLEASE DO NOT DROP IT TWICE', 'PIPES AND PUMPS. THE LAST BOX BEFORE THE BIG THING'][here().col ?? 0] },
+  limit: 1e6, late: '', get call() { return career.job.kind === 'trade' ? career.job.at.what ? `${career.job.at.what.toUpperCase()}. IT CAME IN LAST NIGHT AND IT GOES OUT TODAY` : 'THEY HAVE MONEY NOW. AND TASTE. FLY THIS OVER' : ['BEFORE PEOPLE THERE HAS TO BE LUNCH. TAKE THIS TO THE LIGHT', 'WALLS AND ROOFS. SOFT ONES. TAKE THEM TO THE LIGHT', 'THIS BOX HUMS. PLEASE DO NOT DROP IT TWICE', 'PIPES AND PUMPS. THE LAST BOX BEFORE THE BIG THING'][here().col ?? 0] },
   find(f) { box.t = -1; if (f.spec.tug) tow.held = true; return first(f) },
   step(dt, t, f, on, left, alive) {
-    const { mark: m } = quest, trade = career.job?.kind === 'trade'; if (box.t > 9) return { won: trade ? ['SOLD OUT BEFORE THE BOX TOUCHED THE GROUND', 'THEY SENT YOU A TOMATO. IT IS SMALL AND PERFECT', 'ANOTHER HOUSE. I HAVE LOST COUNT AND I AM GLAD'][career.data.day % 3] : LINES[(here().col ?? 1) - 1][0] }
-    tow.ready = false; if (!alive || box.t >= 0) return; if (!world.i || !aloft(f.pos.y)) return toGun(f); if (f.spec.tug && !tow.held) { m.tag = 'LOAD'; mark.copy(tow.p); return }
+    const { mark: m } = quest, trade = career.job?.kind === 'trade'; if (box.t > 9) return { won: trade ? ['SOLD OUT BEFORE THE BOX TOUCHED THE GROUND', 'THEY SENT YOU A TOMATO. IT IS SMALL AND PERFECT', 'ANOTHER HOUSE. I HAVE LOST COUNT AND I AM GLAD'][career.data.day % 3] : (FAR[career.job.at.w] ?? LINES.map(l => l[0]))[(here().col ?? 1) - 1] }
+    tow.ready = false; if (!alive || box.t >= 0) return; if (world.i !== (career.job.at.w ?? 1) || !aloft(f.pos.y)) return toGun(f); if (f.spec.tug && !tow.held) { m.tag = 'LOAD'; mark.copy(tow.p); return }
     const p = place(); m.tag = 'DROP'; mark.set(p.x + 40, MOON + p.y + low(40, 40) + 14, p.z + 40); tow.ready = on && !f.landed && f.pos.y - mark.y < 700 && flat(f.pos, mark) < 700
     tow.drop = () => { tow.ready = tow.held = false; box.t = 0; pod.visible = true; pod.position.copy(f.pos); pod.quaternion.copy(f.q); box.v.copy(f.pos); sfx.whoosh() }
   },
