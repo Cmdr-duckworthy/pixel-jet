@@ -58,6 +58,7 @@ export function struckTown(o) { // does a point lie inside a house?
 // What it looks like. The ground bends away with distance (planet.js), so these bend with it
 const bend = m => { const o = m.clone(), was = m.onBeforeCompile; o.customProgramCacheKey = () => 'bent' + m.type; o.onBeforeCompile = (s, r) => { was.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nfloat l=distance((modelMatrix*q).xz,cameraPosition.xz);transformed.y-=(1.-cos(l/${LUNE}.))*${LUNE}.*smoothstep(1000.,3500.,l);}\n#include <project_vertex>`) }; return o }
 const paint = bend(stuff), lamp = bend(light)
+for (const m of [paint, lamp]) { const o = new Build().poly([[0, 0, 0], [1, 0, 0], [0, 0, 1]], 0xffffff).mesh(m); o.receiveShadow = m === paint; o.visible = false; scene.add(o) } // so that warm() builds these too
 const strip = (b, l, w, up, c) => { for (let j = 1; j < l.length; j++) { const [p, q] = [l[j - 1], l[j]], L = hypot(q[0] - p[0], q[2] - p[2]) || 1, x = (q[2] - p[2]) / L * w, z = (p[0] - q[0]) / L * w; b.poly([[p[0] - x, p[1] + up, p[2] - z], [p[0] + x, p[1] + up, p[2] + z], [q[0] + x, q[1] + up, q[2] + z], [q[0] - x, q[1] + up, q[2] - z]], c) } }
 function drawTown(t, b, l) {
   const X = x => x - t.x, n = floor(t.r / LOT / 3), at = (x, z) => { const h = terrain(t.x + x, t.z + z); return [x, h, z, wet(h)] }
