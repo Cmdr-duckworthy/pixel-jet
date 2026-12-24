@@ -12,8 +12,9 @@ import { hudParts, text, big, px, safe, scale } from './hud.js'
 import * as sfx from './audio.js'
 
 // party: a race against friends, run by party.js: the clock is already going, a crash doesn't end it and best runs are left alone
+// rival: someone to beat instead of the best run so far, which then stays as it is: { t, splits, at, o: their plane }
 // home: the course picked in the menu, where a restart goes back to. on: the course being flown. i: the next ring, t: seconds. last: what the watch shows at a ring or after the finish
-export const race = { home: -1, on: -1, i: 0, t: 0, splits: [], last: null, gap: null, party: false, mark: { p: new THREE.Vector3(), tag: '', quiet: true }, get active() { return race.on >= 0 }, get next() { return COURSES[race.on]?.at[race.i] } }
+export const race = { home: -1, rival: null, on: -1, i: 0, t: 0, splits: [], last: null, gap: null, party: false, mark: { p: new THREE.Vector3(), tag: '', quiet: true }, get active() { return race.on >= 0 }, get next() { return COURSES[race.on]?.at[race.i] } }
 const V = (x, y, z) => new THREE.Vector3(x, y, z), EVERY = 6 // steps between two points of a ghost
 for (const c of COURSES) { // where the rings are and which way they face
   c.p = c.at.map(([x, z, y]) => V(x, y, z)); c.n = c.p.map((_, i) => c.p[Math.min(c.p.length - 1, i + 1)].clone().sub(c.p[Math.max(0, i - 1)]).normalize()); c.size = c.at.map(a => a[3] ?? c.r)
@@ -55,11 +56,11 @@ const veil = new THREE.MeshBasicMaterial({ color: 0xf3e4cf, fog: false }), ghost
 veil.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'if(mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<.5)discard;') }
 function ghostOf(ride) { return ghosts[ride] ??= (() => { const m = jetModel(ride, true); m.o.traverse(o => { if (o.isMesh) { o.material = veil; o.castShadow = false } }); return m.o })() }
 function showGhost(b, t) {
-  const k = t / (DT * EVERY), i = Math.floor(k) * ROW, u = k % 1, o = ghostOf(b.ride), a = b.at; o.visible = i + ROW * 2 <= a.length; if (!o.visible) return
+  const k = t / (DT * EVERY), i = Math.floor(k) * ROW, u = k % 1, o = b.o ?? ghostOf(b.ride), a = b.at; o.visible = i + ROW * 2 <= a.length; if (!o.visible) return
   for (const [n, x] of ['x', 'y', 'z'].entries()) o.position[x] = (a[i + n] + (a[i + ROW + n] - a[i + n]) * u) / 10
   o.quaternion.copy(qa.fromArray(a, i + 3).normalize()).slerp(qb.fromArray(a, i + ROW + 3).normalize(), u)
 }
-const hide = () => { for (const o of ghosts) if (o) o.visible = false }
+const hide = () => { if (race.rival) race.rival.o.visible = false; for (const o of ghosts) if (o) o.visible = false }
 
 // Where to put the jet for a start: well before the first ring, facing it
 export function grid(i, slot = 0, back = 900) { const c = COURSES[i], n = c.n[0], p = c.p[0].clone().addScaledVector(n, -back); p.x -= n.z * slot * 28; p.z += n.x * slot * 28; p.y = Math.max(c.p[0].y, ground(p.x, p.z) + 60); return { p, heading: Math.atan2(n.x, -n.z) } }
@@ -68,6 +69,7 @@ export function leaveRace() { stopRace(); race.home = -1; race.last = null }
 function go(i, f, t) { race.on = i; race.i = 1; race.t = t; race.splits = []; race.last = race.gap = null; rec = []; ticks = 0; row(f); sfx.clunk(); buzz(30); crown = 1 }
 function finish(f) {
   if (race.party) { race.last = { t: race.t, won: false, age: 0 }; stopRace(); sfx.fanfare(); return }
+  if (race.rival) { const { t } = race, beat = t < race.rival.t; race.last = { t, was: race.rival.t, won: beat, beat, age: 0 }; stopRace(); beat ? sfx.fanfare() : sfx.drain(); return }
   const c = race.on, was = bests[c], t = race.t, won = !was || t < was.t
   race.last = { t, was: was?.t, won, age: 0 }; stopRace()
   if (!won) { sfx.clunk(); return }
@@ -87,13 +89,13 @@ export function stepRace(dt, f, alive, on) { // on: a jet in free flight
   else {
     race.t += dt; const c = COURSES[race.on], u = on2 && !jumped ? through(c, race.i, f.pos) : -1; if (++ticks % EVERY === 0) row(f)
     if (u >= 0) {
-      const at = race.t - dt + u, b = bests[race.on]; flash(c, race.i); if (!race.party) race.splits.push(+at.toFixed(3)); if (b && !race.party) race.gap = { d: at - b.splits[race.i - 1], age: 0 }
+      const at = race.t - dt + u, b = race.rival ?? bests[race.on]; flash(c, race.i); if (!race.party) race.splits.push(+at.toFixed(3)); if (b && !race.party) race.gap = { d: at - b.splits[race.i - 1], age: 0 }
       sfx.beep(520 + race.i * 22, .07, .09); buzz(18); crown = 1
       if (++race.i === c.p.length) { race.t = at; near = race.on; finish(f) }
     }
   }
   last.copy(f.pos); pop = Math.max(0, pop - dt * 3)
-  const c = on && COURSES[near], b = race.active && !race.party && bests[race.on]; for (let k = 0; k < 3; k++) if (c && (race.active || !k)) place(rings[k], c, race.i + k); else rings[k].visible = false
+  const c = on && COURSES[near], b = race.active && !race.party && (race.rival ?? bests[race.on]); for (let k = 0; k < 3; k++) if (c && (race.active || !k)) place(rings[k], c, race.i + k); else rings[k].visible = false
   if (c && race.i < c.p.length) { race.mark.p.copy(c.p[race.i]); race.mark.tag = race.active ? '' : c.name.toUpperCase() }
   rings[3].visible = pop > 0; if (pop > 0) { rings[3].position.copy(popped[0].p[popped[1]]); rings[3].quaternion.copy(popped[2]); rings[3].scale.setScalar(popped[0].size[popped[1]] * (1.5 - pop * .5)) }
   if (b) showGhost(b, race.t); else hide()
@@ -106,7 +108,7 @@ const signed = d => (d < 0 ? '-' : '+') + Math.abs(d).toFixed(2)
 export function drawRace(view, touch, shown) {
   const done = !race.active && race.last?.age < 9 && race.last; if (!shown || race.party || !race.active && !done) return
   const gap = done ? done.was && { d: done.t - done.was } : race.gap?.age < 2.2 && race.gap, out = gap && (done ? 12 : Math.round(12 * Math.min(1, race.gap.age * 9, (2.2 - race.gap.age) * 9)))
-  plate(view, touch, time(done ? done.t : race.t), done ? done.won ? GREEN : CREAM : AMBER, done ? done.won ? 'BEST' : '' : `${race.i}/${COURSES[race.on].p.length - 1}`, gap && signed(gap.d), gap?.d < 0 ? GREEN : RED, out)
+  plate(view, touch, time(done ? done.t : race.t), done ? done.won ? GREEN : CREAM : AMBER, done ? done.won ? done.beat ? 'FIRST' : 'BEST' : '' : `${race.i}/${COURSES[race.on].p.length - 1}`, gap && signed(gap.d), gap?.d < 0 ? GREEN : RED, out)
 }
 // main on the watch, side next to it, below on a slip that drops out
 export function plate(view, touch, main, c, side, below, belowC = CREAM, out = 12, at = null) { // at: its corner, for somewhere else than the middle

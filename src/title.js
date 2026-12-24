@@ -30,6 +30,7 @@ const set = new THREE.Group(); set.visible = false; scene.add(set)
   set.position.set(BASE.x + 107, BASE.h - .05, BASE.z - 64); set.rotation.y = Math.atan2(-.6, .8)
 }
 const fill = new THREE.DirectionalLight(0xffd9b8, 0); fill.position.set(-.5, .5, 1); scene.add(fill) // stays in the scene at zero: adding a light later would rebuild every shader
+export const showHangar = on => { set.visible = on } // in career mode it is there in the air as well
 export const showSet = on => { set.visible = on; fill.intensity = on ? 1.7 : 0 }
 const eye = new THREE.Vector3(), dir = new THREE.Vector3()
 export function titleCamera(span, t, picking, at = PARK, turn = 0, high = 0) { // the vehicle sits right of the buttons, or above them on an upright screen

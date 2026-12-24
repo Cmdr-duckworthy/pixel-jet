@@ -84,7 +84,7 @@ export function showEnd(r, stunt, { again, home }) {
 export function setupTitle({ courses, play, preview, dress, name, icons, net, join, leave }) {
   room = net; pixelName = name
   const page = $('title'), home = $('t-home'), races = $('t-races'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
-  const step = (picking, quiet) => { friends.hidden = races.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $('t-start')).focus(quiet ? { focusVisible: false } : {}) }
+  const step = (picking, quiet) => { friends.hidden = races.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); (picking ? rides.find(r => r.checked) : $(quiet ? 't-career' : 't-start')).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name')); icons(document.querySelectorAll('#t-pick canvas,#m-ride canvas'))
   for (const r of rides) r.onchange = () => { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
@@ -136,7 +136,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   // iPhones unlock sound and motion when a tap ends
   let pending = saved.tilt
   addEventListener('click', e => { startSound(); if (pending && !e.target.closest('#menu')) { pending = false; startTilt() } }, true)
-  addEventListener('contextmenu', e => { if (pad.on || !e.target.closest?.('a, #t-name-in, #t-code')) e.preventDefault() }) // a mouse keeps it for links and for pasting a room code
+  addEventListener('contextmenu', e => { if (pad.on || !e.target.closest?.('a, #t-name-in, #t-code, #o-code')) e.preventDefault() }) // a mouse keeps it for links and for pasting a room code
 
   // iPhones can take a finger over for themselves (the Dynamic Island) and never say that it lifted. So the newest finger on a control
   // always gets it, and a control lets go as soon as the list of fingers has none that began on it
@@ -146,7 +146,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   document.addEventListener('visibilitychange', e => { if (document.hidden) letGo(e) })
   // iPhones zoom in on a double tap even where touch-action says not to (WebKit bug 218015). Only the second tap is stopped: the click of the first starts the sound
   let lifted = -1e9
-  addEventListener('touchend', e => { if (e.timeStamp - lifted < 400 && e.cancelable && (e.target.closest('#pad,#screen,#b-comms') || !e.target.closest('button,input,label,a'))) e.preventDefault(); lifted = e.timeStamp }, { capture: true, passive: false })
+  addEventListener('touchend', e => { if (e.timeStamp - lifted < 400 && e.cancelable && (e.target.closest('#pad,#screen,#b-comms') || !e.target.closest('button,input,label,a,textarea'))) e.preventDefault(); lifted = e.timeStamp }, { capture: true, passive: false })
   const hold = (el, down, move, up) => {
     const drop = () => { el.pid = undefined; held.delete(el); el.classList.remove('down'); up?.() }
     el.addEventListener('pointerdown', e => { e.preventDefault(); el.pid = e.pointerId; held.set(el, drop); el.setPointerCapture(e.pointerId); el.classList.add('down'); down?.(e); move?.(e) })
@@ -169,7 +169,7 @@ export function setupTouch({ act, tick, name, setRide, swap, keys, ride, startSo
   hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => act('KeyH'))
   hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
-  hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), () => act('KeyT')); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
+  hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
   openMenu = () => { if (menu.open) return; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
   for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map) button')) tick(12) }, true) // every lever and button clicks

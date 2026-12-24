@@ -163,6 +163,18 @@ export const COCKPITS = {
     text('RPM', 141, 301, T.label, 1); text('OIL', 175, 301, T.label, 1)
     return [throttle(), revs(141, 325), heat(175, 325), speed(218, 329, 300, [['1', .333], ['2', .667]]), horizon(274, 329, 20, 20), altitude(330, 329), magnetic(384, 329), warnings(418, 306), sideless(), stick(454, 330)]
   } },
+  // A bush plane's cabin: cream door posts and a split windscreen under the wing, the long nose of the engine, one black panel of round dials, and the big throttle quadrant in the middle where both seats reach it
+  16: { T: { panel: '#2b2a35', edge: '#6a6878', deep: '#cfc6b0', label: '#d8d2c4' }, ramp: BLUES, glass: null, figures: false, draw() {
+    px(-FX, -FY, 640 + FX * 2, FY + 22, '#f4f1e4'); px(-FX, 22, 640 + FX * 2, 3, '#a8a49c'); px(-FX, 25, 640 + FX * 2, 1, INK) // the wing overhead
+    for (const s of [-1, 1]) for (let y = 26; y < 288; y++) { const x = 320 + s * (208 + (y - 26) * .16); px(x - 5, y, 10, 1, y % 52 === 30 ? '#a8a49c' : T.deep); px(x - 5, y, 1, 1, '#fffdf5') }
+    px(317, 26, 7, 236, T.deep); px(317, 26, 1, 236, '#fffdf5'); px(323, 26, 1, 236, '#a8a49c')
+    for (let x = -76; x <= 76; x++) { const y = Math.round(287 - 30 * Math.sqrt(1 - (x / 77) ** 2)); px(320 + x, y, 1, 60, Math.abs(x) % 38 === 19 ? '#30567e' : '#3f6fa0'); px(320 + x, y, 1, 2, '#7aa6d0') } // the cowling
+    coaming(284, 12, '#6a6878'); consoles(switches); switches(527, 3); switches(604, 3); panel(116, 297, 176); panel(348, 297, 166)
+    px(294, 292, 52, 68, '#4a4a58'); px(294, 292, 52, 1, '#8a8894'); for (const x of [304, 318, 332]) px(x, 299, 4, 46, INK)
+    text('RPM', 141, 301, T.label, 1); text('OIL', 497, 301, T.label, 1)
+    const levers = s => { const v = s.f.cut > 0 ? s.f.lever : s.f.throttle; for (const [x, u, c] of [[304, v, INK], [318, .3 + v * .5, '#3f6fa0'], [332, .85, RED]]) { const y = 340 - u * 38; px(x + 1, y, 2, 344 - y, '#a5a3b8'); px(x - 2, y - 4, 8, 7, c); px(x - 2, y - 4, 8, 1, CREAM) } }
+    return [throttle(), revs(141, 325), horizon(190, 329, 20, 20), speed(246, 329, 250, [['1', .4], ['2', .8]]), levers, altitude(376, 329), magnetic(432, 329), heat(497, 325), warnings(466, 344), stick(256, 336), sideless()]
+  } },
   // Olive green and black, with the framed windscreen of an old fighter and a gunsight that is only a ring of light
   8: { T: { panel: '#3f4634', edge: '#68724a', deep: '#242a20', label: '#b9c090' }, ramp: GREENS, glass: null, figures: false, draw() {
     coaming(280, 20, '#8a9460'); bows(9, '#8a9460', i => 96 - 128 * ((i + 40) / 235))

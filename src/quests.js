@@ -18,12 +18,12 @@ import * as sfx from './audio.js'
 
 const NAMES = ['FERNWICK', 'OAKHOLLOW', 'MAPLETON', 'EMBERLY', 'REDCOMBE', 'ASHFORD', 'BRACKEN', 'THISTLEBY', 'LOWMOOR', 'AMBERDALE', 'HAZELTON', 'WINDLEY', 'CINDERTON', 'LARKFIELD']
 export const nameOf = (x, z) => NAMES[Math.floor(hash(Math.floor((x + 45) / SIZE), Math.floor((z + 45) / SIZE), 75) * NAMES.length)]
-const JOBS = { escort, runaway, blaze, duel, rooftop, flood, overboard }
+export const JOBS = { escort, runaway, blaze, duel, rooftop, flood, overboard } // harrow.js adds its own
 const RING = 30, LIMIT = { attack: 150, parcel: 150, wreck: 240, sea: 180 } // seconds to answer, and to get there or get it done
 const HOOK = 48, DROP = 140 // how close the jet passes to catch the parcel, and to let it go
 // stage: null, 'ring', 'go' once answered, or 'bye' for the last words. mark: where the marker points. left: seconds before they give up
 // hold: no calls by themselves, for tests. talk: how long the phone stays unfolded. rise, open, push: 0 to 1, how far the phone is up, unfolded and its key pressed
-export const quest = { hold: false, stage: null, kind: '', town: null, to: null, mark: { p: new Vector3(), tag: '' }, left: 0, age: 0, text: '', said: 0, talk: 0, count: 0, rise: 0, open: 0, push: 0 }
+export const quest = { hold: false, won: false, stage: null, kind: '', town: null, to: null, mark: { p: new Vector3(), tag: '' }, left: 0, age: 0, text: '', said: 0, talk: 0, count: 0, rise: 0, open: 0, push: 0 }
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), me = new Vector3()
 let next = 0, raiders = [], due = 0, shell = 0, tick = 0, parcel = 0, up = 0, lid = 0, kit = null, crates = null, raft = null // parcel: 0 waiting, 1 on board, 2 on its way down
 const wait = first => { next = first ? 40 + Math.random() * 50 : 60 + Math.random() * 90 }
@@ -31,25 +31,26 @@ wait(true)
 
 // Towns are worked out from the land itself, so one can ring from further away than the world is loaded
 const dry = (a, b) => { const n = Math.ceil(flat(a, b) / 60); for (let i = 0; i <= n; i++) if (height(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n) < 3) return false; return true }
-function findTown(from, near, far, byRoad, not) {
+function findTown(from, near, far, byRoad, not, r = Math.random()) {
   const cx = Math.floor(from.x / SIZE), cz = Math.floor(from.z / SIZE), n = Math.ceil(far / SIZE), list = []
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
     const h = hamlet(cx + i, cz + j); if (!h || h.houses.length < 5 || edits.get(h.k)?.blocks.size) continue // in ruins: nobody left to call
     const t = { ...h, x: h.x + 45, z: h.z + 45, name: nameOf(h.x, h.z) }, d = flat(t, from)
     if (d > near && d < far && t.name !== not && h.houses.every(b => height(b.x, b.z) > 7) && !(byRoad && !dry(from, t))) list.push(t)
   }
-  return list[Math.floor(Math.random() * list.length)]
+  return list[Math.floor(r * list.length)]
 }
+export function route(from, a, b) { const town = findTown(from, 1000, 2800, false, '', a), to = town && findTown(town, 1000, 2800, false, town.name, b); return to && { town, to } } // for career mode, which knows before the call
 const houses = t => chunks.get(t.k)?.buildings.filter(b => b.alive && b.ny === 1 && flat(b, t) < 120) // undefined while it is too far away to be loaded
 const range = f => f.tank ? [400, 1500] : [1000, 2800]
 
-export function offer(f, kind) {
+export function offer(f, kind, given) { // given: { town, to } for a parcel, instead of any two towns
   const [near, far] = range(f), kinds = kind ? [kind] : (f.spec.heli ? ['rooftop', 'flood', 'overboard'] : f.tank ? ['attack', 'parcel', 'wreck'] : ['attack', 'parcel', 'wreck', 'sea', 'escort', 'runaway', 'blaze']).filter(k => k !== quest.kind).sort(() => Math.random() - .5)
   for (const k of kinds) { // the first one there is a place for around here
     let town, to = null, job
     if (JOBS[k]) { if (!(job = JOBS[k].find(f))) continue }
     else if (k === 'sea') { town = adrift(f); to = home(f.pos); if (!town) continue }
-    else { town = findTown(f.pos, near, far, f.tank); if (!town) continue; to = findTown(town, near, far, f.tank, town.name); if (k === 'parcel' && !to) continue }
+    else { town = given?.town ?? findTown(f.pos, near, far, f.tank); if (!town) continue; to = given?.to ?? findTown(town, near, far, f.tank, town.name); if (k === 'parcel' && !to) continue }
     Object.assign(quest, { stage: 'ring', kind: k, town, to, age: 0, talk: 0, count: 0, text: '' }); quest.mark.p = job ? job.p : new Vector3(); if (job) quest.mark.tag = job.name; else point(town)
     if (k === 'sea') { quest.mark.p.x += town.off[0]; quest.mark.p.z += town.off[1] }
     raiders = []; due = 2 + (Math.random() < .4); shell = 14; parcel = 0; return true
@@ -74,10 +75,11 @@ export function answer(f) { // or, once answered, hear it again
   quest.stage = 'go'; clock(f)
   speak({ attack: 'OUR TOWN IS BEING ATTACKED. PLEASE HURRY', parcel: `I NEED A DELIVERY. HOOK THE BALLOON AND DROP IT AT ${quest.to?.name}`, wreck: 'OUR TOWN NEEDS DEMOLITION. LEAVE NOTHING STANDING', sea: 'I HAD TO EJECT. I AM IN THE SEA. LOOK FOR ORANGE SMOKE' }[quest.kind] ?? JOBS[quest.kind].call)
 }
-function finish(won, text) { quest.stage = 'bye'; quest.age = 0; speak(text); if (won) { sfx.fanfare(); hooks.feat('quest') } else sfx.drain(); tidy(); retreat() }
+function finish(won, text) { quest.stage = 'bye'; quest.won = won; quest.age = 0; speak(text); if (won) { sfx.fanfare(); hooks.feat('quest') } else sfx.drain(); tidy(); retreat() }
 const tidy = () => { if (kit) kit.o.visible = false; if (JOBS[quest.kind]) raiders = JOBS[quest.kind].stop() }
 // Whoever is left flies off, and is gone once out of sight
 function retreat() { for (const e of raiders) if (!e.ground && e.hp > 0) { e.away = 1e9; e.out.subVectors(e.p, me).setY(0).normalize().setY(.2) } raiders = [] }
+export const drop = () => { if (quest.stage) clear(); quest.rise = quest.open = 0 }
 function clear() { if (quest.stage !== 'bye') tidy(); quest.stage = null; retreat(); wait() }
 
 const V = new Vector3()

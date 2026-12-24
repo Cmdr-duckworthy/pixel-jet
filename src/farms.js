@@ -6,8 +6,10 @@ import { railNear } from './rail.js'
 const SIZE = 480
 export const FIELD = { w: 128, d: 96 } // whole cells of the ground, so the crops end where a cell does
 const open = (roads, x, z, gap) => clear(roads, x, z) > gap && !railNear(x, z) && baseDist(x, z) > 80 && cityDist(x, z) > CITY.r + 320 && FLAK.every(g => Math.hypot(x - g[0], z - g[1]) > 60)
+export const plots = { own: null } // fields that are only there in a career, by chunk
 export function sites(cx, cz, roads, at) { // at(x, z): the untouched ground. Everything stays inside its own chunk
   const out = { farm: null, mills: [] }, X = cx * SIZE, Z = cz * SIZE, t = town(cx, cz)
+  if (plots.own?.[cx + ',' + cz]) out.farm = { ...plots.own[cx + ',' + cz] }
   if (hash(cx, cz, 130) < .5) for (let n = 0; n < 7 && !out.farm; n++) {
     const x = X + 48 + 16 * Math.floor(hash(cx, cz, 131 + n) * 12), z = Z + 32 + 16 * Math.floor(hash(cz, cx, 131 + n) * 20)
     let low = 1e9, high = -1e9, free = true

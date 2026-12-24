@@ -10,7 +10,7 @@ import { decoy } from './fx.js'
 import * as sfx from './audio.js'
 
 export const NAME = 'KESTREL'
-const LOOK = { name: NAME, c: [0x2b2438, 0xe8b050, 0xd9542f], kind: 8 }, spot = new Vector3(), side = new Vector3(), up = new Vector3(0, 1, 0), lean = new Quaternion(), pilot = { m: null, p: new Vector3(), v: new Vector3(), t: 0 }
+export const LOOK = { name: NAME, c: [0x2b2438, 0xe8b050, 0xd9542f], kind: 8 }, spot = new Vector3(), side = new Vector3(), up = new Vector3(0, 1, 0), lean = new Quaternion(), pilot = { m: null, p: new Vector3(), v: new Vector3(), t: 0 }
 const past = () => saved.rival ??= { met: 0, won: 0, lost: 0, last: '' } // won and lost: by the player
 let ace = null, flares = 0, gap = 0, due = 0, begun = false
 const wait = first => { due = (first ? 240 : 540) + Math.random() * 300 }

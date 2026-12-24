@@ -1,6 +1,6 @@
 // Xbox and PlayStation controllers, read once per frame through the browser's standard button layout.
 import { menu, end } from './touch.js'
-const title = document.getElementById('title'), album = document.getElementById('album'), war = document.getElementById('map'), page = () => album.open ? album : war.open ? war : end.open ? end : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
+const title = document.getElementById('title'), album = document.getElementById('album'), war = document.getElementById('map'), office = document.getElementById('office'), scene = document.getElementById('scene'), page = () => scene.open ? scene : office.open ? office : album.open ? album : war.open ? war : end.open ? end : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
 export const gp = { name: '', x: 0, y: 0, yaw: 0, throttle: 0, lookX: 0, lookY: 0, fire: false }
 const AXES = ['x', 'y', 'yaw', 'throttle', 'lookX', 'lookY']
 const dead = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86
@@ -28,6 +28,7 @@ export function pollGamepad({ press, wake, found }) {
 }
 function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu button closes
   const at0 = page()
+  if ((scene.open || office.open) && (i === 1 || i === 9)) return at0.dispatchEvent(new Event('cancel', { cancelable: true })) // they know themselves what Back is
   if (album.open && (i === 1 || i === 9)) return album.close()
   if (war.open && (i === 1 || i === 8 || i === 9)) return war.close()
   if (end.open && (i === 1 || i === 9)) return document.getElementById('e-main').click()
@@ -47,4 +48,6 @@ function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu b
   if (i > 11 && now.type === 'radio' && at0.id === 'title') now.click() // in the picker, moving is choosing
   if (i === 0) now.name === 'pick' ? now.form.requestSubmit() : now.click()
 }
+// The arrow keys do the same between buttons. Lists, sliders and text have their own use for them
+addEventListener('keydown', e => { const i = { ArrowUp: 12, ArrowDown: 13, ArrowLeft: 14, ArrowRight: 15 }[e.code]; if (i && page() && page() !== war && !/^(radio|range|text|textarea|select-one)$/.test(document.activeElement.type)) { e.preventDefault(); inMenu(i) } })
 export function rumble(ms, strength) { device?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength }).catch(() => {}) }
