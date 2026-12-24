@@ -1,7 +1,10 @@
 // The jobs that only an air company gets: things to drop, a load to fly far away, and the big ones Kestrel does not want to do alone.
 // They run like the calls in missions.js: find, step, stop. harrow.js adds them to quests.js
 import { Vector3 } from 'three'
-import { career, DRIVE, write } from './career.js'
+import { career, DRIVE, write, yards, setYard } from './career.js'
+import { build as rebuild, save } from './modules.js'
+import { siteOf, middle } from './yard.js'
+import { jolt, buzz, puff } from './fx.js'
 import { quest } from './quests.js'
 import { cargo } from './cargo.js'
 import { fleet } from './fleet.js'
@@ -57,6 +60,17 @@ export const build = lift({ call: 'THIS ONE IS NOT FOR SALE. THIS ONE IS OURS. T
 export const dock = {
   limit: 1e6, call: 'TWELVE PEOPLE UP THERE AND ONE JAR OF COFFEE. PLEASE HURRY', late: '', find: () => ({ name: 'HALO', p: mark.copy(station.p) }),
   step(dt, t, f, on) { mark.copy(station.p); if (on && f.landed && f.speed < 4 && onStrip(f.pos)) return { won: 'I CAN SEE YOU FROM THE WINDOW. YOU ARE UPSIDE DOWN. OR I AM' } }, stop: () => [],
+}
+// A module for a station of their own, docked by hand from the arms of the Mule. at: { w: which place, k: which module }
+export const join = {
+  limit: 1e6, call: 'IT IS ON YOUR ARMS. LINE IT UP, GO IN SLOWLY, LET GO WHEN IT IS CLOSE', late: '',
+  find() { tow.held = true; const { w, k } = career.job.at; mark.copy(siteOf(w)).add(middle(rebuild(yards()[w])[k])); return { name: 'PORT', p: mark } },
+  step(dt, t, f, on, left, alive) {
+    const { w, k } = career.job.at, all = rebuild(yards()[w]); tow.ready = false; if (all[k].state) return { won: 'IT CLICKED. I HEARD IT DOWN HERE. SOMEBODY HAS PUT THE LIGHTS ON' }
+    if (!alive) return; if (!tow.held) { quest.mark.tag = 'LOAD'; mark.copy(tow.p); return }
+    mark.copy(siteOf(w)).add(middle(all[k])); quest.mark.tag = 'PORT'; tow.ready = on && f.pos.distanceTo(mark) < 130 && f.speed < 130
+    tow.drop = () => { tow.ready = tow.held = false; all[k].state = 1; setYard(w, save(all)); sfx.clunk(); sfx.ratchet(); sfx.fanfare(); jolt(.5); buzz(60, 1); for (let i = 0; i < 26; i++) puff(mark.x + (Math.random() - .5) * 50, mark.y + (Math.random() - .5) * 50, mark.z + (Math.random() - .5) * 50, 2.4, .8, 0xffe9a0, 14) }
+  }, stop: () => { tow.ready = false; return [] },
 }
 // The six loads for the moon. The first may come down anywhere, and where it does is where the base will be. The last ends with a walk outside, see walk.js
 let sent = false

@@ -1,5 +1,5 @@
 // Xbox and PlayStation controllers, read once per frame through the browser's standard button layout.
-import { menu, end, garage, chart } from './touch.js'
+import { menu, end, garage, chart, desk } from './touch.js'
 const title = document.getElementById('title'), album = document.getElementById('album'), war = document.getElementById('map'), office = document.getElementById('office'), scene = document.getElementById('scene'), account = document.getElementById('account'), page = () => account.open ? account : scene.open ? scene : office.open ? office : album.open ? album : war.open ? war : end.open ? end : garage.open ? garage : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
 export const gp = { name: '', x: 0, y: 0, yaw: 0, throttle: 0, lookX: 0, lookY: 0, fire: false }
 const AXES = ['x', 'y', 'yaw', 'throttle', 'lookX', 'lookY']
@@ -19,7 +19,7 @@ export function pollGamepad({ press, wake, found }) {
   if (pressed.length) wake()
   if (page()) { // the left stick moves through a menu like the d-pad
     const [x, z] = g.axes, y = Math.abs(z) > .6 ? z < 0 ? 12 : 13 : Math.abs(x) > .6 ? x < 0 ? 14 : 15 : 0; if (y && y !== tilted) { pressed.push(y); wake() } tilted = y
-    still(); for (const i of pressed) if (page()) inMenu(i); return
+    still(); for (const i of pressed) if (page()) inMenu(i); if (page() && desk.on) { gp.lookX = dead(g.axes[2]); gp.lookY = dead(g.axes[3]) } return // the right stick turns the station
   }
   gp.x = dead(g.axes[0]); gp.y = dead(g.axes[1]); gp.lookX = dead(g.axes[2]); gp.lookY = dead(g.axes[3])
   gp.throttle = g.buttons[7].value - g.buttons[6].value
@@ -36,11 +36,12 @@ function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu b
   const nav = document.getElementById('m-tabs'), turn = n => { const l = [...nav.children].filter(b => b.offsetParent); l[(l.findIndex(b => b.matches('.on')) + n + l.length) % l.length].click() }
   if (garage.open && at0.contains(nav) && (i === 6 || i === 7)) return turn(i > 6 ? 1 : -1) // the triggers leave it, for the other tabs of the pause page
   if (at0 === menu && (i === 4 || i === 5) && nav.offsetParent) return turn(i > 4 ? 1 : -1)
-  if (at0 === menu && chart.on && (i === 6 || i === 7)) return chart.zoom(i > 6 ? 1.25 : .8)
+  if (at0 === menu && (chart.on || desk.on) && (i === 6 || i === 7)) return (desk.on ? desk : chart).zoom(i > 6 ? 1.25 : .8)
+  if (at0 === menu && desk.on && i === 2) return document.getElementById('y-turn').click() // X or Square turns the module
   if (garage.open && (i === 4 || i === 5)) { const l = [...document.getElementById('g-tabs').children].filter(b => !b.hidden); return l[(l.findIndex(b => b.matches('.on')) + (i > 4 ? 1 : -1) + l.length) % l.length].click() } // the shoulder buttons turn the tabs
   if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
   const on = document.activeElement, items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent), at = items.indexOf(on)
-  if (on.id === 's-sky' && i > 11 && i < 16 && chart.move(i)) return
+  if (on.id === 's-sky' && i > 11 && i < 16 && chart.move(i) || on.id === 'y-sky' && i > 11 && i < 16 && desk.move(i)) return
   if (i > 13 && on.type === 'range') { i > 14 ? on.stepUp() : on.stepDown(); on.oninput(); return on.onchange() }
   let to
   if (i > 13) to = items[(at + (i > 14 ? 1 : -1) + items.length) % items.length]

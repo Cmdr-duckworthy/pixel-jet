@@ -1,7 +1,7 @@
 // Signing in, so the career and everything earned is the same on every phone and computer. The game never needs it: everything is kept here first, and sent when there is time.
 // main.js calls keepUp() now and then. The other half is the end of server/worker.js
 import { saved, save } from './touch.js'
-import { career, bind, clean } from './career.js'
+import { career, bind, clean, goodYards } from './career.js'
 import { best, putBest } from './races.js'
 
 const SERVER = import.meta.env.VITE_ROOMS?.replace(/^ws/, 'http'), CLIENT = '663002666394-i4slhehrfg1ndno796rr5pnk92e6bhe5.apps.googleusercontent.com', KEY = 'pixel-jet-account', EVERY = 30e3, $ = id => document.getElementById(id), { max, min } = Math
@@ -12,7 +12,7 @@ export const account = { get in() { return !!me }, get clash() { return clash },
 const note = () => { try { me ? localStorage.setItem(KEY, JSON.stringify(me)) : localStorage.removeItem(KEY) } catch {} }
 
 // What goes along. Settings, pictures and flights stay on the device
-const snapshot = () => ({ career: career.data ?? undefined, war: saved.war, paint: saved.paint, trail: saved.trail, tally: saved.tally, best: saved.best, race: [0, 1, 2].map(i => { const b = best(i); return b ? { t: b.t, splits: b.splits, ride: b.ride } : null }), rival: saved.rival, name: saved.name, parts: saved.parts })
+const snapshot = () => ({ career: career.data ?? undefined, war: saved.war, paint: saved.paint, trail: saved.trail, tally: saved.tally, best: saved.best, race: [0, 1, 2].map(i => { const b = best(i); return b ? { t: b.t, splits: b.splits, ride: b.ride } : null }), rival: saved.rival, name: saved.name, parts: saved.parts, yards: saved.yards })
 const num = (v, a = 0, b = 1e12) => typeof v === 'number' && v >= a && v <= b, plain = o => o !== null && typeof o === 'object' && !Array.isArray(o), row = (l, n, a) => Array.isArray(l) && l.length <= n && l.every(v => num(v, a))
 function sane(text) { // a save from elsewhere is read as carefully as a pasted save code
   try {
@@ -20,6 +20,7 @@ function sane(text) { // a save from elsewhere is read as carefully as a pasted 
     if (o.career !== undefined && !(out.career = clean(o.career))) return null
     if (plain(o.war) && num(o.war.lv, 1, 1e4) && num(o.war.won, 0, 1e4) && row(o.war.own, 90, -1) && row(o.war.hold, 90)) out.war = { lv: o.war.lv, won: o.war.won, own: o.war.own, hold: o.war.hold }
     for (const k of ['paint', 'trail']) if (num(o[k], 0, 99)) out[k] = Math.floor(o[k])
+    if (o.yards !== undefined) out.yards = goodYards(o.yards) ?? undefined
     if (num(o.parts, 0, 6)) out.parts = Math.floor(o.parts)
     if (plain(o.tally)) out.tally = Object.fromEntries(Object.entries(o.tally).filter(([k, v]) => /^[a-zA-Z]{1,16}$/.test(k) && num(v)).slice(0, 200))
     if (row((o.best ?? []).map?.(v => v ?? 0), 60)) out.best = (o.best ?? []).map(v => v ?? 0)
@@ -31,7 +32,7 @@ function sane(text) { // a save from elsewhere is read as carefully as a pasted 
 }
 const records = (a, b) => ({ ...a, tally: Object.fromEntries([...new Set([...Object.keys(a.tally ?? {}), ...Object.keys(b.tally ?? {})])].map(k => [k, max(a.tally?.[k] ?? 0, b.tally?.[k] ?? 0)])), best: Array.from({ length: max(a.best?.length ?? 0, b.best?.length ?? 0) }, (_, i) => max(a.best?.[i] ?? 0, b.best?.[i] ?? 0)), race: [0, 1, 2].map(i => { const x = a.race?.[i], y = b.race?.[i]; return x && y ? x.t <= y.t ? x : y : x ?? y ?? null }) }) // a's save with the better of both records
 function apply(o) {
-  for (const k of ['career', 'war', 'paint', 'trail', 'tally', 'best', 'rival', 'name', 'parts']) if (o[k] === undefined) delete saved[k]; else saved[k] = o[k]
+  for (const k of ['career', 'war', 'paint', 'trail', 'tally', 'best', 'rival', 'name', 'parts', 'yards']) if (o[k] === undefined) delete saved[k]; else saved[k] = o[k]
   o.race.forEach((b, i) => b && putBest(i, b)); save(); bind(saved, save); hooks.applied()
 }
 
@@ -47,7 +48,7 @@ async function settle(there) { // the server has a save that this device has not
   if (!hooks.free()) { wait = true; return } // not under somebody who is flying: the main menu asks
   wait = false; const theirs = sane(there.data); if (!theirs) { word = 'The save in your account cannot be read by this version. Reload the game and try again.'; wait = true; return }
   if (text !== me.sent && (mine.career && theirs.career && !same(clean(mine.career), theirs.career) || mine.war && theirs.war && !same(mine.war, theirs.war))) { clash = { theirs, text: there.data, n: there.n, at: there.at }; page = 'main'; if (!box.open) openAccount(); return }
-  const all = text === me.sent ? theirs : records({ ...theirs, career: theirs.career ?? mine.career, war: theirs.war ?? mine.war }, mine)
+  const all = text === me.sent ? theirs : records({ ...theirs, career: theirs.career ?? mine.career, war: theirs.war ?? mine.war, yards: theirs.yards ?? mine.yards }, mine)
   apply(all); me.n = there.n; me.sent = there.data; note(); if (text !== me.sent) await put(JSON.stringify(snapshot()))
 }
 async function put(data, keepOld) {

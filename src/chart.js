@@ -2,6 +2,7 @@
 // A new star has to be within one tank of where the player is. Any star they have been to can always be reached, home most of all
 import { career, settled, waiting, hire, spare, planeOf, called, GOODS, MAKES, FROM, LOADS } from './career.js'
 import { at, star, system, near, apart, isStar, idOf, sky, TANK } from './stars.js'
+import { fuel } from './yard.js'
 import { known, trip, been } from './scan.js'
 import { world } from './worlds.js'
 import { planet } from './planet.js'
@@ -21,7 +22,7 @@ Object.assign(chart, { stars: true, id: 0, i: 0, x: 0, y: 0, z: 30, t: 0, open: 
 const c = chart; let W = 1, H = 1, k = 2, go = {}, alone = true
 const far = () => !career.on || career.data.moon === LOADS.length, drive = () => !career.on || career.data.drive > 3
 const word = (i, id = c.id) => id ? known(i, id).name ? title(known(i, id).name) : known(i, id).scan ? 'Unnamed' : '???' : i ? known(i, 0).name ? title(known(i, 0).name) : known(i, 0).scan ? career.on ? title(called(i)) : 'Unnamed' : '???' : 'Home'
-const short = () => crude(go.ship()), reach = id => short() ? within(go.ship(), id) : id === sky.at || been(id) || apart(sky.at, id) <= TANK, list = () => c.id ? system(c.id).map((_, i) => i).slice(1) : ORBITS.map((_, i) => i)
+const short = () => crude(go.ship()), reach = id => within(go.ship(), id) || !short() && (been(id) || apart(sky.at, id) <= TANK * fuel()), list = () => c.id ? system(c.id).map((_, i) => i).slice(1) : ORBITS.map((_, i) => i)
 export function openChart() { c.on = true; c.stars = drive(); c.id = sky.at; c.i = sky.at ? world.i || 1 : 0; [c.x, c.y] = at(sky.at); show(); say('') }
 const say = s => { $('s-note').textContent = s }
 
@@ -34,7 +35,7 @@ const frame = (x, y, r) => { for (const a of [-1, 1]) for (const b of [-1, 1]) {
 const you = (x, y) => { for (let n = 0; n < 3; n++) px(x - 2 + n, y + n, 5 - n * 2, 1, GREEN) }
 const folk = id => id ? Object.values(been(id) ? trip(id).worlds : {}).filter(w => w.col > 3).length : [1, 2, 3, 4].filter(i => settled(i)).length + 1
 function drawStars() {
-  const ids = around(), old = ids.filter(been), [hx, hy] = spot(sky.at), R = (short() ? SHORT : TANK) * c.z
+  const ids = around(), old = ids.filter(been), [hx, hy] = spot(sky.at), R = (short() ? SHORT : TANK * fuel()) * c.z
   for (let i = 0; i < 90; i++) if (i % 3) px(round(hx + cos(i / 45 * PI) * R), round(hy + sin(i / 45 * PI) * R), 1, 1, '#3f8a62') // what one tank reaches
   for (const id of old) { const o = old.filter(o => o !== id && apart(o, 0) < apart(id, 0)).sort((a, b) => apart(a, id) - apart(b, id))[0]; if (o !== undefined) line(...spot(id), ...spot(o), '#4c495d') } // the way they came, more or less
   if (warp.to && warp.to.id !== sky.at) { const [x, y] = spot(warp.to.id), d = hypot(x - hx, y - hy); for (let n = 6; n < d - 6; n++) if ((n - (still.matches ? 0 : floor(c.t * 9)) % 6 + 6) % 6 < 3) px(round(hx + (x - hx) * n / d), round(hy + (y - hy) * n / d), 1, 1, GREEN) }

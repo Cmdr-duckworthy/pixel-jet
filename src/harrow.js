@@ -10,11 +10,12 @@ import { figure } from './foot.js'
 import { career, mist, patched, settle, done, flown, write, planeOf, JOBS, ACROSS, DOWN } from './career.js'
 import { quest, offer, answer, drop, giveUp, route, nameOf, JOBS as CALLS } from './quests.js'
 import { onStrip } from './station.js'
+import { yard as mine } from './yard.js'
 import * as luna from './moonbase.js'
 import { canRail } from './railgun.js'
 import { podMesh } from './raise.js'
 import { blaze, shore } from './missions.js'
-import { supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, north, far, survey, scoop, part } from './company.js'
+import { supply, jump, haul, ship, airship, warTrain, sat, build, join, dock, moon, north, far, survey, scoop, part } from './company.js'
 import { goods, hullJob, boarding, escort as convoyed, share as kept } from './convoy.js'
 import { place as town, FIELD_AT, gate } from './colony.js'
 import { world } from './worlds.js'
@@ -29,7 +30,7 @@ import * as sfx from './audio.js'
 const PORCH = new THREE.Vector3(BASE.x + 112, BASE.h, BASE.z + 6), INK = 0x303048, WOOD = 0xa87850, DARKER = 0x7d5840, CREAM = 0xf3e4cf
 const floor = (x, z) => world.i ? MOON + lunar(x, z) : ground(x, z), dusts = j => j.kind === 'dust' || j.kind === 'field' // the first field on another planet is dusted like any other
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), title = s => s[0] + s.slice(1).toLowerCase()
-export const home = f => f.spec.foot ? false : f.landed && f.speed < 4 && !canRail(f) && (onStrip(f.pos) || luna.onStrip(f.pos)) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
+export const home = f => f.spec.foot ? false : f.landed && f.speed < 4 && !canRail(f) && (onStrip(f.pos) || luna.onStrip(f.pos) || mine.shop && mine.dock.onStrip(f.pos)) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
 
 export const JUNE = { x: PORCH.x - 1.6, z: PORCH.z + 3.4 }, OTIS = { x: PORCH.x - 7, z: PORCH.z - 13 }
 // The porch faces the runway, so the plane that taxis up sees the board and June next to it
@@ -178,7 +179,7 @@ export const isle = {
   stop: () => [],
 }
 
-Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, far, survey, scoop, part, settle: convoyed, goods, hull: hullJob, board: boarding, convoy: convoyed })
+Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, join, dock, moon, far, survey, scoop, part, settle: convoyed, goods, hull: hullJob, board: boarding, convoy: convoyed })
 
 // Someone to race: Kestrel in a Mustang, round the course at a pace that suits what you fly, and a little better every time you win
 let mustang = null; const ace = () => mustang ??= (() => { const j = jetModel(8, true); coat(j, LOOK); return j.o })()
@@ -214,7 +215,7 @@ function rivals(dt, f, alive, j) {
   if (alive && flat(f.pos, c.to) < 420) { c.beaten = true; c.off = u; j.pay = Math.round(j.pay * .12) * 10; say('YOU WERE FIRST') } else if (u >= 1) { c.beaten = true; c.off = u; career.job.who = 'kestrel'; giveUp('TOO SLOW. THIS ONE IS MINE') }
 }
 // Seeing a job through. Returns 'home' when a race is over and it is time to go back
-const AWAY = ['survey', 'goods', 'trade', 'convoy', 'second', 'field', 'scoop', 'settle'] // these end far from home, so home comes to you
+const AWAY = ['join', 'survey', 'goods', 'trade', 'convoy', 'second', 'field', 'scoop', 'settle'] // these end far from home, so home comes to you
 let begun = false, hurt = false, wait = 0, tries = 0
 export function forget() { settle(false); done(); begun = false; tries = chase.all = 0; if (mustang) mustang.visible = false; race.rival = null; drop() } // the player starts over, or leaves
 export function stepHarrow(dt, t, f, alive) {
@@ -237,6 +238,6 @@ export function stepHarrow(dt, t, f, alive) {
     return
   }
   if (j.rival || chase.all) rivals(dt, f, alive, j)
-  if (quest.stage === 'bye' && !career.over) { const n = settle(quest.won, dusts(j) ? work.share : ['convoy', 'second', 'settle'].includes(j.kind) ? kept() : 1, dusts(j) ? work.extra : 0); if (n) say(`PAID ${n}${career.wages ? ' AND ' + career.wages : ''}`); if (career.part) setTimeout(say, 2600, `A PART FOR THE ${career.part.toUpperCase()}`) }
+  if (quest.stage === 'bye' && !career.over) { const n = settle(quest.won, dusts(j) ? work.share : ['convoy', 'second', 'settle'].includes(j.kind) ? kept() : 1, dusts(j) ? work.extra : 0); if (n) say(`PAID ${n}${career.wages ? ' AND ' + career.wages : ''}`); if (career.news) setTimeout(say, 2600, career.news.toUpperCase()); if (career.part) setTimeout(say, career.news ? 5200 : 2600, `A PART FOR THE ${career.part.toUpperCase()}`) }
   if (!quest.stage) { settle(false); done(); begun = false; chase.all = 0; if (mustang) mustang.visible = false; blaze.place = null; if (AWAY.includes(j.kind)) return 'home' } // the last words are said, or the call was let go
 }

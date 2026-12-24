@@ -9,6 +9,7 @@ import { station } from './station.js'
 import { EDGE } from './flight.js'
 import { Build, makeMat } from './jet.js'
 import { at, star, sky, apart, TANK } from './stars.js'
+import { fuel } from './yard.js'
 import { career } from './career.js'
 import { nameOf, been } from './scan.js'
 import { hudParts, text, line, px, disc, safe, toScreen, scale } from './hud.js'
@@ -18,7 +19,7 @@ import * as sfx from './audio.js'
 const SPIN = 2.6, WAY = 5.4, SHUT = .8, NEAR = Math.cos(.11), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, and for the stars to close round. NEAR: how well it has to point
 export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, ready: false } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. They only come out while a jump charges up or is on
 export const SHORT = .9, crude = f => f.spec.warp === 'short', hasDrive = f => !!f.spec.warp && (crude(f) || !career.on || career.data.drive > 3) // SHORT: how far a crude engine jumps, in cells. The rings do TANK
-export const within = (f, id) => id === sky.at || (crude(f) ? apart(sky.at, id) <= SHORT : been(id) || apart(sky.at, id) <= TANK)
+export const within = (f, id) => id === sky.at || (crude(f) ? apart(sky.at, id) <= SHORT : been(id) || apart(sky.at, id) <= TANK * fuel())
 export const course = (id, i = 1) => { warp.to = id === null ? null : { id, i } }
 export const label = ({ id, i }) => id === sky.at && id ? nameOf(i) : id ? star(id).name : i ? nameOf(i) : 'HOME'
 const way = new THREE.Vector3(), nose = new THREE.Vector3(), a = new THREE.Vector3(), q = new THREE.Vector3()

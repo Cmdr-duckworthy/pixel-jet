@@ -13,12 +13,12 @@ import { say, jolt, buzz } from './fx.js'
 
 const LOAD = 3, MACH = 222, MOVE = 66600, PUSH = 3600, { smoothstep, clamp } = THREE.MathUtils // seconds to load it, how fast it really moves at most (Mach 300; the worlds share one place, so the rest is streaks and waiting), and how hard it shoves on the rail
 export const mach = i => Math.round(300 * (WORLDS[Math.max(0, i)]?.far ?? 1) ** .75 / 50) * 50 // to the moon or home 300
-export const gun = { free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false, to: 0, far: false, wait: 0, u: 0 } // stage 0: loading, 1: on the rail, 2: on the way. to: the world it aims at, 0 is the moon or home, whichever is at the other end. far: it may aim past those. wait: seconds left in the middle. u: how much of the way is done
+export const gun = { dock: null, free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false, to: 0, far: false, wait: 0, u: 0 } // stage 0: loading, 1: on the rail, 2: on the way. to: the world it aims at, 0 is the moon or home, whichever is at the other end. far: it may aim past those. dock: it is the one on a station of their own, see yard.js. wait: seconds left in the middle. u: how much of the way is done
 const start = new THREE.Vector3(), turn = new THREE.Quaternion(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(), look = new THREE.Matrix4(), q = new THREE.Quaternion(), O = new THREE.Vector3()
 let hum = 0
-export const canRail = f => gun.free && !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos))
-const long = () => gun.moon ? luna.railLong : 1300
-const track = (s, out) => gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
+export const canRail = f => gun.free && !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos) || !!gun.dock)
+const long = () => gun.dock ? 1130 : gun.moon ? luna.railLong : 1300
+const track = (s, out) => gun.dock ? out.copy(gun.dock.p).add(a.set(0, 0, 400 - s)) : gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
 function along(s, out) { track(s, c); return track(s + 2, out).sub(c).normalize() }
 const face = (f, d, k) => { up.set(0, 1, 0).applyQuaternion(f.q); if (Math.abs(d.y) < .97) up.lerp(a.set(0, 1, 0), .04 + (gun.stage < 2 ? .9 : 0)); look.lookAt(O, d, up); f.q.slerp(q.setFromRotationMatrix(look), k) }
 let warm = false
@@ -29,7 +29,7 @@ export function stepRail(dt, f, { punch }) {
   const g = gun; g.t += dt; f.space = true; f.retro = 0; f.sink = 0
   if (g.stage === 0) { // it slides over to the start of the rail while the coils charge
     const k = smoothstep(g.t, 0, LOAD * .6), old = c.copy(f.pos).clone(); track(0, c); f.pos.copy(c).addScaledVector(start, 1 - k); f.pos.y += f.spec.stand * k; along(0, dir); face(f, dir, k * .12)
-    f.vel.subVectors(f.pos, old).divideScalar(dt).sub(g.moon ? O : station.v); f.speed = 0; f.throttle = g.t / LOAD * .5; jolt(g.t / LOAD * .22)
+    f.vel.subVectors(f.pos, old).divideScalar(dt).sub(g.moon || g.dock ? O : station.v); f.speed = 0; f.throttle = g.t / LOAD * .5; jolt(g.t / LOAD * .22)
     if ((hum -= dt) <= 0) { hum = .22; sfx.beep(110 * 2 ** (g.t / LOAD * 2.4), .26, .05 + g.t / LOAD * .05) }
     if (g.t < LOAD) return
     g.stage = 1; f.throttle = 1; f.kick = .9; sfx.ignite(); sfx.cannon(); punch(16); jolt(1); buzz(160, 1); return

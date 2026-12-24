@@ -13,9 +13,7 @@ const v = new THREE.Vector3(), at = new THREE.Vector3(), from = new THREE.Vector
 
 // Four shapes. Each notes boxes for what is solid: [x0, x1, y0, y1, z0, z1]
 const ACCENTS = [BLACK, 0xd9772f, 0x4d7792]
-export function shape(kind, accent, pick = () => true) { // pick: only some of its pieces, by number
-  let nth = 0; const mine = () => pick(nth++)
-  const b = new Build(), lit = new Build(), boxes = []
+export function kit(b, lit, boxes, accent, mine = () => true) { // yard.js builds with these too
   const drum = (axis, x, y, z, long, r, col = WHITE) => { if (!mine()) return // a module lying along x, y or z, dark at both ends, with lit windows
     const P = (i, l, k = 1) => { const p = Math.sin(i * Math.PI / 6) * r * k, q = Math.cos(i * Math.PI / 6) * r * k; return axis === 'z' ? [x + p, y + q, z + l] : axis === 'x' ? [x + l, y + q, z + p] : [x + p, y + l, z + q] }
     const L = long / 2; for (let i = 0; i < 12; i++) { b.poly([P(i, -L), P(i + 1, -L), P(i + 1, L), P(i, L)], col); for (const s of [-1, 1]) { b.poly([P(i, s * L), P(i + 1, s * L), P(i + 1, s * (L + 4), .7), P(i, s * (L + 4), .7)], accent); b.poly([P(i, s * (L + 4), .7), P(i + 1, s * (L + 4), .7), P(i, s * (L + 4), 0)], COAL) } }
@@ -26,6 +24,11 @@ export function shape(kind, accent, pick = () => true) { // pick: only some of i
     const [l, r] = x0 < x1 ? [x0, x1] : [x1, x0]; block(b, l, r, y - .6, y + .6, z - w, z + w, PALE); boxes.push([l, r, y - 2, y + 2, z - w, z + w])
     for (let x = l + 1.5; x < r - 8; x += 11) for (const e of [-1, 1]) block(b, x, x + 9.5, y - 1, y + 1, z + e * w / 2 - w * .44, z + e * w / 2 + w * .44, (x | 0) % 3 ? 0x24305a : 0x34507a)
   }
+  return { drum, wing }
+}
+export function shape(kind, accent, pick = () => true) { // pick: only some of its pieces, by number
+  let nth = 0; const mine = () => pick(nth++)
+  const b = new Build(), lit = new Build(), boxes = [], { drum, wing } = kit(b, lit, boxes, accent, mine)
   if (kind === 0) { // modules in a row under a long truss
     for (const [z, l, r] of [[-62, 40, 11], [-12, 46, 14], [40, 44, 11]]) drum('z', 0, 0, z, l, r); drum('x', 28, 0, -12, 24, 9, PALE); drum('x', -28, 0, -12, 24, 9, PALE)
     if (mine()) { beam(b, [-128, 24, 0], [128, 24, 0], 3.4, GREY); boxes.push([-128, 128, 20, 28, -4, 4]) } if (mine()) beam(b, [0, 24, 0], [0, 10, 0], 3, COAL)

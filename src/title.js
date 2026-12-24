@@ -43,14 +43,15 @@ export function titleCamera(span, t, at = PARK, turn = 0, high = 0) { // the veh
 }
 
 // The vehicle page: the real model on a turntable, lit for itself, drawn small and read back so the page can show it anywhere
-const stand = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(28, 1, .1, 900), film = new THREE.WebGLRenderTarget(8, 8, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }), sizes = new Map(), spot = new THREE.Vector3(), way = new THREE.Quaternion(), clear = new THREE.Color()
+const stand = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(28, 1, .1, 900), film = new THREE.WebGLRenderTarget(8, 8, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }), sizes = new WeakMap(), spot = new THREE.Vector3(), way = new THREE.Quaternion(), clear = new THREE.Color()
 { const key = new THREE.DirectionalLight(0xfff0d8, 3.2), back = new THREE.DirectionalLight(0x9ab8e8, 1.2); key.position.set(-.6, 1, .8); back.position.set(.7, .3, -1); stand.add(key, back, new THREE.AmbientLight(0x8b90b8, 1.3)) }
-export function turntable(o, c, turn) {
+export function turntable(o, c, turn, view) { // view: { tilt, zoom, at(p) } for the station builder, which also asks where a place ends up on the picture
   const w = Math.max(8, Math.round(c.clientWidth / 2)), h = Math.max(8, Math.round(c.clientHeight / 2)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; film.setSize(w, h) }
   const home = o.parent, seen = o.visible; spot.copy(o.position); way.copy(o.quaternion); stand.add(o); o.visible = true; o.position.set(0, 0, 0); o.quaternion.identity(); o.updateMatrixWorld(true)
   if (!sizes.has(o)) { const b = new THREE.Box3(), a = new THREE.Box3(); o.traverseVisible(q => { if (q.isMesh && !q.isInstancedMesh && !q.material.transparent && q.geometry.attributes.color) b.union(a.setFromObject(q)) }); sizes.set(o, [b.getCenter(new THREE.Vector3()), Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2, (b.max.y - b.min.y) / 2]) }
   const [mid, wide, high] = sizes.get(o), far = Math.max(wide * 1.02 / w * h, high + wide * .34) / Math.tan(eyes.fov * Math.PI / 360) + wide * .3
-  o.quaternion.setFromAxisAngle(o.up, turn); o.position.copy(mid).applyQuaternion(o.quaternion).negate(); eyes.aspect = w / h; eyes.position.set(0, far * .3, far); eyes.lookAt(0, 0, 0); eyes.updateProjectionMatrix()
+  o.quaternion.setFromAxisAngle(o.up, turn); o.position.copy(mid).applyQuaternion(o.quaternion).negate(); eyes.aspect = w / h; { const l = view ? far / view.zoom : far, k = view?.tilt ?? .291; eyes.position.set(0, Math.sin(k) * l * 1.044, Math.cos(k) * l * 1.044) } eyes.lookAt(0, 0, 0); eyes.far = far * 6 + 900; eyes.updateProjectionMatrix()
+  if (view) { eyes.updateMatrixWorld(); o.updateMatrixWorld(true); const m = o.matrixWorld.clone(), e = eyes.clone(); view.at = p => { const v = new THREE.Vector3(...p).applyMatrix4(m).project(e); return [(v.x + 1) / 2 * c.clientWidth, (1 - v.y) / 2 * c.clientHeight, v.z] } }
   const a = renderer.getClearAlpha(); renderer.getClearColor(clear); renderer.setClearColor(0, 0); renderer.setRenderTarget(film); renderer.clear(); renderer.render(stand, eyes); const bits = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(film, 0, 0, w, h, bits); renderer.setRenderTarget(null); renderer.setClearColor(clear, a)
   o.position.copy(spot); o.quaternion.copy(way); o.visible = seen; home ? home.add(o) : stand.remove(o)
   const g = c.getContext('2d'), art = g.createImageData(w, h), d = art.data, full = (i, j) => i >= 0 && j >= 0 && i < w && j < h && bits[((h - 1 - j) * w + i) * 4 + 3] > 63 // a model's own alpha is a half, which some cards round to 127 and others to 128

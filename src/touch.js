@@ -84,6 +84,7 @@ export function showEnd(r, stunt, { again, home }) {
 }
 export const garage = $('garage')
 // The pause page. Vehicle goes straight to the vehicle page where a change is allowed, and the tabs go along
+export const desk = { on: false, open() {}, move() {}, zoom() {}, may: () => true } // the station yard, handed over the same way. may: is there one to show
 export const chart = { on: false, open() {}, move() {}, zoom() {} } // chart.js, handed over by main.js: importing it here would go round in a circle
 const nav = $('m-tabs'), tabOf = k => nav.querySelector(`[data-tab=${k}]`); let before = 'map'
 let press = () => {}
@@ -92,8 +93,8 @@ export function tab(k, own) { // own: they pressed it themselves, so the war map
   const swap = k === 'ride' && getComputedStyle($('m-ride')).display !== 'none' && $('title').hidden && own; if (!swap) { before = k; menu.dataset.at = k }
   for (const s of menu.querySelectorAll('[data-page]')) s.hidden = s.dataset.page !== menu.dataset.at
   for (const b of nav.children) { b.classList.toggle('on', b.dataset.tab === k); b.ariaPressed = b.dataset.tab === k }
-  chart.on = false; note(''); if (swap) { $('m-ride').click(); garage.prepend(nav); return }
-  if (k === 'map') { chart.open(); $('s-sky').focus({ focusVisible: false }) } else (own ? tabOf(k) : $('m-close')).focus({ focusVisible: false })
+  tabOf('yard').hidden = !desk.may(); chart.on = desk.on = false; note(''); if (swap) { $('m-ride').click(); garage.prepend(nav); return }
+  if (k === 'map') { chart.open(); $('s-sky').focus({ focusVisible: false }) } else if (k === 'yard') { desk.open(); $('y-sky').focus({ focusVisible: false }) } else (own ? tabOf(k) : $('m-close')).focus({ focusVisible: false })
   if (k === 'ride') { const r = $('t-pick').querySelector(`[value="${career.on ? career.data.at : opts.ride}"]`).parentElement; const [n, ...about] = r.querySelectorAll('b,small'); $('r-name').textContent = n.textContent; $('r-about').textContent = about.map(s => s.textContent).join('\n') }
   if (k === 'career') { const c = career.data, p = c && next(c); $('k-name').textContent = c ? `${c.ch}. ${CHAPTERS[c.ch - 1]}` : 'Harrow Field'; $('k-about').textContent = !c ? 'An airfield that needs a pilot. Start with a crop duster, end up at another star.' : `Day ${c.day}, ${c.flights} job${c.flights === 1 ? '' : 's'} flown\n${c.cash.toLocaleString('en')} credits${p ? `\nNext: ${p.name}, ${c.cash >= p.cost ? 'you can buy it' : (p.cost - c.cash).toLocaleString('en') + ' to go'}` : ''}${career.on ? `\nJob: ${career.job?.title ?? 'none, pick one at the field'}` : ''}`; $('k-go').textContent = career.on ? career.job ? 'Job board, drop the job' : 'Job board' : c ? 'Go to Harrow Field' : 'Start a career' }
 }
