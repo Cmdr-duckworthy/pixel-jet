@@ -644,7 +644,7 @@ function pace() {
 // Space, phones: pointing roughly at the way in to a landing strip with the thumb at rest, it lines itself up. A thumb pushed all the way always wins
 const lane = new THREE.Vector3()
 function lineUp() {
-  const { station } = halo; if (warp.to && warp.out && hasDrive(f)) { lane.copy(heading()); if (toward(.93)) return }
+  const { station } = halo; if (warp.to && warp.ready) { lane.copy(heading()); if (toward(.93)) return }
   const s = station.built && !aloft(f.pos.y); if (!s && (globe.i || !aloft(f.pos.y)) || f.away > 0) return
   if (s) halo.local(f.pos, lane); else lane.copy(f.pos).setY(f.pos.y - MOON)
   const { z } = lane; if (z < -200 || lane.length() > (s ? 14000 : 9000)) return

@@ -16,7 +16,7 @@ import { say, jolt, buzz } from './fx.js'
 import * as sfx from './audio.js'
 
 const SPIN = 2.6, WAY = 5.4, SHUT = .8, NEAR = Math.cos(.11), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, and for the stars to close round. NEAR: how well it has to point
-export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it
+export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, ready: false } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. They only come out while a jump charges up or is on
 export const hasDrive = f => !!f.spec.warp && (!career.on || career.data.drive > 3)
 export const course = (id, i = 1) => { warp.to = id === null ? null : { id, i } }
 export const label = ({ id, i }) => id === sky.at && id ? nameOf(i) : id ? star(id).name : i ? nameOf(i) : 'HOME'
@@ -30,13 +30,13 @@ const clear = f => f.space && !f.landed && !f.wheels && height(f) + f.vel.y * 1.
 // go: { dark(), arrive(to), drop() } from main.js. Returns true while it does the flying
 let hum = 0
 export function stepWarp(dt, f, alive, go) {
-  const w = warp, mine = alive && hasDrive(f), open = mine && (w.stage || planet.dark || clear(f)); w.out = clamp(w.out + (open ? dt / 2.4 : -dt / 1.5), 0, 1); if (!mine) { w.stage = w.spin = 0; return false }
+  const w = warp, mine = alive && hasDrive(f), held = f.throttle >= (w.stage ? .6 : .95); w.ready = mine && clear(f); if (w.to) w.off = nose.set(0, 0, -1).applyQuaternion(f.q).dot(heading())
+  const on = !w.stage && !!w.to && w.ready && held && w.off > NEAR, open = mine && (w.stage || on); w.out = clamp(w.out + (open ? dt / 2.4 : -dt / 1.5), 0, 1); if (!mine) { w.stage = w.spin = 0; return false }
   if (planet.dark && !w.stage) f.pos.y = MOON + 26000 // nothing is near, so nothing moves
   if (!w.to) { w.spin = Math.max(0, w.spin - dt); return false }
-  nose.set(0, 0, -1).applyQuaternion(f.q); w.off = nose.dot(heading()); const held = f.throttle >= (w.stage ? .6 : .95)
   if (!w.stage) {
-    const on = w.out === 1 && held && w.off > NEAR, was = w.spin; w.spin = clamp(w.spin + (on ? dt / SPIN : -dt), 0, 1); if (on) { jolt(w.spin * .3); if ((hum -= dt) <= 0) { hum = .2; sfx.beep(90 * 2 ** (w.spin * 2.6), .24, .05 + w.spin * .05) } } else if (was && !w.spin) sfx.drain()
-    if (w.spin < 1) return false
+    const was = w.spin; w.spin = clamp(w.spin + (on ? dt / SPIN : -dt), 0, 1); if (on) { jolt(w.spin * .3); if ((hum -= dt) <= 0) { hum = .2; sfx.beep(90 * 2 ** (w.spin * 2.6), .24, .05 + w.spin * .05) } } else if (was && !w.spin) sfx.drain()
+    if (w.spin < 1 || w.out < 1) return false
     w.stage = 1; w.t = 0; w.moved = false; sfx.ignite(); sfx.whoosh(); jolt(1); buzz(160, 1); say(label(w.to))
   }
   w.t += dt; f.space = true; f.retro = 0; f.kick = Math.max(0, f.kick - dt); f.vel.copy(nose).multiplyScalar(1); f.speed = 0; jolt(.06)
