@@ -5,7 +5,7 @@ import { missileMesh, TIPS } from './jet.js'
 import { vapour, HIGH } from './flight.js'
 import { aloft, bomb } from './lunar.js'
 import { offHull } from './tank.js'
-import { surface, ground, solid, blockAt, BH, treeAt, killBlock, fellTree, blast, detail } from './world.js'
+import { surface, ground, solid as hard, blockAt, BH, treeAt, killBlock, fellTree, blast, detail } from './world.js'
 import { topple, stepRubble, clearRubble } from './rubble.js'
 import { fling, stepFling } from './fling.js'
 import { wear, stepWear } from './wear.js'
@@ -156,7 +156,15 @@ export const guest = { p: null, hit: 0 } // a visitor's ship, which is nobody's 
 export const foes = [] // live enemies: { p, v, hp }
 export const mates = [] // the player's wingmen (wing.js): { p, hp }
 export const share = { to: null }, tell = (...e) => share.to?.(e) // in an online room, what this player destroys is passed on
-export const hooks = { score: null, fallen: null, feat: () => {}, crime: null } // endless mode listens in: score(what, how much, where) and fallen(enemy). crime(how bad, where): heat.js
+const wall = new THREE.Vector3(), solid = (x, y, z) => hard(x, y, z) || y > HIGH && !!hooks.home?.(wall.set(x, y, z)) // houses on other worlds too
+export function heap(l) { // what is seen of houses coming down, each [x, y, z, half its width, height]
+  l.slice(0, 14).forEach(([x, y, z, w, h], j) => {
+    for (let i = 0; i < few(7 + h / 8); i++) chunksPool.add(x + R(w), y + Math.random() * h, z + R(w), R(16), 4 + Math.random() * 16, R(16), { size: 1.4 + Math.random() * 3, life: 5, color: [0xb36852, 0xe3cdbb, 0x55505e, 0x906752][i % 4], g: 34 })
+    for (let i = 0; i < few(5 + h / 10); i++) smoke(x + R(w * 1.4), y + 3 + Math.random() * h * .8, z + R(w * 1.4), 4 + Math.random() * 5, 2 + Math.random() * 3, [0xcfada1, 0x8b8396, 0x6f6488][i % 3], 7)
+    if (j < 5) fire(x + R(w * .5), y + 3, z + R(w * .5), w * .4, w * .8, 1 + Math.random(), j * .08)
+  })
+}
+export const hooks = { home: null, raze: () => {}, chip: null, score: null, fallen: null, feat: () => {}, crime: null } // endless mode listens in: score(what, how much, where) and fallen(enemy). crime(how bad, where): heat.js
 let cause = 'CHAIN', mine = true // which weapon is doing the damage, and whether it is the player's
 const blame = (what, f) => { cause = what; f(); cause = 'CHAIN' }
 export const wreck = (o, n, light) => { if (o.hp > 0) o.by = cause; o.hp = o.boss || o.ace ? o.hp - (light ? 12 : n * .25) : o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
@@ -183,6 +191,7 @@ function burst(d, wet) { // a car, a wagon or a piece of a ship goes up in flame
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
   mine = !byFoe; const up = p.y > HIGH; if (up && damage && aloft(p.y) && p.y - surface(p.x, p.z, p.y) < r * .5) bomb(p.x, p.z, r * .62); if (damage && !up) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
+  if (up) hooks.raze(p, r * .7)
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (!e.ship && gap(p, e) * (e.size ?? 1) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
@@ -277,6 +286,7 @@ function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts
     for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: h.b.tone, g: 34 })
     ember(p.x, p.y, p.z, 14); return true
   }
+  if (hooks.home?.(p)) { sfx.impact(p); for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: 0xcf8f78, g: 34 }); ember(p.x, p.y, p.z, 14); if (hooks.chip(p, foe ? 1 : n)) hooks.raze(p, 1); return true }
   if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); if (!foe && h.kind === 'warship') life.fleet.wake(h.on); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if ((h.kind === 'train' && !h.safe || h.frail || h.chip?.(foe ? 0 : n)) && !foe) explode(p.clone(), 14, false); return true }
   if (h = treeAt(p.x, p.y, p.z)) { felled(h, p, v.set(R(), 0, R())); return true }
   const y = surface(p.x, p.z, p.y)
@@ -460,6 +470,7 @@ function pierce(e, p, foe) { // the rail shot leaves a hole in up to eight block
   if (foe && foe !== e.last) { e.last = foe; mark(foe, p); wreck(foe, e.A.hit); explode(p.clone(), 18, false, true); if (++e.cut > 8) return foe }
   const h = e.ghost ? null : blockAt(p.x, p.y, p.z)
   if (h) { breakBlock(h); sfx.impact(p); if (++e.cut > 8) return h }
+  if (!e.ghost && hooks.home?.(p)) { hooks.raze(p, 1); sfx.impact(p); if (++e.cut > 8) return { ground: true } }
   if (lifeAt(p.x, p.y, p.z)) { if (!e.ghost) explode(p.clone(), 50, false); return { ground: true } }
   return p.y < surface(p.x, p.z, p.y) ? { ground: true } : null
 }

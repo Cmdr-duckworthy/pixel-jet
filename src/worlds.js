@@ -155,6 +155,13 @@ float veil(float up,float down){float k=mist.a*.09;return 1.-exp(-(down<0.?k*(1.
 float veil(float up,vec3 v,float d){if(state.y>.5&&state.x<1.5)return 1.-exp(-d*mist.a*.00005);float k=mist.a*.0001,y=v.y*d/900.;return 1.-exp(-k*d*exp(-up/900.)*(abs(y)<.01?1.:(1.-exp(-y))/y));} // the same to something that far away
 `
 export const GLOBE = /* glsl */`
+uniform float folk;
+// The towns of settled.js as lights on the dark side, from the same numbers. shortcut: a town that had to look for level ground is lit a little off its place, and worlds with an inside have none
+vec3 lamps(vec2 p,float wide){
+  vec2 c=floor(p/2400.);int i=int(c.x),k=int(c.y),s=seed+90;float h=eh(i,k,s),r=h<.1?420.:110.+h*260.;if(h>=.75)return vec3(0.);
+  float l=length(p-(c+.5)*2400.-(vec2(eh(i,k,s+1),eh(i,k,s+11))-.5)*2.*(1140.-r))/max(r,wide*1.5);if(l>1.3)return vec3(0.);vec2 g=floor(p/max(36.,wide));
+  return mix(hex(0xffe9a0),hex(0xffb070),step(.6,eh(int(g.x),int(g.y),s+5)))*step(.25+l*.55,eh(int(g.x),int(g.y),s+6))*(1.3-l);
+}
 vec3 globe(vec3 c,vec3 d,vec3 at){ // like moonball(): straight below at, which is its height over the ground
   if(at.y<0.&&slots.x==10)return mist.rgb;
   float R=60000.,b=(R+at.y)*d.y,rr=(R+at.y)*(R+at.y),miss=rr-b*b,q=b*b-at.y*(2.*R+at.y);
@@ -164,7 +171,7 @@ vec3 globe(vec3 c,vec3 d,vec3 at){ // like moonball(): straight below at, which 
   float cap=smoothstep(.72,.8,abs(n.z)+(en(p/5000.,seed+41)-.5)*.16),dark=smoothstep(.46,.6,en(p/26000.,seed+42)*.7+en(p/7000.,seed+43)*.3),near=smoothstep(3000.,300.,wide);
   bool isles=state.x>1.5,shell=state.x>.5;vec3 g,u;if(isles||!shell)u=soil(p,isles?60.:120.*en(p/1700.,seed+3),0.,isles?0.:smoothstep(8.,2.,wide));g=shell?tone(isles?slots.y:5,p,0.,0.,smoothstep(8.,2.,wide))*dye.rgb:u;if(state.x<.5&&sea.x>-1e5)g=mix(g,seaTone*1.3,smoothstep(.475,.455,en(p/5200.,seed+1)));g=mix(g,g*vec3(.55,.45,.5),(slots.x==10?.0:1.)*dark*smoothstep(4000.,20000.,at.y));g=mix(g,hex(0xf3e4e0),cap*sea.w*smoothstep(6000.,30000.,at.y));
   float cloud=smoothstep(.6,.78,en(vec2(p.x/9000.+en(p/14000.,seed+44)*3.,p.y/3800.),seed+45))*smoothstep(5000.,16000.,at.y)*(slots.x==10?.2:.5);g=mix(g,tint[2],cloud);
-  g*=(max(dot(n,LAMP),0.)*1.25+.05)*sunTone.rgb;g+=glows(p)*.5+hex(0xff8a50)*sunTone.a*max(dot(n,LAMP2),0.)*.18;if(state.x>.5){float e=gap(p);g=mix(isles?u*.5+mist.rgb*.12:seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}float rim=1.-max(-dot(n,d),0.);
+  g*=(max(dot(n,LAMP),0.)*1.25+.05)*sunTone.rgb;g+=glows(p)*.5+hex(0xff8a50)*sunTone.a*max(dot(n,LAMP2),0.)*.18;if(state.x>.5){float e=gap(p);g=mix(isles?u*.5+mist.rgb*.12:seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}if(folk>.5&&state.x<.5&&sea.x<=-1e5||folk>.5&&state.x<.5&&en(p/5200.,seed+1)>.47){float dusk=smoothstep(.3,.06,dot(n,LAMP));if(dusk>0.)g+=lamps(p,wide)*dusk*1.6;}float rim=1.-max(-dot(n,d),0.);
   return mix(mix(g,tint[3]*(max(dot(n,LAMP),0.)+.08),rim*rim*rim*.7),airy(vec3(d.x,0.,d.z)),veil(at.y,dot(n,d))*smoothstep(9000.,2900.,at.y));
 }
 `

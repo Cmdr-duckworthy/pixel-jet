@@ -67,6 +67,7 @@ function cut(b) { // once every few steps: everything along the beam, until it h
     v.copy(dir).multiplyScalar(d).add(p); if (v.y > 420 && !moon) continue
     const h = blockAt(v.x, v.y, v.z)
     if (h) { if (own) breakBlock(h); spark(v.x, v.y, v.z, Math.random() * 30 - 15, Math.random() * 20, Math.random() * 30 - 15, { size: 1.2, life: .5, color: 0xffe9a0, g: 30 }); if (!--left) break; continue }
+    if (moon && hooks.home?.(v)) { if (own) hooks.raze(v, 6); if (!(left -= 1)) break; continue }
     if (lifeAt(v.x, v.y, v.z)) { const c = carNear(v, 7); if (own) explode(c ? new THREE.Vector3(c.x, c.y + 1, c.z) : v.clone(), c ? 9 : 16, false); left -= 3; if (left <= 0) break }
     if (v.y < surface(v.x, v.z, v.y)) { const wet = !moon && ground(v.x, v.z) < 0; for (let i = 0; i < 3; i++) { spark(v.x, v.y + 1, v.z, Math.random() * 40 - 20, 10 + Math.random() * 25, Math.random() * 40 - 20, { size: 1.1, life: .6, color: wet ? 0xcbe8ff : 0xffe9a0, g: 40 }); puff(v.x, v.y + 2, v.z, 5, 1.6, wet ? 0xf3f0f6 : 0x5a5070, 10) } break }
   }
