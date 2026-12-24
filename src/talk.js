@@ -13,6 +13,7 @@ export const type = (g, s, x, y, c, k = 1) => { const was = hudParts.swap(g); g.
 export const lines = (s, n) => { const out = ['']; for (const w of s.split(' ')) { if ((out.at(-1) + ' ' + w).trim().length > n) out.push(''); out[out.length - 1] = (out.at(-1) + ' ' + w).trim() } return out }
 
 // s: skin, d: its shadow, e: brows, m: lips, back: behind them, tape: the colour of their name label
+export const fast = c => c.own.some(r => [0, 1, 4, 5, 6].includes(r)) // has a plane that people notice
 export const CAST = {
   june: { name: 'JUNE', s: '#e0a987', d: '#b97d66', e: '#c9c4d4', m: '#8c4a44', back: ['#6f7f4a', '#8a9a55'], tape: '#e8b050',
     body(r) { r(7, 34, 26, 6, '#f3e4cf'); r(10, 32, 20, 2, '#f3e4cf'); r(28, 34, 5, 6, '#cdb79c'); r(11, 34, 4, 6, '#3f5f8a'); r(25, 34, 4, 6, '#34507a'); r(12, 37, 16, 3, '#3f5f8a'); r(14, 31, 12, 2, '#d9542f'); r(18, 33, 5, 2, '#b23a32') },
@@ -73,10 +74,15 @@ const CALLS = [
   { id: 'magpie-hello', who: 'magpie', note: 'FOR HIRE', when: c => c.flights >= 10 && c.own.length > 2, say: [['smug', 'MAGPIE. I FLY ANYTHING. I HEAR YOU HAVE MORE PLANES THAN PILOTS'], ['happy', 'LEAVE ONE WITH ME. ASK OTIS IN THE HANGAR. I KEEP MY SHARE']] },
   { id: 'june-company', who: 'june', note: 'HOME', when: c => c.own.includes(12), say: [['happy', 'PEOPLE RING HERE NOW. PEOPLE I HAVE NEVER MET'], ['calm', 'I WROTE AIR COMPANY ON THE GATE. IN PENCIL']] },
   { id: 'finch-hello', who: 'finch', note: 'FOR HIRE', when: c => c.flights >= 18 && c.own.length > 3, say: [['worried', 'HELLO. FINCH. MAGPIE SAID YOU ARE NOT AS SCARY AS YOU SOUND'], ['happy', 'I DO DULL ROUTES. I LIKE DULL ROUTES. YOU CAN SEE THE COWS']] },
+  { id: 'vale-first', who: 'vale', note: 'CONTROL', when: c => c.up > 0, say: [['happy', 'THERE IS SOMETHING UP THERE NOW THAT WE MADE. I KEEP GOING OUTSIDE TO LOOK'], ['calm', 'FIVE MORE LAUNCHES. THEN IT IS A PLACE AND NOT A TIN']] },
+  { id: 'otis-booster', who: 'otis', note: 'HANGAR', when: c => c.own.includes(15), say: [['worried', 'IT COMES BACK. BY ITSELF. STANDING UP'], ['smug', 'I ASKED THE AG CAT TO DO THAT. SHE LAUGHED']] },
+  { id: 'toby-sky', who: 'toby', note: 'FERNWICK', when: c => c.up > 2, say: [['happy', 'MY GRANDMOTHER WAVES AT IT EVERY NIGHT. SHE SAYS IT WAVES BACK'], ['calm', 'THE BEANS FAILED AGAIN. BUT IT IS A NICE LIGHT TO SIT UNDER']] },
+  { id: 'kestrel-halo', who: 'kestrel', note: 'RIVAL', when: c => c.up > 5, say: [['smug', 'SO YOU BUILT A RUNWAY I CANNOT REACH. RUDE'], ['happy', 'SAVE ME A PARKING SPOT']] },
+  { id: 'vale-soil', who: 'vale', note: 'HALO', when: c => c.up > 5 && c.own.includes(14), say: [['calm', 'FIRST PICTURES FROM HALO. THE BROWN PART IS BIGGER THAN I DREW IT'], ['worried', 'WE HAVE TIME. NOT A LOT. I WANT TO LOOK AT THE MOON']] },
   { id: 'otis-shed', who: 'otis', note: 'HANGAR', when: c => c.own.includes(13), say: [['worried', 'I BUILT A BIGGER SHED. I HAD TO. YOUR ELEPHANT ATE THE OLD ONE'], ['smug', 'IT IS NORTH OF THE HANGAR. DO NOT SCRATCH IT EITHER']] },
   { id: 'toby-dust', who: 'toby', note: 'FERNWICK', when: c => c.flights >= 26, say: [['worried', 'THREE TOWNS ARE BUYING BREAD FROM US NOW. WE HAVE NO BREAD'], ['calm', 'MY GRANDMOTHER SAYS THE GROUND IS TIRED OF US. SHE MIGHT BE RIGHT']] },
   { id: 'kestrel-tickets', who: 'kestrel', note: 'RIVAL', when: c => c.flights >= 9 && c.own.includes(8), say: [['smug', 'NICE BOARD YOU HAVE THERE. I READ IT TOO'], ['happy', 'WHEN I WANT A TICKET I GO AND GET IT. BE QUICKER']] },
-  { id: 'june-jet', who: 'june', note: 'HOME', when: c => c.own.includes(0) || c.own.includes(1), say: [['worried', 'THAT THING COST MORE THAN THE FIELD. TWICE'], ['happy', 'YOUR AG CAT IS STILL IN THE CORNER. SHE IS NOT JEALOUS. I ASKED']] },
+  { id: 'june-jet', who: 'june', note: 'HOME', when: c => fast(c), say: [['worried', 'THAT THING COST MORE THAN THE FIELD. TWICE'], ['happy', 'YOUR AG CAT IS STILL IN THE CORNER. SHE IS NOT JEALOUS. I ASKED']] },
 ]
 // p: { who, title, note, mood, line, said, open, ring, noise, push: [green, red] }. 124 wide, 86 tall when open
 const p = { who: 'june', title: '', note: '', mood: 'calm', line: '', said: 0, open: 0, ring: false, noise: 0, push: [0, 0] }

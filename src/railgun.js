@@ -10,10 +10,10 @@ import * as sfx from './audio.js'
 import { say, jolt, buzz } from './fx.js'
 
 const LOAD = 3, TOP = 22200, PUSH = 3600, { smoothstep, clamp } = THREE.MathUtils // seconds to load it, Mach 100, and how hard it shoves on the rail
-export const gun = { on: false, stage: 0, t: 0, s: 0, v: 0, moon: false } // stage 0: loading, 1: on the rail, 2: on the way
+export const gun = { free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false } // stage 0: loading, 1: on the rail, 2: on the way
 const start = new THREE.Vector3(), turn = new THREE.Quaternion(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(), look = new THREE.Matrix4(), q = new THREE.Quaternion(), O = new THREE.Vector3()
 let hum = 0
-export const canRail = f => !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos))
+export const canRail = f => gun.free && !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos))
 const long = () => gun.moon ? luna.railLong : 1300
 const track = (s, out) => gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
 function along(s, out) { track(s, c); return track(s + 2, out).sub(c).normalize() }
@@ -54,13 +54,13 @@ const strips = (n, at) => { // two lines of lights along a track
   return new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t, k: power }, vertexShader: 'attribute float s;varying float v;void main(){v=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float t,k;varying float v;${NOISE}\nvoid main(){float w=fract(v/160.-t*(.35+k*3.)),b=max(step(w,.12+k*.5),step(.97,k)),g=step(.5,fract(v/12.5));gl_FragColor=vec4(b>.5?(k>.6?hex(0xfffdf5):hex(0x7fe8ff)):mix(hex(0x1c2850),hex(0x34507a),g),1.);}` }))
 }
-halo.add(strips(52, (s, o) => o.set(0, 0, 620 - s))); luna.model.add(strips(Math.floor(luna.railLong / 25), luna.rail))
+const line = strips(52, (s, o) => o.set(0, 0, 620 - s)); halo.add(line); luna.model.add(strips(Math.floor(luna.railLong / 25), luna.rail))
 // At Mach 100 there is nothing out there to rush past, so streaks do
 const tube = new THREE.CylinderGeometry(26, 26, 900, 40, 1, true).rotateX(Math.PI / 2), fast = { value: 0 }
 const streaks = new THREE.Mesh(tube, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { t, k: fast }, vertexShader: 'varying vec2 a;void main(){a=vec2(uv.x,position.z);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `uniform float t,k;varying vec2 a;${NOISE}\nvoid main(){float c=floor(a.x*90.),r=hs(vec2(c,3.)),z=fract(a.y/(260.+r*300.)-t*(2.2+r*2.)+r*9.);if(r>k*.6||abs(fract(a.x*90.)-.5)>.16||z>.34)discard;gl_FragColor=vec4(z<.05||r<.1?hex(0xfffdf5):r<.35?hex(0xcbe8ff):hex(0x4f8cff),1.);}` }))
 streaks.frustumCulled = false; streaks.visible = false; streaks.renderOrder = 1; scene.add(streaks)
 export function showRail(f, now) {
-  t.value = now % 500; power.value = !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = gun.on ? clamp((f.speed - 3000) / 12000, 0, 1) : 0
+  line.visible = gun.free; t.value = now % 500; power.value = !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = gun.on ? clamp((f.speed - 3000) / 12000, 0, 1) : 0
   streaks.visible = fast.value > .02; if (streaks.visible) { streaks.position.copy(camera.position); streaks.quaternion.setFromUnitVectors(a.set(0, 0, -1), dir.copy(f.vel).normalize()) }
 }

@@ -18,7 +18,7 @@ const place = () => ({ x: 0, z: 0, name: 'Somewhere' })
     sum.push(n - at['P-51D'].at(-1))
   }
   const mean = l => l.reduce((a, b) => a + b, 0) / l.length; console.log(Object.fromEntries(Object.entries(at).map(([k, l]) => [k, mean(l)]))); ok('about 48 flights from the P-51D to the fast jet, give or take a quarter', mean(sum) > 36 && mean(sum) < 60, mean(sum))
-  const every = new Set(); for (const p of PLANES) { C.begin(); for (const who of ['june', 'toby', 'kestrel', 'otis']) C.know(who, 0); career.data.own = [...new Set([7, p.ride])]; career.data.at = p.ride; career.data.flights = 20
+  const every = new Set(); for (const p of PLANES) { C.begin(); for (const who of ['june', 'toby', 'kestrel', 'otis', 'vale']) C.know(who, 0); career.data.up = p.ride === 14 ? 6 : 2; career.data.own = [...new Set([7, p.ride])]; career.data.at = p.ride; career.data.flights = 20
     let some = 0; for (let d = 1; d < 60; d++) { career.data.day = d; const l = C.board(place); if (l.some(t => t.ride === p.ride)) some++; if (l.some(t => t.ride !== undefined && !career.data.own.includes(t.ride)) || !l.length || l.length > 4) ok('nothing on the board that cannot be flown', false, p.name); for (const t of l) if (t.ride !== undefined) every.add(t.kind) }
     if (some < 45) ok(`${p.name} has work most days`, false, some) }
   ok('every kind of ticket turns up', Object.keys(JOBS).every(k => every.has(k)), Object.keys(JOBS).filter(k => !every.has(k)))
@@ -26,7 +26,7 @@ const place = () => ({ x: 0, z: 0, name: 'Somewhere' })
   let out = false; for (let d = 1; d < 40; d++) { career.data.day = d; out ||= C.board(place).some(t => t.ride === 13) } ok('a plane that is out gets no tickets', !out)
   career.job = { pay: 2500 }; const got = C.settle(true); C.done(); ok('a share for a finished job', got === 2500 && career.wages === 1000 && career.data.cash === 3500, [got, career.data.cash]); career.job = { pay: 2500 }; C.settle(false); C.done(); ok('none for a lost one', career.data.cash === 3500)
   C.recall('magpie'); ok('still out until the next job is over', C.away(13)); const code = C.pack(career.data); ok('the code knows who is out', JSON.stringify(C.unpack(code)) === JSON.stringify(career.data)); career.job = { pay: 100 }; C.settle(true); C.done(); ok('and back', !C.away(13) && C.spare().includes(13) && career.data.cash === 3600, career.data.cash)
-  const old = C.fresh(); old.v = 1; delete old.hire; ok('a release 1 save still opens', C.clean(old)?.v === 2)
+  const old = C.fresh(); old.v = 1; delete old.hire; ok('a release 1 save still opens', C.clean(old)?.v === 3)
 }
 if (process.argv[2] !== 'books') {
   const { chromium } = createRequire('/opt/node-tools/')('playwright'), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), only = process.argv[2]
@@ -41,9 +41,9 @@ if (process.argv[2] !== 'books') {
       window.run = n => { for (let i = 0; i < n; i++) { game.fx.player.hp = 100; game.step() } }
       window.put = (x, high, z, yaw = 0) => { const v = game.f.pos.clone().set(x, Math.max(0, game.height(x, z)) + high, z); game.f.reset(v, yaw); game.f.throttle = .6; game.updateWorld(v, 0, 999) }
       window.take1 = ([kind, ride, day = 2, rival = false]) => { // the ticket the board would make, flown until somebody answers
-        const d = c.data; if (!d.own.includes(ride)) d.own.push(ride); d.cash = 0; let at; for (d.day = day; !(at = game.where(kind, 0, d.day, ride)) && d.day < day + 30;) d.day++; c.over = false
+        const d = c.data; for (const s of game.fleet) game.life.dead.delete(s.k); if (!d.own.includes(ride)) d.own.push(ride); d.cash = 0; let at; for (d.day = day; !(at = game.where(kind, 0, d.day, ride)) && d.day < day + 30;) d.day++; c.over = false
         game.flyJob({ kind, at, ride, pay: 1000, title: kind, who: 'june', rival }); let n = 0; while (Q.stage !== 'go' && c.job && n++ < 45) run(65); return [Q.stage, Q.kind, Q.mark.tag, n] }
-      window.over = () => { run(3); if (!game.f.landed && !game.f.tank) put(-600, 900, 600) const r = [d().cash, Q.stage, Q.won, Q.text]; let n = 0; while (c.job && n++ < 12) run(100); run(200); return [...r, d().cash, !c.job && !Q.stage && !game.dead] }; const d = () => c.data
+      window.over = () => { run(3); if (!game.f.landed && !game.f.tank) put(-600, 900, 600); const r = [d().cash, Q.stage, Q.won, Q.text]; let n = 0; while (c.job && n++ < 12) run(100); run(200); return [...r, d().cash, !c.job && !Q.stage && !game.dead] }; const d = () => c.data
       window.near = (r, a = career1().at) => put(a.x, r, a.z + r); window.career1 = () => c.job; window.dead = e => { e.hp = 0 }
     }); return p
   }
@@ -64,7 +64,7 @@ if (process.argv[2] !== 'books') {
     const [list, i] = left.shift(), p = await open()
     for (const [kind, ride, fly, day, rival] of list) {
       const t0 = Date.now(), t = await p.evaluate(a => take1(a), [kind, ride, day, rival]), name = `${kind} with ride ${ride}${day ? ` day ${day}` : ''}`; if (t[0] !== 'go') { ok(name + ' starts', false, t); await p.evaluate(() => { game.crash(); run(300) }); continue }
-      if (!fly) { ok(name + ' starts', true, t); await p.evaluate(() => { game.crash(); run(300) }); ok('and a crash ends it', await p.evaluate(() => !career1() && !Q.stage)); continue } // flown to the end in heli.mjs, missions.mjs and quests.mjs
+      if (!fly) { ok(name + ' starts', true, t); ok('a crash costs a tenth and the job goes on', await p.evaluate(() => { const was = career1().pay; game.crash(); run(300); const j = career1(), yes = j?.pay === was - 100 || !!j && game.career.data.cash === 0; document.getElementById('m-hangar').click(); document.getElementById('office').close(); return yes && !career1() })); continue } // flown to the end in heli.mjs, missions.mjs and quests.mjs
       const how = await p.evaluate(async code => { const f = new Function('return eval(' + JSON.stringify(code) + ')'); try { return f() } catch (e) { return e.stack } }, fly)
       if (rival) { if (kind === 'mail') { ok('first to a wanted ticket pays a fifth more', how[0] === 1000 && how[1] === 1200, how); await p.evaluate(() => { game.crash(); run(300) }) } else { const r = await p.evaluate(() => over()); ok('too slow and Kestrel has it', /TOO SLOW/.test(r[3]) && r[4] === 0 && r[5], [how, r]) } continue }
       const r = await p.evaluate(() => over()); ok(name + ' pays once', r[0] === 1000 && r[4] === 1000 && r[5], [t, how, r, Date.now() - t0]); if (kind === 'front' && ride === 10) ok('only tanks on the road', how.length > 1 && how.every(Boolean), how)

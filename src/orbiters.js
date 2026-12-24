@@ -13,21 +13,22 @@ const v = new THREE.Vector3(), at = new THREE.Vector3(), from = new THREE.Vector
 
 // Four shapes. Each notes boxes for what is solid: [x0, x1, y0, y1, z0, z1]
 const ACCENTS = [BLACK, 0xd9772f, 0x4d7792]
-function shape(kind, accent) {
+export function shape(kind, accent, pick = () => true) { // pick: only some of its pieces, by number
+  let nth = 0; const mine = () => pick(nth++)
   const b = new Build(), lit = new Build(), boxes = []
-  const drum = (axis, x, y, z, long, r, col = WHITE) => { // a module lying along x, y or z, dark at both ends, with lit windows
+  const drum = (axis, x, y, z, long, r, col = WHITE) => { if (!mine()) return // a module lying along x, y or z, dark at both ends, with lit windows
     const P = (i, l, k = 1) => { const p = Math.sin(i * Math.PI / 6) * r * k, q = Math.cos(i * Math.PI / 6) * r * k; return axis === 'z' ? [x + p, y + q, z + l] : axis === 'x' ? [x + l, y + q, z + p] : [x + p, y + l, z + q] }
     const L = long / 2; for (let i = 0; i < 12; i++) { b.poly([P(i, -L), P(i + 1, -L), P(i + 1, L), P(i, L)], col); for (const s of [-1, 1]) { b.poly([P(i, s * L), P(i + 1, s * L), P(i + 1, s * (L + 4), .7), P(i, s * (L + 4), .7)], accent); b.poly([P(i, s * (L + 4), .7), P(i + 1, s * (L + 4), .7), P(i, s * (L + 4), 0)], COAL) } }
     for (let l = -L + 6; l < L - 5; l += 11) for (const i of [2.7, 8.7]) b.poly([P(i, l, 1.03), P(i + .7, l, 1.03), P(i + .7, l + 5, 1.03), P(i, l + 5, 1.03)], GLASS), lit.poly([P(i + .1, l + .8, 1.05), P(i + .6, l + .8, 1.05), P(i + .6, l + 4.2, 1.05), P(i + .1, l + 4.2, 1.05)], (l + i) % 3 > 1 ? COLD : WARM)
     const h = [r, r, r]; h['xyz'.indexOf(axis)] = L + 4; boxes.push([x - h[0], x + h[0], y - h[1], y + h[1], z - h[2], z + h[2]])
   }
-  const wing = (x0, x1, y, z, w) => { // solar panels
+  const wing = (x0, x1, y, z, w) => { if (!mine()) return // solar panels
     const [l, r] = x0 < x1 ? [x0, x1] : [x1, x0]; block(b, l, r, y - .6, y + .6, z - w, z + w, PALE); boxes.push([l, r, y - 2, y + 2, z - w, z + w])
     for (let x = l + 1.5; x < r - 8; x += 11) for (const e of [-1, 1]) block(b, x, x + 9.5, y - 1, y + 1, z + e * w / 2 - w * .44, z + e * w / 2 + w * .44, (x | 0) % 3 ? 0x24305a : 0x34507a)
   }
   if (kind === 0) { // modules in a row under a long truss
     for (const [z, l, r] of [[-62, 40, 11], [-12, 46, 14], [40, 44, 11]]) drum('z', 0, 0, z, l, r); drum('x', 28, 0, -12, 24, 9, PALE); drum('x', -28, 0, -12, 24, 9, PALE)
-    beam(b, [-128, 24, 0], [128, 24, 0], 3.4, GREY); boxes.push([-128, 128, 20, 28, -4, 4]); beam(b, [0, 24, 0], [0, 10, 0], 3, COAL)
+    if (mine()) { beam(b, [-128, 24, 0], [128, 24, 0], 3.4, GREY); boxes.push([-128, 128, 20, 28, -4, 4]) } if (mine()) beam(b, [0, 24, 0], [0, 10, 0], 3, COAL)
     for (const s of [-1, 1]) for (const x of [62, 100]) for (const e of [-1, 1]) wing(s * x - 13, s * x + 13, 24, e * 46, 38)
   } else if (kind === 1) { // a wheel
     ring(b, lit, 104, 24, 30, 16, i => i % 4 === 1); drum('z', 0, 0, 0, 74, 17); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .39; beam(b, [Math.sin(a) * 15, Math.cos(a) * 15, 0], [Math.sin(a) * 93, Math.cos(a) * 93, 0], 3.6, i % 2 ? accent : PALE) }

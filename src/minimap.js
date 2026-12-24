@@ -71,7 +71,7 @@ function paint(f, t, m) {
   if (!f.tank && !moon) put(CARRIER, roof(BLUE), false)
   if (f.falling) put(f.home, ring(AMBER), true, 1e9)
   if (f.spec.orbit && !moon && f.pos.y > HIGH) for (const s of orbiters.up) put(s.p, dot(TEAL), true, 1e9)
-  if (f.spec.orbit && !moon) put(station.p, roof(TEAL), true, 1e9)
+  if (f.spec.orbit && !moon && station.built) put(station.p, roof(TEAL), true, 1e9)
   if (race.home >= 0 && !race.active && !race.last) put(race.mark.p, ring(AMBER), true, 1e9) // the start
   if (race.active) for (let c = COURSES[race.on].p, i = Math.min(c.length - 1, race.i + 3); i >= race.i; i--) put(c[i], i > race.i ? dot(AMBER, 0) : ring(AMBER), i === race.i, 1e9)
   if (front.on && front.goal) put(front.goal, ring(AMBER), true, 1e9)

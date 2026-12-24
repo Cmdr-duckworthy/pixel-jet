@@ -8,8 +8,9 @@ import { BASE, CARRIER, VOLCANO, hash, height, baseDist } from './height.js'
 import { FIELD, plots } from './farms.js'
 import { career, mist, patched, settle, done, flown, write, planeOf, JOBS, ACROSS, DOWN } from './career.js'
 import { quest, offer, answer, drop, giveUp, route, nameOf, JOBS as CALLS } from './quests.js'
+import { onStrip } from './station.js'
 import { blaze, shore } from './missions.js'
-import { supply, jump, haul, ship, airship, warTrain, north } from './company.js'
+import { supply, jump, haul, ship, airship, warTrain, sat, build, dock, north } from './company.js'
 import { race } from './races.js'
 import { COURSES, bored } from './racemap.js'
 import { LOOK } from './rival.js'
@@ -19,7 +20,7 @@ import * as sfx from './audio.js'
 
 const PORCH = new THREE.Vector3(BASE.x + 112, BASE.h, BASE.z + 6), INK = 0x303048, WOOD = 0xa87850, DARKER = 0x7d5840, CREAM = 0xf3e4cf
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), title = s => s[0] + s.slice(1).toLowerCase()
-export const home = f => f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
+export const home = f => f.landed && f.speed < 4 && onStrip(f.pos) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
 
 // The porch faces the runway, so the plane that taxis up sees the board and June next to it
 const porch = new THREE.Group(); porch.visible = false; scene.add(porch)
@@ -57,9 +58,27 @@ const SHED = { k: 'shed', kind: 'porch', x: BASE.x + 124, y: BASE.h, z: BASE.z -
 }
 export const showShed = () => { shed.visible = !!career.on && career.data.own.some(r => planeOf(r).cost >= 30000 && r !== 11) }
 
+// Dr Vale's control centre beside the pad, with the station so far on a big screen that faces the runway
+const centre = new THREE.Group(), CENTRE = { k: 'centre', kind: 'porch', x: BASE.x - 118, y: BASE.h, z: BASE.z - 176, w: 17, h: 13, bear: () => true }, wall = document.createElement('canvas'); centre.visible = false; scene.add(centre); wall.width = 96; wall.height = 48
+const film = new THREE.CanvasTexture(wall); film.magFilter = film.minFilter = THREE.NearestFilter; film.generateMipmaps = false
+{
+  const b = new Build(); box(b, 0, -1, 0, 36, 1.5, 30, 0x8b8396, 0x6f6e84); box(b, 0, .5, -2, 32, 10, 20, CREAM, 0xc9b99c); box(b, 0, 10.5, -2, 33, .9, 21, 0x55597a, 0x3a3553); box(b, 0, 6.4, 8.1, 26, 2.6, .3, 0x1c2850); for (let i = 0; i < 9; i++) box(b, -12 + i * 3, 6.7, 8.3, 1.9, 2, .2, i * 7 % 4 ? 0xffe9a0 : 0x34507a)
+  box(b, -8, .5, 8.2, 4, 5, .3, 0x2f6a6e); box(b, 0, 9.4, 8.4, 33, 1, .4, 0x2f8a86, 0x236a66)
+  box(b, 3, 11.4, -4, 25, 13.4, 1, 0x3a3553, 0x242133); for (const x of [-7, 13]) box(b, x, 11, -6, .9, 12, 3, 0x55597a) // the screen's frame and its legs
+  box(b, -13, 11.4, -7, 1.4, 7, 1.4, 0x55597a); for (let i = 0; i < 10; i++) { const P = (k, r, z) => [-13 + Math.sin(k * Math.PI / 5) * r, 19 + Math.cos(k * Math.PI / 5) * r + z * .5, -7 + z]; b.poly([P(i, .5, 0), P(i + 1, .5, 0), P(i + 1, 5, 2.4), P(i, 5, 2.4)], i % 2 ? CREAM : 0xe6e9f2) } box(b, -13, 19, -4.6, .4, .4, 4, 0xe8b050)
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(23, 11.5), new THREE.MeshBasicMaterial({ map: film })); m.position.set(3, 18.1, -3.4); centre.add(b.mesh(paint), m); centre.position.set(CENTRE.x, CENTRE.y, CENTRE.z); centre.rotation.y = Math.PI / 2
+}
+export function showCentre() { // drawn like the plans on her desk: white is up there, amber is what comes next
+  centre.visible = !!career.on && career.data.met.vale !== undefined; if (!centre.visible) return
+  const g = wall.getContext('2d'), n = career.data.up, q = (x, y, w, h) => g.fillRect(x, y, w, h), ink = k => { g.fillStyle = g.strokeStyle = n > k ? '#f3e4cf' : n === k ? '#e8b050' : '#3f3a5c' }
+  g.fillStyle = '#1b1830'; q(0, 0, 96, 48); g.fillStyle = '#2b2748'; for (let i = 8; i < 96; i += 8) { q(i, 0, 1, 48); if (i < 48) q(0, i, 96, 1) }
+  ink(5); g.lineWidth = 4; g.beginPath(); g.arc(66, 24, 19, 0, 7); g.stroke(); ink(4); g.lineWidth = 3; g.beginPath(); g.arc(66, 24, 10, 0, 7); g.stroke(); ink(3); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) q(66 + s * (5 + i * 5) - 2, 25, 4, 2); ink(2); q(63, 22, 6, 2); ink(1); q(65, 24, 2, 3)
+  ink(0); q(14, 22, 16, 4); q(20, 14, 4, 20); q(10, 15, 24, 3); q(10, 30, 24, 3); film.needsUpdate = true
+}
+
 // The practice fields are farms like any other, only that nobody but a career has them
 const OWN = [{ x: 240, z: -112, name: 'east field' }, { x: 240, z: 16, name: 'south field' }], MINE = { '0,-1': { ...OWN[0], tone: .3 }, '0,0': { ...OWN[1], tone: .7 } }
-export function openHarrow(on) { if (!!plots.own !== on) { plots.own = on ? MINE : null; resetWorld() } porch.visible = on; showShed(); if (!on) { sheet.visible = poles.visible = false; begun = false } }
+export function openHarrow(on) { if (!!plots.own !== on) { plots.own = on ? MINE : null; resetWorld() } porch.visible = on; showShed(); showCentre(); if (!on) { sheet.visible = poles.visible = false; begun = false } }
 
 // Where a job is, out of what is around: the same all day
 const ISLES = ['Gull Rock', 'Heron Isle', 'Little Skerry', 'Lantern Isle', 'Teapot Island', 'Seal Point']
@@ -127,7 +146,7 @@ export const isle = {
   stop: () => [],
 }
 
-Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain })
+Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock })
 
 // Someone to race: Kestrel in a Mustang, round the course at a pace that suits what you fly, and a little better every time you win
 let mustang = null; const ace = () => mustang ??= (() => { const j = jetModel(8, true); coat(j, LOOK); return j.o })()
@@ -167,7 +186,7 @@ let begun = false, hurt = false, wait = 0, tries = 0
 export function forget() { settle(false); done(); begun = false; tries = chase.all = 0; if (mustang) mustang.visible = false; race.rival = null; drop() } // the player starts over, or leaves
 export function stepHarrow(dt, t, f, alive) {
   const j = career.job, near = flat(f.pos, PORCH)
-  if (near < 1800) { life.things.push(...solid); if (shed.visible) life.things.push(SHED); arm.rotation.z = near < 160 && !f.landed || near < 60 ? 2.5 + Math.sin(t * 9) * .4 : .1 }
+  if (near < 1800) { life.things.push(...solid); if (shed.visible) life.things.push(SHED); if (centre.visible) life.things.push(CENTRE); arm.rotation.z = near < 160 && !f.landed || near < 60 ? 2.5 + Math.sin(t * 9) * .4 : .1 }
   if (f.landed && !f.tank && Math.abs(f.pos.x - PORCH.x) < 11 && Math.abs(f.pos.z - PORCH.z) < 15) { f.pos.x = PORCH.x - 11.5; f.v = 0; f.throttle = 0 } // nobody drives into the porch
   if (alive && !f.landed && !f.tank) flown(dt)
   if (player.hp < 80) hurt = true; else if (hurt && player.hp >= 100) { hurt = false; if (alive) { patched(player.side * (1 + Math.random() * 2.4), (Math.random() - .5) * 1.2 - .8); write(); return 'aged' } }

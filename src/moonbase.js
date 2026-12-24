@@ -87,11 +87,12 @@ solid(130, 156, -2, 16, 520, 590, WHITE, PALE); lamp(129.8, 8, 555, .3, 3, 24, C
 const base = new THREE.Group(), body = b.mesh(hull), lamps = lit.mesh(light); body.receiveShadow = true; lamps.castShadow = false; base.add(body, lamps); base.visible = false; scene.add(base)
 export const model = base
 export const hide = () => { land.visible = base.visible = false }
-export const onStrip = o => aloft(o.y) && Math.abs(o.x) < WIDE && Math.abs(o.z) < LONG && o.y < MOON + 8
-export const hit = o => { const y = o.y - MOON; return y < 110 && Math.abs(o.z) < 1400 && boxes.some(([x0, x1, z0, z1, top]) => y < top && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) || y >= 110 && y < 400 && boxes.some(([x0, x1, z0, z1, top]) => top > 100 && y < top && y > top - 60 && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) }
+export const site = { on: true } // whether there is a base. In career mode not before somebody builds one
+export const onStrip = o => site.on && aloft(o.y) && Math.abs(o.x) < WIDE && Math.abs(o.z) < LONG && o.y < MOON + 8
+export const hit = o => { if (!site.on) return false; const y = o.y - MOON; return y < 110 && Math.abs(o.z) < 1400 && boxes.some(([x0, x1, z0, z1, top]) => y < top && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) || y >= 110 && y < 400 && boxes.some(([x0, x1, z0, z1, top]) => top > 100 && y < top && y > top - 60 && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) }
 export function drawMoon() {
   const c = camera.position, up = c.y - MOON; if (!aloft(c.y)) return hide()
   land.visible = up < 2900; if (land.visible) from.value.set(Math.round(c.x / 128) * 128, Math.round(c.z / 128) * 128)
-  const flat = Math.hypot(c.x, c.z); p.set(-c.x, -up - SINK(flat), -c.z); const d = p.length(), k = Math.min(1, 2400 / d); base.visible = d < 60000 // like the station: far off it is drawn closer and smaller
+  const flat = Math.hypot(c.x, c.z); p.set(-c.x, -up - SINK(flat), -c.z); const d = p.length(), k = Math.min(1, 2400 / d); base.visible = site.on && d < 60000 // like the station: far off it is drawn closer and smaller
   base.position.copy(c).addScaledVector(p, k); base.scale.setScalar(k); if (up < 2900) shade.on = true
 }

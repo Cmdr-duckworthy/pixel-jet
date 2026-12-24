@@ -1,10 +1,12 @@
 // The jobs that only an air company gets: things to drop, a load to fly far away, and the big ones Kestrel does not want to do alone.
 // They run like the calls in missions.js: find, step, stop. harrow.js adds them to quests.js
 import { Vector3 } from 'three'
-import { career } from './career.js'
+import { career, write } from './career.js'
 import { cargo } from './cargo.js'
 import { fleet } from './fleet.js'
 import { giants } from './giants.js'
+import { station, onStrip } from './station.js'
+import { padAt } from './rocket.js'
 import { height, baseDist, strip, BASE } from './height.js'
 import { life } from './life.js'
 
@@ -38,3 +40,11 @@ const hunt = (them, lines) => { let it = null; return { limit: 900, ...lines, fi
 export const ship = hunt(f => fleet.filter(s => s.on && !s.with).sort((a, b) => flat(a, f.pos) - flat(b, f.pos))[0], { name: 'WARSHIP', call: 'ONE BIG GREY SHIP. NO FLAG. MAKE IT A SMALLER SHIP', late: 'IT SAILED OFF. YOU WERE TOO POLITE', done: 'GLUB GLUB. HALF OF THAT WAS MY IDEA' })
 export const airship = hunt(() => giants.zep.on && giants.zep, { name: 'AIRSHIP', call: 'IT IS THE SIZE OF A TOWN AND IT IS IN MY SKY. MOVE IT', late: 'IT FLOATED AWAY. BIG THINGS DO', done: 'NOW THAT IS A LANDING. I SAW IT FROM HERE' })
 export const warTrain = hunt(() => giants.train.on && giants.train, { name: 'WAR TRAIN', call: 'GUNS ON RAILS. IT CANNOT TURN. YOU CAN', late: 'IT MADE ITS CONNECTION', done: 'NO MORE STOPS. NICELY DONE. ANNOYINGLY' })
+// The rocket's jobs are over when the booster is home. What it took up shows itself afterwards, see rocket.js
+const lift = (lines, then = () => {}) => ({ limit: 1e6, ...lines, find(f) { mark.copy(padAt(f.pos)).setY(padAt(f.pos).y + 70); return { name: 'LAUNCH PAD', p: mark } }, step(dt, t, f, on) { if (on && f.stage === 4) { then(); return { won: lines.done } } }, stop: () => [] })
+export const sat = lift({ call: 'SOMEBODY PAID A LOT FOR THIS BOX. IT GOES UP. THE ROCKET COMES BACK', late: '', done: 'IT IS TALKING TO US. IT SAYS BEEP' })
+export const build = lift({ call: 'THIS ONE IS NOT FOR SALE. THIS ONE IS OURS. TAKE HER UP', late: '', done: 'BOOSTER IS HOME. NOW LOOK UP' }, () => { career.data.up++; write() })
+export const dock = {
+  limit: 1e6, call: 'TWELVE PEOPLE UP THERE AND ONE JAR OF COFFEE. PLEASE HURRY', late: '', find: () => ({ name: 'HALO', p: mark.copy(station.p) }),
+  step(dt, t, f, on) { mark.copy(station.p); if (on && f.landed && f.speed < 4 && onStrip(f.pos)) return { won: 'I CAN SEE YOU FROM THE WINDOW. YOU ARE UPSIDE DOWN. OR I AM' } }, stop: () => [],
+}

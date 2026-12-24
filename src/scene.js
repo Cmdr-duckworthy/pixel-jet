@@ -18,6 +18,13 @@ const TALKS = {
     us: ['june', 'happy', 'THEN PAINT HARROW FIELD ON THE DOOR. BIG LETTERS OTIS', ['BIG LETTERS', null, 1], ['SMALL ONES', null]],
     mine: ['otis', 'smug', 'YOURS WHEN IT FLIES. MINE WHEN IT LEAKS. THAT IS THE DEAL', ['DEAL', null, 1], ['WE WILL SEE', null, -1]],
   },
+  vale: {
+    start: ['vale', 'calm', 'DR IMANI VALE. I STUDY SOIL. I HAVE COME TO ASK A FARM WITH A JET FOR HELP', ['WITH SOIL', 'soil'], ['SIT DOWN DOCTOR', 'soil', 1]],
+    soil: ['vale', 'worried', 'IT IS NOT ONE FIELD. IT IS ALL OF THEM. FROM DOWN HERE NOBODY CAN SEE HOW FAST', ['AND FROM UP THERE', 'up', 1], ['HOW FAST', 'fast']],
+    fast: ['vale', 'calm', 'YOUR LIFETIME. NOT MINE. I WOULD LIKE TO BE WRONG. I NEED TO LOOK FROM ABOVE', ['HOW HIGH', 'up'], ['WE WILL HELP', 'up', 1]],
+    up: ['vale', 'happy', 'I HAVE A ROCKET. USED. ONE OWNER. IF WE FLY OTHER PEOPLES SATELLITES IT PAYS FOR OUR OWN STATION', ['OUR OWN STATION', 'june', 1], ['USED', 'june']],
+    june: ['june', 'happy', 'THERE IS ROOM BESIDE THE RUNWAY. MIND THE CHICKENS', ['LET US BUILD IT', null, 1], ['WE HAVE CHICKENS', null]],
+  },
   rival: {
     start: ['kestrel', 'smug', 'FIRST ONE THROUGH THE LAST RING GETS PAID. THE OTHER ONE GETS A NICE VIEW OF MY TAIL', ['YOU TALK A LOT', 'talk', 1], ['WHY RACE ME', 'why']],
     why: ['kestrel', 'calm', 'BECAUSE EVERYONE ELSE ROUND HERE STOPPED FLYING. SO DO NOT STOP', ['I WILL NOT', null, 1], ['EAT MY SMOKE', null]],

@@ -8,7 +8,9 @@ import { strip, deck, ss } from './height.js'
 import { topOf } from './winch.js'
 import { Build, shipMesh } from './jet.js'
 import { orbiters, slot, make, placeAt } from './orbiters.js'
-import { block, hull, light, WHITE, PALE, GREY, BLACK, COAL } from './station.js'
+import { raise, start as startRaise, stop as stopRaise, step as stepRaise, show as showRaise } from './raise.js'
+import { career } from './career.js'
+import { assemble, beam, block, hull, light, WHITE, PALE, GREY, BLACK, COAL } from './station.js'
 import { saved, save } from './touch.js'
 import * as sfx from './audio.js'
 import { say, jolt, buzz, puff } from './fx.js'
@@ -86,24 +88,34 @@ export class Rocket extends Flight {
 
 // The ship after it has let go: away into the sky, and later at the station
 const ship = shipMesh(); ship.visible = false; scene.add(ship)
-export const haul = { t: -1, on: 0, out: false, ship } // t: since it left, on: seconds into the picture of it arriving
+export const haul = { what: 'station', t: -1, on: 0, out: false, ship } // t: since it left, on: seconds into the picture of it arriving
 const v = new THREE.Vector3(), SHOW = 7
-function launch(f) { arrive(); haul.t = 0; haul.on = 0; ship.position.set(0, 0, -33).applyQuaternion(f.q).add(f.pos); ship.quaternion.copy(f.q); v.copy(f.vel); saved.parts = (saved.parts ?? 0) + 1; save() } // parts: how many stations it has put up
-export function arrive() { if (haul.on) slot(saved.parts).body.scale.setScalar(1); haul.t = -1; haul.on = 0; ship.visible = false; if (ship.parent !== scene) scene.add(ship); orbiters.shown = saved.parts ?? 0 }
+// A satellite, for whoever pays for one. It goes where the seventh small station would be
+const sat = Object.create(slot(7)); { const b = new Build(); block(b, -5, 5, -5, 5, -7, 7, 0xd9a441, 0xe8b050); for (const s of [-1, 1]) { beam(b, [s * 5, 0, 0], [s * 11, 0, 0], .5, GREY); block(b, s * 11, s * 47, -.4, .4, -7, 7, PALE); for (let i = 0; i < 4; i++) block(b, s * (12 + i * 9), s * (20 + i * 9), -.7, .7, -6, 6, i % 2 ? 0x24305a : 0x34507a) } for (let i = 0; i < 10; i++) { const P = (k, r, z) => [Math.sin(k * Math.PI / 5) * r, Math.cos(k * Math.PI / 5) * r, z]; b.poly([P(i, .5, -9), P(i + 1, .5, -9), P(i + 1, 7, -13), P(i, 7, -13)], WHITE) } beam(b, [0, 0, -7], [0, 0, -15], .4, COAL); sat.o = new THREE.Group(); sat.body = new THREE.Group(); sat.body.add(b.mesh(hull)); sat.o.add(sat.body); sat.o.visible = false; scene.add(sat.o) }
+const load = () => haul.what === 'sat' ? sat : slot(saved.parts)
+function launch(f) { arrive(); haul.t = 0; haul.on = 0; ship.position.set(0, 0, -33).applyQuaternion(f.q).add(f.pos); ship.quaternion.copy(f.q); v.copy(f.vel); haul.what = !career.on ? 'station' : career.job?.kind === 'build' ? 'raise' : 'sat'; if (haul.what === 'station') { saved.parts = (saved.parts ?? 0) + 1; save() } } // parts: how many stations it has put up
+export function arrive() { // whatever was going on is over: the sky is as it is written down. In career mode that is the player's own
+  stopRaise(); if (haul.on && haul.what !== 'raise') load().body.scale.setScalar(1); sat.o.visible = false; haul.t = -1; haul.on = 0; ship.visible = false; if (ship.parent !== scene) scene.add(ship); orbiters.shown = career.on ? Math.min(1, career.data.up) : saved.parts ?? 0; assemble(career.on ? Math.max(0, career.data.up - 1) : 5)
+}
 arrive()
-export const arriving = () => haul.on ? slot(saved.parts) : null
+const OVER = { raise: () => career.data.up < 2 ? 'OUR FIRST STATION' : career.data.up < 6 ? `HALO, PART ${career.data.up - 1} OF 5` : 'HALO IS FINISHED', sat: () => 'SATELLITE IN ORBIT', station: () => `STATION ${saved.parts} IN ORBIT` }
+const finish = () => { const s = OVER[haul.what](); arrive(); say(s) }
+export const arriving = () => !haul.on ? null : haul.what === 'raise' ? raise.n === 1 ? slot(1) : null : load()
+let asked = -9
+export function skip() { if (haul.t - asked < 2) finish(); else { asked = haul.t; say('AGAIN TO SKIP') } } // a scene, twice so that nobody loses one by accident
 export function stepHaul(dt, f, alive) {
   if (haul.t < 0) return
   haul.t += dt
-  if (haul.on) { haul.on += dt; if (haul.on > SHOW || !alive || !f.landed) { arrive(); say(`STATION ${saved.parts} IN ORBIT`) } return }
+  if (haul.on) { haul.on += dt; if (haul.what === 'raise' ? stepRaise(dt) : haul.on > SHOW || !alive || !f.landed) finish(); return }
   if (haul.t < 10) { v.addScaledVector(up.set(0, 0, -1).applyQuaternion(ship.quaternion), (haul.t > .7 ? 260 : 25) * dt); ship.position.addScaledVector(v, dt) }
-  if (alive && f.stage === 4 && f.t > 2.2) { haul.on = 1e-3; haul.out = false; make(slot(saved.parts)).add(ship); sfx.whoosh(); return }
-  if (haul.t > 100) { arrive(); say(`STATION ${saved.parts} IN ORBIT`) }
+  if (alive && f.stage === 4 && f.t > 2.2) { haul.on = 1e-3; haul.out = false; asked = -9; if (haul.what === 'raise') { ship.visible = false; return startRaise(career.data.up) } make(load()).add(ship); sfx.whoosh(); return }
+  if (haul.t > 100) finish()
 }
-export function showHaul(t) { // moves the camera up there while the ship lets the new station go and it unfolds
+export function showHaul(t, orbit) { // moves the camera up there while the ship lets the new station go and it unfolds
+  if (haul.on && haul.what === 'raise') { ship.visible = false; return raise.n && showRaise(orbit, t) }
   ship.visible = haul.t >= 0 && (haul.on > 0 || haul.t < 10); ship.userData.flame.visible = haul.on ? haul.on > 4.4 : haul.t > .7; ship.userData.flame.scale.z = .9 + .3 * Math.abs(Math.sin(t * 47))
   if (!haul.on) return
-  const s = slot(saved.parts), come = 1 - ss(0, 2.4, haul.on), open = ss(2.4, 4, haul.on), away = Math.max(0, haul.on - 4.4) ** 2 * 60
+  const s = load(), come = 1 - ss(0, 2.4, haul.on), open = ss(2.4, 4, haul.on), away = Math.max(0, haul.on - 4.4) ** 2 * 60
   ship.quaternion.identity(); ship.position.set(-34 * open, 118 * open - come * 30, 62 + come * 330 - away - open * 20)
   s.body.scale.setScalar(Math.max(.001, open * (1 + .12 * Math.sin(open * Math.PI))))
   if (open > .05 && !haul.out) { haul.out = true; sfx.clunk(); sfx.fanfare() }
@@ -117,4 +129,4 @@ for (let i = 0; i < 12; i++) { const c = Math.cos(i * Math.PI / 6) * 31, s = Mat
 { const x = -31; block(b, x - 4, x + 4, 0, 3, -4, 4, COAL); for (const i of [-3, 3]) for (const k of [-3, 3]) block(b, x + i - .5, x + i + .5, 3, 62, k - .5, k + .5, 0xd9542f); for (let y = 8; y < 62; y += 9) { block(b, x - 3.6, x + 3.6, y, y + 1, -3.6, 3.6, y % 2 ? WHITE : GREY) } block(b, x - 4, x + 4, 62, 64, -4, 4, PALE); block(lit, x - .6, x + .6, 64, 67, -.6, .6, 0xff6a4a) }
 const arms = new Build(); for (const y of [30, 52]) { block(arms, 3, 28, y, y + 2, -1.2, 1.2, WHITE); block(arms, 26.5, 28.4, y - 1, y + 3, -2.6, 2.6, BLACK) }
 const ground = new THREE.Group(), slab = b.mesh(hull), arm = arms.mesh(hull); slab.receiveShadow = true; arm.position.x = -31; ground.add(slab, lit.mesh(light), arm); ground.visible = false; scene.add(ground)
-export function showPad(f, on) { const p = padAt(camera.position); ground.visible = on && camera.position.y < 9000 && p.distanceTo(camera.position) < 4000; ground.position.copy(p); arm.rotation.y = arm.rotation.y + ((f.spec.rocket && f.stage === 0 && !f.throttle ? 0 : 1.7) - arm.rotation.y) * .05; }
+export function showPad(f, on) { const p = padAt(camera.position); ground.visible = on && (!career.on || career.data.met.vale !== undefined) && camera.position.y < 9000 && p.distanceTo(camera.position) < 4000; ground.position.copy(p); arm.rotation.y = arm.rotation.y + ((f.spec.rocket && f.stage === 0 && !f.throttle ? 0 : 1.7) - arm.rotation.y) * .05; }

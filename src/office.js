@@ -1,12 +1,12 @@
 // The panel career mode is run from: the logbook, the job board, the hangar and the save code, one page at a time.
-import { career, board, buy, begin, away, spare, hire, recall, ROUTES, planeOf, next, know, pack, unpack, restore, PLANES, JOBS, CHAPTERS } from './career.js'
-import { CAST, face, still } from './talk.js'
+import { career, board, buy, begin, away, spare, hire, recall, ROUTES, planeOf, next, know, pack, unpack, restore, PLANES, forSale, write, JOBS, CHAPTERS } from './career.js'
+import { fast, CAST, face, still } from './talk.js'
 import { play } from './scene.js'
 import { where } from './harrow.js'
 import * as sfx from './audio.js'
 
 const box = document.getElementById('office'), n = v => Math.round(v).toLocaleString('en'), digits = v => String(Math.round(v)).padStart(7, '0').split('').map(d => `<span>${d}</span>`).join('')
-let to = {}, page = '', at = 0, tickets = [], shown = 0, t = 0, since = 0, sold = -1, saving = null, hand = 'magpie'
+let to = {}, page = '', at = 0, tickets = [], shown = 0, t = 0, since = 0, sold = -1, saving = null, sale = PLANES, hand = 'magpie'
 export const office = { get open() { return box.open }, get page() { return page }, get tickets() { return tickets } }
 // go: { fly(ticket), pick(ride), leave(), name(canvas, text), icon(canvas, ride) } from main.js
 export const setupOffice = go => { to = go }
@@ -29,7 +29,7 @@ const PAGES = {
       + `<footer><button class="go" data-do="fly"></button><button data-do="hangar">Hangar</button><button data-do="back">Back</button></footer>`
   },
   hangar() {
-    return head('HANGAR') + `<div class="shed"><div class="boss">${portrait('otis', 'calm')}<span class="tape">OTIS</span><p class="crt" role="status"></p></div><div class="planes">${PLANES.map(p => `<button class="card" data-plane="${p.ride}"><canvas data-icon="${p.ride}" width="44" height="44" aria-hidden="true"></canvas><span><b>${p.name}</b>${p.job}</span><span class="tag"></span></button>`).join('')}</div></div>`
+    return head('HANGAR') + `<div class="shed"><div class="boss">${portrait('otis', 'calm')}<span class="tape">OTIS</span><p class="crt" role="status"></p></div><div class="planes">${sale.map(p => `<button class="card" data-plane="${p.ride}"><canvas data-icon="${p.ride}" width="44" height="44" aria-hidden="true"></canvas><span><b>${p.name}</b>${p.job}</span><span class="tag"></span></button>`).join('')}</div></div>`
       + `<footer><button class="go" data-do="buy"></button>${HANDS.some(w => career.data.met[w] !== undefined) ? '<button data-do="crew">Pilots</button>' : ''}<button data-do="board">Back</button></footer>`
   },
   crew: () => head('PILOTS') + `<p>They fly planes you can spare while you work. Every job you finish, they bring something home.</p><div class="planes one">${HANDS.filter(w => career.data.met[w] !== undefined).map(w => { const h = career.data.hire[w], p = h && planeOf(h.ride); return `<button class="card" data-hand="${w}">${portrait(w, h ? 'happy' : 'calm')}<span><b>${title(w)}</b>${h ? h.back ? `${p.name}, on the way home` : `${p.name}, ${ROUTES[h.ride].toLowerCase()}` : 'Free, waiting for a plane'}</span><span class="tag${h ? ' mine' : ''}">${h ? h.back ? 'BACK TOMORROW' : n(Math.round(p.rate / 50) * 10) + ' A JOB' : 'GIVE A PLANE'}</span></button>` }).join('')}</div><p id="o-note" role="status"></p><footer><button class="go" data-do="hangar">Back</button></footer>`,
@@ -39,7 +39,7 @@ const PAGES = {
 }
 const ORDER = ['june', 'otis', 'toby', 'kestrel', 'magpie', 'finch', 'vale'], HANDS = ['magpie', 'finch'], title = s => s[0].toUpperCase() + s.slice(1), WORD = { crew: 'PILOTS', lend: 'PILOTS', book: 'LOGBOOK', sure: 'LOGBOOK', board: 'JOB BOARD', hangar: 'HANGAR', code: 'SAVE CODE' }
 function turn(name) {
-  page = name; if (name === 'board') { tickets = board(where); at = Math.max(0, tickets.findIndex(k => k.ride !== undefined)) } if (name === 'hangar') { at = PLANES.indexOf(next(career.data)) ; if (sold >= 0) at = PLANES.indexOf(planeOf(sold)); if (at < 0) at = 0; sold = -1 }
+  page = name; sale = PLANES.filter(p => forSale(p) || career.data?.own.includes(p.ride)); if (name === 'board') { tickets = board(where); at = Math.max(0, tickets.findIndex(k => k.ride !== undefined)) } if (name === 'hangar') { at = sale.indexOf(next(career.data)) ; if (sold >= 0) at = sale.indexOf(planeOf(sold)); if (at < 0) at = 0; sold = -1 }
   if (name !== 'hangar') shown = career.data?.cash ?? 0
   box.className = ['board', 'hangar'].includes(name) ? '' : 'book'; box.ariaLabel = WORD[name].toLowerCase(); box.innerHTML = PAGES[name](); to.name($('#o-title'), WORD[name]); $('.odo').ariaLabel = n(shown) + ' credits'
   for (const c of all('[data-icon]')) to.icon(c, +c.dataset.icon)
@@ -51,8 +51,8 @@ function update() { // what is picked, without building the page again, so nothi
     all('.ticket').forEach((b, i) => { b.classList.toggle('up', i === at); b.ariaPressed = i === at; b.querySelector('canvas').dataset.mood = i === at ? 'happy' : tickets[i].mood })
     const k = tickets[at], go = $('.go'); go.disabled = !k || k.ride === undefined; go.textContent = !k ? 'No jobs today' : k.ride === undefined ? 'Needs a ' + k.what : 'Fly: ' + k.title
   } else if (page === 'hangar') {
-    const c = career.data, p = PLANES[at], mine = c.own.includes(p.ride), go = $('.go'), short = p.cost - c.cash
-    all('.card').forEach((b, i) => { const own = c.own.includes(PLANES[i].ride), g = b.querySelector('.tag'); b.classList.toggle('up', i === at); b.ariaPressed = i === at; g.textContent = own ? away(PLANES[i].ride) ? 'AWAY' : 'YOURS' : n(PLANES[i].cost); g.classList.toggle('mine', own && !away(PLANES[i].ride)) })
+    const c = career.data, p = sale[at], mine = c.own.includes(p.ride), go = $('.go'), short = p.cost - c.cash
+    all('.card').forEach((b, i) => { const own = c.own.includes(sale[i].ride), g = b.querySelector('.tag'); b.classList.toggle('up', i === at); b.ariaPressed = i === at; g.textContent = own ? away(sale[i].ride) ? 'AWAY' : 'YOURS' : n(sale[i].cost); g.classList.toggle('mine', own && !away(sale[i].ride)) })
     $('.crt').innerHTML = (sold === p.ride ? 'SOLD. ' : '') + p.says + (mine ? history(p.ride) : ''); $('[data-face]').dataset.mood = sold === p.ride ? 'happy' : p.mood
     const out = away(p.ride); go.disabled = out || !mine && short > 0; go.textContent = out ? `The ${p.name} is out` : mine ? `Fly the ${p.name}` : short > 0 ? n(short) + ' short' : `Buy the ${p.name} for ${n(p.cost)}`
   }
@@ -63,7 +63,7 @@ const DO = {
   code: () => { saving = null; turn('code') }, back: () => { box.close(); to.leave(page) },
   fly() { const k = tickets[at]; if (!k || k.ride === undefined) return; const go = () => { box.close(); to.fly(k) }; if (k.who === 'kestrel' && !career.data.seen.includes('rival')) { box.close(); play('rival', () => to.fly(k)) } else go() },
   buy() {
-    const p = PLANES[at]; if (career.data.own.includes(p.ride)) { box.close(); return to.pick(p.ride) }
+    const p = sale[at]; if (career.data.own.includes(p.ride)) { box.close(); return to.pick(p.ride) }
     const first = career.data.own.length === 1; if (!buy(p.ride)) return; sold = p.ride; since = t; sfx.fanfare(); sfx.clunk(); update()
     if (first) setTimeout(() => { box.close(); play('bought', () => { open('hangar') }) }, still.matches ? 300 : 1900) // once the money has rolled away
   },
@@ -75,14 +75,16 @@ const DO = {
 let down = false; box.addEventListener('pointerdown', () => { down = true }) // the finger that pressed Jobs comes up over the board, and that is not a tap on it
 box.addEventListener('click', e => {
   const b = e.target.closest('button'), own = down || !e.detail; down = false; if (!b || b.disabled || !own) return; sfx.notch()
-  if (b.dataset.ticket !== undefined) { at = +b.dataset.ticket; sfx.clunk(); update() } else if (b.dataset.plane !== undefined) { at = PLANES.indexOf(planeOf(+b.dataset.plane)); since = t; update() } 
+  if (b.dataset.ticket !== undefined) { at = +b.dataset.ticket; sfx.clunk(); update() } else if (b.dataset.plane !== undefined) { at = sale.indexOf(planeOf(+b.dataset.plane)); since = t; update() } 
   else if (b.dataset.hand) { hand = b.dataset.hand; const h = career.data.hire[hand]; if (!h) { if (spare().length) turn('lend'); else say('No plane to spare. The Ag Cat stays, and so does the one you fly.') } else if (!h.back) { recall(hand); turn('crew') } }
   else if (b.dataset.lend) { hire(hand, +b.dataset.lend); sfx.clunk(); turn('crew') }
   else DO[b.dataset.do]?.()
 })
 export const back = () => ({ sure: DO.keep, hangar: DO.board, crew: DO.hangar, lend: DO.crew, code: DO.book }[page] ?? DO.back)()
 box.oncancel = e => { e.preventDefault(); back() }
-export function open(name) { saving = null; if (!box.open) box.showModal(); if (career.data && name === 'hangar') shown = career.data.cash; turn(name) }
+export function open(name) {
+  if (name === 'board' && fast(career.data) && career.data.flights > 9 && !career.data.seen.includes('vale')) { box.close(); return play('vale', () => { career.data.ch = 3; write(); to.news(); open('board') }) }
+  saving = null; if (!box.open) box.showModal(); if (career.data && name === 'hangar') shown = career.data.cash; turn(name) }
 let drawn = 0
 function paint() { drawn = t; for (const c of all('canvas[data-face]')) face(c.getContext('2d'), 0, 0, c.dataset.face, c.dataset.mood, t, page === 'hangar' && t - since < 1.8, !!c.dataset.dark) }
 export function stepOffice(dt) {
