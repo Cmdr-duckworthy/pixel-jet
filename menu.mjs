@@ -9,6 +9,7 @@ async function open(w, h, touch, insets) {
   p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && !/navigator.vibrate/.test(m.text()) && ok('no console error', false, m.text()))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true })
   if (insets) await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets })
+  await p.route('https://accounts.google.com/**', r => r.fulfill({ contentType: 'text/javascript', body: '' })) // no network in here
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(200)
   return p
 }
@@ -44,7 +45,7 @@ async function keys() {
 async function pad() {
   const p = await open(960, 540), T = async (n, f) => ok('controller ' + n, await p.evaluate(f))
   await p.evaluate(() => { window.G = { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [G]; window.tap = i => { G.buttons[i] = { pressed: true, value: 1 }; game.poll(); G.buttons[i] = { pressed: false, value: 0 }; game.poll() }; game.poll() })
-  await T('opens settings and closes them', () => { for (let i = 0; i < 8 && document.activeElement.id !== 't-album'; i++) tap(13); tap(15); tap(0); const page = document.getElementById('account'), acc = page.open; tap(1); if (!acc || page.open) return false; tap(15); const at = document.activeElement.id === 't-settings'; tap(0); const o = menu.open; tap(1); return at && o && !menu.open })
+  await T('opens settings and closes them', () => { for (let i = 0; i < 8 && document.activeElement.id !== 't-account'; i++) tap(13); tap(0); const page = document.getElementById('account'), acc = page.open; tap(1); if (!acc || page.open) return false; tap(15); const at = document.activeElement.id === 't-settings'; tap(0); const o = menu.open; tap(1); return at && o && !menu.open })
   await T('opens the picker', () => { while (document.activeElement.id !== 't-start') tap(12); tap(0); return document.activeElement.name === 'pick' })
   await T('goes back', () => { tap(1); const h = !document.getElementById('t-home').hidden; tap(0); return h })
   await T('stick chooses the delta', () => { G.axes[0] = 1; game.poll(); game.poll(); G.axes[0] = 0; game.poll(); return game.opts.ride === 1 })
