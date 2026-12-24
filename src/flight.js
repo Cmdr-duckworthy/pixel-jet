@@ -86,7 +86,7 @@ export class Flight {
     this.pos.copy(pos); this.burn = 0 // how far the long burn is up, see burn.js
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
-    this.flat = this.q.clone() // coast(): the way it points, without the lean
+    this.flat = this.q.clone(); this.was = this.q.clone() // coast(): the way it points, without the lean, and how it was left
     Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, whirl: 0, sr: 0, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, strain: 0, spun: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
@@ -135,7 +135,7 @@ export class Flight {
     if (steer && (steer.free || !this.barrel)) {
       this.pr = this.rr = this.yr = 0; const { flat } = this, lean = -this.sx * (this.wheels ? .3 : .75)
       if (steer.free) { // any way up: it turns about its own axes, and a barrel roll with the thumb left down keeps rolling until it lifts
-        if (axis.set(0, 0, -1).applyQuaternion(flat).dot(f) < .9) flat.copy(this.q) // something else has turned it since
+        if (!this.q.equals(this.was) && !flat.equals(this.q)) flat.premultiply(iq.copy(this.q).multiply(dq.copy(this.was).invert())) // something else has turned it since
         flat.multiply(iq.setFromEuler(angles.set(this.sy * 1.15 * agile * DT, this.barrel || this.whirl ? 0 : -this.sx * 1.3 * agile * DT, -(this.whirl || this.barrel ? this.whirl : this.sr) * 3 * DT, 'YXZ'))).normalize()
         this.q.slerp(iq.copy(flat).multiply(dq.setFromAxisAngle(axis.set(0, 0, 1), this.barrel ? this.barrelDir * 2 * Math.PI * (this.barrel / ROLL_T - 1) : this.whirl ? 0 : lean)), 1 - Math.exp(-15 * DT))
       } else {
@@ -145,8 +145,9 @@ export class Flight {
     } else {
       this.pr += (pitch * 1.3 * agile - this.pr) * s; this.yr += (yaw * .9 * agile - this.yr) * s
       this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw || this.spec.any ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
-      axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize()
+      axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize(); this.flat.copy(this.q)
     }
+    this.was.copy(this.q)
     this.vel.y += this.sink; let v = this.vel.length(); if (this.drifting && v > .5) { this.pos.addScaledVector(this.vel, DT); this.vel.y -= this.sink; this.retro *= .8; return Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false }) } // engines off the path: it keeps going, whatever the nose looks at
     if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * agile ** 2 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
     this.retro += (clamp((v - want - 4) / 60, 0, 1) - this.retro) * .2

@@ -63,7 +63,7 @@ s = await g(() => { const f = game.f; let n = 0; while (n++ < 900 && (f.landed |
 // Nothing goes through it, however fast
 for (const [n, x, y] of [['the outer ring', 430, 0], ['the inner ring', 0, 245]]) { s = await g(([x, y]) => { run(200); game.cockpit = true; by(x, y, 2600, 6000, 1); let n = 0; while (!game.dead && n++ < 90) run(1); game.cockpit = false; return { n, ...at() } }, [x, y]); ok('at Mach 27 it hits ' + n, s.dead, s) }
 s = await g(() => { run(200); return at() }); ok('and starts again on the station', !s.dead && s.landed && s.ft > 300000 && Math.abs(s.x) < 40, s)
-s = await g(() => { by(130, 120, 2600, 6000, 1); let n = 0; while (!game.dead && n++ < 60) run(1); return at() }); ok('between the rings there is room', !s.dead, s)
+s = await g(() => { game.cockpit = true; by(130, 120, 2600, 6000, 1); let n = 0; while (!game.dead && n++ < 60) run(1); game.cockpit = false; return at() }); ok('between the rings there is room', !s.dead, s)
 // Home again, much too fast
 s = await g(() => { put(1500, 90000, 1500, 6000, -1.2); const f = game.f; let n = 0, hot = 0; f.throttle = .8; while (f.pos.y > 1800 && n++ < 9000) { f.throttle = f.pos.y > 30000 ? .6 : .3; f.q.setFromAxisAngle(V(1, 0, 0), f.pos.y > 6000 ? -1 : -.3); run(1); hot = Math.max(hot, game.fx.shake) } const down = at(); f.q.identity(); run(600); return { n: n / 60, hot, down, ...at(), chunks: game.chunks.size } })
 ok('comes home glowing, at Mach 5 or less', s.hot > .02 && s.down.mach < 5 && !s.dead && s.chunks > 90, s)
