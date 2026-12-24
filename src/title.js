@@ -53,7 +53,7 @@ export function turntable(o, c, turn) {
   o.quaternion.setFromAxisAngle(o.up, turn); o.position.copy(mid).applyQuaternion(o.quaternion).negate(); eyes.aspect = w / h; eyes.position.set(0, far * .3, far); eyes.lookAt(0, 0, 0); eyes.updateProjectionMatrix()
   const a = renderer.getClearAlpha(); renderer.getClearColor(clear); renderer.setClearColor(0, 0); renderer.setRenderTarget(film); renderer.clear(); renderer.render(stand, eyes); const bits = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(film, 0, 0, w, h, bits); renderer.setRenderTarget(null); renderer.setClearColor(clear, a)
   o.position.copy(spot); o.quaternion.copy(way); o.visible = seen; home ? home.add(o) : stand.remove(o)
-  const g = c.getContext('2d'), art = g.createImageData(w, h), d = art.data, full = (i, j) => i >= 0 && j >= 0 && i < w && j < h && bits[((h - 1 - j) * w + i) * 4 + 3] > 127
+  const g = c.getContext('2d'), art = g.createImageData(w, h), d = art.data, full = (i, j) => i >= 0 && j >= 0 && i < w && j < h && bits[((h - 1 - j) * w + i) * 4 + 3] > 63 // a model's own alpha is a half, which some cards round to 127 and others to 128
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4, b = ((h - 1 - j) * w + i) * 4; if (full(i, j)) { d[k] = bits[b]; d[k + 1] = bits[b + 1]; d[k + 2] = bits[b + 2]; d[k + 3] = 255 } else if (full(i - 1, j) || full(i + 1, j) || full(i, j - 1) || full(i, j + 1)) { d[k] = 17; d[k + 1] = 15; d[k + 2] = 28; d[k + 3] = 255 } }
   g.putImageData(art, 0, 0)
 }

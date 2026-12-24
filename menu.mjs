@@ -7,7 +7,7 @@ let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n,
 async function open(w, h, touch, insets) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch }), p = await c.newPage(); p.setDefaultTimeout(120000)
   p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && !/navigator.vibrate/.test(m.text()) && ok('no console error', false, m.text()))
-  await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true })
+  await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; const G = WebGL2RenderingContext.prototype, read = G.readPixels; G.readPixels = function (...a) { read.apply(this, a); const d = a[6]; if (d) for (let i = 3; i < d.length; i += 4) if (d[i] === 128) d[i] = 127 } }) // some graphics cards round a half down
   if (insets) await (await c.newCDPSession(p)).send('Emulation.setSafeAreaInsetsOverride', { insets })
   await p.route('https://accounts.google.com/**', r => r.fulfill({ contentType: 'text/javascript', body: '' })) // no network in here
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(200)
