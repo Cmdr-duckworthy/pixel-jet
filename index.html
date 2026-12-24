@@ -26,7 +26,13 @@
   }
   const say = v => v?.stack || (typeof v === 'object' && v ? v.message || JSON.stringify(v)?.slice(0, 300) : String(v))
   for (const k of ['error', 'warn']) { const real = console[k]; console[k] = (...a) => { try { note(k + ': ' + a.map(say).join(' ')) } catch {} real.apply(console, a) } }
+  // Where it was a second ago, so that a freeze it never comes back from is in the log the next time. Leaving the page wipes it
+  const LAST = 'pixel-jet-last', keepLast = () => { try { localStorage.setItem(LAST, new Date().toISOString() + ', ' + ((Date.now() - from) / 1000).toFixed(1) + 's in' + where() + ', shaders built ' + built + (made ? ', the last one ' + made : '')) } catch {} }
+  let built = 0, made = ''; const GL = window.WebGL2RenderingContext?.prototype
+  if (GL) { const { linkProgram, shaderSource } = GL; GL.shaderSource = function (o, text) { made = text.length + ' long'; return shaderSource.call(this, o, text) }; GL.linkProgram = function (o) { built++; keepLast(); return linkProgram.call(this, o) } } // before, because building one is what can hang
+  try { const l = localStorage.getItem(LAST); if (l) note('STOPPED WITHOUT CLOSING. Last seen ' + l) } catch {}
   note('--- started ' + new Date().toISOString())
+  setInterval(() => document.hidden || keepLast(), 1000); addEventListener('pagehide', () => { try { localStorage.removeItem(LAST) } catch {} })
   const top = () => { const gl = document.getElementById('gl')?.getContext('webgl2'), x = gl?.getExtension('WEBGL_debug_renderer_info'); return [navigator.userAgent, `screen ${innerWidth}x${innerHeight} at ${devicePixelRatio}`, gl ? 'graphics ' + gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) + (gl.isContextLost() ? ', LOST' : '') + ', error ' + gl.getError() + ', ' + ['MAX_FRAGMENT_UNIFORM_VECTORS', 'MAX_VARYING_VECTORS', 'MAX_TEXTURE_IMAGE_UNITS'].map(k => gl.getParameter(gl[k])).join('/') : 'NO WEBGL2'].join('\n') }
   window.showLog = why => {
     let head; try { head = top() } catch (e) { head = String(e) }
