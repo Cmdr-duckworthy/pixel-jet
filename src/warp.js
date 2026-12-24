@@ -16,8 +16,8 @@ import { hudParts, text, line, px, disc, safe, toScreen, scale } from './hud.js'
 import { say, jolt, buzz, spark } from './fx.js'
 import * as sfx from './audio.js'
 
-const SPIN = 2.6, WAY = 5.4, SHUT = .8, NEAR = Math.cos(.11), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, and for the stars to close round. NEAR: how well it has to point
-export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, ready: false } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. They only come out while a jump charges up or is on
+const SPIN = 2.6, WAY = 5.4, SHUT = .8, NEAR = Math.cos(.11), WIDE = Math.cos(.2), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, and for the stars to close round. NEAR: how well it has to point, WIDE: the same from outside, where the nose is harder to judge
+export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, ready: false, seat: false, get lined() { return warp.off > (warp.seat ? NEAR : WIDE) } } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. seat: seen from the cockpit. They only come out while a jump charges up or is on
 export const SHORT = .9, crude = f => f.spec.warp === 'short', hasDrive = f => !!f.spec.warp && (crude(f) || !career.on || career.data.drive > 3) // SHORT: how far a crude engine jumps, in cells. The rings do TANK
 export const within = (f, id) => id === sky.at || (crude(f) ? apart(sky.at, id) <= SHORT : been(id) || apart(sky.at, id) <= TANK * fuel())
 export const course = (id, i = 1) => { warp.to = id === null ? null : { id, i } }
@@ -34,7 +34,7 @@ let hum = 0
 export const foldWarp = dt => { warp.out = Math.max(0, warp.out - dt / 1.5) } // every tick, whatever else is going on, so they can never be left standing out
 export function stepWarp(dt, f, alive, go) {
   const w = warp, mine = alive && hasDrive(f), held = f.throttle >= (w.stage ? .6 : .95); w.ready = mine && clear(f) && !(w.to && !w.stage && !within(f, w.to.id)); if (w.to) w.off = nose.set(0, 0, -1).applyQuaternion(f.q).dot(heading())
-  const on = !w.stage && !!w.to && w.ready && held && w.off > NEAR, rough = crude(f), open = mine && !rough && (w.stage || on); if (open) w.out = Math.min(1, w.out + dt / 2.4 + dt / 1.5); if (!mine) { w.stage = w.spin = 0; return false }
+  const on = !w.stage && !!w.to && w.ready && held && w.lined, rough = crude(f), open = mine && !rough && (w.stage || on); if (open) w.out = Math.min(1, w.out + dt / 2.4 + dt / 1.5); if (!mine) { w.stage = w.spin = 0; return false }
   if (planet.dark && !w.stage) f.pos.y = MOON + 26000 // nothing is near, so nothing moves
   if (!w.to) { w.spin = Math.max(0, w.spin - dt); return false }
   if (!w.stage) {
@@ -98,13 +98,17 @@ export function showWarp(f, now, shown) {
 // Where to point, and how far the rings are up. No words but the name: a ring that fills says the rest
 export function drawWarp(f, touch, shown) {
   warp.dot = null; if (!shown || !warp.to || warp.stage || !hasDrive(f) || f.landed || !f.space || !within(f, warp.to.id)) return
-  const k = touch ? 2 : 1, up = W < H, d = heading(), v = toScreen(a.copy(camera.position).addScaledVector(d, 900)), s = label(warp.to), col = warp.off > NEAR ? '#86f0a8' : '#e8b050', g = hudParts.g
+  const k = touch ? 2 : 1, up = W < H, d = heading(), v = toScreen(a.copy(camera.position).addScaledVector(d, 900)), s = label(warp.to), col = warp.lined ? '#86f0a8' : '#e8b050', g = hudParts.g
   a.copy(camera.position).addScaledVector(d, 900).applyMatrix4(camera.matrixWorldInverse); const seen = a.z < 0 && v.x > 14 && v.x < W - 14 && v.y > 14 && v.y < H - 14, name = (x, y) => { const z = s.length * 2 * k + 3; g.save(); g.translate(clamp(x, z, W - z), y); g.scale(k, k); text(s, 0, 0, col, 1, true); g.restore() }
+  warp.nose = null; if (!warp.seat) { // from outside the plane sits well below where its nose points, so that gets a mark of its own: bring the two together
+    q.set(0, 0, -1).applyQuaternion(f.q); const n = toScreen(a.copy(camera.position).addScaledVector(q, 900)), x = Math.round(n.x), y = Math.round(n.y)
+    if (q.dot(camera.getWorldDirection(a)) > 0) { warp.nose = [x, y]; for (const [u, w] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const e = 3 * k, l = 4 * k; px(x + (u > 0 ? e : u < 0 ? -e - l : 0), y + (w > 0 ? e : w < 0 ? -e - l : 0), u ? l : k, w ? l : k, col) } }
+  }
   if (seen) {
     const x = Math.round(v.x), y = Math.round(v.y), r = 8 * k; warp.dot = [x, y]; for (let i = 0; i < 28; i++) { const e = i / 28 * Math.PI * 2, on = i / 28 < warp.spin; if (on || i % 2) px(Math.round(x + Math.sin(e) * r), Math.round(y - Math.cos(e) * r), on ? k + 1 : k, on ? k + 1 : k, on ? '#fffdf5' : col) }
     disc(x, y, k, '#fffdf5'); name(x, y + r + 4 * k)
   } else {
-    const e = Math.atan2(-a.y, a.x), x = W / 2 + Math.cos(e) * (W / 2 - (up ? 34 : 85)), y = H / 2 - 10 + Math.sin(e) * (H / 2 - (up ? 170 : 74)); for (let i = 0; i < 9; i++) { const h = (8 - i) * .5; line(x + Math.cos(e) * i - Math.sin(e) * h, y + Math.sin(e) * i + Math.cos(e) * h, x + Math.cos(e) * i + Math.sin(e) * h, y + Math.sin(e) * i - Math.cos(e) * h, col) }
+    a.copy(camera.position).addScaledVector(d, 900).applyMatrix4(camera.matrixWorldInverse); const e = Math.atan2(-a.y, a.x), x = W / 2 + Math.cos(e) * (W / 2 - (up ? 34 : 85)), y = H / 2 - 10 + Math.sin(e) * (H / 2 - (up ? 170 : 74)); for (let i = 0; i < 9; i++) { const h = (8 - i) * .5; line(x + Math.cos(e) * i - Math.sin(e) * h, y + Math.sin(e) * i + Math.cos(e) * h, x + Math.cos(e) * i + Math.sin(e) * h, y + Math.sin(e) * i - Math.cos(e) * h, col) }
     name(x - Math.cos(e) * (s.length * 2 * k + 8), y - Math.sin(e) * 9 - 2)
   }
 }

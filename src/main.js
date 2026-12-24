@@ -727,7 +727,7 @@ function fly() {
   if (!f.space) f.limit = Infinity; if (f.landed || !f.space) stepKnack(DT, f, keys.has('Space') || !!gp.fire)
   if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, dock ? dock.floor : aloft(f.pos.y) ? level : ground); if (f.throttle < .1 && f.v > 20 && !dock) fx.dust(f, regolith); return }
   if (gun.on) { stepRail(DT, f, { punch }); over(); return }
-  if (warp.stage) { f.power(input.throttle); return void stepWarp(DT, f, true, jump) }
+  warp.seat = cockpit; if (warp.stage) { f.power(input.throttle); return void stepWarp(DT, f, true, jump) }
   if (!net.on) stepWarp(DT, f, true, jump)
   f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f)) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out && !f.spec.any) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
@@ -761,7 +761,7 @@ function pace() {
 // Space, phones: pointing roughly at the way in to a landing strip with the thumb at rest, it lines itself up. A thumb pushed all the way always wins
 const lane = new THREE.Vector3()
 function lineUp() {
-  const { station } = halo; if (warp.to && warp.ready) { lane.copy(heading()); if (toward(.93)) return } else if (!f.landed && haste.aim && !haste.on && f.throttle > .6 && haste.dot > .95) { lane.copy(haste.aim.d); if (toward(.95)) return }
+  const { station } = halo; if (warp.to && warp.ready) { lane.copy(heading()); if (toward(cockpit ? .93 : .8)) return } else if (!f.landed && haste.aim && !haste.on && f.throttle > .6 && haste.dot > .95) { lane.copy(haste.aim.d); if (toward(.95)) return }
   const mine = yard.dock?.strip && f.pos.distanceTo(yard.dock.p) < 14000 && yard.dock, s = mine || !!station.built && !aloft(f.pos.y) && halo; if (!s && (globe.i || !aloft(f.pos.y)) || f.away > 0) return
   if (s) s.local(f.pos, lane); else lane.copy(f.pos).setY(f.pos.y - MOON)
   const { z } = lane; if (z < -200 || lane.length() > (s ? 14000 : 9000)) return
@@ -952,7 +952,7 @@ export function draw() {
   drawHud({ dock: moths.on && !yard.near && !dead ? moths.mark : f.spec.orbit && !dead && !f.landed && !gun.on && f.pos.y > HIGH ? haven() : null, f, input, view, seeker, aim, alive: !dead && !haul.on && !walk.on, out: walk.on, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: gun.on ? f.pos.y - 99999 : dock && f.pos.y > dock.p.y ? dock.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
   drawCard(pad.on, !dead && !haul.on && !walk.on); drawWarp(f, pad.on, !dead && !haul.on && !walk.on && !net.on); drawBurn(f, pad.on, !dead && !haul.on && !walk.on && !gun.on, net.on)
   { const key = gp.name ? 'PAD' : pad.on ? '' : 'T'; if (career.on) drawPhone(view > .55 && !dead, pad.on, key, t, !replay.on); else drawComms(view > .55 && !dead, !!f.tank, pad.on, key, t, !replay.on) }
-  drawScan(pad.on, !dead && view < .5 && !haul.on && !convoy.stage)
+  drawScan(pad.on, !dead && !warp.spin && !haul.on && !convoy.stage)
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
   drawRace(view, pad.on, !dead); drawFront(view, pad.on, !dead); drawParty(view, pad.on)
   drawRush(view, pad.on, !dead || down.on, dead > 1e8 && friend()?.owner.name)
