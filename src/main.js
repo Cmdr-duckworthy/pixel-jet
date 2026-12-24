@@ -723,8 +723,8 @@ export function step() {
       if (!cockpit && (gp.lookX || gp.lookY)) { orbit.x -= gp.lookX * .045; orbit.y = THREE.MathUtils.clamp(orbit.y + gp.lookY * .03, -1.5, 1.1); orbit.idle = 0 }
     }
     if (pad.flip && !f.hovering && !f.spec.heli && !f.spec.rocket && !(pad.point && !gp.name)) input.pitch = -input.pitch
-    // Seen from behind, up on the stick is up on the screen, also when the plane lies on its back. Settled when the stick leaves the middle, so a loop held on keeps going over
-    if (Math.abs(input.pitch) < .05) sense = 0; else if (!sense) sense = !cockpit && !(pad.point && !gp.name) && off.set(0, 1, 0).applyQuaternion(f.q).y < -.1 && Math.abs(fwd.set(0, 0, -1).applyQuaternion(f.q).y) < .9 ? -1 : 1
+    // Only with a thumb on the glass: seen from behind, up on the stick is up on the screen, also when the plane lies on its back. Keys and controllers pull the nose the way a pilot would. Settled when the stick leaves the middle, so a loop held on keeps going over
+    if (Math.abs(input.pitch) < .05) sense = 0; else if (!sense) sense = pad.on && !pad.point && !pad.hands && !gp.name && !cockpit && off.set(0, 1, 0).applyQuaternion(f.q).y < -.1 && Math.abs(fwd.set(0, 0, -1).applyQuaternion(f.q).y) < .9 ? -1 : 1
     if (f.space && !cockpit && !input.steer && !f.hovering) { spaceSteer(THREE.MathUtils.clamp(input.roll + input.yaw, -1, 1), input.pitch); input.roll = input.pitch = input.yaw = 0 } else if (sense < 0) input.pitch = -input.pitch
   }
   halo.stepStation(DT, net.on ? Date.now() / 1000 : t); stepOrbiters(); if (!f.tank) carryAll(f, halo.carry)
