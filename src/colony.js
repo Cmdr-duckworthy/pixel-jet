@@ -82,6 +82,7 @@ const house = (b, l, n) => { // one of the town's: a stack of floors in the colo
   for (let k = 0; k < floors; k++) for (const s of [-1, 1]) for (const u of [-.45, .45]) { const Y = y + 4 + k * 7, on = hash(n * 9 + k, s * 3 + u * 2, 73) < .75 ? n % 3 ? 0xffe9a0 : 0x7fe8c0 : 0x55597a, i = u * w * 1.1; block(l, x + i - 2, x + i + 2, Y, Y + 3.8, z + s * w - .25, z + s * w + .25, on); block(l, x + s * w - .25, x + s * w + .25, Y, Y + 3.8, z + i - 2, z + i + 2, on) }
   return [x - w, x + w, z - w, z + w, y + h]
 }
+export const lived = () => col() >= (later() ? 4 : 8) // do people live there for good?
 export const MOST = 15, count = () => { const c = known(nth()), n = col(); return later() ? n < 4 ? 0 : clamp(3 + (c.town ?? 0), 1, MOST) : n < 7 ? 0 : clamp(4 - Math.floor(sore() / 3) + (n > 7 ? 2 : 0) + (c.town ?? 0), 1, MOST) } // how many houses
 const rows = draw => { const { x, z, w, d } = FIELD_AT, P = (u, v, h) => [x + u, low(x + u, z + v) + h, z + v]; for (let k = 0; k < d; k += 8) for (let i = 0; i < w; i += 16) draw(P, i, k) }
 // Everything there may be, in the order it comes: [step, or 100 + the number of a house, draw]
