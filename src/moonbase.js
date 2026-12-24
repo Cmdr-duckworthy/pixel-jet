@@ -4,11 +4,13 @@ import * as THREE from 'three'
 import { scene, camera, shade, NOISE } from './render.js'
 import { EN } from './space.js'
 import { MOON, LUNE, PITTED, REGOLITH, aloft, dents, spot } from './lunar.js'
+import { world } from './worlds.js'
 import { Build } from './jet.js'
 import { LONG, WIDE, block, beam, hull, light, WHITE, PALE, GREY, BLACK, COAL, GLASS, WARM, COLD } from './station.js'
 
 // Ground: a square of fine cells in the middle and wider ones further out, moved along in steps. The graphics chip works out the heights
 const steps = [0]; for (const [n, w] of [[20, 32], [15, 64], [11, 128]]) for (let i = 0; i < n; i++) steps.push(steps.at(-1) + w)
+export const grid = { get geometry() { return g }, SINK: d => SINK(d) } // planet.js lays its own ground on the same net
 const line = [...steps.slice(1).reverse().map(x => -x), ...steps], N = line.length, g = new THREE.BufferGeometry(), pos = [], idx = []
 for (const z of line) for (const x of line) pos.push(x, 0, z)
 for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const a = j * N + i; idx.push(a, a + N, a + 1, a + 1, a + N, a + N + 1) }
@@ -108,10 +110,10 @@ export function piece(p) { // one by itself, hung from where it hinges
 }
 assemble(6)
 export const hide = () => { land.visible = base.visible = false }
-export const onStrip = o => site.built > 2 && aloft(o.y) && Math.abs(o.x) < WIDE && Math.abs(o.z) < LONG && o.y < MOON + 8
-export const hit = o => { const y = o.y - MOON; return y < 110 && Math.abs(o.z) < 1400 && boxes.some(([x0, x1, z0, z1, top]) => y < top && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) || y >= 110 && y < 400 && boxes.some(([x0, x1, z0, z1, top]) => top > 100 && y < top && y > top - 60 && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) }
+export const onStrip = o => !world.i && site.built > 2 && aloft(o.y) && Math.abs(o.x) < WIDE && Math.abs(o.z) < LONG && o.y < MOON + 8
+export const hit = o => { if (world.i) return false; const y = o.y - MOON; return y < 110 && Math.abs(o.z) < 1400 && boxes.some(([x0, x1, z0, z1, top]) => y < top && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) || y >= 110 && y < 400 && boxes.some(([x0, x1, z0, z1, top]) => top > 100 && y < top && y > top - 60 && o.x > x0 && o.x < x1 && o.z > z0 && o.z < z1) }
 export function drawMoon() {
-  const c = camera.position, up = c.y - MOON; if (!aloft(c.y)) return hide()
+  const c = camera.position, up = c.y - MOON; if (!aloft(c.y) || world.i) return hide()
   land.visible = up < 2900; if (land.visible) from.value.set(Math.round(c.x / 128) * 128, Math.round(c.z / 128) * 128)
   const flat = Math.hypot(c.x, c.z); p.set(-c.x, -up - SINK(flat), -c.z); const d = p.length(), k = Math.min(1, 2400 / d); base.visible = (site.built > 0 || site.busy) && d < 60000 // like the station: far off it is drawn closer and smaller
   base.position.copy(c).addScaledVector(p, k); base.scale.setScalar(k); if (up < 2900) shade.on = true

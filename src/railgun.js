@@ -1,8 +1,10 @@
 // The two railguns: one down the middle of the station's strip, one up a ramp at the moon base. Each throws the space plane at the other at Mach 100.
 // main.js calls stepRail() instead of flying while gun.on, and showRail() once per picture
 import * as THREE from 'three'
-import { scene, camera, NOISE } from './render.js'
+import { scene, camera, NOISE, far, warmDeep } from './render.js'
 import { MOON, aloft } from './lunar.js'
+import { world, WORLDS } from './worlds.js'
+import { dress } from './planet.js'
 import { station, place, onStrip, model as halo } from './station.js'
 import * as luna from './moonbase.js'
 import { topAt } from './flight.js'
@@ -10,7 +12,7 @@ import * as sfx from './audio.js'
 import { say, jolt, buzz } from './fx.js'
 
 const LOAD = 3, TOP = 22200, PUSH = 3600, { smoothstep, clamp } = THREE.MathUtils // seconds to load it, Mach 100, and how hard it shoves on the rail
-export const gun = { free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false } // stage 0: loading, 1: on the rail, 2: on the way
+export const gun = { free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false, to: 0, far: false } // stage 0: loading, 1: on the rail, 2: on the way. to: the world the moon's one aims at, 0 is home. far: it may aim past home
 const start = new THREE.Vector3(), turn = new THREE.Quaternion(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(), look = new THREE.Matrix4(), q = new THREE.Quaternion(), O = new THREE.Vector3()
 let hum = 0
 export const canRail = f => gun.free && !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos))
@@ -18,7 +20,13 @@ const long = () => gun.moon ? luna.railLong : 1300
 const track = (s, out) => gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
 function along(s, out) { track(s, c); return track(s + 2, out).sub(c).normalize() }
 const face = (f, d, k) => { up.set(0, 1, 0).applyQuaternion(f.q); if (Math.abs(d.y) < .97) up.lerp(a.set(0, 1, 0), .04 + (gun.stage < 2 ? .9 : 0)); look.lookAt(O, d, up); f.q.slerp(q.setFromRotationMatrix(look), k) }
-export function fireRail(f) { gun.moon = aloft(f.pos.y); Object.assign(gun, { on: true, stage: 0, t: 0, s: 0, v: 0 }); track(0, c); start.subVectors(f.pos, c); turn.copy(f.q); hum = 0; f.landed = false; f.wheels = true; f.throttle = 0; say('LOADING RAILGUN'); sfx.clunk(); buzz(30) }
+let warm = false
+const target = () => { if (gun.to) { dress(gun.to); if (!warm) { warm = true; warmDeep() } } say(gun.to ? 'AIMED AT ' + (gun.name?.(gun.to) ?? 'A NEW WORLD') : 'AIMED AT HOME') }
+export function aimRail() { // the same button again while it loads: the next world along. It starts loading afresh
+  if (!gun.on || gun.stage || !gun.moon || !gun.far) return false
+  gun.to = (gun.to + 1) % WORLDS.length; gun.t = LOAD * .3; hum = 0; target(); sfx.clunk(); buzz(20); return true
+}
+export function fireRail(f, to = 0) { gun.moon = aloft(f.pos.y); Object.assign(gun, { on: true, stage: 0, t: 0, s: 0, v: 0 }); track(0, c); start.subVectors(f.pos, c); turn.copy(f.q); hum = 0; f.landed = false; f.wheels = true; f.throttle = 0; gun.to = gun.moon && gun.far ? to : 0; if (gun.moon && gun.far) target(); else say('LOADING RAILGUN'); sfx.clunk(); buzz(30) }
 export function stopRail() { gun.on = false }
 export function stepRail(dt, f, { punch }) {
   const g = gun; g.t += dt; f.space = true; f.retro = 0; f.sink = 0
@@ -36,13 +44,14 @@ export function stepRail(dt, f, { punch }) {
     return
   }
   // On the way. Past the middle it slows down for the other end, where it is let go lined up with the strip
-  const there = aloft(f.pos.y) !== g.moon; let d = Infinity
-  if (g.moon) { if (there) { aim.copy(place(0, 170, 1700)); d = aim.distanceTo(f.pos); aim.copy(place(0, 170 + d * .06, 1700 + d * .4)) } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98) }
+  const there = g.to ? world.i === g.to : aloft(f.pos.y) !== g.moon; let d = Infinity
+  if (g.to) { if (there) { aim.set(0, MOON + 26000, 9000); d = aim.distanceTo(f.pos) } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98) } // let go high up: there is a planet to look at first
+  else if (g.moon) { if (there) { aim.copy(place(0, 170, 1700)); d = aim.distanceTo(f.pos); aim.copy(place(0, 170 + d * .06, 1700 + d * .4)) } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98) }
   else if (there) { aim.set(0, MOON + 1500, 4200); d = aim.distanceTo(f.pos); aim.y += d * .15; aim.z += d * .32 } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98)
-  g.v = Math.min(g.v + 9000 * dt, TOP, Math.max(g.moon ? 220 : 420, d * 1.15)); f.throttle = g.v < TOP && d < 1e6 ? .25 : 1; f.retro = d < 22000 ? .8 : 0
+  g.v = Math.min(g.v + 9000 * dt, TOP, Math.max(g.to ? 2200 : g.moon ? 220 : 420, d * 1.15)); f.throttle = g.v < TOP && d < 1e6 ? .25 : 1; f.retro = d < 22000 ? .8 : 0
   dir.copy(f.vel).normalize().lerp(a.subVectors(aim, f.pos).normalize(), 1 - Math.exp(-dt * Math.min(3, g.t * 2))).normalize(); if (g.v > 9000) jolt(.12)
   f.vel.copy(dir).multiplyScalar(f.speed = g.v); f.pos.addScaledVector(f.vel, dt); face(f, dir, .3)
-  if (d < 350 || g.t > 60) { g.on = false; f.throttle = Math.sqrt(g.v / topAt(f.pos.y)); f.kick = 0; f.retro = 0; say(g.moon ? 'BACK AT HALO' : 'THE MOON'); sfx.fanfare(); buzz(40) }
+  if (d < (g.to ? 2500 : 350) || g.t > 60) { g.on = false; f.throttle = Math.sqrt(g.v / topAt(f.pos.y)); f.kick = 0; f.retro = 0; say(g.to ? gun.name?.(g.to) ?? 'A NEW WORLD' : g.moon ? 'BACK AT HALO' : 'THE MOON'); sfx.fanfare(); buzz(40) }
 }
 
 // Lights along the rails: a slow pulse, then faster and brighter as it charges. Ahead of the plane they light up as it goes
@@ -64,5 +73,6 @@ const streaks = new THREE.Mesh(tube, new THREE.ShaderMaterial({ side: THREE.Doub
 streaks.frustumCulled = false; streaks.visible = false; streaks.renderOrder = 1; scene.add(streaks)
 export function showRail(f, now) {
   line.visible = gun.free; glow.visible = gun.free || luna.site.busy === 'power'; t.value = now % 500; power.value = luna.site.busy === 'power' ? 1 : !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = gun.on ? clamp((f.speed - 3000) / 12000, 0, 1) : 0
+  far.trip.value = gun.on && gun.to && !world.i ? smoothstep(f.pos.y - MOON, 400, 26000) : 0 // the planet comes out of the dark over the moon
   streaks.visible = fast.value > .02; if (streaks.visible) { streaks.position.copy(camera.position); streaks.quaternion.setFromUnitVectors(a.set(0, 0, -1), dir.copy(f.vel).normalize()) }
 }

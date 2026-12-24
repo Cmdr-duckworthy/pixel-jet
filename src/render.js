@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { EARTH } from './space.js'
 import { HIGH } from './flight.js'
 import { MOON, aloft, spot, PITTED, REGOLITH } from './lunar.js'
+import { TERRAIN, GROUND, AIRY, GLOBE } from './worlds.js'
 export let W = 640, H = 360 // the picture takes the shape of the screen: at least 640x360, or 360 wide on an upright phone
 export const SUN = new THREE.Vector3(-0.62, 0.46, -0.5).normalize()
 
@@ -100,6 +101,7 @@ sun.shadow.bias = -0.002
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 2600 })
 const air = new THREE.HemisphereLight()
 scene.add(sun, sun.target, air)
+export const lights = { sun, air } // planet.js colours them for its world
 export const clock = { t: 0, dark: 0, dim: 1, storm: 0 } // storm: 0 to 1, set by storm.js; seconds since golden hour began; dark: how lit up lamps are; dim: how much light smoke catches
 const mixed = new THREE.Color()
 export function setClock(t) {
@@ -125,13 +127,15 @@ export function aimSun(c, half = 420) { // half: how far the shadow map reaches,
 }
 
 export const skyTime = { value: 0 }
-const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.ShaderMaterial({
+// What a far world looks like, shared by all that draws it. trip: 0 to 1, on the way there from the moon. on: it is there. thick: its air. See worlds.js
+export const far = { seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 } }
+const dome = deep => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot } },
-  fragmentShader: `varying vec3 d;uniform float time;${NOISE}${SKY}${PITTED}${REGOLITH}
+  uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot }, ...deep && far },
+  fragmentShader: `varying vec3 d;uniform float time;${NOISE}${deep ? SKY.replace('/100800.', '/(100800.-52000.*smoothstep(300000.,420000.,p.y))') : SKY}${PITTED}${REGOLITH}${deep ? TERRAIN + GROUND + AIRY + GLOBE + 'uniform float trip,on;' : ''}
   void main(){
-    vec3 v=normalize(d),n=v,c=skyCol(v);if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
+    vec3 v=normalize(d),n=v,c=skyCol(v);${deep ? 'c=mix(c,vec3(.006,.005,.012),trip);' : ''}if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
     float open=E*max(1.,eye().y/100000.);
     if(night>.05&&open>.02){ // stars: one here and there in a grid, each about a pixel. Out there they show by day
       vec3 m=abs(n);vec2 g=(m.y>max(m.x,m.z)?n.xz/n.y:m.x>m.z?n.yz/n.x+7.:n.xy/n.z+3.)*85.;float h=hs(floor(g));
@@ -157,9 +161,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.Sha
     if(mo>.9986&&E>0.&&away<.5)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
     if(s>.9938&&E>0.)c=n.y>.128||away>.5?hex(0xfffdf5):mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
-    if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);c=mix(c,moonball(c,m?v:vec3(v.x,-v.yz),q),smoothstep(12000.,30000.,cameraPosition.y));} // the moon you can fly to
+    ${deep ? `vec3 at=vec3(cameraPosition.x,cameraPosition.y-400000.,cameraPosition.z);
+    if(on>.5){c=globe(c,v,at);float b=(60000.+at.y)*v.y;if(b>0.||b*b<at.y*(120000.+at.y))c=mix(c,airy(v),veil(at.y,max(v.y,0.)));else if(at.y<2900.)c=mix(c,airy(vec3(v.x,0.,v.z)),veil(at.y,v.y));}
+    else{if(trip>0.)c=mix(c,globe(c,vec3(v.x,-v.yz),vec3(at.x,400000.-at.y,-at.z)),trip);c=moonball(c,v,at);}` : `if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);c=mix(c,moonball(c,m?v:vec3(v.x,-v.yz),q),smoothstep(12000.,30000.,cameraPosition.y));}`} // the moon you can fly to, or the world past it
     gl_FragColor=vec4(bank(mix(c,skyCol(v),sky[12].z*.95*(1.-away)),v,3000.),1.);}`, // a storm hides the sun and everything else up there
-}))
+})
+const near_ = dome(false), deep_ = dome(true), sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), near_)
+export const deepen = on => { const m = on ? deep_ : near_; if (sky.material !== m) sky.material = m }
+export const warmDeep = () => { const m = sky.material; sky.material = deep_; renderer.setRenderTarget(target); renderer.compile(sky, camera, scene); renderer.setRenderTarget(null); sky.material = m } // built ahead of the shot
 sky.renderOrder = -10
 sky.frustumCulled = false
 scene.add(sky)

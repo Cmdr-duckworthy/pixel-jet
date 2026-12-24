@@ -13,7 +13,7 @@ import * as luna from './moonbase.js'
 import { canRail } from './railgun.js'
 import { podMesh } from './raise.js'
 import { blaze, shore } from './missions.js'
-import { supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, north } from './company.js'
+import { supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, north, far, survey } from './company.js'
 import { race } from './races.js'
 import { COURSES, bored } from './racemap.js'
 import { LOOK } from './rival.js'
@@ -158,7 +158,7 @@ export const isle = {
   stop: () => [],
 }
 
-Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon })
+Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, far, survey })
 
 // Someone to race: Kestrel in a Mustang, round the course at a pace that suits what you fly, and a little better every time you win
 let mustang = null; const ace = () => mustang ??= (() => { const j = jetModel(8, true); coat(j, LOOK); return j.o })()
@@ -217,5 +217,5 @@ export function stepHarrow(dt, t, f, alive) {
   }
   if (j.rival || chase.all) rivals(dt, f, alive, j)
   if (quest.stage === 'bye' && !career.over) { const n = settle(quest.won, j.kind === 'dust' ? work.share : 1, j.kind === 'dust' ? work.extra : 0); if (n) say(`PAID ${n}${career.wages ? ' AND ' + career.wages : ''}`) }
-  if (!quest.stage) { settle(false); done(); begun = false; chase.all = 0; if (mustang) mustang.visible = false; blaze.place = null } // the last words are said, or the call was let go
+  if (!quest.stage) { settle(false); done(); begun = false; chase.all = 0; if (mustang) mustang.visible = false; blaze.place = null; if (j.kind === 'survey') return 'home' } // the last words are said, or the call was let go
 }

@@ -2,6 +2,8 @@
 // Earth itself, drawn by the sky (render.js) and by the fog that far ground fades into, so the land melts into it without a seam.
 // EARTH is the shader half and needs nothing from the scene. The other half is the glow around a hull that comes back down fast
 import * as THREE from 'three'
+import { MOON, aloft } from './lunar.js'
+import { world } from './worlds.js'
 
 // The coasts below are the real ones: the same sums as land() in height.js. Detail too fine for a pixel fades out, and far off, where all
 // of that is gone, bigger continents take over. shortcut: near home the last few islands are missing
@@ -47,8 +49,8 @@ vec3 heavens(vec3 c,vec3 low,float up){ // up: how far above the horizon. low: t
 }`
 
 // Air too fast to get out of the way: a glowing sheath, brightest at the nose. Like the vapour in jet.js it leaves the ink outline's marks alone
-export const heatOf = f => { const v = f.speed; if (v < 900 || f.landed) return 0
-  const air = f.pos.y > 2900 ? .15 * Math.exp((2900 - f.pos.y) / 9000) : 1, k = Math.min(1, Math.max(0, (air * (v / 1000) ** 3 - .1) / .2)); return k * Math.min(1, (v - 900) / 200) }
+export const heatOf = f => { const v = f.speed, there = aloft(f.pos.y), y = f.pos.y - (there ? MOON : 0); if (v < 900 || f.landed || there && !world.card) return 0
+  const air = (y > 2900 ? .15 * Math.exp((2900 - y) / 9000) : 1) * (there ? world.card.air : 1), k = Math.min(1, Math.max(0, (air * (v / 1000) ** 3 - .1) / .2)); return k * Math.min(1, (v - 900) / 200) }
 let sheath = null
 export function stepGlow(dt, f, o, NOISE) { // o: the plane's model. Returns how hot it is, 0 to 1
   const hot = o ? heatOf(f) : 0

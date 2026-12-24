@@ -478,6 +478,24 @@ function hercules(mat) {
   }
   return { body, surf, pylons: Array.from({ length: 6 }, () => new THREE.Object3D()), flames: [], prop: [-4.25, -2.1, 2.1, 4.25].map(x => { const p = propeller(mat, -3.05, .98, 6, .74, 0x4a4a68); p.m.position.x = x; return p }) } // nothing hangs under it: all it carries goes out of the back
 }
+// Albatross: wings like a glider's, as long as an airliner's, on a body a man can carry. Four small propellers to pull it through very little air
+function albatross(mat) {
+  const LIT = 0xf4f1e4, MID = 0xd8d2c4, LOW = 0xb9b0a8, BAND = 0x7cc7c4, GLASS = 0x2f6a6e, surf = [], rise = ([x, y, z]) => [x, y + .012 * Math.abs(x) ** 1.9, z], fin = ([a, y, z]) => [y, a, z]
+  const body = new Build()
+    .loft([[-4.1, .06, .16, .02], [-3.7, .26, .4, -.22], [-2.9, .4, .72, -.36], [-1.6, .42, .84, -.38], [.2, .32, .74, -.26], [2.2, .17, .52, .02], [3.5, .1, .42, .16]], LIT, MID)
+    .loft([[-3.72, .24, .4, .1], [-3.1, .36, .7, .16], [-2.3, .36, .84, .3], [-1.9, .2, .86, .6]], GLASS, 0x34507a).loft([[2.2, .19, .54, 0], [2.6, .17, .5, .04]], BAND, BAND)
+    .slab([[.3, 2.9], [1.9, 3.35], [2, 3.95], [.3, 3.6]], 0, .1, LIT, MID, fin).slab([[1.2, 3.15], [1.9, 3.35], [2, 3.95], [1.24, 3.8]], 0, .12, BAND, BAND, fin)
+  surf.push({ m: pivot(new Build().slab([[.35, 3.6], [1.95, 3.95], [1.9, 4.25], [.4, 4.05]], 0, .08, MID, MID, fin).mesh(mat), 0, 0, 3.8), yaw: .45 })
+  for (const s of [-1, 1]) {
+    body.slab(flip([[0, -1.7], [2.6, -1.62], [2.6, -.62], [0, -.5]], s), .84, .16, LIT, LOW, rise).slab(flip([[2.6, -1.62], [5.1, -1.5], [5.1, -.68], [2.6, -.62]], s), .84, .14, LIT, LOW, rise)
+      .slab(flip([[5.1, -1.5], [7.9, -1.12], [7.9, -.62], [5.1, -.68]], s), .84, .12, LIT, LOW, rise).slab(flip([[7.9, -1.12], [10.2, -.7], [10.2, -.4], [7.9, -.62]], s), .84, .1, BAND, LOW, rise)
+      .slab(flip([[0, 3.05], [2, 3.2], [2, 3.6], [0, 3.6]], s), .42, .08, LIT, LOW)
+    for (const [x, z, y] of [[2.6, -1.62, .9], [6.4, -1.3, 1.24]]) body.loft([[z - .62, .1, y + .1, y - .1], [z - .3, .17, y + .18, y - .18], [z + .5, .1, y + .1, y - .1]], MID, LOW, s * x)
+    surf.push({ m: pivot(new Build().slab(flip([[5.2, -.7], [7.9, -.64], [7.9, -.44], [5.2, -.44]], s), 0, .09, MID, LOW).mesh(mat), 0, 1.24, -.68), roll: s * .4 })
+    surf.push({ m: pivot(new Build().slab(flip([[.1, 3.6], [2, 3.6], [1.9, 3.95], [.1, 3.95]], s), .42, .07, MID, LOW).mesh(mat), 0, .42, 3.6), pitch: -.4 })
+  }
+  return { body, surf, pylons: Array.from({ length: 6 }, () => new THREE.Object3D()), flames: [], prop: [[-6.4, -1.98, 1.24], [-2.6, -2.3, .9], [2.6, -2.3, .9], [6.4, -1.98, 1.24]].map(([x, z, y]) => { const p = propeller(mat, z, .82, 2, y, 0x55597a); p.m.position.x = x; return p }) }
+}
 // Starling, the space plane: a fat white body on a black belly, black intakes on its shoulders, wings that turn up at the tips and three big rocket bells
 function starling(mat) {
   const LIT = 0xf4f2ee, MID = 0xcdd0d9, LOW = 0x2b2d36, EDGE = 0x1f2028, LINE = 0x8f95ab, HOLE = 0x15141c, surf = []
@@ -550,9 +568,9 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
-  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]],
+  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 19: [[0xf4f1e4, 0xd8d2c4, 0xb9b0a8], [0x7cc7c4]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -569,6 +587,7 @@ const GEAR = {
   15: [], // legs of its own
   16: [], // floats
   17: [[0, -3.7, .26, .16, 0, .14], [1.15, .1, .42, .28]],
+  19: [[0, -.9, .2, .12, 0, 0, 0, -.14], [.2, 3.1, .12, .08, 0, 0, 0, .3]],
   18: [[0, -5.4, .34, .22, 0, .2], [1.7, 3.4, .44, .32, .1]],
   12: [[0, 4.7, .19, .14], [.85, -1.75, .27, .18, .3]],
 }

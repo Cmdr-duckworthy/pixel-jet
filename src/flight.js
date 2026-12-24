@@ -1,6 +1,7 @@
 import { Vector3, Quaternion, Matrix4, Euler } from 'three'
 import { CARRIER, deck, deckNear } from './height.js'
 import { MOON, aloft } from './lunar.js'
+import { world } from './worlds.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
 export const TICK = 1 / 60, G = 20
 export const HIGH = 4700 // from here up the ground is only part of the sky (render.js), so the world below can stand still
@@ -28,6 +29,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // hyper: engines that go on breathing at the edge of space, and about how fast they get it there
 // orbit: a thruster for space, see coast(). nimble: how fast it can swing its flight path round (radians a second) however fast it is going. Its engines ease off in a hard turn, or it would run wide
 // tug: carries things on two arms, see tow.js
+// glide: how much of the usual drag its long wings have
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds, dash: the same high up; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
@@ -44,6 +46,7 @@ export const JETS = {
   17: { stand: 1.95, thrust: .9, roll: .85, slow: .6, prop: true, float: true, scoop: true, steady: 1.7, tip: [7.95, 1.5, -.9] }, // CL-415
   15: { stand: 23, rocket: true, thrust: 1, tip: [2.4, 0, 18] }, // rocket.js flies it
   14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, dash: 800, tip: [4.75, .75, 3.6] }, // Starling
+  19: { stand: 1.25, thrust: .55, roll: .6, slow: .4, prop: true, steady: 1.5, glide: .4, tip: [10.2, 1.8, -.5] }, // Albatross
   18: { stand: 2.6, thrust: 2, roll: .8, pitch: .8, slick: .2, hyper: 700, orbit: true, nimble: .6, cruise: 260, dash: 600, tug: true, tip: [5, 0, 3.5] }, // Mule
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
@@ -102,6 +105,7 @@ export class Flight {
     if (!this.space) { this.space = true; if (this.throttle > .3) this.kick = .9 }
     this.kick = Math.max(0, this.kick - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q); this.bank = Math.atan2(-r.y, u.y)
+    this.away -= DT; if (this.away > 0 && !pitch && f.y < .3) { pitch = .5; if (steer) steer.y = Math.max(steer.y, .5) } // up and away by itself after a take-off
     const s = 1 - Math.exp(-7 * DT), top = topAt(this.pos.y), want = top * this.throttle ** 2
     if (this.barrel > 0) { this.barrel -= DT; if (this.barrel <= 1e-6) this.barrel = 0 }
     if (steer && !this.barrel) {
@@ -115,9 +119,9 @@ export class Flight {
     this.vel.y += this.sink; let v = this.vel.length(); if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
     this.retro += (clamp((v - want - 4) / 60, 0, 1) - this.retro) * .2
     v += clamp(want - v, -(1900 + Math.max(0, v - top) * 2) * DT, 1500 * DT)
-    const weight = aloft(this.pos.y) ? 1 - ease((this.pos.y - MOON - 500) / 3000) : 0; this.sink += clamp(24 * weight * (1 - ease((v - 20) / 90)) - this.sink, -20 * DT, G / 6 * DT)
+    const weight = aloft(this.pos.y) ? 1 - ease((this.pos.y - MOON - 500) / 3000) : 0; this.sink += clamp(24 * weight * (1 - ease((v - 20) / 90)) - this.sink, -20 * DT, G * (world.card?.g ?? 1 / 6) * DT)
     this.vel.copy(lv).multiplyScalar(v); this.vel.y -= this.sink; this.pos.addScaledVector(this.vel, DT)
-    Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false, away: 0 })
+    Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false })
   }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
   step({ pitch, roll, yaw, throttle, load: want, steer }) {
@@ -133,14 +137,15 @@ export class Flight {
     else if (this.shut && this.throttle > (this.wheels || this.speed > 75 ? .5 : .12)) { this.shut = false; this.kick = .9 }
     else this.kick = Math.max(0, this.kick - DT)
     const { slow } = this.spec, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
+    const there = aloft(this.pos.y) && world.card, W = G * (there ? there.g : 1), high = this.pos.y - (there ? MOON : 0) // on another world things weigh less and the air holds up less
     lv.copy(this.vel).applyQuaternion(iq.copy(this.q).invert())
     const aoa = Math.atan2(-lv.y, -lv.z), slip = Math.atan2(lv.x, -lv.z)
     // Thinner with height without end. An ordinary jet runs out of air to fly on and to burn at about 60,000 feet, the SR-72's engines go out between 120,000 and 180,000, and past that it is a stone somebody threw
-    const thin = this.pos.y > 2900 ? Math.exp((2900 - this.pos.y) / 9000) : 1, air = thin < 1 ? .15 * thin : clamp(1.6 - this.pos.y / 2000, 0.15, 1)
-    const { hyper } = this.spec, power = 45 * this.spec.thrust * this.spec.slow * (thin < 1 ? hyper ? (.35 + .3 * ease((this.pos.y - 2900) / 8000)) * ease((60000 - this.pos.y) / 20000) : .35 * thin : Math.min(1, air + 0.2))
+    const thin = high > 2900 ? Math.exp((2900 - high) / 9000) : 1, air = (thin < 1 ? .15 * thin : clamp(1.6 - high / 2000, 0.15, 1)) * (there ? there.air : 1)
+    const { hyper } = this.spec, power = 45 * this.spec.thrust * this.spec.slow * (thin < 1 ? hyper ? (.35 + .3 * ease((high - 2900) / 8000)) * ease((60000 - high) / 20000) : .35 * thin : Math.min(1, air + 0.2))
     const x = (aoa + A0) / A_STALL
     const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -0.6)
-    const { vector = 0, slick = 1, nimble = 0 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
+    const { vector = 0, slick = 1, nimble = 0, glide = 1 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
     let lift = clamp(k * cl * (nimble ? 1.35 : 1), -5 * G, Math.max((9 + 3 * edge - 2.6 * ease((a - 175) / 60)) * G * slow * (nimble ? 1.25 : 1), a * nimble))
     this.bank = Math.atan2(-r.y, u.y)
     // Throttle shut and the stick all the way back for a moment: the nozzles take over from the wings and the nose keeps coming round.
@@ -152,7 +157,7 @@ export class Flight {
     this.stalled = (a < V_STALL || x > 1.15) && nozzles < .5
     const auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
 
-    const path = (lift - G * u.y) / (this.kick > 0 ? Math.max(v, 95) : v) // how fast the flight path itself is pitching
+    const path = (lift - W * u.y) / (this.kick > 0 ? Math.max(v, 95) : v) // how fast the flight path itself is pitching
     const { steady } = this.spec
     let pr
     if (pitch && !steady) {
@@ -161,10 +166,10 @@ export class Flight {
     } else {
       // Hold altitude through a bank, then ease the flight path level.
       let n = u.y > 0.3 ? 1 / u.y : u.y
-      if (steady) n = clamp(1 + (n - 1) * .4 + clamp(((this.away > 0 ? .22 : pitch * CLIMB) - this.vel.y / v) * 4, -1.5, 3), -.5, steady) // the side of the hull holds up part of it in a bank
+      if (steady) n = clamp(1 + (n - 1) * .4 + clamp(((this.away > 0 ? .22 : pitch ? pitch * CLIMB : glide < 1 ? -.07 * ease((88 - a) / 18) : 0) - this.vel.y / v) * 4, -1.5, 3), -.5, steady) // the side of the hull holds up part of it in a bank
       else if (want !== undefined) n = want
       else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * 4, -1.5, 3) // climbs out by itself after a takeoff
-      pr = path + 4 * (clamp(n * G / k * A_STALL - A0, want === undefined ? -0.1 : -0.17, 0.24) - aoa)
+      pr = path + 4 * (clamp(n * W / k * A_STALL - A0, want === undefined ? -0.1 : -0.17, 0.24) - aoa)
     }
     if (a < V_STALL && !this.kick) pr -= (1 - a / V_STALL) * 2.5
     if (nozzles) pr += ((pitch > .1 ? pitch * 2.7 * ease((2.8 - round) / .4) : pitch < -.1 ? pitch * 2 : ease((this.throttle - .2) / .3) * 1.1 - 1.1) - pr) * nozzles
@@ -176,7 +181,7 @@ export class Flight {
 
     // Pulling up hard with power on lights the burner and halves the climb's cost, so loops carry their speed over the top
     const pull = !steady && pitch > .6 && this.throttle > .3 && f.y > .15 && u.y > -.95 && Math.abs(r.y) < .6 // not in a flat turn: there the throttle decides
-    let grav = pull ? G * .5 : G
+    let grav = pull ? W * .5 : W
     if (this.barrel > 0) { // constant body-up pull while rolling traces a corkscrew and returns to the original path
       this.rr = this.barrelDir * 2 * Math.PI / ROLL_T; this.pr = 0
       lift = 9 * G; grav = 0
@@ -188,7 +193,7 @@ export class Flight {
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
     const wide = Math.max(x, loose * (round + A0) / A_STALL) // counts past straight backwards too
-    const drag = ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * Math.min(27, (a / hyper) ** 3) : 0) // broadside on, the air only holds a jet up once it is falling
+    const drag = glide * ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * Math.min(27, (a / hyper) ** 3) : 0) // broadside on, the air only holds a jet up once it is falling
     acc.set(0, -grav, 0).addScaledVector(f, power * Math.pow(pull ? 1 : burn(this), 1.4) * (nimble && !this.kick ? 1 - .85 * ease((this.g - 4) / 6) * ease((a - 110) / 40) : 1) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
@@ -221,7 +226,7 @@ export class Flight {
     const there = ground(pos.x + vel.x * .1, pos.z + vel.z * .1), climb = ((this.spec.float ? Math.max(there, 0) : there) - y) * 10, sink = climb - vel.y // how fast the ground is coming up
     if (up < 22 && sink > 6) vel.y += (sink - 6) * 5 * DT // ground effect softens the last few metres
     f.set(0, 0, -1).applyQuaternion(this.q)
-    if (up > 0 || sink > 26 || Math.abs(this.bank) > .6 || f.y < -.3 || Math.abs(climb) > this.speed * .35) return false
+    if (up > 0 || sink > 26 || Math.abs(this.bank) > .6 || f.y < -.3 || Math.abs(climb) > this.speed * (this.space ? .55 : .35)) return false
     this.settle(Math.atan2(f.x, -f.z), Math.hypot(vel.x, vel.z)); if (pos.y < 1000 && deck(pos.x, pos.z)) { this.wire = true; this.throttle = 0 }
     return true
   }

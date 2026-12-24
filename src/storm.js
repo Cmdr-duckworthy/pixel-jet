@@ -87,7 +87,7 @@ export function stepStorm(now, dt, f, level, planes = []) {
   u.tint.value.setRGB(...season.snow ? [.88, .9, .95] : [.5, .56, .68]).multiplyScalar(1 - clock.dark * .6)
 }
 export function rough(f, t, dt, up) { // bumps and a slight rock that average out to nothing, and never near the ground. Returns how hard this moment is
-  const k = clock.storm * ease((up - 90) / 160); if (k < .02) return 0
+  const k = f.space || f.pos.y > 1e5 ? 0 : clock.storm * ease((up - 90) / 160); if (k < .02) return 0
   const a = Math.sin(t * 1.9) * Math.sin(t * .67 + 1) + .5 * Math.sin(t * 4.3)
   f.pos.y += a * k * 3.5 * dt; f.q.multiply(roll.setFromAxisAngle(AXIS, Math.cos(t * 1.37) * Math.sin(t * .53) * k * .05 * dt))
   return k * Math.max(0, a - .8)

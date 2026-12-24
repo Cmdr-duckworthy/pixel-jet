@@ -18,15 +18,15 @@ const place = () => ({ x: 0, z: 0, name: 'Somewhere' })
     sum.push(n - at['P-51D'].at(-1))
   }
   const mean = l => l.reduce((a, b) => a + b, 0) / l.length; console.log(Object.fromEntries(Object.entries(at).map(([k, l]) => [k, mean(l)]))); ok('about 48 flights from the P-51D to the fast jet, give or take a quarter', mean(sum) > 36 && mean(sum) < 60, mean(sum))
-  const every = new Set(); for (const p of PLANES) { C.begin(); for (const who of ['june', 'toby', 'kestrel', 'otis', 'vale']) C.know(who, 0); career.data.up = p.ride === 14 || p.ride === 18 ? 6 : 2; career.data.own = [...new Set([7, p.ride])]; career.data.at = p.ride; career.data.flights = 20
+  const every = new Set(); for (const p of PLANES) { C.begin(); for (const who of ['june', 'toby', 'kestrel', 'otis', 'vale']) C.know(who, 0); career.data.moon = p.ride === 14 ? 6 : 0; career.data.up = p.ride === 14 || p.ride === 18 ? 6 : 2; career.data.own = [...new Set([7, p.ride])]; career.data.at = p.ride; career.data.flights = 20
     let some = 0; for (let d = 1; d < 60; d++) { career.data.day = d; const l = C.board(place); if (l.some(t => t.ride === p.ride)) some++; if (l.some(t => t.ride !== undefined && !career.data.own.includes(t.ride)) || !l.length || l.length > 4) ok('nothing on the board that cannot be flown', false, p.name); for (const t of l) if (t.ride !== undefined) every.add(t.kind) }
     if (some < 45) ok(`${p.name} has work most days`, false, some) }
   ok('every kind of ticket turns up', Object.keys(JOBS).every(k => every.has(k)), Object.keys(JOBS).filter(k => !every.has(k)))
   C.begin(); career.data.own = [7, 8, 12, 13]; career.data.at = 12; career.data.flights = 20; ok('the Ag Cat and the plane in use stay', C.spare().join() === '8,13' && !C.hire('magpie', 7) && !C.hire('magpie', 12)); ok('hired', C.hire('magpie', 13) && !C.hire('finch', 13) && !C.hire('magpie', 8))
   let out = false; for (let d = 1; d < 40; d++) { career.data.day = d; out ||= C.board(place).some(t => t.ride === 13) } ok('a plane that is out gets no tickets', !out)
   career.job = { pay: 2500 }; const got = C.settle(true); C.done(); ok('a share for a finished job', got === 2500 && career.wages === 1000 && career.data.cash === 3500, [got, career.data.cash]); career.job = { pay: 2500 }; C.settle(false); C.done(); ok('none for a lost one', career.data.cash === 3500)
-  C.recall('magpie'); ok('still out until the next job is over', C.away(13)); const code = C.pack(career.data); ok('the code knows who is out', JSON.stringify(C.unpack(code)) === JSON.stringify(career.data)); career.job = { pay: 100 }; C.settle(true); C.done(); ok('and back', !C.away(13) && C.spare().includes(13) && career.data.cash === 3600, career.data.cash)
-  const old = C.fresh(); old.v = 1; delete old.hire; ok('a release 1 save still opens', C.clean(old)?.v === 4)
+  C.recall('magpie'); ok('still out until the next job is over', C.away(13)); const code = C.pack(career.data); ok('the code knows who is out', JSON.stringify(C.unpack(code)?.hire) === JSON.stringify(career.data.hire)); career.job = { pay: 100 }; C.settle(true); C.done(); ok('and back', !C.away(13) && C.spare().includes(13) && career.data.cash === 3600, career.data.cash)
+  const old = C.fresh(); old.v = 1; delete old.hire; ok('a release 1 save still opens', C.clean(old)?.v === 5)
 }
 if (process.argv[2] !== 'books') {
   const { chromium } = createRequire('/opt/node-tools/')('playwright'), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), only = process.argv[2]

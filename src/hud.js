@@ -30,7 +30,7 @@ export function fitHud(width) {
 const TINY = { // 3x5, one octal digit per row
   0: 75557, 1: 26227, 2: 71747, 3: 71717, 4: 55711, 5: 74717, 6: 74757, 7: 71111, 8: 75757, 9: 75717,
   A: 25755, B: 65656, C: 34443, D: 65556, E: 74647, F: 74644, G: 34553, H: 55755, I: 72227, J: 11152, K: 55655, L: 44447, M: 57755, N: 65555,
-  O: 25552, P: 65644, Q: 25573, R: 65655, S: 34216, T: 72222, U: 55557, V: 55552, W: 55775, X: 55255, Y: 55222, Z: 71247, '-': '00700', '.': '00002', '/': 11244, ':': '02020', '+': '02720',
+  O: 25552, P: 65644, Q: 25573, R: 65655, S: 34216, T: 72222, U: 55557, V: 55552, W: 55775, X: 55255, Y: 55222, Z: 71247, '-': '00700', '.': '00002', ',': '00024', '/': 11244, ':': '02020', '+': '02720',
 }
 const BIG = { // 5x7, one hex byte per column, low bit on top
   0: '3E5149453E', 1: '00427F4000', 2: '4261514946', 3: '2141454B31', 4: '1814127F10', 5: '2745454539', 6: '3C4A494930', 7: '0171090503', 8: '3649494936', 9: '064949291E',
@@ -77,7 +77,7 @@ export const polar = (x, y, a, r) => [x + Math.sin(a) * r, y - Math.cos(a) * r]
 export const hand = (x, y, a, r, c, from = 0) => line(...polar(x, y, a, from), ...polar(x, y, a, r), c)
 
 const v = new Vector3(), d = new Vector3()
-function toScreen(p) { v.copy(p).project(camera); return { x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2, ok: v.z < 1 } }
+export function toScreen(p) { v.copy(p).project(camera); return { x: (v.x + 1) * W / 2, y: (1 - v.y) * H / 2, ok: v.z < 1 } }
 const project = toScreen, ray = (az, el) => d.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).multiplyScalar(500).add(camera.position)
 
 // Pixel missiles for the reel, one per ammo type
@@ -179,10 +179,11 @@ function bracket(q, r, a, k, c) { // four corners round a target
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
 }
 const under = (x, y, m) => { const b = quest.box; return b && x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m } // the phone lies on top of whatever is there
-function drawTargets(f, seeker, inside, t) {
+function drawTargets(f, seeker, inside, t, dock) {
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
   if (player.hp < LOW && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
+  if (dock && !(quest.stage && quest.mark.p.distanceTo(dock.p) < 3000)) marks.push([dock, '#7ce0cc'])
   if (race.active) marks.push([race.mark, AMBER])
   if (front.on && front.goal && Math.hypot(front.goal.x - f.pos.x, front.goal.z - f.pos.z) > 260) marks.push([front.mark, front.goal.own > 0 ? '#7ce0cc' : AMBER])
   for (const [e, RED] of marks) {
@@ -194,7 +195,7 @@ function drawTargets(f, seeker, inside, t) {
       else if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
       name(e, km, q.x + 1, q.y + 13, RED)
     } else { // arrow at the edge of the screen
-      const a = Math.atan2(-cs.y, cs.x); let x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - 70)
+      const a = Math.atan2(-cs.y, cs.x); let x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - (W < H ? 150 : 70))
       if (under(x, y, 12)) { const b = quest.box; if (W < H) y = b[3] + 16; else x = b[0] > W / 2 ? b[0] - 16 : b[2] + 20 + (e.tag ? e.tag.length * 6 + 24 : 20) }
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
       if (S.includes(e)) bracket({ x: x + Math.cos(a) * 3, y: y + Math.sin(a) * 3 }, 9, Math.PI / 4, .5, RED)
@@ -230,7 +231,7 @@ const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} F
 const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const WALK_KEYS = 'W/A/S/D TURN   SPACE MORE GAS   Q STOP   H REEL IN   P MENU', walkPad = ps => `L STICK TURN   ${ps ? 'R2' : 'RT'} MORE GAS   D-PAD DOWN REEL IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
-export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out }) { // out: on a spacewalk
+export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock }) { // out: on a spacewalk
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = (f.pos.y - (aloft(f.pos.y) ? MOON : 0)) * 3, quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = (f.pos.y - floor) * 3
@@ -284,7 +285,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   }
   if (alive) { if (!dark) drawMinimap(f, inside, touch, t); if (!f.spec.rocket) drawReel(inside, touch) }
   drawHeat(touch, t)
-  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket) drawTargets(f, seeker, inside, t); drawThreat(f, inside, touch, controller) }
+  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket) drawTargets(f, seeker, inside, t, dock); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text('HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (going) { big('EJECT', mid, top, blink ? RED : '#ffe9a0', 1); if (!touch) text(controller ? controller[0] === 'P' ? 'CROSS' : 'A' : 'SPACE', mid, top + 11, CREAM, 1, true) }

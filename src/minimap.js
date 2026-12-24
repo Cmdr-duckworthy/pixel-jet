@@ -18,6 +18,8 @@ import { threat } from './threat.js'
 import { heat } from './heat.js'
 import { station } from './station.js'
 import { orbiters } from './orbiters.js'
+import { world } from './worlds.js'
+import { known } from './scan.js'
 import { MOON, aloft, lunar } from './lunar.js'
 
 const R = 33, D = R * 2 + 1, O = R + 3, M = 128, BUDGET = 260, INK = '#110f1c', EDGE = '#55597a', CREAM = '#fffdf5', RED = '#ff6a4a', BLUE = '#8fb4ff', AMBER = '#ffd070', TEAL = '#7ce0cc', GREEN = '#86f0a8'
@@ -25,10 +27,11 @@ const c = document.createElement('canvas'), g = c.getContext('2d')
 const img = g.createImageData(D, D), cells = new Uint32Array(M * M), kept = new Int32Array(M * M * 2).fill(1e9), rough = new Uint8Array(M * M)
 const STEPS = [16, 32, 60, 180, 300, 900], rgb = (r, g, b) => (255 << 24 | b << 16 | g << 8 | r) >>> 0, out = new Uint32Array(img.data.buffer), BLANK = rgb(52, 50, 78)
 export const minimap = { x: 0, y: 0, r: O, unit: 60, marks: 0 } // unit: how far one pixel is; the tests look here
-let moon = false, soon = false, next = 0, turn = 0, list = null, at = ''
+let there = 0, moon = false, soon = false, next = 0, turn = 0, list = null, at = ''
 
 const wanted = f => aloft(f.pos.y) ? f.pos.y - MOON > 9000 ? 5 : f.pos.y - MOON > 2500 ? 3 : 2 : f.pos.y > 40000 ? 5 : f.pos.y > HIGH * 2 ? 4 : f.pos.y > HIGH || f.speed > 700 ? 3 : f.tank && !f.spec.ship ? 0 : f.spec.heli || f.speed < 110 ? 1 : 2
 function cell(x, z, u) { // the colour of one cell; true in `soon` when its roads are not known yet
+  if (moon && world.i) { soon = false; const h = lunar(x, z), l = Math.max(-1, Math.min(1, (lunar(x + u, z + u) - h) / u * 4)), k = 1 - l * .4, c = world.card.map[h < -90 ? 0 : h < 40 ? 1 : h < 130 ? 2 : 3]; return rgb(...c.map(v => Math.max(20, Math.min(255, v * k)))) }
   if (moon) { soon = false; if (Math.abs(x) < Math.max(45, u * .6) && Math.abs(z) < 700) return rgb(48, 44, 66); const l = Math.max(-1, Math.min(1, (lunar(x + u, z + u) - lunar(x, z)) / u * 4)); return rgb(146 - l * 60, 144 - l * 60, 154 - l * 56) } // lit from the side
   if (deck(x, z)) return rgb(74, 74, 98)
   const h = u < 200 ? height(x, z) : (fbm(x / 2600, z / 2600, 1, u < 500 ? 3 : 2) - .42) * 220; soon = false // from space only the broad lie of the land, or it would be nothing but specks
@@ -53,9 +56,9 @@ const rim = document.createElement('canvas'), full = O + 1, size = full * 2 + 1;
 function metal() { // the ring round it, drawn once
   rim.width = rim.height = size; const live = hudParts.swap(rim.getContext('2d')); disc(full, full, full, INK); disc(full, full, O, EDGE); disc(full, full, O - 1, INK); hudParts.g.globalCompositeOperation = 'destination-out'; disc(full, full, R, INK); hudParts.swap(live)
 }
-const v = new Vector3(), HERE = { x: 0, z: 0 } // the moon base
+const v = new Vector3(), HERE = { x: 0, z: 0 } // the moon base, or the light on a far world
 function paint(f, t, m) {
-  const step = wanted(f), u = STEPS[step]; if (u !== minimap.unit || moon !== aloft(f.pos.y)) { moon = aloft(f.pos.y); minimap.unit = u; kept.fill(1e9); at = '' }
+  const step = wanted(f), u = STEPS[step]; if (u !== minimap.unit || moon !== aloft(f.pos.y) || there !== world.i) { moon = aloft(f.pos.y); there = world.i; minimap.unit = u; kept.fill(1e9); at = '' }
   v.set(0, 0, -1).applyQuaternion(f.q); if (f.tank) turn = f.tYaw; else if (Math.hypot(v.x, v.z) > .25) turn = Math.atan2(v.x, -v.z) // a tank's map turns with its turret, like the picture. Straight up or down says nothing about the way ahead
   g.clearRect(0, 0, size, size); land(f, u); if (rim.width !== size) metal(); g.drawImage(rim, 0, 0); const live = hudParts.swap(g), s = Math.sin(turn), k = Math.cos(turn), beat = t % .5 < .25; minimap.marks = 0
   const put = (p, draw, keep, far = 1) => { // keep: stays on the rim when it is further off
@@ -67,7 +70,7 @@ function paint(f, t, m) {
   const ring = col => (x, y) => { const n = m + 2; disc(x, y, n + 1, INK); disc(x, y, n, col); disc(x, y, n - 2, INK); if (beat) px(x, y, 1, 1, col) }
   const roof = col => (x, y) => { px(x - 3, y - 4, 7, 9, INK); px(x - 2, y - 3, 5, 7, col); for (const i of [-2, 0, 2]) px(x, y + i, 1, 1, INK) } // a runway
   if (front.on) for (const n of front.nodes) put(n, dot(n.own > 0 ? TEAL : RED, n.cap ? m + 1 : m))
-  if (moon) put(HERE, roof(TEAL), true, 1e9); else if (f.spec.ship) put(nearestDock(Math.floor(f.pos.x / SIZE), Math.floor(f.pos.z / SIZE)).pier, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9); else { const h = front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); put(h, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9) }
+  if (moon) { const b = world.i ? known().beacon : [0, 0]; if (b) { HERE.x = b[0]; HERE.z = b[1]; put(HERE, roof(TEAL), true, 1e9) } } else if (f.spec.ship) put(nearestDock(Math.floor(f.pos.x / SIZE), Math.floor(f.pos.z / SIZE)).pier, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9); else { const h = front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); put(h, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9) }
   if (!f.tank && !moon) put(CARRIER, roof(BLUE), false)
   if (f.falling) put(f.home, ring(AMBER), true, 1e9)
   if (f.spec.orbit && !moon && f.pos.y > HIGH) for (const s of orbiters.up) put(s.p, dot(TEAL), true, 1e9)

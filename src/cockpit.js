@@ -1,6 +1,8 @@
 // One cockpit per plane, each after the real one: the Su-27, the Gripen, the F-22, the F-35B, the SR-72 after the SR-71 and X-15, the Ag Cat, the P-51, the B-25, the A-10, the C-130J.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
 import { aloft, lunar } from './lunar.js'
+import { world } from './worlds.js'
+import { nameOf } from './scan.js'
 import { Vector3 } from 'three'
 import { hudParts, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
 import { surface, blockAt } from './world.js'
@@ -71,7 +73,7 @@ fan.sort((a, b) => a.a - b.a)
 let beam = 0, inks, swept = 0
 const AMBERS = ['#1a100c', '#3a2214', '#6b4018', '#a86a24', '#e8b050', '#ffe9a0'], GREENS = ['#0c1a12', '#143a24', '#1f6b3c', '#3fa862', '#86f0a8', '#d8ffe0'], GREYS = ['#242133', '#4c495d', '#686077', '#8b8396', '#c5cad6', '#fffdf5'], BLUES = ['#142850', '#24563f', '#3f8050', '#8fa860', '#d8c890', '#fffdf5']
 export function sweep(f, heading, t) { // only while someone can see it; after a break the whole fan is painted at once
-  const moon = aloft(f.pos.y), ramp = moon ? GREYS : cockpitOf(f).ramp; if (inks !== ramp) { inks = ramp; rg.clearRect(0, 0, 82, 44) } // another jet, another screen
+  const moon = aloft(f.pos.y), ramp = moon ? world.i ? AMBERS : GREYS : cockpitOf(f).ramp; if (inks !== ramp) { inks = ramp; rg.clearRect(0, 0, 82, 44) } // another jet, another screen
   const n = Math.abs(t - swept) > .1 ? fan.length : 26; swept = t
   for (let i = 0; i < n; i++) {
     const p = fan[beam = (beam + 1) % fan.length], a = heading + p.a, x = f.pos.x + Math.sin(a) * p.r * 42, z = f.pos.z - Math.cos(a) * p.r * 42, h = moon ? lunar(x, z) : surface(x, z)
@@ -200,7 +202,7 @@ export const COCKPITS = {
     text('MACH', 131, 303, '#7197a5'); text('30', 239, 325, '#7197a5');
     const m = map(404, 302, BLUES, false), C = '#7fe8ff'
     return [throttle(), s => { big(mach(s).toFixed(1), 131, 312, CREAM, 0, false); bar(131, 325, 104, mach(s) / 30, C); text(s.f.retro > .05 ? 'REVERSE' : s.f.space ? 'THRUSTER' : 'ENGINES', 131, 335, s.f.retro > .05 ? AMBER : C); bar(131, 343, 104, s.f.throttle, s.f.throttle > .75 ? AMBER : C); text(AMMO[sel].name, 131, 351, CREAM); for (let i = 0; i < 6; i++) px(200 + i * 6, 350, 4, 7, i < missileCount() ? AMBER : '#242133') },
-      s => { const moon = aloft(s.f.pos.y), far = s.f.pos.y > 130000; text(far ? 'FAR' : 'HALO', 264, 303, '#7197a5'); text(moon ? 'MOON' : 'EARTH', 264, 351, '#7197a5'); for (let i = 0; i < 40; i++) px(286, 311 + i, 1, 1, i % 4 ? '#273663' : '#7197a5'); px(283, 309, 7, 2, CREAM); px(284, 350 - Math.min(41, s.ft / (moon ? 600000 : far ? 900000 : 333000) * 41), 5, 3, C); text('FT', 300, 311, '#7197a5'); text(pad(s.ft, 6), 315, 311, CREAM); text('KT', 300, 321, '#7197a5'); text(pad(s.kt, 5), 315, 321, CREAM); text('G', 300, 331, '#7197a5'); text(s.f.g.toFixed(1), 315, 331, CREAM) }, horizon(362, 330, 17, 20),
+      s => { const moon = aloft(s.f.pos.y), far = s.f.pos.y > 130000; text(far ? 'FAR' : 'HALO', 264, 303, '#7197a5'); text(moon ? world.i ? nameOf(world.i).replace('A NEW ', '').slice(0, 5) : 'MOON' : 'EARTH', 264, 351, '#7197a5'); for (let i = 0; i < 40; i++) px(286, 311 + i, 1, 1, i % 4 ? '#273663' : '#7197a5'); px(283, 309, 7, 2, CREAM); px(284, 350 - Math.min(41, s.ft / (moon ? 600000 : far ? 900000 : 333000) * 41), 5, 3, C); text('FT', 300, 311, '#7197a5'); text(pad(s.ft, 6), 315, 311, CREAM); text('KT', 300, 321, '#7197a5'); text(pad(s.kt, 5), 315, 321, CREAM); text('G', 300, 331, '#7197a5'); text(s.f.g.toFixed(1), 315, 331, CREAM) }, horizon(362, 330, 17, 20),
       s => clip(386, 302, 116, 57, () => m(s)), warnings(290, 344, 26), sideStick()]
   } },
   // Plain grey, two of every engine dial, a wide glass and a list of what hangs under the wings
@@ -262,3 +264,4 @@ export function drawCockpit(s, input) { // s: the flight and its figures
   hudParts.g.drawImage(made[s.f.ride].c, -FX, -FY); for (const p of made[s.f.ride].parts) if (!s.dark || p.metal) p(s)
   return C
 }
+COCKPITS[19] = { ...COCKPITS[13], T: { panel: '#c9c4b0', edge: '#f3e4cf', deep: '#2f6a6e', label: '#110f1c' } } // the Albatross borrows the cargo plane's dials, in white

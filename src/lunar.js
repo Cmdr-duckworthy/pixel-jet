@@ -3,16 +3,19 @@
 // flip() turns a place on one side into the same place on the other. How high something is always says which side it is on: see aloft()
 import { Vector3, Vector4 } from 'three'
 import { hash, noise, ss } from './height.js'
+import { world, terrain } from './worlds.js'
 export const MOON = 400000, HALFWAY = 300000, SPLIT = 350000, LUNE = 60000 // LUNE: the moon's radius. SPLIT: nothing is ever this high, it only tells the two sides apart
 const BOTH = 900000 // a height on one side plus the same height on the other
 export const aloft = y => y > SPLIT
 export const lost = p => p.y > HALFWAY && p.y < SPLIT || p.y > BOTH - HALFWAY // past the middle, so it belongs to the other side
 export const flip = p => p.set(p.x, BOTH - p.y, -p.z)
+export const past = p => p.set(p.x, 2 * (BOTH - HALFWAY) - p.y, -p.z) // the same from one far world to the next: still aloft, but coming down
+export function load(i) { if (world.i === i) return; world.i = i; for (const d of dents) d.w = 0 } // another world in the far slot
 // How big craters get, how likely, how deep for their width, and the seed. The same list is written into the shader below
 const PITS = [[14000, .75, .05, 301], [4200, .7, .09, 311], [1300, .6, .12, 321], [420, .6, .14, 331], [140, .55, .14, 341]]
 export const dents = Array.from({ length: 8 }, () => new Vector4(0, 0, 1, 0)) // craters the player made: x, z, radius, depth
 let dent = 0
-export function bomb(x, z, r) { if (Math.hypot(x, z) < 900 + r) return; // the base mends itself
+export function bomb(x, z, r) { if (!world.i && Math.hypot(x, z) < 900 + r) return; // the base mends itself
   dents[dent++ % dents.length].set(x, z, r, r * .22) }
 // Where on the moon the base stands. It is at 0, 0 in every sum, so it is the craters that move. z: 1 if the ground is level there, 0 before anyone has landed
 export const spot = new Vector3(0, 0, 1)
@@ -22,21 +25,23 @@ function pit(x, z, [S, many, deep, s]) {
   const r = S * (.1 + .14 * hash(i, k, s + 1)), m = .5 * S - 1.6 * r
   return bowl(Math.hypot(x - (i + .5) * S - (hash(i, k, s + 2) * 2 - 1) * m, z - (k + .5) * S - (hash(i, k, s + 3) * 2 - 1) * m) / r, deep * r)
 }
-export function lunar(x, z) { // height of the ground, from MOON
+export function lunar(x, z) { // height of the ground, from MOON, on whichever world is there
+  if (world.i) { let h = terrain(x, z); for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w); return h }
   const wild = spot.z ? ss(900, 2600, Math.hypot(x, z)) : 1, X = x + spot.x, Z = z + spot.y; let h = 0 // level around the base
   if (wild) { h = (noise(X / 3000, Z / 3000, 351) - .5) * 110 + (noise(X / 800, Z / 800, 352) - .5) * 26; for (const p of PITS) h += pit(X, Z, p); h *= wild }
   for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w)
   return h
 }
 // The shader half. eh() and en() are hash() and noise() again, from space.js
-export const PITTED = /* glsl */`
-uniform vec3 spot;
-vec3 bowl(vec2 o,float r,float deep){ // slope along x and z, then height
+export const BOWL = /* glsl */`vec3 bowl(vec2 o,float r,float deep){ // slope along x and z, then height
   float l=length(o),t=l/r,d=deep*r,h,s;if(t>=1.6)return vec3(0.);
   if(t<1.){h=d*(1.25*t*t-1.);s=2.5*t*deep;if(h<-.8*d){h=-.8*d;s=0.;}}else{float u=1.-(t-1.)/.6;h=d*.25*u*u;s=-deep*.5/.6*u;}
   return vec3(o/max(l,.01)*s,h);
 }
-vec3 pit(vec2 p,float S,float many,float deep,int s){
+`
+export const PITTED = /* glsl */`
+uniform vec3 spot;
+${BOWL}vec3 pit(vec2 p,float S,float many,float deep,int s){
   vec2 c=floor(p/S);int x=int(c.x),z=int(c.y);if(eh(x,z,s)>many)return vec3(0.);
   float r=S*(.1+.14*eh(x,z,s+1));return bowl(p-(c+.5)*S-(vec2(eh(x,z,s+2),eh(x,z,s+3))*2.-1.)*(.5*S-1.6*r),r,deep);
 }

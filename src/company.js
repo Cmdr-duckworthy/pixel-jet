@@ -11,8 +11,12 @@ import { padAt, dig } from './rocket.js'
 import { tow } from './tow.js'
 import { walk } from './walk.js'
 import { MOON, aloft, lunar, spot } from './lunar.js'
+import { world, site } from './worlds.js'
+import { known } from './scan.js'
+import * as sfx from './audio.js'
+import * as luna from './moonbase.js'
 import { DROP } from './raise.js'
-import { height, baseDist, strip, BASE } from './height.js'
+import { height, hash, baseDist, strip, BASE } from './height.js'
 import { life } from './life.js'
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), mark = new Vector3(), place = () => career.job.at
@@ -71,4 +75,32 @@ export const moon = {
       if (n < 6) { c.moon = n; write() } dig(n, f)
     }
   }, stop: () => { tow.ready = false; return [] },
+}
+// The way to the next world: up to the moon, down its railgun, and a light left wherever it was good to land
+let told = 0
+export const far = {
+  limit: 1e6, call: 'THERE IS A RED DOT PAST THE MOON. THE GUN CAN REACH IT. WE SHOULD KNOCK FIRST', late: '',
+  find(f) { told = 0; career.data.ch = Math.max(career.data.ch, 5); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'MOON', p: mark } },
+  step(dt, t, f, on, left, alive) {
+    const { mark: m } = quest, tell = (n, say) => { if (told < n) { told = n; return { say } } }; if (!alive) return
+    if (!aloft(f.pos.y)) { m.tag = 'MOON'; mark.copy(f.pos).setY(f.pos.y + 3000); return }
+    if (!world.i) { luna.rail(0, mark); mark.y += MOON + 12; m.tag = 'RAILGUN'; return tell(1, 'LAND ON THE STRIP. I HAVE TURNED THE GUN ROUND FOR YOU') }
+    if (known().beacon) return { won: 'I CAN SEE IT. ONE LIGHT ON A WHOLE WORLD. COME HOME AND TELL ME' }
+    const h = Math.max(60, f.pos.y - MOON - lunar(f.pos.x, f.pos.z)), k = Math.min(400, h) / Math.max(20, f.speed); mark.set(f.pos.x + f.vel.x * k, 0, f.pos.z + f.vel.z * k); mark.y = MOON + lunar(mark.x, mark.z) + 14; m.tag = f.landed ? 'HERE' : 'ANYWHERE'
+    return f.landed ? tell(3, 'YOU ARE STANDING ON IT. LEAVE THE LIGHT ON. THAT IS WHERE HOME WILL BE') : tell(2, 'KEEP IT IN THE MIDDLE OF THE GLASS. THE CARD FILLS ITSELF IN. THEN LAND ANYWHERE FLAT')
+  }, stop: () => [],
+}
+// Three pictures from the air and a landing at the light. It starts there, too: see camp() in main.js
+let shots = 0, places = []
+export const survey = {
+  limit: 1e6, call: 'THE GROUND THERE HAS NEVER BEEN TIRED. TAKE THREE PICTURES. LOW ONES', late: '',
+  find() {
+    const [x, z] = known(1).beacon ?? site(0), d = career.data.day; shots = 0; places = [0, 1, 2].map(i => { const a = hash(d, i, 641) * 1.6 + i * 2.1, r = 1500 + hash(d, i, 642) * 1700; return [x + Math.sin(a) * r, z + Math.cos(a) * r] })
+    mark.set(places[0][0], MOON + lunar(...places[0]) + 40, places[0][1]); return { name: 'PICTURE 1', p: mark }
+  },
+  step(dt, t, f, on, left, alive) {
+    if (!on || !alive || !world.i) return; const { mark: m } = quest, b = known().beacon ?? site(0), to = places[shots] ?? b; mark.set(to[0], MOON + lunar(...to) + 40, to[1]); m.tag = shots < 3 ? 'PICTURE ' + (shots + 1) : 'THE LIGHT'
+    if (shots > 2) return f.landed && f.speed < 4 && flat(f.pos, mark) < 420 ? { won: 'GOOD GROUND. RED GROUND. I AM PUTTING THESE ON MY WALL' } : undefined
+    if (flat(f.pos, mark) < 170 && f.pos.y - mark.y < 260) { shots++; sfx.notch(); sfx.snap(); return { say: ['ONE. LOVELY. A BIT LOWER NEXT TIME', 'TWO. IS THAT DUST GOING UP', 'THREE. NOW COME DOWN BY THE LIGHT'][shots - 1] } }
+  }, stop: () => [],
 }
