@@ -51,6 +51,14 @@ vec3 heavens(vec3 c,vec3 low,float up){ // up: how far above the horizon. low: t
 // Air too fast to get out of the way: a glowing sheath, brightest at the nose. Like the vapour in jet.js it leaves the ink outline's marks alone
 export const heatOf = f => { const v = f.speed, there = aloft(f.pos.y), y = f.pos.y - (there ? MOON : 0); if (v < 900 || f.landed || there && !world.card) return 0
   const air = (y > 2900 ? .15 * Math.exp((2900 - y) / 9000) : 1) * (there ? world.card.air : 1), k = Math.min(1, Math.max(0, (air * (v / 1000) ** 3 - .1) / .2)); return k * Math.min(1, (v - 900) / 200) }
+// Space is empty, so nothing would show how fast you go. Specks of dust hang all round the camera and draw out into lines with speed
+const MOTES = 90, BOX = 260, motes = Array.from({ length: MOTES * 3 }, () => Math.random() * BOX), dust = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(MOTES * 6), 3).setUsage(THREE.DynamicDrawUsage)), new THREE.LineBasicMaterial({ color: 0xc9d4e8, fog: false, depthWrite: false })); dust.frustumCulled = false; dust.visible = false; dust.renderOrder = 1
+export function showDust(f, on, eye, scene) {
+  if (!dust.parent) scene.add(dust); dust.visible = on && f.speed > 12; if (!dust.visible) return
+  const l = Math.min(34, .4 + f.speed * .022) / f.speed, p = dust.geometry.attributes.position, a = p.array, { x: vx, y: vy, z: vz } = f.vel, wrap = (v, c) => ((v - c) % BOX + BOX * 1.5) % BOX - BOX / 2
+  for (let i = 0, k = 0; i < MOTES * 3; i += 3) { const x = wrap(motes[i], eye.x), y = wrap(motes[i + 1], eye.y), z = wrap(motes[i + 2], eye.z); a[k++] = x; a[k++] = y; a[k++] = z; a[k++] = x - vx * l; a[k++] = y - vy * l; a[k++] = z - vz * l }
+  dust.position.copy(eye); p.needsUpdate = true
+}
 let sheath = null
 export function stepGlow(dt, f, o, NOISE) { // o: the plane's model. Returns how hot it is, 0 to 1
   const hot = o ? heatOf(f) : 0

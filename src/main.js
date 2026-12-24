@@ -3,8 +3,8 @@ import { sky, holes } from './clouds.js'
 import { stepStorm, stormAt, strikeNear, weather, rough, calm } from './storm.js'
 import { wild, stepWild, calmWild, swirl, spoutAt, fogAt, lightsAt } from './wild.js'
 import { skyTime, scene, camera, render, renderer, NOISE, aimSun, stats, resize, clock, setClock, warm, W, H } from './render.js'
-import { topAt, Flight, JETS, CLIMB, HIGH, EDGE, burn, DT, TICK, G, setStep, sweet } from './flight.js'
-import { stepGlow } from './space.js'
+import { Flight, JETS, CLIMB, HIGH, EDGE, burn, DT, TICK, G, setStep, sweet } from './flight.js'
+import { stepGlow, showDust } from './space.js'
 import * as halo from './station.js'
 import { MOON, aloft, lost, flip, past, load, lunar, dents, spot as landing } from './lunar.js'
 import { world as globe, WORLDS, site } from './worlds.js'
@@ -581,11 +581,29 @@ function fly() {
   wasAt.copy(f.pos)
   if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(canRail(f) && t % 8 < 4 ? (gp.name ? 'D-PAD DOWN' : pad.on ? 'TAP RAILGUN' : 'H') + (aloft(f.pos.y) ? gun.far && t % 16 < 8 ? ' TWICE FOR ' + nameOf(1) : ' TO RAILGUN HOME' : ' TO RAILGUN TO THE MOON') : gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.point && pad.auto ? `${pad.up ? 'PUSH UP' : 'PULL DOWN'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, halo.station.near ? halo.floor : aloft(f.pos.y) ? level : ground); if (f.throttle < .1 && f.v > 20 && !halo.station.near) fx.dust(f, regolith); return }
   if (gun.on) { stepRail(DT, f, { punch }); over(); return }
-  const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  f.limit = f.space ? pace() : Infinity; const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
-  if (f.touch(level)) { fx.hooks.feat('land'); if (halo.station.near) { fx.say('HALO STATION'); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!halo.station.near) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
+  if (f.touch(level)) { fx.hooks.feat('land'); if (halo.station.near) { fx.say('HALO STATION'); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (f.space) f.throttle = 0; else if (pad.point && pad.auto) f.throttle = Math.min(f.throttle, .3); fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!halo.station.near) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1 && !(pad.point && pad.auto)) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down && !f.spec.fixed) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && !f.spec.fixed && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
+}
+// Space, from behind: every kind of stick points the plane across the screen, and it stays the right way up
+let rising = false
+function spaceSteer(x, y) {
+  const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 40), s = input.steer = { x, y }; rising = y > .2; if (f.landed) return
+  lineUp()
+  const { near, p } = halo.station, deck = near && f.pos.y > p.y - 25; if (f.wheels && y < .4 && f.away <= 0 && (!deck || halo.floor(f.pos.x, f.pos.z) === p.y)) { const here = level(f.pos.x, f.pos.z), side = level(f.pos.x - f.vel.z / v * 6, f.pos.z + f.vel.x / v * 6) - here, rise = (level(f.pos.x + f.vel.x * .3, f.pos.z + f.vel.z * .3) - here) / (v * .3); s.y = Math.abs(side) > 2.4 ? Math.max(s.y, .3) : Math.min(s.y, clamp((rise - .05 - f.vel.y / v) * 6, -1, 1)) } // with the wheels out it settles, though not on the side of a hill
+  if (deck || aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 700) for (const t of [.25, .6, 1, 1.6]) { const X = f.pos.x + f.vel.x * t, Z = f.pos.z + f.vel.z * t, need = ((deck ? halo.floor(X, Z) + (f.wheels ? f.spec.stand - 3.5 : 10) : lowest(X, Z)) - f.pos.y) / (v * t) - f.vel.y / v; if (need > 0) s.y = clamp(Math.max(s.y, need * 5), -1, 1) } // held down there it means land, not dig
+}
+// How fast a full throttle goes here: slower the closer the ground or the station gets, as long as it is flying that way
+function pace() {
+  const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 1)
+  if (aloft(f.pos.y)) { const h = f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y); return Math.max(105, h * .5 + (f.vel.y > .1 * v && (h > 150 || rising) ? 300 + h * 2 : 0)) }
+  const { station } = halo; if (!station.built) return Infinity
+  const d = off.subVectors(station.p, f.pos).length(), on = off.dot(f.vel) / v // how far off it is, and how far until the closest it will get
+  if (d < 1100 && f.away <= 0 && Math.abs(station.p.y - f.pos.y) < 200) return 105 // over the strip
+  if (on < -.8 * d) return 250 + d * .8
+  return d * d - on * on > 3000 ** 2 && d > 4000 ? Infinity : clamp((d - 1300) * .45, 105, 1e5)
 }
 // Space, phones: pointing roughly at the way in to a landing strip with the thumb at rest, it lines itself up. A thumb pushed all the way always wins
 const lane = new THREE.Vector3()
@@ -605,11 +623,8 @@ function flyTo(x, y) {
   const { clamp } = THREE.MathUtils, k = f.spec.slow, v = Math.max(f.speed, 40 * k), air = v / k
   fwd.set(0, 0, -1).applyQuaternion(f.q); mark = null
   if (pad.auto) input.throttle = clamp((autoThrottle(y || Math.max(held, 0), v, x) - f.throttle) * 6, -1, 1)
-  input.steer = f.space ? { x, y } : undefined
+  if (f.space) { held = 0; input.throttle = pad.auto && !f.landed ? 1 : input.throttle; spaceSteer(x, y); if (x || y) mark = aimed.copy(f.pos).addScaledVector(fwd, 300).addScaledVector(off.set(1, 0, 0).applyQuaternion(f.q), x * 110).addScaledVector(up.set(0, 1, 0).applyQuaternion(f.q), y * 80); if (!f.landed) return }
   if (f.landed) { held = 0; input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
-  if (f.space) lineUp()
-  if (f.space && aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 700) for (const s of [.25, .6, 1, 1.6]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) - f.pos.y) / (v * s) - f.vel.y / v; if (need > 0) y = input.steer.y = clamp(Math.max(y, need * 5), -1, 1) } // a thumb held down there means land, not dig
-  if (f.space) { held = 0; if (x || y) mark = aimed.copy(f.pos).addScaledVector(fwd, 300).addScaledVector(off.set(1, 0, 0).applyQuaternion(f.q), x * 110).addScaledVector(up.set(0, 1, 0).applyQuaternion(f.q), y * 80); return }
   // Level axes around the way it is flying: side to the right, over straight up from the path
   const go = way.copy(f.vel).divideScalar(v), side = off.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(f.q); side.normalize()
   const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
@@ -668,8 +683,7 @@ const lowest = (x, z) => { // with the wheels down over water: just above the ca
 }
 function autoThrottle(y, v, turn = 0) { // turn: how hard, to slow down for a tight one
   if (f.landed) return y > .5 ? 1 : y > .15 ? .3 : 0 // push to roll, let go to brake
-  if (f.space && aloft(f.pos.y)) return clampT(Math.sqrt(THREE.MathUtils.clamp((f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)) * .5 + (y > .1 && f.vel.y > 0 ? 500 : 0), 105, 6700) / topAt(f.pos.y))) // slower the lower it is
-  if (f.space) { const d = f.pos.distanceTo(halo.station.p); return clampT(Math.sqrt((d < 1500 ? 105 : THREE.MathUtils.clamp(d * .4 - 480, 105, 6700)) / 6700)) } // slower the closer the station is
+  if (f.spec.orbit && y > .5) return 1 // on its way up to space
   if (f.away > 0) return 1
   const landing = !race.active && y < -.2 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 70 || f.wheels && y < .2 // holding down near the ground means land
   return clampT(.45 + ((landing ? 105 : f.spec.cruise ? f.spec.cruise + (f.spec.dash - f.spec.cruise) * THREE.MathUtils.smoothstep(f.pos.y, 3000, 18000) - 200 * turn * turn : 155 - 27 * turn * turn) - v / f.spec.slow) * .02 + Math.max(y, 0) * .3)
@@ -707,7 +721,7 @@ export function step() {
     if (pad.flip && !f.hovering && !f.spec.heli && !f.spec.rocket && !(pad.point && !gp.name)) input.pitch = -input.pitch
     // Seen from behind, up on the stick is up on the screen, also when the plane lies on its back. Settled when the stick leaves the middle, so a loop held on keeps going over
     if (Math.abs(input.pitch) < .05) sense = 0; else if (!sense) sense = !cockpit && !(pad.point && !gp.name) && off.set(0, 1, 0).applyQuaternion(f.q).y < -.1 && Math.abs(fwd.set(0, 0, -1).applyQuaternion(f.q).y) < .9 ? -1 : 1
-    if (sense < 0) input.pitch = -input.pitch
+    if (f.space && !cockpit && !input.steer && !f.hovering) { spaceSteer(THREE.MathUtils.clamp(input.roll + input.yaw, -1, 1), input.pitch); input.roll = input.pitch = input.yaw = 0 } else if (sense < 0) input.pitch = -input.pitch
   }
   halo.stepStation(DT, net.on ? Date.now() / 1000 : t); stepOrbiters(); if (!f.tank) carryAll(f, halo.carry)
   if (down.on) plunge()
@@ -751,6 +765,7 @@ export function step() {
   stepHeat(DT, t, T, !!dead, !rush.on && !front.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepTow(DT, f, !dead); stepWater(DT, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && (!f.spec.ship && !f.spec.rocket || career.job)) // a ship can't get to the towns that ring
   if (career.on) careerStep()
   gun.far = gun.free && !net.on && career.job?.kind !== 'moon'; stepScan(DT, f, !dead); stepFinds(DT, f, !dead, f.landed && f.speed < 4 && !baseDist(f.pos.x, f.pos.z)); stepMeteors(DT, f, !dead)
+  showDust(f, f.space && !f.landed && !dead && !gun.on, camera.position, scene)
   { const hot = stepGlow(DT, f, !dead && !f.tank ? body : null, NOISE); if (hot > .1) fx.jolt(hot * .3); reach(f.pos.y) }
   stepSonic(DT, dead || gun.on ? null : f, net.others(), seen > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, rush.on ? !rush.over : front.on ? front.flak : heat.stars > (f.spec.ship ? 0 : 3), f, !dead && (f.spec.ship || !f.tank && !f.landed)) // warships shoot back at a battleship straight away

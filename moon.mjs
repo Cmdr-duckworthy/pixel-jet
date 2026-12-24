@@ -38,7 +38,7 @@ if (!phone) {
   ok('it can be flown without one, about a minute', !s.dead && s.n + s.m > 40 && s.n + s.m < 110, s)
   s = await g(() => { const r = []; for (const [x, z] of [[5200, 3100], [-7400, 900], [2100, -8800]]) { put(x, 60, z, 0); const f = game.f; let n = 0, fall = 0; while (!f.landed && !game.dead && n++ < 3000) { f.throttle = 0; run(1); fall = Math.max(fall, -f.vel.y) } run(60); r.push({ n: n / 60, fall, ...at() }) } return r }); ok('settles slowly on open ground', s.every(r => r.landed && !r.dead && r.n > 3 && r.fall < 25), s); await shot('open')
   s = await g(() => { const f = game.f; let n = 0; while (n++ < 900 && (f.landed || up() < 60)) { f.throttle = .6; run(1, 'KeyS') } return { n, ...at() } }); ok('and takes off again', !s.dead && !s.landed, s)
-  s = await g(() => { put(5200, 300, 3100, 600, -1.2); let n = 0; while (!game.dead && n++ < 200) run(1); const hit = at(); run(200); return { hit, ...at() } }); ok('the ground is hard, and it starts again at the base', s.hit.dead && !s.dead && s.landed && Math.abs(s.x) < 40, s)
+  s = await g(() => { game.cockpit = true; put(5200, 300, 3100, 600, -1.2); let n = 0; while (!game.dead && n++ < 200) run(1); game.cockpit = false; const hit = at(); run(200); return { hit, ...at() } }); ok('the ground is hard, and it starts again at the base', s.hit.dead && !s.dead && s.landed && Math.abs(s.x) < 40, s)
   s = await g(() => { const was = game.lunar(4000, 4000), o = V(4000, 400000 + was + 5, 4000); game.fx.explode(o, 76); const now = game.lunar(4000, 4000); run(30); return { was, now, dent: game.dents.filter(d => d.w).length } }); ok('bombs leave craters', s.now < s.was - 5, s)
   s = await g(() => { game.dents.forEach(d => d.w = 0); return 1 })
 }

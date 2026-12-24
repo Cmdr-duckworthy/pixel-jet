@@ -61,7 +61,7 @@ s = await g(() => { const a = here().clone(), w = game.f.pos.clone(); game.fx.pl
 ok('stays put while the station flies on, and is repaired', s.slid < .5 && s.moved > 2000 && s.hp > 99, s)
 s = await g(() => { const f = game.f; let n = 0; while (n++ < 900 && (f.landed || here().z > -900)) { f.throttle = f.landed ? 1 : .2; run(1) } return { n, ...at() } }); ok('takes off out through the rings', !s.landed && !s.dead && s.z < -850, s)
 // Nothing goes through it, however fast
-for (const [n, x, y] of [['the outer ring', 430, 0], ['the inner ring', 0, 245]]) { s = await g(([x, y]) => { run(200); by(x, y, 2600, 6000, 1); let n = 0; while (!game.dead && n++ < 90) run(1); return { n, ...at() } }, [x, y]); ok('at Mach 27 it hits ' + n, s.dead, s) }
+for (const [n, x, y] of [['the outer ring', 430, 0], ['the inner ring', 0, 245]]) { s = await g(([x, y]) => { run(200); game.cockpit = true; by(x, y, 2600, 6000, 1); let n = 0; while (!game.dead && n++ < 90) run(1); game.cockpit = false; return { n, ...at() } }, [x, y]); ok('at Mach 27 it hits ' + n, s.dead, s) }
 s = await g(() => { run(200); return at() }); ok('and starts again on the station', !s.dead && s.landed && s.ft > 300000 && Math.abs(s.x) < 40, s)
 s = await g(() => { by(130, 120, 2600, 6000, 1); let n = 0; while (!game.dead && n++ < 60) run(1); return at() }); ok('between the rings there is room', !s.dead, s)
 // Home again, much too fast

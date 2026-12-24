@@ -64,7 +64,7 @@ export class Flight {
     this.pos.copy(pos)
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0 })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -100,17 +100,17 @@ export class Flight {
   }
   // sink: how fast the moon pulls it down. Little enough that any speed holds it up, and slow it settles like a feather
   // Out in space: no air and no weight. It goes where the nose points, the lever sets how fast, and to slow down it fires forwards out of the nose.
-  // steer: a phone's thumb, which turns the nose sideways and up by itself instead of rolling and pulling
+  // steer: seen from behind, left, right, up and down turn the nose that way across the screen, the right way up all the time. limit: how fast it is sensible to go here, which is what a full throttle gives
   coast({ pitch, roll, yaw, throttle, steer }) {
     if (!this.space) { this.space = true; if (this.throttle > .3) this.kick = .9 }
     this.kick = Math.max(0, this.kick - DT); this.power(throttle)
     f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q); this.bank = Math.atan2(-r.y, u.y)
     this.away -= DT; if (this.away > 0 && !pitch && f.y < .3) { pitch = .5; if (steer) steer.y = Math.max(steer.y, .5) } // up and away by itself after a take-off
-    const s = 1 - Math.exp(-7 * DT), top = topAt(this.pos.y), want = top * this.throttle ** 2
+    const s = 1 - Math.exp(-7 * DT), top = topAt(this.pos.y); this.sx += ((steer?.x ?? 0) - this.sx) * (1 - Math.exp(-11 * DT)); this.sy += ((steer?.y ?? 0) - this.sy) * (1 - Math.exp(-11 * DT)); const want = Math.min(top * this.throttle ** 2, this.limit) * (this.speed > 600 ? 1 - .45 * Math.min(1, Math.hypot(this.sx, this.sy)) : 1) // slower in a turn, so it is a tighter one
     if (this.barrel > 0) { this.barrel -= DT; if (this.barrel <= 1e-6) this.barrel = 0 }
     if (steer && !this.barrel) {
-      this.pr = this.rr = this.yr = 0; const up = clamp(Math.asin(clamp(f.y, -1, 1)) + steer.y * 1.1 * DT * 4, -1.45, 1.45), side = Math.atan2(f.x, -f.z) + steer.x * 1.1 * DT * 4
-      this.q.slerp(iq.setFromEuler(angles.set(up, -side, -steer.x * .7, 'YXZ')), 1 - Math.exp(-15 * DT))
+      this.pr = this.rr = this.yr = 0; const lag = DT / (1 - Math.exp(-15 * DT)), up = clamp(Math.asin(clamp(f.y, -1, 1)) + this.sy * 1.15 * lag, -1.45, 1.45), side = Math.atan2(f.x, -f.z) + this.sx * 1.3 * lag
+      this.q.slerp(iq.setFromEuler(angles.set(up, -side, -this.sx * (this.wheels ? .3 : .75), 'YXZ')), 1 - Math.exp(-15 * DT))
     } else {
       this.pr += (pitch * 1.3 - this.pr) * s; this.yr += (yaw * .9 - this.yr) * s
       this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
