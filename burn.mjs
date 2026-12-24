@@ -36,5 +36,12 @@ const parts = [async () => {
   // Salamander
   r = await g(() => { game.travel(0, 3); game.setRide(31); const f = game.f; let at; for (let i = 0; i < 40000 && !at; i++) { const x = (i % 200 - 100) * 90, z = Math.floor(i / 200 - 100) * 90; if ([0, 200, 400, 600, 800, 1000].every(d => game.lunar(x, z - d) < 17)) at = [x, z] } if (!at) return 'no lava'; window.hot = at; const up = () => { f.reset(V(at[0], 400090, at[1]), 0); f.wheels = f.landed = false; f.throttle = .3; f.vel.set(0, 0, -80) }; for (let k = 0; k < 6; k++) { up(); steps(200) } const s = f.store, v = f.speed, b = game.errand; game.act('KeyH'); steps(90); return [s, v, f.speed, f.store, !!game.dead] }); ok('it warms up over lava and lets it go in a burst', r[0] > .5 && r[2] > r[1] + 400 && r[3] < .2 && !r[4], r); await p.close()
 }]
+parts.push(async () => { // the far sky takes a browser seconds to build. Setting off must never wait for it: a long wait there lost Mitch the whole picture
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => ok('no page error', false, e.message))
+  await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; window.slow = true; const G = WebGL2RenderingContext.prototype, get = G.getProgramParameter; const ext = G.getExtension; G.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? {} : ext.call(this, n) }; G.getProgramParameter = function (x, k) { return k === 0x91B1 ? !slow : get.call(this, x, k) } })
+  await p.goto(`file://${process.env.HOME}/jet/dist/index.html`, { timeout: 90000 })
+  const r = await p.evaluate(() => { game.auto = false; game.play(14); const f = game.f, sky = () => 'trip' in game.scene.children.find(o => o.renderOrder === -10).material.uniforms, go = () => { game.step(); game.draw(); return sky() }; f.reset(f.pos.clone().set(0, 150000, 0), 0); f.wheels = f.landed = false; go(); game.travel(0, 1); f.pos.set(0, 426000, 9000); const early = go(); slow = false; return [early, go()] })
+  ok('the far sky waits until it is built, and then it is there', r.join() === 'false,true', JSON.stringify(r)); await p.close()
+})
 for (const [i, f] of parts.entries()) if (want(i)) await f()
 await b.close(); console.log('failures', fail); process.exit(fail ? 1 : 0)

@@ -167,8 +167,12 @@ const dome = deep => new THREE.ShaderMaterial({
     gl_FragColor=vec4(bank(mix(c,skyCol(v),sky[12].z*.95*(1.-away)),v,3000.),1.);}`, // a storm hides the sun and everything else up there
 })
 const near_ = dome(false), deep_ = dome(true), sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), near_)
-export const deepen = on => { const m = on ? deep_ : near_; if (sky.material !== m) sky.material = m }
-export const warmDeep = () => { const m = sky.material; sky.material = deep_; renderer.setRenderTarget(target); renderer.compile(sky, camera, scene); renderer.setRenderTarget(null); sky.material = m } // built ahead of the shot
+// The far sky takes seconds to build, so it is built in the background, and until it is there the near one stands in. Drawing with it any sooner makes the browser wait, and one that waits too long throws the whole picture away
+let asked = false, built = false
+export const warmDeep = () => { if (asked) return; asked = true; const m = sky.material; sky.material = deep_; renderer.setRenderTarget(target); renderer.compile(sky, camera, scene); renderer.setRenderTarget(null); sky.material = m }
+const ready = () => built ||= !!renderer.properties.get(deep_).currentProgram?.isReady()
+export const deepen = on => { if (on) warmDeep(); const m = on && ready() ? deep_ : near_; if (sky.material !== m) sky.material = m }
+canvas.addEventListener('webglcontextrestored', () => { asked = built = false })
 sky.renderOrder = -10
 sky.frustumCulled = false
 scene.add(sky)
