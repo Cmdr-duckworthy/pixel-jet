@@ -1,7 +1,8 @@
 // Career mode's books: money, planes, days and jobs. Only sums in here, no drawing and no page, so career.mjs can run it in Node.
 // saved.career holds it all. Nothing in the rest of the game may lean on it unless career.on, and that is never true in a room.
 import { hash } from './height.js'
-import { WORLDS } from './worlds.js'
+import { HOMES as WORLDS } from './worlds.js'
+import { system, isStar, star } from './stars.js'
 
 // The planes for sale, cheapest work first. says and mood: what Otis thinks of them. rate: what a flight in one usually brings in. extra: not on the way to anywhere, only nice to have
 export const PLANES = [
@@ -28,7 +29,8 @@ export const PLANES = [
   { ride: 21, name: 'Heron', job: 'Cloud skimming', space: true, cost: 1200000, rate: 220000, open: c => !!c.worlds[4]?.beacon, says: 'SHE DRINKS CLOUDS. NOW THE SHED IS DAMP.', mood: 'worried' },
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
 ]
-export const CHAPTERS = ['Harrow Field', 'Air company', 'First station', 'Moon railgun', 'Second planet', 'Colony ships', 'The far worlds']
+export const CHAPTERS = ['Harrow Field', 'Air company', 'First station', 'Moon railgun', 'Second planet', 'Colony ships', 'The far worlds', 'Other suns']
+export const DRIVE = ['Front ring', 'Back ring', 'Core', 'Fuel'] // of the hyperdrive, one from each world at home. drive: how many are at Halo
 export const PIECES = ['A small station', 'Halo: the hull', 'Halo: the strip', 'Halo: solar wings', 'Halo: inner ring', 'Halo: outer ring'] // what the rocket carries up for the player's own, in this order. up: how many are there
 export const LOADS = ['The lander', 'Rovers and homes', 'The diggers', 'The rails', 'The coils', 'The power'] // for the moon, in this order. moon: how many are there. spot: where on it
 export const GOODS = ['Food', 'Shelter', 'Power', 'Water'] // for the colony, in this order. col in worlds[1]: how many steps are done, see colony.js
@@ -36,6 +38,8 @@ export const MAKES = ['', 'metal', 'water', 'core parts', 'fuel'], FROM = [0, 2,
 const PLAIN = ['', 'the red world', 'the ice moon', 'the lava world', 'the gas giant'], cap = s => s[0].toUpperCase() + s.slice(1)
 export const lit = i => !!career.data?.worlds[i]?.beacon, settled = i => (career.data?.worlds[i]?.col ?? 0) >= (i === 1 ? 8 : 4) // the first got its people by ship, the others come by themselves once there is water
 export const called = i => { const n = career.data?.worlds[i]?.name; return n ? n.split(' ').map(s => s && cap(s.toLowerCase())).join(' ') : PLAIN[i] }
+export const waiting = () => Object.entries(career.data?.sys ?? {}).flatMap(([id, s]) => +id ? Object.entries(s.worlds).filter(([, w]) => w.beacon && !w.col).map(([w]) => ({ star: +id, w: +w })) : []) // lights at other stars with nobody beside them yet
+const where2 = p => (career.data.sys[p.star]?.worlds[p.w]?.name || star(p.star).name).split(' ').map(s => s && cap(s.toLowerCase())).join(' ')
 export const nextWorld = () => [1, 2, 3, 4].find(i => !settled(i) && (i < 2 || settled(i - 1))) // the one there is work on
 export const forSale = p => !p.open || !!career.data && p.open(career.data)
 export const planeOf = ride => PLANES.find(p => p.ride === ride)
@@ -73,12 +77,14 @@ export const JOBS = {
   convoy: { who: 'toby', mood: 'worried', pay: 300000, rides: [20, 14], title: () => 'Bring them all there', more: 'Fly with the ship. Keep everything off it.' },
   field: { as: 'dust', place: true, who: 'toby', mood: 'happy', pay: 100000, rides: [7], title: () => 'The first field', more: 'Low and level. You know how.' },
   trade: { as: 'goods', who: 'finch', mood: 'happy', k: 1.2, rides: [18, 14, 21], title: p => p.what ? `${cap(p.what)} for ${called(p.w)}` : 'Trade with New Fernwick', more: 'From the moon base. Drop it beside the light.' },
+  part: { who: 'vale', mood: 'happy', pay: 300000, rides: [14], title: p => `Hyperdrive: ${DRIVE[p.w - 1].toLowerCase()}`, more: 'By railgun. Fetch it, then land on Halo.' },
+  settle: { who: 'toby', mood: 'happy', pay: 500000, rides: [14], title: p => `People for ${where2(p)}`, more: 'Another star. Fly with the ship all the way down.' },
   scoop: { who: 'vale', mood: 'worried', k: 1, rides: [21], title: () => 'Drink a cloud', more: 'Dive, fill the tanks, come back up.' },
   second: { as: 'convoy', who: 'kestrel', mood: 'smug', k: 1.3, rides: [20, 14], title: () => 'Fly with my ship', more: 'More people. More raiders. Me.' },
   warTrain: { who: 'kestrel', mood: 'smug', k: 1.2, rides: BIG, title: () => 'Break the war train', more: 'Hit the engine or every wagon.' },
 }
-// worlds: what is known about each far world, see scan.js. finds: what is on the shelf, see finds.js
-export const fresh = () => ({ v: 5, worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
+// drive: how many parts of the hyperdrive are at Halo, 4 is all of it. sys: other stars by number, see trip() in scan.js. worlds: what is known about each far world at home, see scan.js. finds: what is on the shelf, see finds.js
+export const fresh = () => ({ v: 5, sys: {}, drive: 0,  worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
 let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
 export const career = { on: false, job: null, over: false, data: null, paid: 0, wages: 0, bill: 0 }
@@ -121,6 +127,8 @@ export function board(where) {
     const kind = ['goods', 'goods', 'goods', 'goods', 'hull', 'board', 'convoy', 'field', d % 3 === 2 ? 'second' : 'trade'][w.col ?? 0], ring = [1, 2, 3, 4].filter(i => settled(i) && settled(FROM[i])), i = ring[d % ring.length]
     some(kind, kind === 'trade' && i ? { w: i, what: MAKES[FROM[i]] } : { w: 1 })
   }
+  if (c.moon === LOADS.length && !go && c.drive < 4 && mine.includes(14)) pin('part', 0, 14, '', { w: c.drive + 1 })
+  const empty = c.drive > 3 && d % 2 === 0 && mine.includes(14) && waiting()[0]; if (empty) pin('settle', 0, 14, '', empty)
   const one = work(best[0], 21, []), two = best[1] ?? best[0], other = work(two, 22, [one]); if (one) pin(one, 0, best[0]); if (other) pin(other, 1, two)
   if (d % 3 === 1 && mine.includes(16)) pin('isle'); else if (d % 2) pin('parcel'); else pin('dust')
   const p = next(c); if (d % 3 === 0 && p) { const k = work(p.ride, 23, [one, other]); if (k) pin(k, 2, p.ride, p.name) } else rival()
@@ -153,6 +161,7 @@ export function mist(done, dx, dz, r = 11) { // dx, dz: where the plane is, from
 }
 
 // Nothing gets in unless it is the right kind of thing and of a sensible size: a save can come out of a text field. Returns a copy with only what belongs there, or null
+export const MOST = 120 // stars a save can hold
 const num = (v, a, b, whole = true) => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b && (!whole || Number.isInteger(v))
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o)
 export function clean(c) {
@@ -165,22 +174,25 @@ export function clean(c) {
     for (const [k, l] of Object.entries(c.log)) { if (!planeOf(+k) || !plain(l) || !num(l.h, 0, 1e9, false) || !num(l.land, 0, 1e7) || !num(l.kill, 0, 1e7) || !Array.isArray(l.patch) || l.patch.length > 8 || !l.patch.every(p => Array.isArray(p) && p.length === 2 && p.every(v => num(v, -20, 20, false)))) return null; log[+k] = { h: l.h, land: l.land, kill: l.kill, patch: l.patch.map(p => [...p]) } }
     for (const [k, v] of Object.entries(c.met)) { if (!/^[a-z]{1,12}$/.test(k) || !num(v, -9, 9)) return null; met[k] = v }
     const worlds = {}, finds = c.finds ?? []; if (!plain(c.worlds ?? {}) || Object.keys(c.worlds ?? {}).length > 60 || !Array.isArray(finds) || finds.length > 90 || new Set(finds).size !== finds.length || !finds.every(s => typeof s === 'string' && /^[a-z0-9-]{1,16}$/.test(s))) return null
-    for (const [k, w] of Object.entries(c.worlds ?? {})) { if (!/^[1-9][0-9]?$/.test(k) || !plain(w) || typeof w.name !== 'string' || !/^[A-Z0-9 ]{0,12}$/.test(w.name) || !num(w.scan, 0, 7) || w.beacon !== null && !(Array.isArray(w.beacon) && w.beacon.length === 2 && w.beacon.every(n => num(n, -2e6, 2e6))) || !num(w.col ?? 0, 0, 8) || !num(w.hurt ?? 0, 0, 63) || !num(w.town ?? 0, 0, 1e4) || w.col && !w.beacon) return null; worlds[k] = { name: w.name, scan: w.scan, odd: !!w.odd, beacon: w.beacon && [...w.beacon] }; if (w.col) Object.assign(worlds[k], { col: w.col, hurt: w.hurt ?? 0, town: w.town ?? 0 }) } // col, hurt, town: see colony.js
-    return { v: 5, worlds, finds: [...finds], up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
+    const one = (k, w, worlds) => { if (!/^[1-9][0-9]?$/.test(k) || !plain(w) || typeof w.name !== 'string' || !/^[A-Z0-9 ]{0,12}$/.test(w.name) || !num(w.scan, 0, 7) || w.beacon !== null && !(Array.isArray(w.beacon) && w.beacon.length === 2 && w.beacon.every(n => num(n, -2e6, 2e6))) || !num(w.col ?? 0, 0, 8) || !num(w.hurt ?? 0, 0, 63) || !num(w.town ?? 0, 0, 1e4) || w.col && !w.beacon) return false; worlds[k] = { name: w.name, scan: w.scan, odd: !!w.odd, beacon: w.beacon && [...w.beacon] }; if (w.col) Object.assign(worlds[k], { col: w.col, hurt: w.hurt ?? 0, town: w.town ?? 0 }); return true } // col, hurt, town: see colony.js
+    for (const [k, w] of Object.entries(c.worlds ?? {})) if (!one(k, w, worlds)) return null
+    const sys = {}; if (!plain(c.sys ?? {}) || Object.keys(c.sys ?? {}).length > MOST || !num(c.drive ?? 0, 0, 4)) return null
+    for (const [id, s] of Object.entries(c.sys ?? {})) { if (!/^-?[0-9]{1,6}$/.test(id) || !isStar(+id) || !plain(s) || !num(s.n, 0, 1e6) || !num(s.left, 0, 1e6) || !plain(s.worlds)) return null; sys[+id] = { n: s.n, left: s.left, worlds: {} }; for (const [k, w] of Object.entries(s.worlds)) if (!(+id && +k < system(+id).length) || !one(k, w, sys[+id].worlds)) return null }
+    return { v: 5, sys, drive: c.drive ?? 0, worlds, finds: [...finds], up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
   } catch { return null }
 }
 // The save as a short code to keep somewhere else, with a few letters in it that give a typing mistake away
 const sum = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) }
 // Everything worth keeping, as few letters as it takes: every value is a digit of one big number, each with its own radix. What only looks nice stays behind: landings, wins and patches in the logbook, and hours are kept roughly.
 // The lists only ever grow at the end, or old codes come back wrong
-export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight'.split(' ')
+export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight drive vale-rings otis-rings june-stars kestrel-stars toby-stars'.split(' ')
 export const MET = ['june', 'otis', 'toby', 'kestrel', 'magpie', 'finch', 'vale'], ABC = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', LETTERS = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 // The one description of a code, for both ways: d(value, radix) writes the value down, or hands back the one that was there
 function layout(d, c, more = () => true) { // more: whether an old code has already come to its end
   const int = v => { const l = d(v ? 32 - Math.clz32(v) : 0, 32); return l && 2 ** (l - 1) + d(v - 2 ** (l - 1), 2 ** (l - 1)) }, far = v => { const s = d(+(v < 0), 2); return int(Math.round(Math.abs(v) / 4)) * (s ? -4 : 4) }
   const list = (l, one) => { const n = d(l.length, 128), out = []; for (let i = 0; i < n; i++) out.push(one(l[i])); return out }
   const some = (all, has) => { const n = d(all.findLastIndex(has) + 1, 128); return Array.from({ length: n }, (_, i) => d(+has(all[i]), 2) ? all[i] : 0).filter(Boolean) }
-  const o = { v: 5, cash: int(c.cash), ch: d(c.ch - 1, 8) + 1, day: int(c.day), flights: int(c.flights), up: d(c.up, 16), moon: d(c.moon, 16), at: d(c.at, 32) }
+  const o = { v: 5, sys: {}, drive: 0, cash: int(c.cash), ch: d(c.ch - 1, 8) + 1, day: int(c.day), flights: int(c.flights), up: d(c.up, 16), moon: d(c.moon, 16), at: d(c.at, 32) }
   o.spot = d(+c.spot.some(Boolean), 2) ? c.spot.map(far) : [0, 0]
   o.own = list(c.own, r => d(r, 32)); o.log = {}; for (const r of o.own) { const k = d(c.log[r]?.h >= 60 ? Math.min(63, 1 + Math.round(Math.log(c.log[r].h / 60) / .15)) : 0, 64); if (k) o.log[r] = { h: Math.round(60 * Math.exp((k - 1) * .15)), land: 0, kill: 0, patch: [] } }
   o.met = {}; for (const w of some(MET, w => c.met[w] !== undefined)) o.met[w] = d((c.met[w] ?? 0) + 9, 19) - 9
@@ -191,6 +203,13 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
   if (!more()) return o
   for (const [k, w] of Object.entries(o.worlds)) { const was = c.worlds[k] ?? {}, n = d(was.col ?? 0, 16); if (n) Object.assign(w, { col: n, hurt: d(was.hurt ?? 0, 64), town: int(was.town ?? 0) }) }
   if (Object.values(o.hire).some(h => planeOf(h.ride)?.space) && more()) for (const [who, h] of Object.entries(o.hire)) if (planeOf(h.ride)?.space) h.to = d(c.hire[who]?.to ?? 1, 100)
+  if (d(+!!(more() && (c.drive || Object.keys(c.sys).length)), 2)) {
+    o.drive = d(c.drive, 5)
+    for (const [id, s] of list(Object.entries(c.sys), (e = [0, { n: 0, left: 0, worlds: {} }]) => { // the same again for every other star
+      const [k, s] = e, id = int(Math.abs(+k)) * (d(+(+k < 0), 2) ? -1 : 1), near = system(isStar(id) ? id : 0)
+      return [id, { n: int(s.n), left: int(s.left), worlds: Object.fromEntries(list(Object.entries(s.worlds), (e = [0, {}]) => { const [k, w] = e, i = d(+k, 8), given = near[i]?.names ?? [], n = d(w.name ? given.indexOf(w.name) + 1 || 15 : 0, 16), r = { name: n === 15 ? list([...w.name ?? ''], x => ABC[d(ABC.indexOf(x), 37)]).join('') : given[n - 1] ?? '', scan: d(w.scan, 8), odd: !!d(+!!w.odd, 2), beacon: d(+!!w.beacon, 2) ? [far(w.beacon?.[0]), far(w.beacon?.[1])] : null }, col = d(w.col ?? 0, 16); if (col) Object.assign(r, { col, hurt: d(w.hurt ?? 0, 64), town: int(w.town ?? 0) }); return [i, r] })) }]
+    })) o.sys[id] = s
+  }
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }
@@ -202,7 +221,7 @@ export function unpack(text) {
   const t = String(text).replace(/\s+/g, '')
   try {
     const [, s, end] = /^PJ1\.([A-Za-z0-9+/=]+)\.([a-z0-9]+)$/.exec(t) ?? []; if (s) return sum(s) === end ? clean(JSON.parse(atob(s))) : null // the long kind from before
-    if (!/^[1-9A-HJ-NP-Za-km-z]{8,600}$/.test(t)) return null
+    if (!/^[1-9A-HJ-NP-Za-km-z]{8,9000}$/.test(t)) return null
     let n = 0n; for (const x of t) n = n * 58n + BigInt(LETTERS.indexOf(x)); const last = n % 4093n; n /= 4093n; if (check(n) !== last) return null
     const none = { ...fresh(), log: {}, own: [], finds: [], seen: [] }, c = layout((_, r) => { const v = Number(n % BigInt(r)); n /= BigInt(r); return v }, none, () => n > 1n); return n === 1n ? clean(c) : null
   } catch { return null }

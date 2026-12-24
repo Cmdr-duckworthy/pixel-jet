@@ -47,7 +47,7 @@ export const JETS = {
   16: { stand: 2.65, thrust: .8, roll: .8, slow: .5, prop: true, fixed: true, float: true, tip: [6.7, 1.55, .9] }, // DHC-2 Beaver
   17: { stand: 1.95, thrust: .9, roll: .85, slow: .6, prop: true, float: true, scoop: true, steady: 1.7, tip: [7.95, 1.5, -.9] }, // CL-415
   15: { stand: 23, rocket: true, thrust: 1, tip: [2.4, 0, 18] }, // rocket.js flies it
-  14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, tip: [4.75, .75, 3.6] }, // Starling
+  14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, warp: true, tip: [4.75, .75, 3.6] }, // Starling
   19: { stand: 1.25, thrust: .55, roll: .6, slow: .4, prop: true, steady: 1.5, glide: .4, tip: [10.2, 1.8, -.5] }, // Albatross
   18: { stand: 2.6, thrust: 2, roll: .8, pitch: .8, slick: .2, hyper: 700, orbit: true, nimble: .6, cruise: 260, tug: true, tip: [5, 0, 3.5] }, // Mule
   20: { stand: 1.5, thrust: 2.9, roll: 1.8, pitch: 1.4, vector: 1, slick: .15, hyper: 800, orbit: true, drift: true, nimble: 1.2, cruise: 280, tip: [4, .95, -1] }, // Wren

@@ -34,6 +34,14 @@ const TALKS = {
     ask: ['kestrel', 'worried', 'PLEASE. THERE. YOU HEARD IT ONCE', ['IT IS YOURS', 'yes', 1], ['WELCOME ABOARD', 'yes', 1]],
     yes: ['kestrel', 'happy', 'THEN FLY NEXT TO ME. NOT BEHIND ME. I HAVE HAD ENOUGH OF THAT VIEW', ['SEE YOU THERE', null, 1], ['WE WILL SEE', null]],
   },
+  drive: { // the last part is in, and the Starling stands on the strip at Halo with something new inside her
+    start: ['vale', 'happy', 'IT IS ALL IN THE BELLY. TWO RINGS, FOLDED UP LIKE AN UMBRELLA. THEY COME OUT WHEN THERE IS ROOM', ['AND THEN', 'then'], ['LIKE AN UMBRELLA', 'umb', 1]],
+    umb: ['vale', 'smug', 'A VERY EXPENSIVE UMBRELLA. PLEASE DO NOT OPEN IT INDOORS', ['AND THEN', 'then', 1], ['NO PROMISES', 'then']],
+    then: ['vale', 'calm', 'POINT HER AT A STAR. HOLD THE THROTTLE OPEN. THE SHIP DOES NOT MOVE. EVERYTHING ELSE DOES', ['WHICH STAR', 'which'], ['IS IT SAFE', 'safe']],
+    safe: ['otis', 'worried', 'I TIGHTENED EVERYTHING TWICE. IF IT RATTLES, THAT IS NOT ME', ['THANKS OTIS', 'which', 1], ['IT RATTLES', 'which']],
+    which: ['vale', 'happy', 'I MADE YOU A MAP. MOST OF IT IS QUESTION MARKS. I HAVE NEVER BEEN SO HAPPY ABOUT A BAD MAP', ['TIME TO FILL IT IN', 'june', 1], ['GOOD MAP', 'june', 1]],
+    june: ['june', 'calm', 'YOU ALWAYS KNOW THE WAY BACK. IT IS THE ONE WITH THE PORCH LIGHT', ['LEAVE IT ON', null, 1], ['I WILL', null, 1]],
+  },
   rival: {
     start: ['kestrel', 'smug', 'FIRST ONE THROUGH THE LAST RING GETS PAID. THE OTHER ONE GETS A NICE VIEW OF MY TAIL', ['YOU TALK A LOT', 'talk', 1], ['WHY RACE ME', 'why']],
     why: ['kestrel', 'calm', 'BECAUSE EVERYONE ELSE ROUND HERE STOPPED FLYING. SO DO NOT STOP', ['I WILL NOT', null, 1], ['EAT MY SMOKE', null]],

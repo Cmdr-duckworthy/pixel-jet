@@ -4,17 +4,28 @@ import { Vector3 } from 'three'
 import { camera, W, H } from './render.js'
 import { MOON, LUNE, aloft } from './lunar.js'
 import { world, WORLDS, HOMECARD, MOONCARD } from './worlds.js'
-import { career, write } from './career.js'
+import { sky } from './stars.js'
+import { career, write, MOST } from './career.js'
 import { gun } from './railgun.js'
+import { planet } from './planet.js'
 import { hudParts, text, line, px, disc, safe, toScreen } from './hud.js'
 import { say, buzz } from './fx.js'
 import { quest } from './quests.js'
 import * as sfx from './audio.js'
 
-const BALL = 900000, free = {}, GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', GREY = '#a5a3b8', { min, max, sqrt, round, floor } = Math
+const BALL = 900000, free = {}, away = {}, GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', GREY = '#a5a3b8', { min, max, sqrt, round, floor } = Math
 // name: what the player calls it. scan: how many rows are filled, 0 to 7. odd: they have landed. beacon: where they left a light. Free flight keeps it only until the page closes
-export const known = (i = world.i) => (career.on ? career.data.worlds : free)[i] ??= { name: '', scan: 0, odd: false, beacon: null }
+export const trip = id => (career.on ? career.data.sys : away)[id] ??= { n: 0, left: 0, worlds: {} } // another star: how often they have been, how many jobs they had flown when they left, and its worlds
+export const been = id => !id || !!(career.on ? career.data.sys : away)[id]?.n
+export const known = (i = world.i, id = sky.at) => (id ? trip(id).worlds : career.on ? career.data.worlds : free)[i] ??= { name: '', scan: 0, odd: false, beacon: null }
 export const nameOf = i => known(i).name || 'A NEW WORLD'
+// Leaving one star for another. What was settled there goes on growing while they fly elsewhere, by jobs and never by the clock
+export function reached(id) {
+  const n = career.on ? career.data.flights : 0, from = trip(sky.at), to = trip(id), gone = to.n ? n - to.left : 0; from.left = n; to.n++
+  if (gone > 0) for (const k of Object.values(to.worlds)) if (k.town !== undefined) k.town = Math.min(12, k.town + Math.ceil(gone / 2))
+  if (career.on) { const l = Object.entries(career.data.sys).filter(([i, s]) => +i && +i !== id && !Object.values(s.worlds).some(w => w.beacon)); while (l.length && Object.keys(career.data.sys).length > MOST) delete career.data.sys[l.shift()[0]] }
+  learn(); return gone
+}
 gun.name = nameOf
 export const learn = () => { if (career.on) write() }
 export const canName = () => !!world.i && !gun.on && known().scan > 6 && !known().name
@@ -24,7 +35,7 @@ const which = y => aloft(y) ? world.i || -1 : y > 125000 ? -2 : 0, KNOWN = { sca
 const s = { held: false, close: 0, part: 0, out: 0, show: 0, t: 0, was: 0 }, look = new Vector3(), at = new Vector3(), spotted = {} // close: how far the brackets are in. out: how far the line and the card are. show: seconds the card stays once it is looked away from
 export const scan = { s, box: null, dot: null, far: false } // box: where the card is. The tests look here
 export function stepScan(dt, f, alive) {
-  const i = gun.on && !world.i ? 0 : which(f.pos.y), old = i < 0, home = i === -2; scan.far = false; if (!i || which(camera.position.y) !== i) { s.was = 0; s.held = false; s.close = s.out = s.show = 0; return }
+  const i = gun.on && !world.i ? 0 : which(f.pos.y), old = i < 0, home = i === -2; scan.far = false; if (planet.dark || !i || which(camera.position.y) !== i) { s.was = 0; s.held = false; s.close = s.out = s.show = 0; return }
   const k = old ? KNOWN : known(), up = f.pos.y - (home ? 0 : MOON); s.t += dt; if (s.was !== i) { s.was = i; s.part = k.scan; s.told = 0 }
   if (f.landed && f.speed < 4 && !k.odd) { k.odd = true; learn(); s.show = 9; say(world.card.odd); sfx.fanfare(); buzz(40) }
   const wide = Math.asin((home ? BALL : LUNE) / ((home ? BALL : LUNE) + up)), off = Math.acos(min(1, max(-1, -camera.getWorldDirection(look).y))); scan.far = up > 5000

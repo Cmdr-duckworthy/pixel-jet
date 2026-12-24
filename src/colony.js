@@ -10,6 +10,7 @@ import { stuff } from './planet.js'
 import { body, mat as skin } from './folk.js'
 import { block, beam, hull, light, station, place as beside, WHITE, PALE, GREY, BLACK, GLASS } from './station.js'
 import { known } from './scan.js'
+import { sky } from './stars.js'
 import { career } from './career.js'
 import { rail } from './moonbase.js'
 import { puff } from './fx.js'
@@ -17,10 +18,11 @@ import * as sfx from './audio.js'
 
 const { clamp, smoothstep } = THREE.MathUtils, TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 export const STEPS = ['Food', 'Shelter', 'Power', 'Water'] // what each delivery brings, in this order. col 5: the ship is built, 6: the families are on it, 7: it has landed, 8: the first field is dusted
+const later = () => nth() > 1 && !sky.at // the other three at home got their people without a ship
 const nth = () => world.i || 1 // which world this is about: the one they are on, else the first
-export const col = () => { const n = career.data?.worlds[nth()]?.col ?? 0; return n === 7 && show.mode === 'scene' ? 6 : n } // nobody lives there before the ramp is down
+export const col = () => { const n = career.data ? known(nth()).col ?? 0 : 0; return n === 7 && show.mode === 'scene' ? 6 : n } // nobody lives there before the ramp is down
 // hurt: what each of the three drums went through, 0 to 3, as one number
-export const hurts = n => [n % 4, (n >> 2) % 4, n >> 4], hurtOf = l => l[0] + l[1] * 4 + l[2] * 16, sore = () => hurts(known(1).hurt ?? 0).reduce((a, b) => a + b)
+export const hurts = n => [n % 4, (n >> 2) % 4, n >> 4], hurtOf = l => l[0] + l[1] * 4 + l[2] * 16, sore = () => hurts(known(nth()).hurt ?? 0).reduce((a, b) => a + b)
 
 // The ship: 420 long, nose to -z, middle at 0. Sections in the order they are put together
 const ORANGE = 0xd9542f, GOLD = 0xe8b050, SOIL = 0x6f4c38, LEAF = [0x5fc987, 0x3f9a60, 0x86c070]
@@ -65,7 +67,7 @@ export function dressShip({ legs = 0, ramp = 0, burn = 0, sled = false, hurt = [
 const home = { key: '', x: 0, y: 0, z: 0 }
 export function place() { // where its middle is, or null without a light
   const b = career.on && known(nth()).beacon; if (!b) return null; if (world.card?.gas) return Object.assign(home, { key: '', x: DECK.x, z: DECK.z, y: tide.y }) // the platform is the place
-  const key = b.join() + nth(), WORLD = WORLDS[nth()]; if (home.key === key) return home
+  const key = b.join() + nth() + '/' + sky.at, WORLD = WORLDS[nth()]; if (home.key === key) return home
   let best = 1e9; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = Math.round(b[0] + Math.sin(a) * 230), z = Math.round(b[1] - Math.cos(a) * 230), h = []; for (let u = -200; u <= 200; u += 80) for (let v = -200; v <= 200; v += 80) h.push(terrain(x + u, z + v, WORLD)); const d = Math.max(...h) - Math.min(...h) + i * .01; if (d < best) { best = d; Object.assign(home, { key, x, z, y: terrain(x, z, WORLD) }) } }
   return home
 }
@@ -81,7 +83,7 @@ const house = (b, l, n) => { // one of the town's: a stack of floors in the colo
   for (let k = 0; k < floors; k++) for (const s of [-1, 1]) for (const u of [-.45, .45]) { const Y = y + 4 + k * 7, on = hash(n * 9 + k, s * 3 + u * 2, 73) < .75 ? n % 3 ? 0xffe9a0 : 0x7fe8c0 : 0x55597a, i = u * w * 1.1; block(l, x + i - 2, x + i + 2, Y, Y + 3.8, z + s * w - .25, z + s * w + .25, on); block(l, x + s * w - .25, x + s * w + .25, Y, Y + 3.8, z + i - 2, z + i + 2, on) }
   return [x - w, x + w, z - w, z + w, y + h]
 }
-export const MOST = 15, count = () => { const c = known(nth()), n = col(); return nth() > 1 ? n < 4 ? 0 : clamp(3 + (c.town ?? 0), 1, MOST) : n < 7 ? 0 : clamp(4 - Math.floor(sore() / 3) + (n > 7 ? 2 : 0) + (c.town ?? 0), 1, MOST) } // how many houses
+export const MOST = 15, count = () => { const c = known(nth()), n = col(); return later() ? n < 4 ? 0 : clamp(3 + (c.town ?? 0), 1, MOST) : n < 7 ? 0 : clamp(4 - Math.floor(sore() / 3) + (n > 7 ? 2 : 0) + (c.town ?? 0), 1, MOST) } // how many houses
 const rows = draw => { const { x, z, w, d } = FIELD_AT, P = (u, v, h) => [x + u, low(x + u, z + v) + h, z + v]; for (let k = 0; k < d; k += 8) for (let i = 0; i < w; i += 16) draw(P, i, k) }
 // Everything there may be, in the order it comes: [step, or 100 + the number of a house, draw]
 const PIECES = [
@@ -121,7 +123,7 @@ export const out = { t: -1 } // people coming down the ramp: seconds since it op
 function people(t) {
   const p = home, X = SHIP_AT.x + 47, Z = SHIP_AT.z + 139.5
   if (out.t >= 0) { for (let i = 0; i < 26; i++) { const k = (out.t - i * .55) * 9; if (k < 0) continue; const s = Math.min(k, 110 + i % 5 * 14), x = X - 20 + s, z = Z + Math.sin(i * 2.4) * 7 * Math.min(1, s / 30) - Math.max(0, s - 30) * (.3 + i % 3 * .25), on = s === k, deck = Math.max(0, 22 - s) * .95; stand(p.x + x, MOON + p.y + low(x, z) + deck, p.z + z, on ? Math.PI / 2 - .4 : 2.2 + i, on ? .7 : 0, t * 7 + i, on ? 0 : i % 3 ? 1 : 0) } return }
-  const n = col() < (nth() > 1 ? 4 : 7) ? 0 : Math.min(26, 8 + count() * 2); for (let i = 0; i < n; i++) { const o = walkers[i], s = (t * o.v + o.off) % (o.long * 2), back = s > o.long, d = back ? o.long * 2 - s : s, x = o.x + o.u * d, z = o.z + o.w * d; stand(p.x + x, MOON + p.y + low(x, z), p.z + z, Math.atan2(o.u, -o.w) + (back ? Math.PI : 0), .6, t * 6 + i, Math.hypot(camera.position.x - p.x - x, camera.position.z - p.z - z) < 160 ? 1 : 0) }
+  const n = col() < (later() ? 4 : 7) ? 0 : Math.min(26, 8 + count() * 2); for (let i = 0; i < n; i++) { const o = walkers[i], s = (t * o.v + o.off) % (o.long * 2), back = s > o.long, d = back ? o.long * 2 - s : s, x = o.x + o.u * d, z = o.z + o.w * d; stand(p.x + x, MOON + p.y + low(x, z), p.z + z, Math.atan2(o.u, -o.w) + (back ? Math.PI : 0), .6, t * 6 + i, Math.hypot(camera.position.x - p.x - x, camera.position.z - p.z - z) < 160 ? 1 : 0) }
 }
 // The families at Harrow Field: in front of the hall, and across to the plane that takes them. gate: seconds since they set off, or -1. to: the plane
 export const gate = { t: -1, to: V(), hall: { x: BASE.x - 118, z: BASE.z + 74 }, here: false }

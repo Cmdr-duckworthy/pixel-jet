@@ -1,7 +1,7 @@
 // The jobs that only an air company gets: things to drop, a load to fly far away, and the big ones Kestrel does not want to do alone.
 // They run like the calls in missions.js: find, step, stop. harrow.js adds them to quests.js
 import { Vector3 } from 'three'
-import { career, write } from './career.js'
+import { career, DRIVE, write } from './career.js'
 import { quest } from './quests.js'
 import { cargo } from './cargo.js'
 import { fleet } from './fleet.js'
@@ -76,6 +76,21 @@ export const moon = {
       if (n < 6) { c.moon = n; write() } dig(n, f)
     }
   }, stop: () => { tow.ready = false; return [] },
+}
+// A part of the hyperdrive, made on one of the worlds: out by railgun, down beside the light, and home to Halo with it
+let have = false
+const PICKED = ['A RING OF OUR OWN METAL. IT IS HEAVIER THAN IT LOOKS. BRING IT TO HALO', 'IT IS SO COLD IT SMOKES. HALO PLEASE, BEFORE IT STOPS', 'THAT IS THE CORE. DO NOT SHAKE IT. I MEAN THAT', 'FULL TO THE TOP. NO SMOKING ANYWHERE NEAR HALO']
+const FITTED = ['ONE RING. IT TAKES TWO', 'TWO RINGS. THEY HUM AT EACH OTHER. THAT IS GOOD', 'THE CORE IS IN. IT KNOWS WHERE NORTH IS. ALL OF THEM', 'THAT IS EVERYTHING. COME AND SEE WHAT WE HAVE DONE TO YOUR SHIP']
+export const part = {
+  limit: 1e6, late: '', get call() { return ['TWO RINGS, A CORE AND SOMETHING TO BURN. THAT IS A HYPERDRIVE. THE FIRST RING IS READY FOR YOU', 'THE SECOND RING HAS TO BE COLD. THEY MADE IT IN THE ICE', 'THE CORE CAME OUT OF THE LAVA. THEY ARE VERY PROUD OF IT', 'THE FUEL IS FROM THE CLOUDS. IT IS THE LAST THING WE NEED'][career.job.at.w - 1] },
+  find(f) { have = false; mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'MOON', p: mark } },
+  step(dt, t, f, on, left, alive) {
+    const { mark: m } = quest, { w } = career.job.at, up = tag => { m.tag = tag; mark.copy(f.pos).setY(f.pos.y + 3000) }; if (!alive) return
+    if (have) { if (aloft(f.pos.y)) return up('HOME'); m.tag = 'HALO'; mark.copy(station.p); if (!(f.landed && f.speed < 4 && onStrip(f.pos))) return; career.data.drive = Math.max(career.data.drive, w); if (w === 4) career.data.ch = 8; write(); return { won: FITTED[w - 1] } }
+    if (!aloft(f.pos.y)) return up('MOON'); if (!world.i) { luna.rail(0, mark); mark.y += MOON + 12; m.tag = 'RAILGUN'; return } if (world.i !== w) return up('NOT THIS ONE')
+    const b = known().beacon ?? site(0); m.tag = DRIVE[w - 1].toUpperCase(); if (world.card.gas) mark.set(DECK.x, MOON + tide.y + 14, DECK.z); else mark.set(b[0], MOON + lunar(b[0], b[1], MOON) + 14, b[1])
+    if (f.landed && f.speed < 4 && flat(f.pos, mark) < (world.card.gas ? 400 : 160)) { have = true; sfx.clunk(); sfx.fanfare(); return { say: PICKED[w - 1] } }
+  }, stop: () => [], get have() { return have },
 }
 // The way to the next world: up to the moon, down its railgun, and a light left wherever it was good to land
 let told = 0

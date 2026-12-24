@@ -1,5 +1,5 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
-import { career, LOADS } from './career.js'
+import { career, next, CHAPTERS } from './career.js'
 import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 import { seasonCode } from './season.js'
@@ -83,6 +83,20 @@ export function showEnd(r, stunt, { again, home }) {
   end.showModal(); $('e-again').focus({ focusVisible: false })
 }
 export const garage = $('garage')
+// The pause page. Vehicle goes straight to the vehicle page where a change is allowed, and the tabs go along
+export const chart = { on: false, open() {}, move() {}, zoom() {} } // chart.js, handed over by main.js: importing it here would go round in a circle
+const nav = $('m-tabs'), tabOf = k => nav.querySelector(`[data-tab=${k}]`); let before = 'map'
+let press = () => {}
+export function tab(k, own) { // own: they pressed it themselves, so the war map may take over
+  if (k === 'map' && front.on) { if (own) { menu.close(); return press('KeyB') }; k = 'ride' }
+  const swap = k === 'ride' && getComputedStyle($('m-ride')).display !== 'none' && $('title').hidden && own; if (!swap) { before = k; menu.dataset.at = k }
+  for (const s of menu.querySelectorAll('[data-page]')) s.hidden = s.dataset.page !== menu.dataset.at
+  for (const b of nav.children) { b.classList.toggle('on', b.dataset.tab === k); b.ariaPressed = b.dataset.tab === k }
+  chart.on = false; note(''); if (swap) { $('m-ride').click(); garage.prepend(nav); return }
+  if (k === 'map') { chart.open(); $('s-sky').focus({ focusVisible: false }) } else (own ? tabOf(k) : $('m-close')).focus({ focusVisible: false })
+  if (k === 'ride') { const r = $('t-pick').querySelector(`[value="${career.on ? career.data.at : opts.ride}"]`).parentElement; const [n, ...about] = r.querySelectorAll('b,small'); $('r-name').textContent = n.textContent; $('r-about').textContent = about.map(s => s.textContent).join('\n') }
+  if (k === 'career') { const c = career.data, p = c && next(c); $('k-name').textContent = c ? `${c.ch}. ${CHAPTERS[c.ch - 1]}` : 'Harrow Field'; $('k-about').textContent = !c ? 'An airfield that needs a pilot. Start with a crop duster, end up at another star.' : `Day ${c.day}, ${c.flights} job${c.flights === 1 ? '' : 's'} flown\n${c.cash.toLocaleString('en')} credits${p ? `\nNext: ${p.name}, ${c.cash >= p.cost ? 'you can buy it' : (p.cost - c.cash).toLocaleString('en') + ' to go'}` : ''}${career.on ? `\nJob: ${career.job?.title ?? 'none, pick one at the field'}` : ''}`; $('k-go').textContent = career.on ? career.job ? 'Job board, drop the job' : 'Job board' : c ? 'Go to Harrow Field' : 'Start a career' }
+}
 export function setupTitle({ courses, play, preview, dress, name, icons, net, join, leave, swap }) {
   room = net; pixelName = name
   const page = $('title'), home = $('t-home'), races = $('t-races'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
@@ -141,6 +155,7 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
 export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMuted, setLevel }) {
+  press = act
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -180,8 +195,11 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => { keys.add('KeyH'); act('KeyH') }, null, () => keys.delete('KeyH'))
   hold($('throttle'), () => { pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
-  hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
-  openMenu = () => { if (menu.open) return; $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
+  hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
+  openMenu = want => { if (menu.open) return want && tab(want); $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal(); menu.style.pointerEvents = 'none'; setTimeout(() => { menu.style.pointerEvents = '' }, 350); /* the tap that opened it must not press what now lies under the thumb */ tab(want ?? (!playing ? 'settings' : room?.on ? 'room' : front.on ? 'ride' : 'map')) }
+  for (const b of nav.children) b.onclick = () => { if (garage.open) $('t-back').click(); tab(b.dataset.tab, true) }
+  menu.addEventListener('close', () => { chart.on = false })
+  garage.addEventListener('close', () => { if (nav.parentElement !== garage) return; menu.querySelector('h1').after(nav); if (menu.open) tab(before) })
   hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
   for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map,#garage,#account) button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
@@ -229,8 +247,7 @@ let filled = ''
 export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch, phone) { // phone: whether one lies on the screen. board: what the button by a dock says, if it is there. winch: whether the helicopter's is down
   // wing: the wingmen, or false where there are none
   if ($('m-wing').hidden === !!wing) $('m-wing').hidden = !wing; if (wing) { const s = wing.up < 2 ? 'Call a wingman' : 'Send wingmen home'; if ($('m-wing').textContent !== s) $('m-wing').textContent = s }
-  if ($('b-map').hidden === front.on) { $('b-map').hidden = !front.on; $('m-map').textContent = front.on ? 'War map' : 'System map' }
-  const none = !front.on && (room?.on || career.on && career.data.moon < LOADS.length); if ($('m-map').hidden !== none) $('m-map').hidden = none
+  if ($('b-map').hidden === front.on) { $('b-map').hidden = !front.on; tabOf('map').textContent = front.on ? 'War map' : 'Star map' }
   if (!pad.on) return
   const lone = !wing || phone && innerWidth > innerHeight; if ($('b-wing').hidden !== !!lone) $('b-wing').hidden = !!lone // the phone lies there. It is in the menu too
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }

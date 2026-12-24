@@ -36,9 +36,9 @@ export function setupCard(go) { // a finger or a mouse: swipe to turn, the sides
   }
   button.onpointercancel = () => { from = null }
 }
-export function ball(x, y, i, seen) { // a small picture of the world
+export function ball(x, y, i, seen, c = cardOf(i)) { // a small picture of the world
   if (!seen) { for (let k = 0; k < 24; k += 2) { const a = k / 12 * Math.PI; px(x + Math.sin(a) * 9, y + Math.cos(a) * 9, 2, 1, LABEL) } return text('?', x - 1, y - 2, CREAM) }
-  const c = cardOf(i), [dark, mid, light] = i > 0 ? c.map.map(m => `rgb(${m})`) : c.map; disc(x, y, 9, dark); disc(x + 1, y - 1, 8, mid)
+  const [dark, mid, light] = i > 0 ? c.map.map(m => `rgb(${m})`) : c.map; disc(x, y, 9, dark); disc(x + 1, y - 1, 8, mid)
   if (i < 0) for (const [a, b, r] of [[-3, -2, 2], [4, 2, 1], [1, 5, 1], [4, -4, 1]]) disc(x + a, y + b, r, dark); else for (const [a, b, w] of [[-5, -4, 7], [-1, -3, 6], [-7, 1, 6], [0, 3, 7], [-3, 6, 5]]) px(x + a, y + b, w, 2, light)
 }
 function one(i, chosen) { // drawn from its own corner

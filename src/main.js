@@ -9,7 +9,11 @@ import * as halo from './station.js'
 import { MOON, aloft, lost, flip, past, load, lunar, dents, tide, spot as landing } from './lunar.js'
 import { world as globe, WORLDS, site, gap as opening, wet } from './worlds.js'
 import * as planet from './planet.js'
-import { stepScan, drawScan, scan, known, nameOf, canName } from './scan.js'
+import * as stars from './stars.js'
+import { part } from './company.js'
+import { chart, setupChart, stepChart } from './chart.js'
+import { warp, hasDrive, course, heading, setupWarp, stepWarp, showWarp, drawWarp } from './warp.js'
+import { stepScan, drawScan, scan, reached, trip, known, nameOf, canName } from './scan.js'
 import { strange, stepStrange, drawStrange, hideStrange, hit as struckOdd } from './strange.js'
 import { finds, canPlant, plant, stepFinds, drawFinds, hideFinds, settleIn } from './finds.js'
 import { meteors, stepMeteors, drawMeteors, clearMeteors, shower } from './meteors.js'
@@ -168,7 +172,7 @@ function act(code) {
   if (code === 'KeyT') career.on && answerCall() || answer(f)
   if (code === 'KeyG' && !dead && solo()) f.speed > OUTRUN ? fx.say('TOO FAST FOR WINGMEN') : callWing(f)
   if (code === 'KeyP') openMenu()
-  if (code === 'KeyB') { if (front.on) { keys.clear(); openMap(f) } else if (!net.on && !dead && !gun.on && !(career.on && career.data.moon < LOADS.length)) { keys.clear(); if (menu.open) menu.close(); openOffice('map') } }
+  if (code === 'KeyB') { keys.clear(); if (front.on) openMap(f); else if (!net.on) openMenu('map') }
 }
 const OUTRUN = 1000 // no wingman keeps up with this
 const solo = () => !rush.on && !net.on && !race.active && race.home < 0 // free flight by yourself
@@ -192,7 +196,7 @@ const padButtons = { // standard layout: bottom, right, left and top buttons, th
   4: () => act('KeyZ'), 5: () => act('KeyX'), 6: () => slam(0), 7: () => slam(1), 8: () => act(net.on ? 'Signal' : front.on ? 'KeyB' : 'KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => act(f.spec.stovl || f.spec.heli || f.spec.rocket || canBoard() || canRail(f) || canPlant(f) || canName() || walk.on || tow.ready || canTow(f) || drifts() || career.on && home(f) ? 'KeyH' : 'KeyG'), 14: () => (career.on || quest.stage === 'ring') && act('KeyT'), // otherwise d-pad left only turns the nose
   11: () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }, // d-pad up, and pressing the right stick
 }
-const CARD = { 0: () => fireCard(f), 1: shutCard, 14: () => turnCard(-1), 15: () => turnCard(1) }, ringing = () => quest.stage === 'ring' || phone.ring; setupCard(() => fireCard(f))
+const CARD = { 0: () => fireCard(f), 1: shutCard, 14: () => turnCard(-1), 15: () => turnCard(1) }, ringing = () => quest.stage === 'ring' || phone.ring; setupCard(() => fireCard(f)); setupWarp(RIDES.find(r => r.f.spec.warp).model.o)
 const padHooks = { press: i => { if (tape.on) ({ 0: playTape, 1: closeTape, 9: closeTape, 2: keepFlight, 14: () => seekTape(tape.u - 2), 15: () => seekTape(tape.u + 2) })[i]?.(); else if (photo.on) [() => act('Space'), closePhoto][i === 9 ? 1 : i]?.(); else if (document.body.classList.contains('signals') && i > 0 && i < 4) wave([2, 3, 1].indexOf(i)); else if (card.on && !title && i in CARD && !(i === 14 && ringing())) CARD[i](); else if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }
 const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyC', 'KeyV', 'KeyH', 'KeyJ', 'KeyR', 'KeyM', 'KeyT', 'KeyX', 'KeyZ', 'KeyP', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']
 addEventListener('keydown', e => {
@@ -253,15 +257,28 @@ function board() {
 }
 // Everyone starts at the nearest airstrip: jets lined up on the runway, tanks on the grass beside it
 const flies = f => !f.tank && !f.spec.heli && !f.spec.rocket && !f.spec.ship
-const camp = from => career.on ? ['survey', 'field', 'scoop'].includes(career.job?.kind) || ['far', 'goods', 'trade'].includes(career.job?.kind) && !!globe.i && aloft(from.y) : !!globe.i && aloft(from.y) && flies(f) && !net.on // who starts on the far world, beside the light if there is one
+const camp = from => away.at && !!globe.i && aloft(from.y) && flies(f) ? true : career.on ? ['survey', 'field', 'scoop'].includes(career.job?.kind) || ['far', 'goods', 'trade', 'part'].includes(career.job?.kind) && !!globe.i && aloft(from.y) : !!globe.i && aloft(from.y) && flies(f) && !net.on // who starts on the far world, beside the light if there is one
 function visit(i) { if (globe.i === i) return; load(i); planet.dress(i); settleIn(); clearMeteors(); planet.planet.snap = true }
+const { enter, sky: away } = stars
+function travel(id, i) { planet.planet.dark = false; if (away.at !== id) { enter(id); globe.i = -1 } visit(i) } // another star, and one of its worlds
+// What the hyperdrive asks for on the way, see warp.js
+const jump = {
+  dark() { visit(0); planet.planet.dark = true; f.pos.set(0, MOON + 26000, 9000); wasAt.copy(f.pos); fx.clearRibbons() },
+  arrive({ id, i }) {
+    if (id !== away.at) reached(id); travel(id, i); f.throttle = .5; f.wheels = false
+    if (i) { f.pos.set(0, MOON + 26000, 9000); look.lookAt(o.set(0, 0, 0), fwd.set(0, -.55, -1), up.set(0, 1, 0)) } else { f.pos.copy(halo.place(0, 900, 9000)); look.lookAt(f.pos, halo.station.p, up.set(0, 1, 0)) }
+    f.q.setFromRotationMatrix(look); f.vel.copy(fwd.set(0, 0, -1).applyQuaternion(f.q)).multiplyScalar(f.speed = 600); wasAt.copy(f.pos); snap = true; fx.clearRibbons(); orbit.x = orbit.y = 0
+  },
+}
 function begin(from = f.pos) {
+  if (planet.planet.dark) { planet.planet.dark = false; if (away.at) visit(1) } warp.stage = 0
   stow(f); const mate = beside(); if (mate) { reset(mate.p, mate.a); f.vel.copy(mate.v); f.speed = mate.v.length(); return } // next to the colony ship
   if (camp(from)) {
     visit(career.job?.kind === 'scoop' ? 4 : globe.i || 1); const b = known().beacon ?? site(0), p = new THREE.Vector3(b[0] + (known().beacon ? 34 : 0), 0, b[1] + 30); if (globe.card.gas) p.set(0, 0, 600); p.y = MOON + lunar(p.x, p.z) + f.spec.stand; updateWorld(PARK, 0, 999); reset(p, 0); return f.settle(0)
   }
-  visit(0)
+  travel(0, 0)
   if (career.on && ['goods', 'trade', 'convoy', 'second'].includes(career.job?.kind) && f.spec.orbit) from = new THREE.Vector3(0, MOON, 0) // these jobs start at the moon base
+  else if (career.on && career.job?.kind === 'settle') from = new THREE.Vector3(0, 100000, 0) // and this one at Halo
   else if (career.on) from = PARK // home is always Harrow Field
   const at = spot(); if (at) { updateWorld(at.p, 0, 999); return reset(at.p, at.heading) } // a game with friends
   if (race.home >= 0 && !rush.on && !f.tank) { const s = grid(race.home); race.last = null; updateWorld(s.p, 0, 999); return reset(s.p, s.heading) } // racing: back to the start line
@@ -302,7 +319,7 @@ function rejoin() {
 }
 function showTitle() {
   if (career.on) leaveCareer()
-  visit(0)
+  travel(0, 0); course(null)
   patch(); cabin = -1; clearCargo(); clearArms(); stepGiants(0, 0, f, false); stopFront()
   if (!title) shelf.last = snapshot(rideName()) ?? shelf.last; clearTape()
   closePhoto(); clearReplay(); stopEmotes(); leaveGame(); leaveRace(); stepRace(0, f, false, false); signals(false); stepQuests(0, t, f, false, false); stepWing(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; seen = 0; keys.clear(); calm(); calmWild(); calmVolcano(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(stage, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
@@ -325,7 +342,7 @@ function enterCareer() {
 const heavens = () => arrive() // whose sky it is: in career mode only what the player has built is there
 function leaveCareer() { forget(); career.on = false; quest.hold = false; for (const m of wing.men) m.busy = false; quiet(); openHarrow(false); heavens(); document.body.classList.remove('career'); for (const r of RIDES) age(r.model); write() }
 function flyJob(job) {
-  forget()
+  forget(); travel(0, 0); course(null)
   career.job = job; career.data.at = job.ride; showShed(); showCentre(); showYard(); showHall(); race.home = -1; race.rival = null
   if (job.kind === 'race') { const i = career.data.day % COURSES.length; race.home = i; race.rival = rivalRun(i, RIDES[job.ride].f.spec.slow, Math.max(0, career.data.met.kestrel ?? 0)) }
   setRide(job.ride)
@@ -333,11 +350,11 @@ function flyJob(job) {
 function bill() { if (!career.data.seen.includes('crash')) career.data.seen.push('crash'); const n = wreck(); if (n) fx.say(`REPAIRS ${n}`) }
 function careerStep() {
   for (const m of wing.men) m.busy = !!career.data.hire[m.name.toLowerCase()]
-  const what = stepHarrow(DT, t, f, !dead && !down.on); if (what === 'aged') wearIn(); if (what === 'home') { race.home = -1; begin(); visited = true; openOffice('board') }
+  const what = stepHarrow(DT, t, f, !dead && !down.on); if (what === 'aged') wearIn(); if (what === 'home') { race.home = -1; travel(0, 0); begin(); visited = true; openOffice('board') }
   stepTalk(DT, t, !dead && !f.landed && !career.job && !heat.stars && !haul.on && !walk.on)
   const here = home(f) && !dead; if (here && !visited && Math.hypot(f.pos.x - 112, f.pos.z + 494) < 46 && f.throttle < .1) { visited = true; openOffice('board') } else if (!here && f.speed > 20) visited = false
 }
-setupOffice({ name: drawName, icon: (c, i) => icon(c, RIDES[i].model.o), enter: enterCareer, fly: flyJob, pick: i => { forget(); race.home = -1; career.data.at = i; write(); showShed(); setRide(i) }, news: () => { showCentre(); showYard(); showHall() }, leave: () => { if (title) { document.getElementById('title').classList.remove('away'); parkRide(opts.ride); document.getElementById('t-career').focus() } } })
+setupOffice({ name: drawName, icon: (c, i) => icon(c, RIDES[i].model.o), enter: enterCareer, fly: flyJob, pick: i => { forget(); race.home = -1; career.data.at = i; write(); showShed(); setRide(i) }, news: () => { showCentre(); showYard(); showHall() }, map: () => openMenu('map'), leave: () => { if (title) { document.getElementById('title').classList.remove('away'); parkRide(opts.ride); document.getElementById('t-career').focus() } } })
 document.getElementById('t-career').onclick = () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); openOffice('book') }
 const dress = (p, t) => { for (const r of RIDES) paint(r.model, PAINTS[p]); fx.wearing.trail = TRAILS[t] }
 fx.hooks.feat = (k, n, best) => { did(k, n); for (const l of feat(k, n, best)) { unlocked.push(l); sfx.fanfare() } }
@@ -363,7 +380,10 @@ document.getElementById('m-box').onclick = async () => {
 }
 document.getElementById('x-save').onclick = keepFlight; document.getElementById('x-done').onclick = closeTape
 document.getElementById('p-save').onclick = () => act('Space'); document.getElementById('p-done').onclick = closePhoto
-document.getElementById('m-hangar').onclick = () => { menu.close(); forget(); race.home = -1; begin(); visited = true; openOffice('hangar') } // to change planes. A job that was on is given up
+document.getElementById('m-hangar').onclick = () => { menu.close(); forget(); race.home = -1; travel(0, 0); begin(); visited = true; openOffice('hangar') } // to change planes. A job that was on is given up
+setupChart({ ship: () => f, route: (w, who) => { menu.close(); openOffice('lend', w, who) } })
+document.getElementById('k-go').onclick = () => { menu.close(); if (!career.on) { showTitle(); return document.getElementById('t-career').click() } forget(); race.home = -1; travel(0, 0); begin(); visited = true; openOffice('board') }
+document.getElementById('k-book').onclick = () => { menu.close(); if (!career.on) { showTitle(); document.getElementById('t-career').click() } else openOffice('book') }
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
 net.changed = () => { resetLife(); updateWorld(title ? stage : f.pos, 0, 999); roomUi() }
 party.place = () => { if (title) return; if (menu.open) menu.close(); closePhoto(); updateWorld(f.pos, 0, 999); if (party.ship) { cabin = RIDES.indexOf(ride); setRide(11) } else if (party.on && !racer(ride)) setRide(0); else begin() }
@@ -570,12 +590,12 @@ function driveTank() {
 }
 const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !f.spec.rocket && !walk.on && !(f.cut > 0) && !gun.on && !card.on && (keys.has('Space') || gp.fire)
 const drifts = () => f.spec.drift && f.space && !f.landed && !gun.on // the Wren: hold the job button
-const outward = () => ['far', 'goods', 'trade', 'convoy', 'second'].includes(career.job?.kind) && (career.job.at.w ?? 1) // these aim the moon's railgun by themselves
+const outward = () => ['far', 'goods', 'trade', 'convoy', 'second'].includes(career.job?.kind) || career.job?.kind === 'part' && !part.have ? career.job.at.w ?? 1 : 0 // these aim the moon's railgun by themselves
 const level = (x, z) => aloft(f.pos.y) ? MOON + lunar(x, z, f.pos.y) : halo.station.near ? halo.floor(x, z) : race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
 const regolith = { c: [0x8b8396, 0xa1a0ac, 0xc5cad6] }, HALF = new THREE.Quaternion(1, 0, 0, 0)
 function over() { // half way to the moon up and down change places, see lunar.js. The camera turns over with everything else, so nothing shows
   if (!lost(f.pos)) return
-  if (gun.on && gun.to && !globe.i) { (aloft(f.pos.y) ? past : flip)(f.pos); visit(gun.to) } else { flip(f.pos); visit(0) } // another world takes the moon's place while there is nothing to see but streaks
+  if (planet.planet.dark || away.at) past(f.pos); else if (gun.on && gun.to && !globe.i) { (aloft(f.pos.y) ? past : flip)(f.pos); visit(gun.to) } else { flip(f.pos); visit(0) } // another world takes the moon's place while there is nothing to see but streaks
   wasAt.copy(f.pos); f.vel.set(f.vel.x, -f.vel.y, -f.vel.z); f.q.premultiply(HALF); rig.premultiply(HALF); fx.clearRibbons()
 }
 function ride_() { // the rocket
@@ -595,6 +615,8 @@ function fly() {
   wasAt.copy(f.pos)
   if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, halo.station.near ? halo.floor : aloft(f.pos.y) ? level : ground); if (f.throttle < .1 && f.v > 20 && !halo.station.near) fx.dust(f, regolith); return }
   if (gun.on) { stepRail(DT, f, { punch }); over(); return }
+  if (warp.stage) { f.power(input.throttle); return void stepWarp(DT, f, true, jump) }
+  if (!net.on) stepWarp(DT, f, true, jump)
   f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f)) : Infinity; const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
   if (f.touch(level)) { fx.hooks.feat('land'); if (halo.station.near) { fx.say('HALO STATION'); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (f.space) f.throttle = 0; fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!halo.station.near) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
@@ -622,14 +644,18 @@ function pace() {
 // Space, phones: pointing roughly at the way in to a landing strip with the thumb at rest, it lines itself up. A thumb pushed all the way always wins
 const lane = new THREE.Vector3()
 function lineUp() {
-  const { station } = halo, s = station.built && !aloft(f.pos.y); if (!s && (globe.i || !aloft(f.pos.y)) || f.away > 0) return
+  const { station } = halo; if (warp.to && warp.out && hasDrive(f)) { lane.copy(heading()); if (toward(.93)) return }
+  const s = station.built && !aloft(f.pos.y); if (!s && (globe.i || !aloft(f.pos.y)) || f.away > 0) return
   if (s) halo.local(f.pos, lane); else lane.copy(f.pos).setY(f.pos.y - MOON)
   const { z } = lane; if (z < -200 || lane.length() > (s ? 14000 : 9000)) return
   const Z = Math.min(1500, z - 300), H = z > 1800 ? 60 : z > (s ? 700 : 1100) ? 14 : -2
   if (s) lane.copy(halo.place(0, H, Z)); else lane.set(0, MOON + H, Z)
-  lane.sub(f.pos).normalize(); fwd.set(0, 0, -1).applyQuaternion(f.q); const rest = 1 - Math.hypot(input.steer.x, input.steer.y); if (lane.dot(fwd) < .9 || rest <= 0) return
+  lane.sub(f.pos).normalize(); toward(.9)
+}
+function toward(close) { // lane: which way
+  fwd.set(0, 0, -1).applyQuaternion(f.q); const rest = 1 - Math.hypot(input.steer.x, input.steer.y); if (lane.dot(fwd) < close || rest <= 0) return false
   const turn = Math.atan2(lane.x, -lane.z) - Math.atan2(fwd.x, -fwd.z), clamp = THREE.MathUtils.clamp
-  input.steer.x = clamp(input.steer.x + Math.atan2(Math.sin(turn), Math.cos(turn)) * 3 * rest, -1, 1); input.steer.y = clamp(input.steer.y + (Math.asin(lane.y) - Math.asin(clamp(fwd.y, -1, 1))) * 3 * rest, -1, 1)
+  input.steer.x = clamp(input.steer.x + Math.atan2(Math.sin(turn), Math.cos(turn)) * 3 * rest, -1, 1); input.steer.y = clamp(input.steer.y + (Math.asin(lane.y) - Math.asin(clamp(fwd.y, -1, 1))) * 3 * rest, -1, 1); return true
 }
 // Phones: the jet banks, turns and climbs towards where the thumb points by itself. x right, y up, both -1 to 1
 let mark = null
@@ -686,6 +712,7 @@ function flySeat(x, y) {
 }
 const port = { p: new THREE.Vector3(), tag: '' }
 function haven() { // where the space plane can put down up here
+  if (warp.stage || planet.planet.dark) return null
   if (!aloft(f.pos.y)) { if (!halo.station.built) return null; port.p.copy(halo.station.p); port.tag = 'STATION' }
   else { const b = globe.i ? known().beacon : [0, 0]; if (!b) return null; port.p.set(b[0], MOON + 10, b[1]); port.tag = globe.i ? 'LIGHT' : 'MOON BASE' }
   return port.p.distanceTo(f.pos) > 1600 ? port : null
@@ -785,7 +812,7 @@ function spin() { // the vehicle page's one live model. What is behind the page 
   const r = RIDES[titleUi.chosen()], now = performance.now() / 1000; if (r !== ride) { r.f.throttle = 0; r.f.gear = 1; r.model.pose(r.f, STILL, 9, now, 0, 0) } turntable(r.model.o, live, .6 + now * .5)
 }
 export function draw() {
-  if (garage.open) { spin(); if (title || !net.on) return }
+  if (garage.open) { spin(); if (title || !net.on) return } else if (menu.open && menu.dataset.at === 'ride' && !title) turntable(ride.model.o, document.getElementById('r-live'), .6 + performance.now() / 2000)
   showPad(f, !front.on)
   if (tape.on) { placeTape(); luna.drawMoon(); planet.drawPlanet(t); drawStrange(t); aimSun(tape.eye); render(detail.level); return }
   halo.model.visible = false; luna.hide(); planet.hidePlanet(); hideFinds(); hideStrange(); hideOrbiters(); hideColony(); hideConvoy()
@@ -796,12 +823,12 @@ export function draw() {
   if (photo.on) { // the whole screen is the picture
     placePhoto(); drawOrbiters(); halo.drawStation(); luna.drawMoon(); planet.drawPlanet(t); drawStrange(t); body.visible = !dead || down.jet; aimSun(o.copy(photo.pos).addScaledVector(camera.getWorldDirection(fwd).setY(0), 200).setY(photo.pos.y > HIGH ? f.pos.y : ground(photo.pos.x, photo.pos.z))); render(detail.level); return
   }
-  showHaul(t, orbit); if (walk.on) showWalk(orbit, t); drawOrbiters(arriving()); halo.drawStation(); luna.drawMoon(); planet.drawPlanet(t); drawFinds(t); drawStrange(t); drawColony(t); drawConvoy(t); drawMeteors(); showRail(f, dead ? 0 : t)
+  showHaul(t, orbit); if (walk.on) showWalk(orbit, t); drawOrbiters(arriving()); halo.drawStation(); luna.drawMoon(); planet.drawPlanet(t); drawFinds(t); drawStrange(t); drawColony(t); drawConvoy(t); drawMeteors(); showRail(f, dead ? 0 : t); showWarp(f, t, !dead); planet.planet.who = f.pos
   if (halo.station.near || aloft(f.pos.y)) aimSun(o.copy(f.pos).setY(halo.station.near ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y))); else aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
   const view = f.spec.rocket ? 0 : seen
   drawHud({ dock: f.spec.orbit && !dead && !f.landed && !gun.on && f.pos.y > HIGH ? haven() : null, f, input, view, seeker, aim, alive: !dead && !haul.on && !walk.on, out: walk.on, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: gun.on ? f.pos.y - 99999 : halo.station.near && f.pos.y > halo.station.p.y ? halo.station.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
-  drawCard(pad.on, !dead && !haul.on && !walk.on)
+  drawCard(pad.on, !dead && !haul.on && !walk.on); drawWarp(f, pad.on, !dead && !haul.on && !walk.on && !net.on)
   { const key = gp.name ? 'PAD' : pad.on ? '' : 'T'; if (career.on) drawPhone(view > .55 && !dead, pad.on, key, t, !replay.on); else drawComms(view > .55 && !dead, !!f.tank, pad.on, key, t, !replay.on) }
   drawScan(pad.on, !dead && view < .5 && !haul.on && !convoy.stage)
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
@@ -830,8 +857,9 @@ function loop(now) {
   if (title) { if ((acc += dt) < TICK * 2 - 1e-6) return; t += acc; updateWorld(stage, acc); talkOn(acc); acc = 0; draw(); return }
   if (photo.on) { stepPhoto(dt, f.pos); if (!net.on) { if ((acc += dt) >= TICK - 1e-6) { draw(); acc = 0 } slow = 0; return } }
   if (map.open) { if (active) stepMap(dt); acc = 0; slow = 0; return }
+  if (menu.open) stepChart(dt, !net.on)
   if (office.open || story.open) { if ((acc += dt) < TICK * 2 - 1e-6) return; talkOn(acc); acc = slow = 0; if (now - still > 250) { draw(); still = now } return }
-  if (!net.on && (!active || menu.open)) { if (now - still > (garage.open ? 30 : 250)) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
+  if (!net.on && (!active || menu.open)) { if (now - still > (garage.open || menu.dataset.at === 'ride' ? 30 : 250)) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
   // Frames that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
   if (dt > .021) { slow++; late += dt } else if (slow) { late -= late / slow; slow-- }
   if (slow > 90 && before >= 0) { const each = late / slow; if (before && each > before * .95) { setDetail(detail.level - 1); before = -1 } else if (detail.level < 3) { before = each; setDetail(detail.level + 1) } slow = late = 0 }
@@ -840,5 +868,5 @@ function loop(now) {
   if (owed > (idle() ? 1 : 0)) { draw(); game.frames++; owed = 0 }
 }
 const talkOn = dt => { if (story.open) stepScene(dt); else if (office.open) stepOffice(dt) }
-const game = window.game = { account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { warp, chart, stepChart, part, CARDS: stars.system, course, heading, trip, travel, enter, kinds: planet.KINDS, stars, account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

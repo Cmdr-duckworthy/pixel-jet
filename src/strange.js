@@ -1,14 +1,14 @@
 // What is only on one far world: the platform over the gas giant, the town that hangs in the hollow moon, its waterfalls and icicles, and smoke over the fire cones.
 // main.js calls stepStrange() once per step, which also says what the deep does to a hull, and drawStrange() once per picture
 import * as THREE from 'three'
-import { scene, camera } from './render.js'
+import { scene, camera, far } from './render.js'
 import { Build } from './jet.js'
 import { MOON, aloft, tide, onDeck, under } from './lunar.js'
-import { world, gap, cone, terrain, ROOF, DEEP, DECK, GAP, LAMPAT } from './worlds.js'
+import { world, gap, cone, terrain, site, ROOF, DEEP, DECK, GAP, LAMPAT } from './worlds.js'
 import { hash } from './height.js'
 import { stuff } from './planet.js'
 import { block, beam, light, WHITE, PALE, GREY, BLACK, GLASS } from './station.js'
-import { puff } from './fx.js'
+import { puff, hurt } from './fx.js'
 import * as sfx from './audio.js'
 
 const GOLD = 0xe8b050, ORANGE = 0xd9542f, STEEL = 0x55597a, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, { sin, cos, min, max, floor, hypot, abs } = Math
@@ -60,12 +60,42 @@ export function hit(o) { // does a point lie inside something solid?
   if (c.gas) { const x = o.x - DECK.x, z = o.z - DECK.z, h = y - tide.y; if (abs(x) < DECK.w && abs(z) < DECK.l && h < -2.6 && h > -34) return true
     if (h > 120 && h < 280 && abs(abs(x) - DECK.w - 60) < 74) for (let i = 0; i < 4; i++) if (hypot(abs(x) - DECK.w - 60, (h - 206) * 1.16, z + 525 - i * 350) < 68) return true
     return boxes.some(([a, b, d, e, f, g]) => x > a && x < b && h > d && h < e - 1 && z > f && z < g) }
-  if (c.hollow && under(o.y)) { if (y > ROOF - 160 && abs(o.x - TOWN.x) < 150 && abs(o.z - TOWN.z) < 125 && y > ROOF - 44) return true; return y > ROOF - 300 && HARD.some(([x, z, r]) => { const d = hypot(o.x - x, o.z - z); return d < r * (1 - (ROOF - y) / (r * 6)) }) }
+  if (ruin.at === c && hypot(o.x - ruin.position.x, o.z - ruin.position.z) < 130) { const x = o.x - ruin.position.x, z = o.z - ruin.position.z, h = o.y - ruin.position.y; if (h < 60 && STONES.some(([a, b, t]) => hypot(x - a, z - b) < 6 && h < t)) return true }
+  if (c.hollow && !c.star && under(o.y)) { if (y > ROOF - 160 && abs(o.x - TOWN.x) < 150 && abs(o.z - TOWN.z) < 125 && y > ROOF - 44) return true; return y > ROOF - 300 && HARD.some(([x, z, r]) => { const d = hypot(o.x - x, o.z - z); return d < r * (1 - (ROOF - y) / (r * 6)) }) }
   return false
+}
+// Worlds made from a number: what lives there, who used to, and the one strange rule each may have
+const FLOCK = 18, herd = (() => { // flat, slow, and as long as a bus. They do not mind anybody
+  const b = new Build(); for (const s of [-1, 1]) b.poly([[0, .5, -5], [s * 6, 1.6, 0], [s * 1.4, .4, 4]], 0x6f9ac0).poly([[0, -.4, -5], [s * 6, 1.6, 0], [s * 1.4, -.2, 4]], 0xc5dce8).poly([[s * 1.4, .4, 4], [s * .3, .2, 13], [0, .1, 4]], 0x4a6a94); b.poly([[0, 1, -3.4], [1, .5, 1], [0, .8, 4], [-1, .5, 1]], 0x8fb4d0)
+  const o = new THREE.InstancedMesh(b.mesh(stuff).geometry, stuff, FLOCK); o.frustumCulled = false; o.visible = false; scene.add(o); return o
+})()
+const STONES = Array.from({ length: 9 }, (_, i) => [cos(i / 9 * TAU) * 88, sin(i / 9 * TAU) * 88, i % 4 === 1 ? 14 : 40 + hash(i, 5, 404) * 16])
+const ruin = (() => { // a ring of tall stones, some of them down, round something that was a door
+  const b = new Build(), l = new Build(); block(b, -96, 96, -30, .8, -96, 96, 0x6e6a80, 0x85809a); STONES.forEach(([x, z, h], i) => { block(b, x - 5, x + 5, -8, h, z - 5, z + 5, i % 2 ? 0x8b8396 : 0x7a7488, 0xa8a9b8); if (h > 20) block(l, x - 1, x + 1, h * .5, h * .5 + 8, z - 5.4, z + 5.4, 0x7fe8ff) })
+  for (const s of [-1, 1]) block(b, s * 22 - 6, s * 22 + 6, 0, 46, -5, 5, 0x5a5670, 0x8b8396); block(b, -31, 31, 46, 56, -6, 6, 0x5a5670, 0x8b8396); block(l, -15.5, 15.5, 1, 2, -3, 3, 0x7fe8ff); return put(b, l)
+})()
+const funnel = new THREE.Mesh(new THREE.CylinderGeometry(520, 60, 2100, 20, 14, true).translate(0, 1050, 0), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Color() } },
+  vertexShader: 'uniform float t;varying vec2 k;varying float d;void main(){k=uv;vec3 p=position;float y=uv.y;p.x+=sin(t*.7+y*5.)*70.*(1.-y);p.z+=cos(t*.6+y*4.)*70.*(1.-y);vec4 q=modelViewMatrix*vec4(p,1.);d=-q.z;gl_Position=projectionMatrix*q;}',
+  fragmentShader: 'uniform float t;uniform vec3 c;varying vec2 k;varying float d;float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}void main(){float a=floor((k.x*2.+k.y*1.6+t*.45)*22.),n=h(vec2(a,floor(k.y*26.-t*3.)));if(n<.34||h(gl_FragCoord.xy)<smoothstep(1500.,5200.,d))discard;gl_FragColor=vec4(c*(.45+.6*n),1.);}' })); funnel.frustumCulled = false; funnel.visible = false; scene.add(funnel)
+let low = 0, blink = 1, flash = 0
+function odd(dt, t, f, alive, c) {
+  if (alive && c.rule === 'wind') { f.pos.x += sin(c.seed) * 13 * dt; f.pos.z += cos(c.seed) * 13 * dt }
+  if (c.rule === 'hum' && (low -= dt) <= 0) { low = 5.5; sfx.beep(58, 2.6, .07) }
+  if (c.rule === 'blink') blink = 1 - .86 * THREE.MathUtils.smoothstep(sin(t * .42), .72, .8); else blink = 1
+  if ((c.stormy || c.rule === 'storm') && (flash -= dt) <= 0) { flash = 5 + Math.random() * 9; blink = 2.2; sfx.beep(46, 1.4, .08) }
+  if (c.rule === 'storm' && alive && f.pos.y - MOON < 2300) { const [x, z] = site(46, c), X = f.pos.x - x, Z = f.pos.z - z, d = hypot(X, Z); if (d < 1100) { const k = (1 - d / 1100) ** 2 * 90 * dt; f.pos.x += (-Z / d - X / d * .4) * k; f.pos.z += (X / d - Z / d * .4) * k; if (d < 110) hurt(30 * dt, f) } } // it pulls whoever comes close round and round
+}
+function drawOdd(t, c, near, card) {
+  const s = near && card.star ? card.sun : null; if (s) far.sunTone.value.set(s[0] * blink, s[1] * blink, s[2] * blink, card.second)
+  herd.visible = !!s && card.life === 'herd'; if (herd.visible) { const span = 3000; for (let i = 0; i < FLOCK; i++) { const g = floor(i / 6), a = hash(g, 1, card.seed) * TAU, v = 11, X = hash(i, 2, card.seed) * 260 + hash(g, 3, card.seed) * span + sin(a) * t * v, Z = hash(i, 4, card.seed) * 260 + hash(g, 5, card.seed) * span + cos(a) * t * v, x = c.x + ((X - c.x) % span + span * 1.5) % span - span / 2, z = c.z + ((Z - c.z) % span + span * 1.5) % span - span / 2, k = 2.6 + hash(i, 6, card.seed) * 3
+    herd.setMatrixAt(i, M.compose(P.set(x, MOON + terrain(x, z) + 130 + hash(i, 7, card.seed) * 120 + sin(t * .5 + i) * 12, z), Q.setFromAxisAngle(Y, a + Math.PI), S.set(k, k * (1 + sin(t * 1.3 + i) * .5), k))) } herd.instanceMatrix.needsUpdate = true }
+  ruin.visible = !!s && card.life === 'ruins'; ruin.at = null; if (ruin.visible) { const [x, z] = site(45, card); ruin.at = card; ruin.position.set(x, MOON + terrain(x, z) + 1, z); ruin.visible = hypot(c.x - x, c.z - z) < 3200 }
+  funnel.visible = !!s && card.rule === 'storm'; if (funnel.visible) { const [x, z] = site(46, card); funnel.position.set(x, MOON + terrain(x, z) - 20, z); funnel.material.uniforms.t.value = t % 3600; funnel.material.uniforms.c.value.copy(far.tint.value[3]); funnel.visible = hypot(c.x - x, c.z - z) < 6000 }
 }
 const LIMIT = 700
 export function stepStrange(dt, t, f, alive, hurt) {
   const c = world.card; strange.deep = 0; if (!c || !aloft(f.pos.y)) { strange.fill = 0; return }
+  if (c.star) odd(dt, t, f, alive, c)
   if (!c.gas) return; tide.y = DECK.y + sin(t / 11) * 26 + sin(t / 4.3) * 5
   const down = -(f.pos.y - MOON); if (!alive || down < 0) { strange.creak = 0; return }
   const most = LIMIT * (f.spec.skim ? 2 : 1); strange.deep = down / most; if (f.spec.skim && f.speed > 90) strange.fill = min(1, strange.fill + dt / 16 * min(1.6, .5 + down / 700))
@@ -73,9 +103,9 @@ export function stepStrange(dt, t, f, alive, hurt) {
 }
 const HOME = V()
 export function drawStrange(t) {
-  const c = camera.position, card = world.card, near = !!card && aloft(c.y) && c.y - MOON < 2900, inside = near && !!card.hollow, gas = near && !!card.gas
+  const c = camera.position, card = world.card, near = !!card && aloft(c.y) && c.y - MOON < 2900, inside = near && !!card.hollow, gas = near && !!card.gas; drawOdd(t, c, near, card)
   platform.visible = gas && hypot(c.x - DECK.x, c.z - DECK.z) < 3600; if (platform.visible) { platform.position.set(DECK.x, MOON + tide.y, DECK.z); platform.bags.forEach((o, i) => { o.rotation.z = sin(t * .5 + i * 1.7) * .05; o.rotation.x = sin(t * .37 + i) * .04 }) }
-  icicle.visible = falls.visible = hanging.visible = inside && c.y < MOON + 200; if (inside) { hang(c); falls.material.uniforms.t.value = t % 600; hanging.visible &&= hypot(c.x - TOWN.x, c.z - TOWN.z) < 3000 }
-  if (near && card.id === 3 && Math.random() < .3) { const i = floor(c.x / 2600) + floor(Math.random() * 3) - 1, k = floor(c.z / 2600) + floor(Math.random() * 3) - 1, s = card.seed; if (hash(i, k, s + 23) <= .7) { HOME.set((i + .35 + hash(i, k, s + 24) * .3) * 2600, 0, (k + .35 + hash(i, k, s + 25) * .3) * 2600); const h = terrain(HOME.x, HOME.z); if (h > 200) puff(HOME.x, MOON + h + 30, HOME.z, 60, 34, 0x4a4048, 7) } }
+  icicle.visible = falls.visible = hanging.visible = inside && !card.star && c.y < MOON + 200; if (icicle.visible) { hang(c); falls.material.uniforms.t.value = t % 600; hanging.visible &&= hypot(c.x - TOWN.x, c.z - TOWN.z) < 3000 }
+  if (near && card.id === 3 && !card.star && Math.random() < .3) { const i = floor(c.x / 2600) + floor(Math.random() * 3) - 1, k = floor(c.z / 2600) + floor(Math.random() * 3) - 1, s = card.seed; if (hash(i, k, s + 23) <= .7) { HOME.set((i + .35 + hash(i, k, s + 24) * .3) * 2600, 0, (k + .35 + hash(i, k, s + 25) * .3) * 2600); const h = terrain(HOME.x, HOME.z); if (h > 200) puff(HOME.x, MOON + h + 30, HOME.z, 60, 34, 0x4a4048, 7) } }
 }
-export const hideStrange = () => { platform.visible = icicle.visible = falls.visible = hanging.visible = false }
+export const hideStrange = () => { herd.visible = ruin.visible = funnel.visible = platform.visible = icicle.visible = falls.visible = hanging.visible = false }

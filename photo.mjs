@@ -31,12 +31,12 @@ async function open(o = {}) {
   await p.keyboard.press('KeyP'); await p.click('#m-photo'); const a = await at(); await drag(); await p.waitForTimeout(200); ok('right drag looks round in photo mode', (await at()).yaw > a.yaw + .5)
   const seen = await g(() => menus.slice()); ok('right drag opens no menu', seen.length >= 2 && seen.every(Boolean), seen)
   const open_ = await g(() => [document.documentElement, ...document.body.querySelectorAll('*')].filter(e => e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))).map(e => e.id || e.tagName))
-  ok('only links and text boxes keep the menu', open_.sort().join() === 'A,A,t-code,t-name-in', open_); await p.close()
+  ok('only links and text boxes keep the menu', open_.sort().join() === 'A,A,A,A,t-code,t-name-in', open_); await p.close()
 }
 { // phone
   const { p, g, at } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
   await g(() => { navigator.canShare = () => true; navigator.share = async x => { window.shared = x.files[0].name } })
-  await p.locator('#b-menu').tap(); await p.waitForTimeout(300); await p.screenshot({ path: S + 'photo-menu.png' }); await p.locator('#m-photo').tap(); await p.waitForTimeout(300); const a = await at(); ok('phone: opens', a.on); ok('phone: only the stick is left of the buttons', !await p.isVisible('#b-guns') && await p.isVisible('#stick') && !await p.isVisible('#b-menu'))
+  await p.locator('#b-menu').tap(); await p.waitForTimeout(300); await p.screenshot({ path: S + 'photo-menu.png' }); await p.locator('[data-tab=settings]').tap(); await p.locator('#m-photo').tap(); await p.waitForTimeout(300); const a = await at(); ok('phone: opens', a.on); ok('phone: only the stick is left of the buttons', !await p.isVisible('#b-guns') && await p.isVisible('#stick') && !await p.isVisible('#b-menu'))
   const cdp = await p.context().newCDPSession(p), t = (type, ...q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q.map(([x, y], id) => ({ x, y, id })) })
   await t('touchStart', [90, 300]); await t('touchMove', [90, 250]); await p.waitForTimeout(700); await t('touchEnd'); const c = await at(); ok('phone: the left thumb flies the camera', Math.hypot(...c.p.map((v, i) => v - a.p[i])) > 8, [a.p, c.p])
   await t('touchStart', [600, 150]); await t('touchMove', [500, 150]); await t('touchEnd'); const d = await at(); ok('phone: the right thumb looks round', d.yaw < c.yaw - .1, [c.yaw, d.yaw])

@@ -17,12 +17,17 @@ const LANDS = {
   8: { name: 'ASH DRIFTS', js: (x, z, s) => (1 - Math.abs(noise(x / 520, z / 260, s + 18) * 2 - 1)) * 34 + 10, glsl: 'return (1.-abs(en(p/vec2(520.,260.),s+18)*2.-1.))*34.+10.;' },
   9: { name: 'FIRE CONES', js(x, z, s) { const d = cone(x, z, s); return d < 1 ? 420 * (d < .17 ? .72 : (1 - d) ** 1.7 * 1.37) : 0 }, glsl: 'float d=cone(p,s);return d<1.?420.*(d<.17?.72:pow(1.-d,1.7)*1.37):0.;' },
   10: { name: 'CLOUD TOPS', js: () => ABYSS, glsl: 'float a=en(p/1100.,s+19),b=en(p/380.,s+20);float c=en(p/150.,s+21);return (a-.5)*380.+(1.-abs(b*2.-1.))*120.*a+c*26.-90.;' }, // nothing to stand on: only the shader has a height for them
+  // From here on only worlds made from a number have them, see stars.js
+  12: { name: 'GLASS PLAINS', flat: 1, js: () => 0, glsl: 'return 0.;' },
+  13: { name: 'CRYSTAL FOREST', js: (x, z, s) => noise(x / 420, z / 420, s + 26) * 26, glsl: 'return en(p/420.,s+26)*26.;' },
+  14: { name: 'GIANT MUSHROOMS', js: (x, z, s) => noise(x / 560, z / 560, s + 27) * 62, glsl: 'return en(p/560.,s+27)*62.;' },
+  15: { name: 'STONE ARCHES', js: (x, z, s) => noise(x / 900, z / 900, s + 28) * 40, glsl: 'return en(p/900.,s+28)*40.;' },
 }
 // A hollow world is a shell with round openings in it. What is inside is its ground: DEEP below, and the shell's underside at ROOF. Everything not told how high it is means the inside
 export const ABYSS = -9000, DECK = { x: 0, z: 0, w: 96, l: 700, y: 430 } // DECK: the platform over a gas giant, half as wide and long
 // Cinder cones: one in most cells. 0 in the middle, 1 at the foot
 export function cone(x, z, s = world.card.seed) { const i = Math.floor(x / 2600), k = Math.floor(z / 2600); return hash(i, k, s + 23) > .7 ? 9 : Math.hypot(x - (i + .35 + hash(i, k, s + 24) * .3) * 2600, z - (k + .35 + hash(i, k, s + 25) * .3) * 2600) / 760 }
-export const DEEP = -2200, ROOF = -400, GAP = 14000, PILLAR = 3400
+export const DEEP = -2200, ROOF = -400, GAP = 14000, PILLAR = 3400, ISLE = 4200
 // Hand made. ground: which lands lie where one slow noise is high, where it is low, and the same for a second one in between. air: how thick, against home. g: how heavy things are
 // far: how many moon trips away it is. map: its colours on the round map, low to high
 // mist: what the air does over each of them: colour, how fast it swallows what is far off, dust blowing. rows: what a scan says, in the order it finds out
@@ -54,11 +59,13 @@ export const WORLDS = [null, {
   map: [[216, 180, 140], [216, 180, 140], [216, 180, 140], [216, 180, 140]],
   names: ['BIG TOP', 'BUTTERSCOTCH', 'SOUFFLE', 'NIMBUS', 'GREAT HERON', 'FINCH'],
 }]
+export const HOMES = WORLDS.slice() // the ones round our own sun. WORLDS holds those of whichever star the player is at
 export const seaOf = c => c.sea ? c.sea[1] : -1e6
-export function gap(x, z, c = world.card) { // how far to the edge of the nearest opening, below 0 over the opening itself
+export function gap(x, z, c = world.card) { // how far to the edge of the nearest opening, below 0 over the opening itself. Floating islands are the same thing the other way round: nearly all of it is open
+  if (c.isles) { const i = Math.floor(x / ISLE), k = Math.floor(z / ISLE), s = c.seed + 71; return hash(i, k, s + 3) > .62 ? -999 : 550 + 850 * hash(i, k, s + 2) + (noise(x / 260, z / 260, s + 4) - .5) * 240 - Math.hypot(x - (i + .5 + (hash(i, k, s) - .5) * .16) * ISLE, z - (k + .5 + (hash(i, k, s + 1) - .5) * .16) * ISLE) }
   const i = Math.floor(x / GAP), k = Math.floor(z / GAP), s = c.seed + 71; return Math.hypot(x - (i + .5 + (hash(i, k, s) - .5) * .4) * GAP, z - (k + .5 + (hash(i, k, s + 1) - .5) * .4) * GAP) - 1500 - 900 * hash(i, k, s + 2)
 }
-export const crust = (x, z, c = world.card) => { const k = ss(0, 800, gap(x, z, c)); return ROOF * (1 - k) + k * (LANDS[5].js(x, z, c.seed) + (noise(x / 5200, z / 5200, c.seed + 1) - .5) * 160) } // the outside, which bends in at the openings
+export const crust = (x, z, c = world.card) => { const k = ss(0, c.isles ? 240 : 800, gap(x, z, c)); return ROOF * (1 - k) + k * (LANDS[c.isles ? c.ground[1] : 5].js(x, z, c.seed) + (noise(x / 5200, z / 5200, c.seed + 1) - .5) * 160) } // the outside, which bends in at the openings
 // The two everybody knows already. They have cards too
 export const HOMECARD = { name: 'HOME', odd: 'PEOPLE WAVE BACK', map: ['#2f5f8f', '#4f8cb8', '#7fae5a'], rows: [['SHAPE', 'ROUND, MOSTLY WET'], ['GROUND', 'SEA, FARMS, CITIES'], ['AIR', 'JUST RIGHT'], ['GRAVITY', 'NORMAL'], ['LIGHT', 'GOLDEN'], ['LIFE', 'JUNE, MOSTLY']] }
 export const MOONCARD = { name: 'THE MOON', odd: 'NO WEATHER, EVER', map: ['#686077', '#a8a9b8', '#c5cad6'], rows: [['SHAPE', 'SOLID, GREY'], ['GROUND', 'DUST, CRATERS'], ['AIR', 'NONE'], ['GRAVITY', 'A SIXTH OF HOME'], ['LIGHT', 'HARSH, BLACK SKY'], ['LIFE', 'YOUR BASE']] }
@@ -72,12 +79,13 @@ export function terrain(x, z, c = world.card) { // height of the bare ground, fr
   if (c.gas) return ABYSS
   const w = lands(x, z, c); let level = 1, h = 0; c.ground.forEach((g, i) => { if (!w[i]) return; if (LANDS[g].flat) level -= w[i]; else h += w[i] * LANDS[g].js(x, z, c.seed) })
   h += level * ((noise(x / 5200, z / 5200, c.seed + 1) - .5) * 150 + (noise(x / 900, z / 900, c.seed + 2) - .5) * 22)
-  if (c.sea) h = Math.max(h, c.sea[1]); if (!c.hollow) return h
+  if (c.rift) h -= ss(.05, .026, Math.abs(noise(x / 11000, z / 11000, c.seed + 9) - .5)) * 1150 // a crack three thousand feet deep
+  if (c.sea) h = Math.max(h, c.sea[1]); if (!c.hollow) return h; if (c.isles) return DEEP + h
   const i = Math.floor(x / PILLAR), k = Math.floor(z / PILLAR), s = c.seed + 81; if (hash(i, k, s) < .6 && gap(x, z, c) > 300) { const r = 170 + 170 * hash(i, k, s + 3), l = Math.hypot(x - (i + .25 + hash(i, k, s + 1) * .5) * PILLAR, z - (k + .25 + hash(i, k, s + 2) * .5) * PILLAR), u = ss(r + 110, r, l); h += u * u * (ROOF - DEEP + 60 - h) }
   return DEEP + h
 }
 export const landsAt = (x, z) => { const w = lands(x, z), i = w.indexOf(Math.max(...w)); return w[i] > .5 ? world.card.ground[i] : 0 }
-const calm = (x, z, c) => { const h = terrain(x, z, c); return !wet(h, c) && [[60, 0], [-60, 0], [0, 60], [0, -60]].every(([a, b]) => Math.abs(terrain(x + a, z + b, c) - h) < 7) }
+export const calm = (x, z, c) => { const h = terrain(x, z, c); return !wet(h, c) && [[60, 0], [-60, 0], [0, 60], [0, -60]].every(([a, b]) => Math.abs(terrain(x + a, z + b, c) - h) < 7) }
 export const wet = (h, c = world.card) => !!c.sea && h < (c.hollow ? DEEP : 0) + c.sea[1] + .5 // is that the sea? h: from terrain()
 // Places that are always the same for one world: the n-th level spot. far: how far out they lie
 export function site(n, c = world.card, far = 9000) {
@@ -86,7 +94,7 @@ export function site(n, c = world.card, far = 9000) {
 }
 // The shader half: en() is noise(), from space.js. seed, slots and air come from the card
 export const TERRAIN = /* glsl */`
-uniform int seed;uniform ivec4 slots;uniform vec4 sea;uniform vec3 seaTone;
+uniform int seed;uniform ivec4 slots;uniform vec4 sea;uniform vec3 seaTone;uniform vec4 light,dye;
 #ifndef STATE
 #define STATE
 uniform vec2 state;
@@ -97,9 +105,9 @@ float cone(vec2 p,int s){vec2 c=floor(p/2600.);int i=int(c.x),k=int(c.y);return 
 ${Object.entries(LANDS).map(([i, l]) => `float land${i}(vec2 p,int s){${l.glsl}}`).join('\n')}
 float land(int i,vec2 p){${Object.keys(LANDS).map(i => `if(i==${i})return land${i}(p,seed);`).join('')}return 0.;}
 float flat_(int i){return ${Object.entries(LANDS).filter(([, l]) => l.flat).map(([i]) => `i==${i}`).join('||')}?1.:0.;}
-float gap(vec2 p){vec2 c=floor(p/${GAP}.);int i=int(c.x),k=int(c.y),s=seed+71;return length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.4)*${GAP}.)-1500.-900.*eh(i,k,s+2);}
-float crust(vec2 p){float k=ss(0.,800.,gap(p));return ${ROOF}.*(1.-k)+k*(land5(p,seed)+(en(p/5200.,seed+1)-.5)*160.);}
-float terrain(vec2 p){if(slots.x==10)return land10(p,seed);vec4 w=lands(p);float level=1.,h=0.;for(int i=0;i<4;i++)if(w[i]>0.){float f=flat_(slots[i]);level-=w[i]*f;if(f<.5)h+=w[i]*land(slots[i],p);}h+=level*((en(p/5200.,seed+1)-.5)*150.+(en(p/900.,seed+2)-.5)*22.);h=max(h,sea.x);if(state.x<.5)return h;
+float gap(vec2 p){if(state.x>1.5){vec2 c=floor(p/${ISLE}.);int i=int(c.x),k=int(c.y),s=seed+71;return eh(i,k,s+3)>.62?-999.:550.+850.*eh(i,k,s+2)+(en(p/260.,s+4)-.5)*240.-length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.16)*${ISLE}.);}vec2 c=floor(p/${GAP}.);int i=int(c.x),k=int(c.y),s=seed+71;return length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.4)*${GAP}.)-1500.-900.*eh(i,k,s+2);}
+float crust(vec2 p){bool l=state.x>1.5;float k=ss(0.,l?240.:800.,gap(p));return ${ROOF}.*(1.-k)+k*((l?land(slots.y,p):land5(p,seed))+(en(p/5200.,seed+1)-.5)*160.);}
+float terrain(vec2 p){if(slots.x==10)return land10(p,seed);vec4 w=lands(p);float level=1.,h=0.;for(int i=0;i<4;i++)if(w[i]>0.){float f=flat_(slots[i]);level-=w[i]*f;if(f<.5)h+=w[i]*land(slots[i],p);}h+=level*((en(p/5200.,seed+1)-.5)*150.+(en(p/900.,seed+2)-.5)*22.);if(light.w>0.)h-=ss(.05,.026,abs(en(p/11000.,seed+9)-.5))*1150.;h=max(h,sea.x);if(state.x<.5)return h;if(state.x>1.5)return ${DEEP}.+h;
   vec2 c=floor(p/${PILLAR}.);int i=int(c.x),k=int(c.y),s=seed+81;if(eh(i,k,s)<.6&&gap(p)>300.){float r=170.+170.*eh(i,k,s+3),u=ss(r+110.,r,length(p-(c+.25+vec2(eh(i,k,s+1),eh(i,k,s+2))*.5)*${PILLAR}.));h+=u*u*(${ROOF - DEEP + 60}.-h);}
   return ${DEEP}.+h;}
 `
@@ -116,10 +124,15 @@ vec3 tone(int i,vec2 p,float h,float steep,float fine){
   if(i==8){float r=fine*step(.6,fract(p.y/11.+en(p/50.,seed+33)*2.))*.25;return mix(mix(hex(0x6a5e66),hex(0x857880),en(p/360.,seed+34)),hex(0x4a4048),r);}
   if(i==9){float d=cone(p,seed),a=en(p/60.,seed+35);vec3 c=mix(hex(0x4a2e34),hex(0x6e3e38),a);if(d<.17)return hex(0xffa040)*(1.4+.6*step(.5,en(p/24.+sea.z*.2,seed+36)));return c+hex(0xf0702a)*step(.93,en(vec2(d*4.,a*3.)+p/200.,seed+36))*step(d,.8)+hex(0xf0702a)*smoothstep(.3,.17,d)*.8;}
   if(i==10){float w=en(p/vec2(9000.,2600.),seed+46),y=p.y/5200.+w*1.6+en(p/vec2(2600.,900.),seed+47)*.35*fine,k=fract(y),m=step(.5,fract(floor(y)*.5+.25));vec3 c=mix(mix(hex(0xe8c49a),hex(0xf3e4cf),smoothstep(0.,.3,k)),mix(hex(0xc08a62),hex(0xd8a878),smoothstep(.2,.8,k)),m);float e=en(p/vec2(21000.,9000.),seed+48);c=mix(c,hex(0xb3604a),smoothstep(.72,.78,e));return c*(.9+.2*en(p/300.,seed+49));}
+  if(i==12){float a=en(p/190.,seed+53),f=step(.5,fract(a*9.));return mix(mix(hex(0x1c3a4c),hex(0x2f6478),f),hex(0xbfeef0),step(.93,en(p/vec2(420.,60.),seed+54))*.7);}
+  if(i==13){float f=step(.55,en(p/70.,seed+53));return mix(mix(hex(0x3a3560),hex(0x524a80),f),hex(0x9fd8e8),fine*step(.86,en(p/9.,seed+54)));}
+  if(i==14){float a=en(p/210.,seed+53);return mix(mix(hex(0x4a6a4a),hex(0x6f8a52),step(.5,a)),hex(0x8a5a7a),step(.72,en(p/60.,seed+54)));}
+  if(i==15){float b=step(.5,fract(h/9.+en(p/300.,seed+53)));return mix(mix(hex(0xb8785a),hex(0xcf9468),step(.5,en(p/240.,seed+54))),hex(0x8a5a50),b*smoothstep(.1,.3,steep));}
   return slots.x==7?mix(hex(0x33293a),hex(0x55444c),step(.5,en(p/260.,seed+38))):state.x>.5?mix(hex(0x4d6a8c),hex(0x7a96b0),en(p/700.,seed+38)):mix(hex(0x9f5f48),hex(0xb87552),en(p/700.,seed+38));
 }
 vec3 sea_(vec2 p,float fine){float w=en(p/70.+vec2(sea.z*.05,sea.z*.03),seed+61)*.6+en(p/23.-vec2(sea.z*.09,0.),seed+62)*.4*fine+.2*(1.-fine);return seaTone*(.7+.5*step(.52,w)+.9*step(.66,w));}
-vec3 soil(vec2 p,float h,float steep,float fine){if(slots.x==10)return tone(10,p,h,steep,fine);vec4 w=lands(p);float rest=1.;vec3 c=vec3(0.);for(int i=0;i<4;i++)if(w[i]>0.){c+=tone(slots[i],p,h,steep,fine)*w[i];rest-=w[i];}if(rest>.01)c+=tone(0,p,h,steep,fine)*rest;return c*(.88+.24*mix(.5,en(p/26.,seed+39),fine));}
+vec3 soil(vec2 p,float h,float steep,float fine){if(slots.x==10)return tone(10,p,h,steep,fine);vec4 w=lands(p);float rest=1.;vec3 c=vec3(0.);for(int i=0;i<4;i++)if(w[i]>0.){c+=tone(slots[i],p,h,steep,fine)*w[i];rest-=w[i];}if(rest>.01)c+=tone(0,p,h,steep,fine)*rest;return c*dye.rgb*(.88+.24*mix(.5,en(p/26.,seed+39),fine));}
+vec3 glows(vec2 p){return light.x*mix(hex(0x2fd8b0),hex(0x9a6aff),step(.5,en(p/1700.,seed+56)))*smoothstep(.62,.8,en(p/90.,seed+55));} // ground that shines by itself
 `
 // The air, and the world as a ball from far away. mist: colour here and how thick, by[4]: low, high, halo and rim of the card
 export const AIRY = /* glsl */`
@@ -127,13 +140,14 @@ export const AIRY = /* glsl */`
 #define STATE
 uniform vec2 state;
 #endif
-uniform vec4 mist;uniform vec3 tint[4];uniform float thick;
+uniform vec4 mist,sunTone,twin;uniform vec3 tint[4];uniform float thick;const vec3 LAMP2=vec3(.36,.3,-.883);
 const float ROOF=400000.+(${ROOF}.);
-vec3 airy(vec3 v){if(state.y>.5)return mist.rgb; // looking up from the ground
-  float e=max(v.y,0.),s=max(dot(v,LAMP),0.);vec3 c=mix(mist.rgb,tint[1],smoothstep(0.,.55,e));c=mix(c,vec3(.91,.66,.42),pow(s,6.)*.5);return mix(c,vec3(.97,.94,.86),pow(s,60.)*.6);
+vec3 airy(vec3 v){if(state.y>.5&&state.x<1.5)return mist.rgb; // looking up from the ground
+  float e=max(v.y,0.),s=max(dot(v,LAMP),0.);vec3 c=mix(mist.rgb,tint[1],smoothstep(0.,.55,e));c=mix(c,vec3(.91,.66,.42)*sunTone.rgb,pow(s,6.)*.5);return mix(c,vec3(.97,.94,.86)*sunTone.rgb,pow(s,60.)*.6);
 }
+float upTo(float y){return y-400000.+(state.x>1.5&&state.y>.5?2200.:0.);} // how high the eye is over the ground it looks at
 float veil(float up,float down){float k=mist.a*.09;return 1.-exp(-(down<0.?k*(1.-exp(-up/900.))/-down:k*exp(-up/900.)/max(down,.004)+thick*6.*exp(-up/2600.)));} // how much air there is between a height and what lies that way: thickest near the ground
-float veil(float up,vec3 v,float d){if(state.y>.5)return 1.-exp(-d*mist.a*.00005);float k=mist.a*.0001,y=v.y*d/900.;return 1.-exp(-k*d*exp(-up/900.)*(abs(y)<.01?1.:(1.-exp(-y))/y));} // the same to something that far away
+float veil(float up,vec3 v,float d){if(state.y>.5&&state.x<1.5)return 1.-exp(-d*mist.a*.00005);float k=mist.a*.0001,y=v.y*d/900.;return 1.-exp(-k*d*exp(-up/900.)*(abs(y)<.01?1.:(1.-exp(-y))/y));} // the same to something that far away
 `
 export const GLOBE = /* glsl */`
 vec3 globe(vec3 c,vec3 d,vec3 at){ // like moonball(): straight below at, which is its height over the ground
@@ -143,10 +157,23 @@ vec3 globe(vec3 c,vec3 d,vec3 at){ // like moonball(): straight below at, which 
   if(q<=0.||b>=0.)return c;float t=-b-sqrt(q);
   vec3 n=vec3(d.x*t,R+at.y+d.y*t,d.z*t)/R;float l=length(n.xz),wide=t*.0024/max(-dot(n,d),.06);vec2 p=at.xz+n.xz/max(l,1e-5)*asin(min(l,1.))*R;
   float cap=smoothstep(.72,.8,abs(n.z)+(en(p/5000.,seed+41)-.5)*.16),dark=smoothstep(.46,.6,en(p/26000.,seed+42)*.7+en(p/7000.,seed+43)*.3),near=smoothstep(3000.,300.,wide);
-  vec3 g=state.x>.5?tone(5,p,0.,0.,smoothstep(8.,2.,wide)):soil(p,120.*en(p/1700.,seed+3),0.,smoothstep(8.,2.,wide));if(state.x<.5&&sea.x>-1e5)g=mix(g,seaTone*1.3,smoothstep(.475,.455,en(p/5200.,seed+1)));g=mix(g,g*vec3(.55,.45,.5),(slots.x==10?.0:1.)*dark*smoothstep(4000.,20000.,at.y));g=mix(g,hex(0xf3e4e0),cap*sea.w*smoothstep(6000.,30000.,at.y));
+  vec3 g=state.x>.5?tone(state.x>1.5?slots.y:5,p,0.,0.,smoothstep(8.,2.,wide))*dye.rgb:soil(p,120.*en(p/1700.,seed+3),0.,smoothstep(8.,2.,wide));if(state.x<.5&&sea.x>-1e5)g=mix(g,seaTone*1.3,smoothstep(.475,.455,en(p/5200.,seed+1)));g=mix(g,g*vec3(.55,.45,.5),(slots.x==10?.0:1.)*dark*smoothstep(4000.,20000.,at.y));g=mix(g,hex(0xf3e4e0),cap*sea.w*smoothstep(6000.,30000.,at.y));
   float cloud=smoothstep(.6,.78,en(vec2(p.x/9000.+en(p/14000.,seed+44)*3.,p.y/3800.),seed+45))*smoothstep(5000.,16000.,at.y)*(slots.x==10?.2:.5);g=mix(g,tint[2],cloud);
-  g*=max(dot(n,LAMP),0.)*1.25+.05;if(state.x>.5){float e=gap(p);g=mix(seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}float rim=1.-max(-dot(n,d),0.);
+  g*=(max(dot(n,LAMP),0.)*1.25+.05)*sunTone.rgb;g+=glows(p)*.5+hex(0xff8a50)*sunTone.a*max(dot(n,LAMP2),0.)*.18;if(state.x>.5){float e=gap(p);g=mix(state.x>1.5?soil(p,60.,0.,0.)*.5+mist.rgb*.12:seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}float rim=1.-max(-dot(n,d),0.);
   return mix(mix(g,tint[3]*(max(dot(n,LAMP),0.)+.08),rim*rim*rim*.7),airy(vec3(d.x,0.,d.z)),veil(at.y,dot(n,d))*smoothstep(9000.,2900.,at.y));
+}
+`
+// What else hangs in the sky of a world made from a number: a second sun, a ring, a sister so close it nearly touches, and lights over the poles. far_: how far the ground is that way, or a lot
+export const HEAVENS = /* glsl */`
+vec3 heavens(vec3 c,vec3 v,vec3 at,float time){
+  float R=60000.,b=(R+at.y)*v.y,q=b*b-at.y*(2.*R+at.y),hit=b<0.&&q>0.?-b-sqrt(q):1e9;
+  if(hit>1e8){
+    if(sunTone.a>0.){float s=dot(v,LAMP2);c+=vec3(1.,.5,.25)*sunTone.a*pow(max(s,0.),90.)*.5;if(s>.9972)c=hex(0xffb070);}
+    if(light.y>0.&&v.y>.02){float az=atan(v.x,v.z);for(int i=0;i<3;i++){float k=float(i),w=az*(1.6+k*.5)+k*2.1,y=v.y-(.12+.1*k+.05*sin(w*2.+time*.06+k));c+=mix(hex(0x5fd8a0),hex(0x8a5ad0),smoothstep(.03,.3,y))*light.y*smoothstep(-.012,.02,y)*exp(-max(y,0.)*(6.-k))*(.25+.75*en(vec2(w*30.-time*.3,k*5.+time*.15),seed+57))*.8;}}
+    if(twin.a>0.){vec3 d=normalize(vec3(.55,.42,.72));float s=dot(v,d),r=sin(twin.a);float o=sqrt(max(0.,1.-s*s));if(s>0.&&o<r){vec3 n=normalize(v*(s-sqrt(r*r-o*o))-d);float l=max(dot(n,LAMP),0.),k=en(n.xy*9.+n.z*5.,seed+58)*.6+en(n.xy*31.,seed+59)*.4;c=mix(c,twin.rgb*(.55+.6*step(.5,k))*(l*1.3+.12)*sunTone.rgb,.94);}else if(s>0.)c+=twin.rgb*.35*exp(-(o-r)*26.);}
+  }
+  if(dye.a>0.){vec3 n=vec3(.32,.55,.77);float d=dot(n,v),t=-dot(n,vec3(0.,R+at.y,0.))/(abs(d)<1e-4?1e-4:d);if(t>0.&&t<hit){float r=length(vec3(0.,R+at.y,0.)+v*t)/R;if(r>1.35&&r<2.4){float k=en(vec2(r*34.,1.),seed+60),g=smoothstep(1.35,1.42,r)*smoothstep(2.4,2.25,r)*step(.3,k)*(abs(r-1.93)<.035?.1:1.);c=mix(c,mix(tint[2],tint[3],k)*sunTone.rgb*.9,g*(.45+.4*k)*dye.a);}}}
+  return c;
 }
 `
 // Inside a hollow world the sky is a roof, and beyond the ground that stands there (planet.js) the floor goes on. at: from MOON
@@ -154,14 +181,15 @@ export const LAMPAT = -1150 // the small sun hangs this deep, over the corners o
 export const INSIDE = /* glsl */`
 vec3 inside(vec3 c,vec3 v,vec3 at,float time){
   float up=step(0.,v.y),t=(mix(${DEEP}.,${ROOF}.,up)-at.y)/(abs(v.y)<.002?.002*(up*2.-1.):v.y);vec2 p=at.xz+v.xz*t;vec3 g,l=vec3(floor(at.x/${GAP}.+.5)*${GAP}.,${LAMPAT}.,floor(at.z/${GAP}.+.5)*${GAP}.),m=l-at;float e=gap(p),far_=1.-exp(-t*mist.a*.00005),fine=smoothstep(3000.,600.,t);
-  float near=exp(-length(p-l.xz)/2600.);
+  float ball=step(state.x,1.5),near=exp(-length(p-l.xz)/2600.)*ball;
   if(up>.5){float a=en(p/420.,seed+91),b=en(p/90.,seed+92),k=en(p/1500.,seed+93);
     g=mix(hex(0x27405e),hex(0x4a7090),step(.5,a*.6+b*.4*fine+.2*(1.-fine)))*(.45+.5*k);g+=hex(0x7fe8ff)*step(.8,b)*step(.55,a)*fine*.7;g*=.6+1.6*near;
     vec2 q=at.xz+v.xz*(-620.-at.y)/max(v.y,.002)+time*9.;if(at.y<-620.){float w=smoothstep(.56,.7,en(q/900.,seed+94)*.7+en(q/240.,seed+95)*.3);float flash=step(.985,fract(sin(floor(time*7.))*91.7))*step(.62,en(q/2600.,seed+96));g=mix(g,mix(vec3(.16,.26,.34),vec3(.8,.9,1.),flash)*(1.+near),w*.8);}
+    if(state.x>1.5){if(e<0.)return c;return mix(mix(hex(0x4a3a40),hex(0x6e5a58),step(.5,a*.6+b*.4*fine))*dye.rgb*(.5+.4*k)+hex(0x9fc8dc)*exp(-e/60.)*.2,airy(vec3(v.x,0.,v.z)),veil(at.y+2200.,v,t));}
     if(e<0.)return mix(mix(vec3(.62,.78,.9),c,.4),mist.rgb,far_*.7);g+=hex(0x9fc8dc)*exp(-e/160.)*.5; // out through an opening, and its bright edge
-  }else{g=soil(p,120.*en(p/900.,seed+15),0.,0.);float w=en(p/5200.,seed+1);g=mix(g,sea_(p,0.),smoothstep(.55,.45,w))*(.35+.9*near);}
+  }else{g=soil(p,120.*en(p/900.,seed+15),0.,0.);float w=en(p/5200.,seed+1);g=mix(g,sea_(p,0.),sea.x>-1e5?smoothstep(.55,.45,w):0.)*(.35+.9*near)+glows(p);if(state.x>1.5)return mix(g*1.6*sunTone.rgb,airy(vec3(v.x,0.,v.z)),veil(at.y+2200.,v,t));}
   g=mix(g,mist.rgb,far_);
-  float d=length(m),s=dot(v,m/d),r=150./d;if(s>0.){float o=sqrt(max(0.,1.-s*s));g+=vec3(1.,.75,.4)*exp(-max(o-r,0.)*9.)*.35*exp(-d/9000.);if(o<r)g=mix(vec3(1.,.86,.55),vec3(1.,.97,.85),smoothstep(r,r*.6,o));}
+  float d=length(m),s=dot(v,m/d),r=150./d;if(s>0.&&ball>.5){float o=sqrt(max(0.,1.-s*s));g+=vec3(1.,.75,.4)*exp(-max(o-r,0.)*9.)*.35*exp(-d/9000.);if(o<r)g=mix(vec3(1.,.86,.55),vec3(1.,.97,.85),smoothstep(r,r*.6,o));}
   return g;
 }
 `
