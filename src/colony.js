@@ -11,7 +11,6 @@ import { body, mat as skin } from './folk.js'
 import { block, beam, hull, light, station, place as beside, WHITE, PALE, GREY, BLACK, GLASS } from './station.js'
 import { known } from './scan.js'
 import { sky } from './stars.js'
-import { career } from './career.js'
 import { rail } from './moonbase.js'
 import { puff } from './fx.js'
 import * as sfx from './audio.js'
@@ -20,7 +19,7 @@ const { clamp, smoothstep } = THREE.MathUtils, TAU = Math.PI * 2, V = (x = 0, y 
 export const STEPS = ['Food', 'Shelter', 'Power', 'Water'] // what each delivery brings, in this order. col 5: the ship is built, 6: the families are on it, 7: it has landed, 8: the first field is dusted
 const later = () => nth() > 1 && !sky.at // the other three at home got their people without a ship
 const nth = () => world.i || 1 // which world this is about: the one they are on, else the first
-export const col = () => { const n = career.data ? known(nth()).col ?? 0 : 0; return n === 7 && show.mode === 'scene' ? 6 : n } // nobody lives there before the ramp is down
+export const col = () => { const n = known(nth()).col ?? 0; return n === 7 && show.mode === 'scene' ? 6 : n } // nobody lives there before the ramp is down
 // hurt: what each of the three drums went through, 0 to 3, as one number
 export const hurts = n => [n % 4, (n >> 2) % 4, n >> 4], hurtOf = l => l[0] + l[1] * 4 + l[2] * 16, sore = () => hurts(known(nth()).hurt ?? 0).reduce((a, b) => a + b)
 
@@ -66,7 +65,7 @@ export function dressShip({ legs = 0, ramp = 0, burn = 0, sled = false, hurt = [
 // The settlement, on the most level side of the light. x and z are from its middle, y from the ground there
 const home = { key: '', x: 0, y: 0, z: 0 }
 export function place() { // where its middle is, or null without a light
-  const b = career.on && known(nth()).beacon; if (!b) return null; if (world.card?.gas) return Object.assign(home, { key: '', x: DECK.x, z: DECK.z, y: tide.y }) // the platform is the place
+  const b = known(nth()).beacon; if (!b) return null; if (world.card?.gas) return Object.assign(home, { key: '', x: DECK.x, z: DECK.z, y: tide.y }) // the platform is the place
   const key = b.join() + nth() + '/' + sky.at, WORLD = WORLDS[nth()]; if (home.key === key) return home
   let best = 1e9; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, x = Math.round(b[0] + Math.sin(a) * 230), z = Math.round(b[1] - Math.cos(a) * 230), h = []; for (let u = -200; u <= 200; u += 80) for (let v = -200; v <= 200; v += 80) h.push(terrain(x + u, z + v, WORLD)); const d = Math.max(...h) - Math.min(...h) + i * .01; if (d < best) { best = d; Object.assign(home, { key, x, z, y: terrain(x, z, WORLD) }) } }
   return home
@@ -109,7 +108,7 @@ function lay() { // builds what the save says, when it says something new. What 
 }
 export const relay = () => { laid = '' } // the light was moved, or another career
 export function hit(o) { // does a point lie inside a house, a dome or the ship?
-  if (!world.i || world.card.gas || !career.on || !col()) return false; const p = place(); if (!p) return false; const x = o.x - p.x, z = o.z - p.z, y = o.y - MOON - p.y
+  if (!world.i || world.card.gas || !col()) return false; const p = place(); if (!p) return false; const x = o.x - p.x, z = o.z - p.z, y = o.y - MOON - p.y
   return Math.abs(x) < 260 && Math.abs(z) < 300 && boxes.some(([a, b, c, d, h]) => x > a && x < b && z > c && z < d && y < h)
 }
 
@@ -132,12 +131,12 @@ function waitingRoom(t) {
 }
 
 export const BERTH = [640, 0, 0] // where it is built, from the middle of Halo
-export const show = { mode: '', p: V(), q: new THREE.Quaternion() } // the ship while convoy.js or raise.js has it: mode 'fly' or 'scene', else it is where the save says
+export const show = { mode: '', sled: false, p: V(), q: new THREE.Quaternion() } // the ship while convoy.js or raise.js has it: mode 'fly' or 'scene', else it is where the save says. sled: it waits on the moon for its turn on the rail
 export function stepColony(dt) { if (rising) { rising.t += dt; if (Math.random() < .5 && place()) puff(home.x + (Math.random() - .5) * 120, MOON + home.y + 4, home.z - 40 + (Math.random() - .5) * 90, 10, 2, 0xd18f67, 3); if (rising.t > 5) { rising.o.position.y = 0; rising.o.scale.y = 1; rising = null; sfx.clunk() } } }
 const off = V()
 export function drawColony(t) {
-  const c = camera.position, n = career.on ? col() : 0, there = !!world.i && !world.card.gas && aloft(c.y); heads = 0; ship.visible = town.visible = false
-  if (career.on && place()) lay()
+  const c = camera.position, n = col(), there = !!world.i && !world.card.gas && aloft(c.y); heads = 0; ship.visible = town.visible = false
+  if (place()) lay()
   if (there && n && Math.hypot(c.x - home.x, c.z - home.z) < 2900 && c.y - MOON < 2900) {
     town.visible = true; town.position.set(home.x, MOON + home.y, home.z); if (rising) { const k = smoothstep(rising.t, 0, 5); rising.o.scale.y = Math.max(.01, k); rising.o.position.y = -30 * (1 - k) }
     if (Math.hypot(c.x - home.x, c.z - home.z) < 900) people(t)
@@ -146,8 +145,8 @@ export function drawColony(t) {
   crowd.count = heads; crowd.visible = heads > 0; if (heads) { crowd.instanceMatrix.needsUpdate = true; mood.needsUpdate = true }
   // The ship itself: flying, in a scene, landed, on its sled or beside Halo
   const s = show; if (s.mode === 'scene') ship.visible = true; else if (s.mode === 'fly') { off.subVectors(s.p, c); ship.quaternion.copy(s.q) }
-  else if (there && n > 6) { off.set(home.x + SHIP_AT.x, MOON + home.y + low(SHIP_AT.x, SHIP_AT.z) + 48.6, home.z + SHIP_AT.z).sub(c); ship.quaternion.identity(); if (off.length() > 2900) return; dressShip({ legs: 1, ramp: 1, hurt: hurts(known(1).hurt ?? 0) }) }
-  else if (!world.i && aloft(c.y) && n === 6) { rail(250, off); off.y += MOON + 52; off.sub(c); ship.quaternion.identity(); dressShip({ sled: true }) }
+  else if (there && n > 6) { off.set(home.x + SHIP_AT.x, MOON + home.y + low(SHIP_AT.x, SHIP_AT.z) + 48.6, home.z + SHIP_AT.z).sub(c); ship.quaternion.identity(); if (off.length() > 2900) return; dressShip({ legs: 1, ramp: 1, hurt: hurts(known(nth()).hurt ?? 0) }) }
+  else if (!world.i && aloft(c.y) && (n === 6 || s.sled)) { rail(250, off); off.y += MOON + 52; off.sub(c); ship.quaternion.identity(); dressShip({ sled: true }) }
   else if (!aloft(c.y) && c.y > 60000 && n === 5) { off.copy(beside(...BERTH)).sub(c); ship.quaternion.setFromAxisAngle(Y, -station.a); dressShip({}) }
   else return
   if (s.mode !== 'scene') { const d = off.length(), k = Math.min(1, 2400 / d); if (d > 60000) return; ship.visible = true; ship.position.copy(c).addScaledVector(off, k); ship.scale.setScalar(k) }

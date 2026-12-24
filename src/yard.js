@@ -1,5 +1,5 @@
 // The stations the player puts together: what each module looks like, where the station hangs, and what it does for whoever is near. modules.js has the rules, design.js the page.
-// One above home, one above the moon and one above each world. They do not move, unlike Halo. shortcut: only at the home star, and friends do not see each other's. main.js calls stepYard() once per step and drawYard() once per picture
+// One above home, one above the moon and one above each world. The worlds of other stars can have one as well. They do not move, unlike Halo. shortcut: friends do not see each other's. main.js calls stepYard() once per step and drawYard() once per picture
 import * as THREE from 'three'
 import { scene, camera, clock } from './render.js'
 import { HIGH } from './flight.js'
@@ -7,8 +7,8 @@ import { MOON, aloft } from './lunar.js'
 import { Build } from './jet.js'
 import { world } from './worlds.js'
 import { planet } from './planet.js'
-import { sky } from './stars.js'
-import { yards } from './career.js'
+import { sky, system, placeOf } from './stars.js'
+import { yards, farYards } from './career.js'
 import { block, beam, hull, light, WHITE, PALE, GREY, BLACK, COAL, GLASS, WARM, COLD } from './station.js'
 import { kit } from './orbiters.js'
 import { DIRS, PLACES, across, build, balance, read } from './modules.js'
@@ -55,13 +55,13 @@ export function model(all, on, ghost = false, next = null) {
 export const drop = g => { g.removeFromParent(); g.traverse(m => m.geometry?.dispose()) }
 
 const SITES = [0, 1, 2, 3, 4, 5].map(i => i ? new THREE.Vector3(9000, MOON + 30000, -6000) : new THREE.Vector3(0, 96000, -1500))
-export const siteOf = i => SITES[i], here = y => sky.at || planet.dark ? -1 : aloft(y) ? world.i || 5 : 0
+export const siteOf = i => SITES[Math.min(i, 5)], here = y => planet.dark || sky.at && !(world.i && aloft(y)) ? -1 : aloft(y) ? world.i ? placeOf(sky.at, world.i) : 5 : 0 // all but the one above home hang in the same spot, each over its own world
 // The ring that works at a station: its middle seen from the middle of the station, and the way through
 export function ringOf(s) { const k = s.all.findIndex((m, i) => m.kind === 11 && s.on[i]); if (k < 0) return null; const m = s.all[k], D = DIRS[m.port], S = DIRS[across(m.port, m.turn)]; return { c: new THREE.Vector3(...mid(m.cells[0]).map((v, i) => v + D[i] * 120)), n: new THREE.Vector3(...[0, 1, 2].map(i => 1 - Math.abs(D[i]) - Math.abs(S[i]))) } }
-export const partner = i => { const l = PLACES.filter(k => k !== i && ringOf(stateOf(k))); return l.length ? l.find(k => PLACES.indexOf(k) > PLACES.indexOf(i)) ?? l[0] : -1 } // which one a ring leads to: the next in the row
+export const partner = i => { const all = [...PLACES, ...farYards(yards())], l = all.filter(k => k !== i && ringOf(stateOf(k))); return l.length ? l.find(k => all.indexOf(k) > all.indexOf(i)) ?? l[0] : -1 } // which one a ring leads to: the next in the row, home first and then from star to star
 let ahead = 0
 function through(f) { // through the ring this step? 1 or -1: which way, or 0
-  const g = yard.gate; if (!g) return ahead = 0; v.copy(f.pos).sub(SITES[yard.at]).sub(g.c); const d = v.dot(g.n), was = ahead; ahead = d; return was && Math.sign(was) !== Math.sign(d) && Math.abs(d - was) < 400 && v.addScaledVector(g.n, -d).length() < 56 ? Math.sign(d) : 0
+  const g = yard.gate; if (!g) return ahead = 0; v.copy(f.pos).sub(siteOf(yard.at)).sub(g.c); const d = v.dot(g.n), was = ahead; ahead = d; return was && Math.sign(was) !== Math.sign(d) && Math.abs(d - was) < 400 && v.addScaledVector(g.n, -d).length() < 56 ? Math.sign(d) : 0
 }
 export const stateOf = i => { const all = build(yards()[i] ?? []) ?? []; return { all, ...balance(all) } }
 export const works = (i, kind) => { const s = stateOf(i); return s.all.filter((m, k) => m.kind === kind && s.on[k]).length } // how many of a kind work at that place
@@ -71,7 +71,7 @@ const v = new THREE.Vector3(), w = new THREE.Vector3(), star = new THREE.Mesh(ne
 export function load(y) { // whichever hangs above where they are
   const i = here(y), list = i < 0 ? null : yards()[i] ?? null; if (i === yard.at && list === yard.list && yard.hold === yard.held) return; yard.held = yard.hold
   if (yard.o) drop(yard.o); Object.assign(yard, { at: i, list, o: null, s: null, dock: null, gun: false, shop: false, gate: null }); if (!list?.some(n => read(n).state)) return
-  const s = yard.s = stateOf(i); if (yard.off) s.on = s.on.map(() => false); const p = SITES[i], strip = s.all.find(m => m.kind === 3 && m.state), has = k => s.all.some((m, n) => m.kind === k && s.on[n]); if (!s.all.length) return
+  const s = yard.s = stateOf(i); if (yard.off) s.on = s.on.map(() => false); const p = siteOf(i), strip = s.all.find(m => m.kind === 3 && m.state), has = k => s.all.some((m, n) => m.kind === k && s.on[n]); if (!s.all.length) return
   yard.o = model(s.all.map((m, k) => k === yard.hold ? { ...m, state: 0 } : m), s.on); yard.o.visible = false; scene.add(yard.o); yard.shop = has(6); yard.gun = has(10) && has(3)
   const c = strip ? v.set(...mid(strip.cells[22])).setY(strip.cells[0][1] * CELL + UP).add(p).clone() : p.clone(), local = (q, out = w) => out.subVectors(q, c), boxes = yard.o.boxes, off = c.clone().sub(p); yard.gate = ringOf(s)
   yard.dock = { p: c, a: 0, strip: !!strip, local, place: (x, y, z) => new THREE.Vector3(c.x + x, c.y + y, c.z + z), onStrip: q => !!strip && Math.abs(q.x - c.x) < WIDE && Math.abs(q.z - c.z) < HALF && Math.abs(q.y - c.y) < 8,
@@ -81,19 +81,19 @@ export function load(y) { // whichever hangs above where they are
 // The turrets fire at whatever attacks, as long as it is near and they have power
 let gap = 0, burst = 0
 function guard(dt) {
-  const s = yard.s, p = SITES[yard.at]; if (!foes.length || (gap -= dt) > 0) return; gap = .09; burst = (burst + 1) % 22; if (burst > 9) return
+  const s = yard.s, p = siteOf(yard.at); if (!foes.length || (gap -= dt) > 0) return; gap = .09; burst = (burst + 1) % 22; if (burst > 9) return
   s.all.forEach((m, k) => { if (m.kind !== 9 || !s.on[k] || m.state !== 1) return
     v.set(...mid(m.cells[0])).add(p); let best = null, d = 1900; for (const e of foes) { const n = e.friend || e.wing || e.quit || !(e.hp > 0) ? 1e9 : e.p.distanceTo(v); if (n < d) { d = n; best = e } } if (!best) return
     w.copy(best.p).addScaledVector(best.v, d / SPEED).sub(v).normalize(); crewShoot(v.clone().addScaledVector(w, 40), w.clone().add(new THREE.Vector3((Math.random() - .5) * .012, (Math.random() - .5) * .012, 0)), STILL, false, 2) })
 }
 export function spy() { const n = yard.s ? yard.s.all.filter((m, k) => m.kind === 8 && yard.s.on[k]).length : 0, l = n && [1, 2, 3, 4].map(i => known(i, 0)).filter(k => k.scan < 6).sort((a, b) => b.scan - a.scan)[0]; if (l) { l.scan = Math.min(6, l.scan + n * 2); learn() } } // free flight has no jobs to finish: the telescopes look when somebody lands
-export const fuel = () => sky.at ? 1 : 1 + Math.min(4, PLACES.reduce((n, i) => n + works(i, 5), 0)) * .15 // how much further a tank goes
-export function stepYard(dt, f) { load(f.pos.y); yard.near = !!yard.o && f.pos.distanceTo(SITES[yard.at]) < 3000; if (yard.near) { guard(dt); const way = through(f); if (way) yard.cross?.(way) } else ahead = 0; return yard.near ? yard.dock : null }
+export const fuel = () => 1 + Math.min(4, (sky.at ? system(sky.at).map((_, i) => placeOf(sky.at, i)).slice(1) : PLACES).reduce((n, i) => n + works(i, 5), 0)) * .15 // how much further a tank goes
+export function stepYard(dt, f) { load(f.pos.y); yard.near = !!yard.o && f.pos.distanceTo(siteOf(yard.at)) < 3000; if (yard.near) { guard(dt); const way = through(f); if (way) yard.cross?.(way) } else ahead = 0; return yard.near ? yard.dock : null }
 export const berth = (y, strip = true) => { load(y); return yard.dock && (yard.dock.strip || !strip) ? yard.dock : null } // where somebody lost out here can start again
 export const middle = m => m.kind === 3 ? v.set(...mid(m.cells[22])).clone() : v.set(...m.cells[0]).add(w.set(...(m.kind === 1 ? m.cells[1] : m.cells[0]))).multiplyScalar(CELL / 2).clone() // roughly, from the middle of the station
 export function drawYard(t) {
   star.visible = false; if (!yard.o) return; yard.o.visible = false; if (here(camera.position.y) !== yard.at) return
-  const p = SITES[yard.at], d = v.subVectors(p, camera.position).length(), k = Math.min(1, FAR / d)
+  const p = siteOf(yard.at), d = v.subVectors(p, camera.position).length(), k = Math.min(1, FAR / d)
   if (d < 40000) { yard.o.visible = true; yard.o.position.copy(camera.position).addScaledVector(v, k); yard.o.scale.setScalar(k) }
   if (d > 7000 && (camera.position.y > HIGH || clock.dark > .3 && clock.storm < .5)) { star.visible = true; star.position.copy(camera.position).addScaledVector(v, 2900 / d); star.scale.setScalar(clamp(20 * 9000 / d, 5, 11)) }
 }

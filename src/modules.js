@@ -14,7 +14,7 @@ export const KINDS = [ // goods: metal, water, core parts, fuel. power, crew: wh
   { name: 'Railgun', what: 'Fires you at any world. It goes on the end of a strip', goods: [10, 0, 6, 4], power: -4, crew: -2, pay: 1000, one: true },
   { name: 'Gate ring', what: 'Fly through it and come out of the ring at your next station', goods: [12, 0, 8, 0], power: -3, crew: -1, pay: 0, one: true, alien: 1 }, // alien: parts that only visitors have
 ]
-export const MOST = 24, PLACES = [0, 5, 1, 2, 3, 4], GOOD = ['metal', 'water', 'core parts', 'fuel'], PRICE = [5000, 4000, 20000, 8000] // PLACES: above home, the moon and the four worlds
+export const MOST = 24, PLACES = [0, 5, 1, 2, 3, 4], GOOD = ['metal', 'water', 'core parts', 'fuel'], PRICE = [5000, 4000, 20000, 8000] // PLACES: above home, the moon and the four worlds. The ones at other stars are numbered in stars.js, placeOf()
 export const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] // also what the ports are called, by number
 const add = (a, d, n = 1) => a.map((v, i) => v + DIRS[d][i] * n), back = d => d ^ 1, SIDES = [0, 1, 2, 3, 4, 5]
 export const across = (d, turn) => [[4, 2], [0, 4], [0, 2]][d >> 1][turn % 2] // the way its wings or side ports lie: flat first

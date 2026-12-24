@@ -3,9 +3,9 @@ import { turntable } from './title.js'
 import { desk } from './touch.js'
 import { gp } from './gamepad.js'
 import { mine as theirs } from './visitors.js'
-import { career, yards, setYard, spend, pay, made, pays, PIECES, LOADS } from './career.js'
-import { known, nameOf } from './scan.js'
-import { sky } from './stars.js'
+import { career, yards, setYard, farYards, spend, pay, made, pays, PIECES, LOADS } from './career.js'
+import { known, placeName } from './scan.js'
+import { sky, star, system, placeOf, starOf, worldOf } from './stars.js'
 import { model, drop, here, CELL } from './yard.js'
 import { KINDS, PLACES, MOST, DIRS, build, save, fits, free, leaf, without, balance, cost, bill } from './modules.js'
 import * as sfx from './audio.js'
@@ -15,16 +15,18 @@ const $ = id => document.getElementById(id), { abs, hypot, min, max } = Math, n 
 const y = { i: 0, kind: -1, turn: 0, port: 0, pick: -1, all: [], ports: [], o: null, spin: .7, tilt: .45, zoom: 1, stale: true, view: { tilt: 0, zoom: 1 } }
 let go = {}
 export const design = Object.assign(y, { spots: () => spots() })
-export const open = i => career.on ? i === 0 || (i === 5 ? career.data.moon === LOADS.length : !!known(i, 0).beacon) : i === 0 || i === 5 || known(i, 0).odd || !!known(i, 0).beacon // where may they build
-const where = i => i === 0 ? 'Home' : i === 5 ? 'Moon' : cap(nameOf(i)), say = s => { $('y-note').textContent = s }, price = k => career.on ? cost(k, made()) : 0, mend = k => Math.round(price(k) / 4), strange = all => !career.on || theirs().parts > 0 || all.some(m => m.kind === 11)
-desk.may = () => !sky.at && !go.busy?.() && (!career.on || career.data.up === PIECES.length)
+export const open = i => career.on ? i === 0 || (i === 5 ? career.data.moon === LOADS.length : !!known(worldOf(i), starOf(i)).beacon) : true // where may they build: in a career wherever they left a light
+const where = i => cap(placeName(i)) + (starOf(i) && starOf(i) !== sky.at && known(worldOf(i), starOf(i)).name ? ', ' + cap(star(starOf(i)).name) : ''), say = s => { $('y-note').textContent = s }, price = k => career.on ? cost(k, made()) : 0, mend = k => Math.round(price(k) / 4), strange = all => !career.on || theirs().parts > 0 || all.some(m => m.kind === 11)
+// The ones at home, the worlds of the star they are at, and whatever they have built elsewhere
+const places = () => [...new Set([...PLACES, ...system(sky.at).map((_, i) => placeOf(sky.at, i)).slice(1), ...farYards(yards())])].filter(i => yards()[i] || open(i))
+desk.may = () => !go.busy?.() && (!career.on || career.data.up === PIECES.length)
 desk.open = () => { desk.on = true; const h = here(go.ship().pos.y); y.i = h >= 0 && open(h) ? h : 0; y.kind = y.pick = -1; y.zoom = 1; say(''); fresh() }
 function fresh() { y.all = build(yards()[y.i] ?? []) ?? []; if (y.pick >= y.all.length) y.pick = -1; show() }
 const trial = () => { const p = y.ports[y.port]; return p ? fits(y.all, y.kind, ...p, y.turn) : null }
 function show() {
   const { all, kind } = y, on = balance(all), later = balance(all, true); y.stale = y.fresh = true
   y.ports = kind > 0 ? free(all, kind, y.turn) : []; y.port = min(y.port, max(0, y.ports.length - 1))
-  $('y-places').innerHTML = PLACES.filter(open).map(i => `<button data-place="${i}" aria-pressed="${i === y.i}">${where(i)}</button>`).join('')
+  $('y-places').innerHTML = places().map(i => `<button data-place="${i}" aria-pressed="${i === y.i}">${where(i)}</button>`).join('')
   $('y-kinds').hidden = !all.length; $('y-kinds').innerHTML = KINDS.map((k, i) => i && (i < 11 || strange(all)) ? `<button data-kind="${i}" class="${free(all, i, 0).length + free(all, i, 1).length ? '' : 'no'}" aria-pressed="${i === kind}">${k.name}</button>` : '').join('')
   const K = KINDS[!all.length ? 0 : kind > 0 ? kind : y.pick >= 0 ? all[y.pick].kind : -1], m = all[y.pick], row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`, sum = s => K ? [['power', K.power], ['crew', K.crew]].filter(([, v]) => v * s > 0).map(([a, v]) => `${v * s} ${a}`).join(', ') : ''
   $('y-facts').innerHTML = K ? `<dt class="big">${K.name}</dt><dd class="all">${K.what}</dd>` + (sum(1) ? row('Gives', sum(1)) : '') + (sum(-1) ? row('Needs', sum(-1)) : '') + (all.length && kind < 0 && m ? row('Now', !m.state ? career.on ? 'On the ground. Goes up with your next finished flight' : 'On the ground' : m.state > 1 ? 'Damaged' : on.on[y.pick] ? 'Working' : 'Dark, there is not enough ' + (on.used - KINDS[m.kind].power > on.power ? 'power' : 'crew')) : row('Goods', cap(bill(KINDS.indexOf(K)))))

@@ -1,7 +1,7 @@
 // The star map on the pause page. Two pictures of the same thing: every star around, and the worlds round one of them. touch.js opens it, main.js calls stepChart() while it shows.
 // A new star has to be within one tank of where the player is. Any star they have been to can always be reached, home most of all
-import { career, settled, waiting, hire, spare, planeOf, called, GOODS, MAKES, FROM, LOADS } from './career.js'
-import { at, star, system, near, apart, isStar, idOf, sky, TANK } from './stars.js'
+import { career, towns, away as lent, settled, waiting, hire, spare, planeOf, called, JOBS, GOODS, MAKES, FROM, LOADS } from './career.js'
+import { at, star, system, near, apart, isStar, idOf, starOf, habitable, sky, TANK } from './stars.js'
 import { fuel } from './yard.js'
 import { mine as theirs } from './visitors.js'
 import { WORDS } from './words.js'
@@ -35,7 +35,7 @@ function around() { const l = [], X = W / 2 / c.z + 1, Y = H / 2 / c.z + 1; for 
 const specks = () => { for (let i = 0; i < 90; i++) px((i * 97 - (c.stars ? round(c.x * 6) : 0) % W + W * 9) % W, (i * 61 - (c.stars ? round(c.y * 6) : 0) % H + H * 9) % H, 1, 1, i % 5 ? '#39395a' : GREY) }
 const frame = (x, y, r) => { for (const a of [-1, 1]) for (const b of [-1, 1]) { px(x + a * r - (a > 0 ? 3 : 0), y + b * r, 4, 1, AMBER); px(x + a * r, y + b * r - (b > 0 ? 3 : 0), 1, 4, AMBER) } }
 const you = (x, y) => { for (let n = 0; n < 3; n++) px(x - 2 + n, y + n, 5 - n * 2, 1, GREEN) }
-const folk = id => id ? Object.values(been(id) ? trip(id).worlds : {}).filter(w => w.col > 3).length : [1, 2, 3, 4].filter(i => settled(i)).length + 1
+const folk = id => !career.on ? Object.keys(towns()).filter(p => starOf(+p) === id).length : id ? Object.values(been(id) ? trip(id).worlds : {}).filter(w => w.col > 3).length : [1, 2, 3, 4].filter(i => settled(i)).length + 1
 function drawStars() {
   const ids = around(), old = ids.filter(been), [hx, hy] = spot(sky.at), R = (short() ? SHORT : TANK * fuel()) * c.z
   for (let i = 0; i < 90; i++) if (i % 3) px(round(hx + cos(i / 45 * PI) * R), round(hy + sin(i / 45 * PI) * R), 1, 1, '#3f8a62') // what one tank reaches
@@ -43,7 +43,7 @@ function drawStars() {
   if (warp.to && warp.to.id !== sky.at) { const [x, y] = spot(warp.to.id), d = hypot(x - hx, y - hy); for (let n = 6; n < d - 6; n++) if ((n - (still.matches ? 0 : floor(c.t * 9)) % 6 + 6) % 6 < 3) px(round(hx + (x - hx) * n / d), round(hy + (y - hy) * n / d), 1, 1, GREEN) }
   for (const id of ids) {
     const [x, y] = spot(id), s = star(id)
-    if (been(id)) { disc(x, y, 5, id ? INK : '#8b8396'); disc(x, y, 4, id ? s.sun.map : '#fffdf5'); px(x - 2, y - 2, 2, 1, '#fffdf5'); if (s.twin) { disc(x + 6, y - 4, 2, s.sun.map) } if (career.on && folk(id)) for (let n = 0; n < 20; n++) px(round(x + sin(n / 10 * PI) * 8), round(y + cos(n / 10 * PI) * 8), 1, 1, GREEN); if (c.z > 20 || id === c.id) text(s.name, x + 1, y + 11, id === c.id ? CREAM : GREY, 1, true) } else { const ok = reach(id); for (let n = 0; n < 12; n += 2) px(round(x + sin(n / 6 * PI) * 4), round(y + cos(n / 6 * PI) * 4), 1, 1, ok ? GREY : DIM); if (ok) text('?', x - 1, y - 2, CREAM); else px(x, y, 1, 1, GREY) }
+    if (been(id)) { disc(x, y, 5, id ? INK : '#8b8396'); disc(x, y, 4, id ? s.sun.map : '#fffdf5'); px(x - 2, y - 2, 2, 1, '#fffdf5'); if (s.twin) { disc(x + 6, y - 4, 2, s.sun.map) } if (folk(id)) for (let n = 0; n < 20; n++) px(round(x + sin(n / 10 * PI) * 8), round(y + cos(n / 10 * PI) * 8), 1, 1, GREEN); if (c.z > 20 || id === c.id) text(s.name, x + 1, y + 11, id === c.id ? CREAM : GREY, 1, true) } else { const ok = reach(id); for (let n = 0; n < 12; n += 2) px(round(x + sin(n / 6 * PI) * 4), round(y + cos(n / 6 * PI) * 4), 1, 1, ok ? GREY : DIM); if (ok) text('?', x - 1, y - 2, CREAM); else px(x, y, 1, 1, GREY) }
     if (id && id === theirs().to && !been(id)) for (let n = 0; n < 16; n++) px(round(x + sin(n / 8 * PI + c.t * .4) * 9), round(y + cos(n / 8 * PI + c.t * .4) * 9), 1, 1, '#' + WORDS[n % 8].c.toString(16).padStart(6, '0')) // the one they drew
     if (id === c.id) frame(x, y, 11); if (id === sky.at) you(x, y - 16)
   }
@@ -55,7 +55,7 @@ function drawWorlds() {
   const x = round(W / 2), y = round(H / 2); if (s.twin) disc(x + 13, y - 7, 5, s.sun.map); disc(x, y, 12, '#d9822f'); disc(x, y, 10, s.sun.map); disc(x - 2, y - 2, 6, '#ffe9a0')
   if (!c.id && career.on) { for (let i = 1; i < 5; i++) if (settled(i) && settled(FROM[i])) way(FROM[i], i, '#3f8a62'); for (const h of Object.values(career.data.hire)) if (h.to) way(0, h.to, GREEN, !h.back) } // goods that go round by themselves, and your own pilots
   for (const i of list()) {
-    const [x, y] = orbit(i), n = i && known(i, c.id); ball(x, y, i, !i || n.scan > 0, i ? system(c.id)[i] : undefined); if (n?.beacon && c.t % 1.6 < .8) px(x - 1, y - 13, 2, 2, AMBER); if (c.id && n.col > 3) for (let q = 0; q < 24; q += 2) px(round(x + sin(q / 12 * PI) * 12), round(y + cos(q / 12 * PI) * 12), 1, 1, GREEN)
+    const [x, y] = orbit(i), n = i && known(i, c.id); ball(x, y, i, !i || n.scan > 0, i ? system(c.id)[i] : undefined); if (n?.beacon && c.t % 1.6 < .8) px(x - 1, y - 13, 2, 2, AMBER); if ((c.id || !career.on) && n?.col > 3) for (let q = 0; q < 24; q += 2) px(round(x + sin(q / 12 * PI) * 12), round(y + cos(q / 12 * PI) * 12), 1, 1, GREEN)
     if (!c.id && i && i === card.course || warp.to?.id === c.id && warp.to.i === i) { line(x, y - 24, x, y - 17, GREEN); you(x, y - 18) } else if (c.id === sky.at && i === world.i && (i || !planet.dark)) you(x, y - 19)
     if (i === c.i) frame(x, y, 13)
   }
@@ -72,8 +72,13 @@ function rows() {
     const t = c.id ? trip(c.id) : null, l = Object.values(t?.worlds ?? {}), here = c.id === sky.at, gone = career.on && t && !here ? career.data.flights - t.left : 0, free = c.id ? waiting().filter(w => w.star === c.id).length : 0
     return [title(s.name), [['Sun', s.sun.name + (s.twin ? ', and a second one' : '')], ['Been there', c.id ? t.n === 1 ? 'Once' : t.n + ' times' : 'You live here'], ['Worlds', c.id ? `${system(c.id).length - 1}, ${l.filter(w => w.scan).length} looked at` : 'Four, and a moon'], ...career.on ? [['Colonies', String(folk(c.id) - !c.id || 'None')], ['While you were away', here ? 'You are here' : !gone ? 'Nothing yet' : l.some(w => w.col > 3) ? `${gone} jobs, and ${min(12, Math.ceil(gone / 2))} new houses` : `${gone} jobs. Nobody noticed`], ['Waiting for you', !c.id ? 'June. The kettle is on' : free ? `${free} light${free > 1 ? 's' : ''}, and nobody there` : l.some(w => w.col > 3) ? 'People who know your name' : 'A world without a light']] : []]]
   }
-  const i = c.i, n = i ? known(i, c.id) : null, C = c.id ? system(c.id)[i] : null, all = c.id || i === 1 ? 8 : 4, col = n?.col ?? 0, step = !i ? 'Harrow Field' : !n.scan ? 'Nobody has looked yet' : !n.beacon ? 'No light there yet' : !career.on ? 'Your light, blinking' : col >= all ? 'People live there' : col ? `${GOODS[col - 1] ?? 'The big ship'}, step ${col} of ${all}` : 'A light, and nobody'
+  const i = c.i, n = i ? known(i, c.id) : null, C = c.id ? system(c.id)[i] : null, all = c.id || i === 1 ? 8 : 4, col = n?.col ?? 0, step = !i ? 'Harrow Field' : col >= all ? 'People live there' : !n.scan ? 'Nobody has looked yet' : !n.beacon ? 'No light there yet' : !career.on ? 'Your light, blinking' : col ? `${GOODS[col - 1] ?? 'The big ship'}, step ${col} of ${all}` : 'A light, and nobody'
   return [word(i), [['Colony', step], ...c.id ? n.scan ? C.rows.slice(0, 3).map(([a, b]) => [title(a), b[0] + b.slice(1).toLowerCase()]) : [['Shape', '???']] : career.on ? [['Makes', !i ? 'Food, mostly' : n.scan ? title(MAKES[i]) : '???'], ['Wants', !i ? 'New ground' : n.scan ? `${title(MAKES[FROM[i]])}, from ${known(FROM[i], 0).scan ? called(FROM[i]) : 'somewhere else'}` : '???']] : [], ['Danger', !i || n.scan ? c.id ? C.risk : RISK[i] : '???']]]
+}
+// The colony ship: what the button says, and whether it can go. A career has its own story for the first one, and wants a light there and a plane for it
+function send() {
+  const n = known(c.i, c.id), way = JOBS[c.id ? 'settle' : 'convoy'].rides
+  return n.col > 3 ? 'People live there' : !habitable(c.id, c.i) ? 'Nobody could live there' : career.on && !n.beacon ? 'Needs your light there' : career.on && !way.some(r => career.data.own.includes(r) && !lent(r)) ? 'Needs a space plane' : c.id && !drive() ? 'Needs the hyperdrive' : c.id && !career.on && !within({ spec: { warp: true } }, c.id) ? 'Too far' : career.job || career.sent || go.busy?.() ? 'Not right now' : ''
 }
 const pilot = () => HANDS.find(w => career.data?.met[w] !== undefined && !career.data.hire[w])
 function show() {
@@ -82,6 +87,7 @@ function show() {
   $('s-list').hidden = c.stars; if (!c.stars) $('s-list').innerHTML = list().map(i => `<button data-world="${i}" aria-pressed="${i === c.i}">${word(i)}</button>`).join('')
   lev.hidden = !been(c.id) && c.stars; lev.textContent = c.stars ? 'See its worlds' : 'All stars'
   if (c.stars || away) { main.textContent = set ? 'Course is set' : here ? 'You are here' : !drive() ? 'Needs the hyperdrive' : !reach(c.id) ? 'Too far' : c.stars ? been(c.id) ? 'Jump back' : 'Jump' : 'Jump there'; main.disabled = !alone || !drive() || !reach(c.id) || here && !set || !c.stars && !c.id && !sky.at } else { main.textContent = c.i && card.course === c.i ? 'Course is set' : c.i ? 'Set course' : 'No course'; main.disabled = !far() || !alone }
+  const q = $('s-send'); q.hidden = c.stars || !c.i || career.on && !settled(1); if (!q.hidden) { const no = send(); q.textContent = no || 'Send colony ship'; q.disabled = !!no || !alone }
   r.hidden = c.stars || !!c.id || !career.on; r.disabled = !(c.i && !c.id && career.on && settled(c.i) && pilot() && spare().some(p => planeOf(p).space)); r.title = r.disabled ? 'Needs people there, a free pilot and a space plane to spare' : ''
 }
 function set() {
@@ -100,7 +106,7 @@ export function moveChart(b) { // 12 up, 13 down, 14 left, 15 right: on to the n
   if (best !== null) { choose(best); const [u, v] = at(best), X = W / 2 / c.z - .8, Y = H / 2 / c.z - .8; c.x = min(u + X, max(u - X, c.x)); c.y = min(v + Y, max(v - Y, c.y)) } return true
 }
 export const zoomChart = n => { c.z = min(70, max(9, c.z * n)) }
-export function setupChart(hooks) { // hooks: { ship(), route(world) }
+export function setupChart(hooks) { // hooks: { ship(), route(world), send(star, world), busy() }
   go = hooks; const s = $('s-sky'), fingers = new Map(); let moved = 0, wide = 0
   const place = e => { const r = s.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k] }
   s.onpointerdown = e => { s.setPointerCapture(e.pointerId); fingers.set(e.pointerId, place(e)); if (fingers.size === 1) moved = 0; else moved = 99; wide = 0 }
@@ -108,7 +114,7 @@ export function setupChart(hooks) { // hooks: { ship(), route(world) }
     if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (wide) zoomChart(d / wide); wide = d } else { moved += hypot(now[0] - was[0], now[1] - was[1]); if (moved > 4) { c.x -= (now[0] - was[0]) / c.z; c.y -= (now[1] - was[1]) / c.z } } }
   s.onpointerup = e => { if (fingers.delete(e.pointerId) && moved <= 4) pick(...place(e)) }; s.onpointercancel = e => fingers.delete(e.pointerId)
   s.onwheel = e => { e.preventDefault(); if (c.stars) zoomChart(e.deltaY < 0 ? 1.15 : 1 / 1.15) }; s.onclick = e => { if (!e.detail) ($('s-go').disabled ? $('s-level') : $('s-go')).focus({ focusVisible: true }) } /* from the map on to its buttons */; s.onkeydown = e => { if (e.key === '+' || e.key === '=') zoomChart(1.2); if (e.key === '-') zoomChart(1 / 1.2) }
-  $('s-go').onclick = set; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-route').onclick = () => hooks.route(c.i, pilot())
+  $('s-go').onclick = set; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-send').onclick = () => hooks.send(c.id, c.i); $('s-route').onclick = () => hooks.route(c.i, pilot())
   $('s-list').onclick = e => { const b = e.target.closest('button'); if (!b) return; c.i = +b.dataset.world; sfx.notch(); say(''); show(); $('s-list').querySelector(`[data-world="${c.i}"]`).focus({ focusVisible: false }) }
 }
 let wait = 0

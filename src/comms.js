@@ -27,7 +27,7 @@ export function drawComms(inside, tank, touch, key, t, shown) {
     px(0, b, WIDE, BASE, INK); px(1, b + 1, WIDE - 2, BASE - 2, PANEL); px(1, b + 1, WIDE - 2, 1, EDGE); for (const X of [6, 70]) px(X, b - 1, 8, 3, EDGE)
     px(4, b + 5, 50, 16, INK); px(5, b + 6, 48, 14, DARK)
     text(q.mark.tag, 7, b + 7, CREAM); const s = Math.max(0, Math.ceil(q.left)), hurry = s < 30 && t % .5 < .25
-    if (ring) { if (lit) text('CALLING', 7, b + 14, AMBER) } else if (q.stage === 'go') { text(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 7, b + 14, hurry ? RED : AMBER); if (q.count) text('X' + q.count, 50 - String(q.count).length * 4, b + 14, RED) }
+    if (ring) { if (lit) text('CALLING', 7, b + 14, AMBER) } else if (q.stage === 'go') { if (s < 6000) text(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 7, b + 14, hurry ? RED : AMBER); if (q.count) text('X' + q.count, 50 - String(q.count).length * 4, b + 14, RED) }
     px(57, b + 5, 24, 16, INK); px(58, b + 6 + low, 22, 14 - low, ring && lit ? '#5fc987' : '#3f8a62'); if (low < 2) px(58, b + 18, 22, 2, '#2a5c48'); px(58, b + 6 + low, 22, 1, GREEN)
     if (key === 'PAD') { const Y = b + 7 + low; px(67, Y, 3, 11, INK); px(63, Y + 4, 11, 3, INK); px(63, Y + 4, 4, 3, CREAM) }
     else if (key) text(key, 70, b + 10 + low, INK, 1); else { px(64, b + 9 + low, 10, 2, INK); px(63, b + 10 + low, 3, 4, INK); px(72, b + 10 + low, 3, 4, INK) }

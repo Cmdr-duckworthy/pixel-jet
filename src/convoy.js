@@ -3,11 +3,12 @@
 import * as THREE from 'three'
 import { scene, camera } from './render.js'
 import { Build } from './jet.js'
-import { career, write } from './career.js'
+import { career, write, task, setTown } from './career.js'
+import { known } from './scan.js'
 import { quest } from './quests.js'
 import { MOON, aloft, lunar } from './lunar.js'
 import { world } from './worlds.js'
-import { sky } from './stars.js'
+import { sky, placeOf } from './stars.js'
 import { warp, course } from './warp.js'
 import { rail, railLong } from './moonbase.js'
 import { station, onStrip, hull, light, block, BLACK } from './station.js'
@@ -21,7 +22,7 @@ import { foes, foeShoot, bang, puff, spark, say, jolt, hurt, fire } from './fx.j
 import * as sfx from './audio.js'
 
 const { clamp, smoothstep } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), R = n => (Math.random() - .5) * n
-const mark = V(), a = V(), b = V(), O = V(), UP = V(0, 1, 0), look = new THREE.Matrix4(), here = () => (career.job?.at?.star ? career.data.sys[career.job.at.star] : career.data).worlds[career.job?.at?.w ?? 1]
+const mark = V(), a = V(), b = V(), O = V(), UP = V(0, 1, 0), look = new THREE.Matrix4(), goal = () => ({ star: 0, w: 1, ...task()?.at }), here = () => known(goal().w, goal().star) // the world the job is about
 const toGun = f => { const m = quest.mark; if (!aloft(f.pos.y)) { m.tag = 'MOON'; mark.copy(f.pos).setY(f.pos.y + 3000) } else if (world.i) { m.tag = 'NOT THIS ONE'; mark.copy(f.pos).setY(f.pos.y + 3000) } else { rail(0, mark); mark.y += MOON + 12; m.tag = 'RAILGUN' } }
 const first = f => { toGun(f); return { name: aloft(f.pos.y) ? 'RAILGUN' : 'MOON', p: mark } }
 
@@ -62,7 +63,7 @@ export const boarding = {
 // stage 0: on its sled, 1: down the rail, 2: on the way down, 3: landing. harm: what each drum went through, 0 to 3
 const TRIP = 210, RAIDERS = 6
 export const convoy = { stage: 0, t: 0, u: 0, harm: [0, 0, 0], p: show.p, v: V(), share: 1 , mother: null }
-const c = convoy, second = () => career.job?.kind === 'second', settling = () => career.job?.kind === 'settle', there = () => settling() ? sky.at === career.job.at.star && world.i === career.job.at.w && !warp.stage : world.i === 1, target = V(), from = V(), whole = () => 1 - (c.harm[0] + c.harm[1] + c.harm[2]) / 9
+const c = convoy, second = () => task()?.kind === 'second', settling = () => task()?.kind === 'settle', there = () => sky.at === goal().star && world.i === goal().w && !warp.stage, target = V(), from = V(), whole = () => 1 - (c.harm[0] + c.harm[1] + c.harm[2]) / 9
 export const share = () => .4 + .6 * whole() // of the pay
 function trail(u, out) { const p = place(); target.set(p.x + SHIP_AT.x, MOON + p.y + low(SHIP_AT.x, SHIP_AT.z) + 900, p.z + SHIP_AT.z); out.lerpVectors(from, target, u); const side = Math.sin(u * Math.PI); out.x += side * 2600; out.z += side * 1500; return out } // a wide arc: from the side it looks like a road
 export const wreckShip = (n, k = Math.floor(Math.random() * 3), at) => { if (c.stage !== 2) return; const was = Math.floor(c.harm[k] + .02); c.harm[k] = Math.min(3, c.harm[k] + n); if (at) { bang(at.clone(), 12, false); for (let i = 0; i < 8; i++) spark(at.x, at.y, at.z, R(60), R(60), R(60), { size: 1, life: 1, g: 0 }) } if (Math.floor(c.harm[k] + .02) > was) { say(['LIGHTS OUT IN THE FRONT HOMES', 'LIGHTS OUT IN THE MIDDLE HOMES', 'LIGHTS OUT IN THE REAR HOMES'][k]); sfx.impact(c.p) } }
@@ -93,18 +94,18 @@ function hunt(dt, r, f, alive) {
 const PLAN = [[8, 'rocks', 22], [55, 'raid', 3], [90, 'rocks', 16], [94, 'raid', 3], [125, 'mother']], SAID = { rocks: 'ROCKS. SHOOT THE BIG ONES BEFORE THEY REACH US', raid: 'THOSE ARE NOT ROCKS. ROCKS DO NOT TURN ROUND', mother: 'THAT IS A VERY BIG ONE. IT HAS FOUR DOORS. CLOSE THEM' }
 let rocks = 0, next = 0, brood = 0, tell = '' 
 function clear() { wing.forEach(r => { take(r); r.o.visible = false }); doors.forEach(take); mother.visible = false; c.mother = null; meteors.high = false; if (rocks > 0) clearMeteors(); rocks = 0 }
-function reset() { clear(); Object.assign(c, { stage: 0, t: 0, u: 0 }); c.harm = [0, 0, 0]; show.mode = ''; tell = '' }
+function reset() { clear(); Object.assign(c, { stage: 0, t: 0, u: 0 }); c.harm = [0, 0, 0]; show.mode = ''; show.sled = false; tell = '' }
 export const escort = {
   limit: 1e6, late: '', get call() { return settling() ? 'A WHOLE SHIP OF PEOPLE WHO WANT A DIFFERENT SUN. SHE HAS HER OWN RINGS. YOU GO FIRST' : second() ? 'MY SHIP. MY RULES. RULE ONE: SHOOT THE OTHERS' : 'FOUR HUNDRED PEOPLE AND ONE GOAT. YOU GO WHEN I GO. THE RAILGUN PLEASE' },
-  find(f) { reset(); if (!settling()) return first(f); course(career.job.at.star, career.job.at.w); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'UP', p: mark } },
+  find(f) { reset(); if (!settling()) return first(f); course(goal().star, goal().w); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'UP', p: mark } },
   step(dt, t, f, on, left, alive) {
     const m = quest.mark; m.small = false; if (tell) { const s = tell; tell = ''; return { say: s } }
     if (c.stage === 4) return haul.on ? undefined : { won: whole() > .97 ? 'NOT ONE LIGHT WENT OUT. I AM NOT CRYING. IT IS THE DUST' : whole() > .6 ? 'WE ARE DOWN. A BIT DARK IN THERE BUT EVERYONE IS WALKING' : 'WE ARE LATE AND WE ARE GRUMPY AND WE ARE HERE' }
-    if (c.stage < 2 && settling()) { const { star, w } = career.job.at; if (!warp.to && !warp.stage && !there()) course(star, w); m.small = f.space; m.tag = 'UP'; mark.copy(f.pos).setY(f.pos.y + 3000); return } // from there the rings show the way
+    if (c.stage < 2 && settling()) { const { star, w } = goal(); if (!warp.to && !warp.stage && !there()) course(star, w); m.small = f.space; m.tag = 'UP'; mark.copy(f.pos).setY(f.pos.y + 3000); return } // from there the rings show the way
     if (c.stage < 2) { if (!world.i) toGun(f); return }
     m.tag = `HOMES ${Math.round(whole() * 100)}`; mark.copy(c.p).setY(c.p.y + 60)
   },
-  stop() { if (c.stage < 4) reset(); else { clear(); show.mode = ''; c.stage = 0 } return [] },
+  stop() { if (c.stage < 4) reset(); else { clear(); show.mode = ''; c.stage = 0 } career.sent = null; return [] },
 }
 // After a crash on the way there: behind the ship and going the same way
 export const beside = () => c.stage === 2 ? { p: b.set(0, 90, 620).applyQuaternion(show.q).add(c.p).clone(), a: Math.atan2(c.v.x, -c.v.z), v: c.v } : null
@@ -115,11 +116,11 @@ export const struckShip = p => { // did somebody fly into it?
   if (c.stage !== 2 || p.distanceTo(c.p) > 240) return false; a.subVectors(p, c.p).applyQuaternion((b.i ??= new THREE.Quaternion()).copy(show.q).invert()); return Math.abs(a.z) < 208 && Math.hypot(a.x, a.y) < 30
 }
 export function stepConvoy(dt, f, alive) {
-  const j = career.job; gate.here = career.on && (here()?.col ?? 0) === 5 && j?.kind === 'board' && gate.t < 9; fall(dt); if (j?.kind !== 'convoy' && !second() && !settling() || !quest.stage) { if (c.stage && c.stage < 4) reset(); return }
+  const j = task(); show.sled = j?.kind === 'convoy' && c.stage === 0; gate.here = career.on && (here()?.col ?? 0) === 5 && j?.kind === 'board' && gate.t < 9; fall(dt); if (j?.kind !== 'convoy' && !second() && !settling() || !quest.stage) { if (c.stage && c.stage < 4) reset(); return }
   c.t += dt
   if (c.stage === 0 && settling()) { if (there()) come(f); return }
   if (c.stage === 0) { // on the sled, until the gun is fired. It goes first
-    if (!world.i && gun.on && gun.moon) { c.stage = 1; c.t = 0; gun.to = 1; sfx.cannon(); say('SHE GOES FIRST') } else return
+    if (!world.i && gun.on && gun.moon) { c.stage = 1; c.t = 0; gun.to = goal().w; sfx.cannon(); say('SHE GOES FIRST') } else return
   }
   if (c.stage > 2) return; show.mode = 'fly'
   if (c.stage === 1) {
@@ -146,7 +147,7 @@ export function stepConvoy(dt, f, alive) {
     if (alive && inside(f.pos)) hurt(200, f, mother.at)
   }
   if (c.u >= 1) { // down. What it went through is written down before anybody watches it land
-    const w = here(), h = c.harm.map(n => Math.min(3, Math.round(n))); c.share = share(); clear(); if (second()) w.town = (w.town ?? 0) + (whole() > .6 ? 2 : 1); else Object.assign(w, { col: settling() ? 8 : 7, hurt: hurtOf(h), town: 0 }); write(); c.stage = 4; land(f, h)
+    const w = here(), h = c.harm.map(n => Math.min(3, Math.round(n))); c.share = share(); clear(); if (second()) w.town = (w.town ?? 0) + (whole() > .6 ? 2 : 1); else Object.assign(w, { col: career.on && !settling() && goal().w === 1 ? 7 : 8, hurt: hurtOf(h), town: w.town ?? 0 }); if (career.on) write(); else setTown(placeOf(goal().star, goal().w), w); c.stage = 4; land(f, h)
   }
 }
 // Beside them from here on, ship and escort going the same way

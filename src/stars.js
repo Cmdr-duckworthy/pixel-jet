@@ -58,5 +58,10 @@ export function system(id) { // its worlds, from 1 on like home's
   const [x, y] = cellOf(id), n = 1 + Math.floor(roll(x, y, 905) * 4), seed = Math.floor(roll(x, y, 906) * 1e9), l = [null]; for (let i = 1; i <= n; i++) l.push(make(seed + i * 104729, i, star(id), n))
   if (made.size > 40) made.clear(); made.set(id, l); return l
 }
+// Where a station hangs or a colony stands, as one number: 1 to 4 are our own worlds (0 is above home, 5 above the moon), and every world of another star has one past those
+const FAR = 5e5; export const placeOf = (id, i) => id ? (id + FAR) * 8 + i : i, starOf = p => p > 5 ? Math.floor(p / 8) - FAR : 0, worldOf = p => p > 5 ? p % 8 : p
+export const isPlace = p => { const id = starOf(p); return Number.isInteger(p) && !!id && isStar(id) && !!system(id)[worldOf(p)] }
+export const habitable = (id, i) => { const c = system(id)[i]; return !!c && !c.gas && c.air >= .3 && c.sea?.[0] !== 0xf0702a } // air to breathe, and ground that is not lava
+export const landing = (id, i) => site(0, system(id)[i]).map(Math.round) // where a light goes if nobody has picked a spot
 export const sky = { at: 0 } // which star the player is at
 export function enter(id) { if (sky.at === id) return; sky.at = id; world.i = 0; WORLDS.splice(0, WORLDS.length, ...system(id)) } // its worlds take the place of the last one's. The moon stands in until one of them is picked

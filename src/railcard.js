@@ -3,6 +3,7 @@
 import { W, H } from './render.js'
 import { aloft } from './lunar.js'
 import { MOONCARD, HOMECARD, WORLDS, world } from './worlds.js'
+import { sky, star } from './stars.js'
 import { career, LOADS } from './career.js'
 import { gun, canRail, fireRail, mach } from './railgun.js'
 import { known } from './scan.js'
@@ -12,9 +13,9 @@ import { quest } from './quests.js'
 import * as sfx from './audio.js'
 
 export const card = { course: 0, on: false, shut: false, i: 0, list: [], boxes: [] } // course: the world picked on the system map, 0 for none. shut: put away until the plane has left. list: the world numbers, -1 for the moon. boxes: where each one is drawn, the tests look here
-const here = () => card.up ? -1 : 0 // the world this railgun stands on
+const here = () => sky.at ? world.i : card.up ? -1 : 0 // the world this railgun stands on
 export const cardOf = i => i > 0 ? WORLDS[i] : i ? MOONCARD : HOMECARD
-const reach = () => [0, -1, ...gun.far && (!career.on || career.data.moon === LOADS.length) ? WORLDS.map((_, i) => i).slice(1) : []]
+const reach = () => [...sky.at ? [] : [0, -1], ...gun.far && (!career.on || career.data.moon === LOADS.length) ? WORLDS.map((_, i) => i).slice(1) : []]
 export function stepCard(f, alive, want) { // want: the world a job is about
   const ready = alive && canRail(f); if (!ready) { card.on = card.shut = false; return }
   if (card.on && card.up !== aloft(f.pos.y)) card.on = false // a job has put them on the other strip
@@ -62,7 +63,7 @@ export function drawCard(touch, shown) {
   const b = card.boxes[0], z = card.boxes.at(-1), box = b ? [b.x, b.y, z.x + z.w - b.x, b.h].map(v => Math.round(v * scale) + 'px').join() : ''
   if (box !== was) { was = box; button.hidden = !box; if (box) [button.style.left, button.style.top, button.style.width, button.style.height] = box.split(',') }
   if (shown && gun.on && gun.stage > 1) { // how far along it is
-    const k = touch ? 2 : 1, up = W < H, w = (touch ? 64 : 90) * k, x = Math.round((W - w) / 2), y = safe.t + (touch ? up ? 112 : 46 : 30), g = hudParts.g, name = (s, X) => { g.save(); g.translate(X, y + 6 * k); g.scale(k, k); text(s, 0, 0, CREAM, 1, true); g.restore() }, names = [gun.moon ? -1 : 0, gun.to || (gun.moon ? 0 : -1)].map(i => i > 0 ? known(i).name || '???' : cardOf(i).name)
+    const k = touch ? 2 : 1, up = W < H, w = (touch ? 64 : 90) * k, x = Math.round((W - w) / 2), y = safe.t + (touch ? up ? 112 : 46 : 30), g = hudParts.g, name = (s, X) => { g.save(); g.translate(X, y + 6 * k); g.scale(k, k); text(s, 0, 0, CREAM, 1, true); g.restore() }, names = sky.at ? [star(sky.at).name, known(gun.to).name || '???'] : [gun.moon ? -1 : 0, gun.to || (gun.moon ? 0 : -1)].map(i => i > 0 ? known(i).name || '???' : cardOf(i).name)
     line(x, y, x + w, y, EDGE, 3); line(x, y, x + w * gun.u, y, AMBER); disc(x, y, 2 * k, CREAM); disc(x + w, y, 2 * k, gun.to && !known(gun.to).scan ? LABEL : CREAM); disc(Math.round(x + w * gun.u), y, k + 1, GREEN)
     name(names[0], x); name(names[1], x + w)
   }

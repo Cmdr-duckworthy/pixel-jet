@@ -72,7 +72,7 @@ export class Room extends DurableObject {
 
 // Accounts: one Durable Object per player, found by a scrambled form of the number Google gives them. No name, address or picture is ever kept, only the save, and a fingerprint of each device's key.
 const CLIENT = '663002666394-i4slhehrfg1ndno796rr5pnk92e6bhe5.apps.googleusercontent.com' // public, it is in the page as well
-const MOST = 60000, OLD = 30 * 864e5, SOON = 5 * 60e3, PARTS = ['career', 'war', 'paint', 'trail', 'tally', 'best', 'race', 'rival', 'name', 'parts', 'yards'] // letters in a save, how long the other save is kept, how long a pairing code lasts, what a save may hold
+const MOST = 60000, OLD = 30 * 864e5, SOON = 5 * 60e3, PARTS = ['career', 'war', 'paint', 'trail', 'tally', 'best', 'race', 'rival', 'name', 'parts', 'yards', 'towns'] // letters in a save, how long the other save is kept, how long a pairing code lasts, what a save may hold
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), text = b => new TextDecoder().decode(b)
 const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('')
 const print = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), b => b.toString(16).padStart(2, '0')).join('')

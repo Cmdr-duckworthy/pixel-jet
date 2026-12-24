@@ -10,6 +10,7 @@ import { MOON, aloft, lost, flip, past, load, lunar, dents, tide, spot as landin
 import { world as globe, WORLDS, site, gap as opening, wet, seaTop, dive } from './worlds.js'
 import * as planet from './planet.js'
 import * as stars from './stars.js'
+import { starOf, worldOf } from './stars.js'
 import { part } from './company.js'
 import { chart, setupChart, stepChart } from './chart.js'
 import { setupDesign, stepDesign, design } from './design.js'
@@ -17,7 +18,7 @@ import { yard, stepYard, drawYard, hideYard, berth as own, siteOf, stateOf, spy,
 import { KINDS, cost } from './modules.js'
 import { shield, setupShield } from './shield.js'
 import { warp, hasDrive, course, heading, setupWarp, stepWarp, foldWarp, showWarp, drawWarp } from './warp.js'
-import { stepScan, drawScan, scan, reached, trip, known, nameOf, canName } from './scan.js'
+import { stepScan, drawScan, scan, reached, trip, known, nameOf, placeName, canName } from './scan.js'
 import { strange, stepStrange, drawStrange, hideStrange, hit as struckOdd } from './strange.js'
 import { finds, canPlant, plant, stepFinds, drawFinds, hideFinds, settleIn } from './finds.js'
 import { stepKnack, drawKnack, canBurst, burst, sunk } from './knacks.js'
@@ -88,7 +89,7 @@ import { stepOdd, odd } from './odd.js'
 import { stepSonic } from './sonic.js'
 import { parachute, down, goDown, stepDown, stopDown, eject } from './eject.js'
 import { showSet, showHangar, PARK, titleCamera, icon, turntable } from './title.js'
-import { career, OLD, FIRST, LOADS, yards, setYard, settle, bind, did, wreck, write, away as hired } from './career.js'
+import { career, task, JOBS, OLD, FIRST, LOADS, yards, setYard, settle, bind, did, wreck, write, away as hired } from './career.js'
 import { raise } from './raise.js'
 import { tow, stow, canTow, toggleTow, heavy, stepTow } from './tow.js'
 import { walk, reel, stepWalk, showWalk } from './walk.js'
@@ -351,20 +352,21 @@ const flies = f => !f.tank && !f.spec.heli && !f.spec.rocket && !f.spec.ship
 const camp = from => away.at && !!globe.i && aloft(from.y) && flies(f) ? true : career.on ? ['survey', 'field', 'scoop'].includes(career.job?.kind) || ['far', 'goods', 'trade', 'part'].includes(career.job?.kind) && !!globe.i && aloft(from.y) : !!globe.i && aloft(from.y) && flies(f) && !net.on // who starts on the far world, beside the light if there is one
 function visit(i) { if (globe.i === i) return; forgetLeft(); load(i); planet.dress(i); settleIn(); clearMeteors(); planet.planet.snap = true }
 const { enter, sky: away } = stars
+const go = (id, i) => { if (id !== away.at) reached(id); travel(id, i) } // the same, and it counts as a visit
 function travel(id, i) { hush(); moths.jumped(id); planet.planet.dark = false; if (away.at !== id) { enter(id); globe.i = -1 } visit(i) } // another star, and one of its worlds
 // What the hyperdrive asks for on the way, see warp.js
 const jump = {
   dark() { moths.leaving(); visit(0); planet.planet.dark = true; f.pos.set(0, MOON + 26000, 9000); wasAt.copy(f.pos); fx.clearRibbons() },
   arrive({ id, i }) {
-    if (id !== away.at) reached(id); travel(id, i); f.throttle = .5; f.wheels = false
+    go(id, i); f.throttle = .5; f.wheels = false
     if (i) { f.pos.set(0, MOON + 26000, 9000); look.lookAt(o.set(0, 0, 0), fwd.set(0, -.55, -1), up.set(0, 1, 0)) } else { f.pos.copy(halo.place(0, 900, 9000)); look.lookAt(f.pos, halo.station.p, up.set(0, 1, 0)) }
     f.q.setFromRotationMatrix(look); f.vel.copy(fwd.set(0, 0, -1).applyQuaternion(f.q)).multiplyScalar(f.speed = 600); wasAt.copy(f.pos); snap = true; fx.clearRibbons(); orbit.x = orbit.y = 0
   },
 }
 let aboard = -1 // the station of their own they start from next, by place
 function through(way) { // a gate ring: out of the one at the next station that has one, the same way round
-  const to = partner(yard.at); if (to < 0 || net.on || f.spec.foot) return; const g = ringOf(stateOf(to)), was = yard.gate.n.clone(); travel(0, to < 5 ? to : 0)
-  f.pos.copy(siteOf(to)).add(g.c).addScaledVector(g.n, way * 90); const turn = new THREE.Quaternion().setFromUnitVectors(was, g.n); f.q.premultiply(turn); f.vel.applyQuaternion(turn); f.mount?.q !== f.q && f.mount?.q.premultiply(turn); wasAt.copy(f.pos); fx.clearRibbons(); snap = true; fx.jolt(.8); fx.buzz(80, 1); sfx.beam(); fx.say(`${to === 0 ? 'HOME' : to === 5 ? 'MOON' : nameOf(to).toUpperCase()} STATION`)
+  const to = partner(yard.at); if (to < 0 || net.on || f.spec.foot) return; const g = ringOf(stateOf(to)), was = yard.gate.n.clone(); go(starOf(to), worldOf(to) % 5)
+  f.pos.copy(siteOf(to)).add(g.c).addScaledVector(g.n, way * 90); const turn = new THREE.Quaternion().setFromUnitVectors(was, g.n); f.q.premultiply(turn); f.vel.applyQuaternion(turn); f.mount?.q !== f.q && f.mount?.q.premultiply(turn); wasAt.copy(f.pos); fx.clearRibbons(); snap = true; fx.jolt(.8); fx.buzz(80, 1); sfx.beam(); fx.say(`${placeName(to).toUpperCase()} STATION`)
 }
 function begin(from = f.pos) {
   forgetLeft(); dropOld(); if (f.spec.foot || broken(RIDES.indexOf(ride))) { const i = f.spec.foot ? mine : -1; return setRide(i < 0 || broken(i) ? career.data.at : i) }
@@ -372,7 +374,7 @@ function begin(from = f.pos) {
   stow(f); const mate = beside(); if (mate) { reset(mate.p, mate.a); f.vel.copy(mate.v); f.speed = mate.v.length(); return } // next to the colony ship
   if (career.on && career.job?.kind === 'join' && f.spec.tug) aboard = career.job.at.w; else if (aboard < 0 && !career.on && !net.on && yard.near && yard.dock.strip && yard.dock.p.distanceTo(from) < 3000 && f.spec.orbit) aboard = yard.at
   if (aboard >= 0) { // sent there from the Stations tab, lost near it, or with a module to dock
-    const i = aboard, c = siteOf(i); aboard = -1; travel(0, i < 5 ? i : 0); updateWorld(PARK, 0, 999)
+    const i = aboard, c = siteOf(i); aboard = -1; go(starOf(i), worldOf(i) % 5); updateWorld(PARK, 0, 999)
     if (career.job?.kind === 'join') { reset(c.clone().add(o.set(0, 240, 2600)), 0); f.wheels = f.landed = false; f.throttle = .3; f.vel.set(0, 0, -120); f.speed = 120; own(c.y, false); return }
     const s = own(c.y); if (s) { reset(s.place(0, f.spec.stand, 380), 0); f.settle(0); return }
   }
@@ -380,8 +382,8 @@ function begin(from = f.pos) {
     visit(career.job?.kind === 'scoop' ? 4 : globe.i || 1); const b = known().beacon ?? site(0), p = new THREE.Vector3(b[0] + (known().beacon ? 34 : 0), 0, b[1] + 30); if (globe.card.gas) p.set(0, 0, 600); p.y = MOON + lunar(p.x, p.z) + f.spec.stand; updateWorld(PARK, 0, 999); reset(p, 0); return f.settle(0)
   }
   travel(0, 0)
-  if (career.on && ['goods', 'trade', 'convoy', 'second'].includes(career.job?.kind) && f.spec.orbit) from = new THREE.Vector3(0, MOON, 0) // these jobs start at the moon base
-  else if (career.on && career.job?.kind === 'settle') from = new THREE.Vector3(0, 100000, 0) // and this one at Halo
+  if (['goods', 'trade', 'convoy', 'second'].includes(task()?.kind) && f.spec.orbit) from = new THREE.Vector3(0, MOON, 0) // these jobs start at the moon base
+  else if (task()?.kind === 'settle') from = new THREE.Vector3(0, 100000, 0) // and this one at Halo
   else if (career.on) from = PARK // home is always Harrow Field
   const at = spot(); if (at) { updateWorld(at.p, 0, 999); return reset(at.p, at.heading) } // a game with friends
   if (race.home >= 0 && !rush.on && !f.tank) { const s = grid(race.home); race.last = null; updateWorld(s.p, 0, 999); return reset(s.p, s.heading) } // racing: back to the start line
@@ -487,7 +489,15 @@ document.getElementById('p-save').onclick = () => act('Space'); document.getElem
 document.getElementById('m-hangar').onclick = () => { menu.close(); forget(); race.home = -1; travel(0, 0); begin(); visited = true; openOffice('hangar') } // to change planes. A job that was on is given up
 setupDesign({ ship: () => f, busy: () => net.on || front.on || rush.on || party.on, aboard: () => yard.near && f.pos.distanceTo(siteOf(yard.at)) < 700 && (f.landed || f.spec.foot),
   fly: i => { menu.close(); aboard = i; begin() }, hand: (i, k) => { const m = stateOf(i).all[k]; menu.close(); flyJob({ kind: 'join', ride: 18, who: 'vale', pay: Math.round(cost(m.kind) * .4), title: `Dock the ${KINDS[m.kind].name.toLowerCase()}`, at: { w: i, k } }) } })
-setupChart({ ship: () => f, route: (w, who) => { menu.close(); openOffice('lend', w, who) } })
+setupChart({ ship: () => f, route: (w, who) => { menu.close(); openOffice('lend', w, who) }, send: sendShip, busy: () => front.on || rush.on || party.on || race.active })
+// A colony ship to any world where people could live. In a career it is a job like the ones on the board, in free flight it goes the moment they ask
+function sendShip(star, w) {
+  menu.close(); const kind = star ? 'settle' : 'convoy', at = { star, w }, { pay, who, rides, title } = JOBS[kind], own = career.on && rides.filter(r => career.data.own.includes(r) && !hired(r)); if (career.on) return flyJob({ kind, at, who, pay, title: title(at), ride: own.includes(career.data.at) ? career.data.at : own[0] })
+  forget(); course(null); const k = known(w, star); k.beacon ??= stars.landing(star, w); career.sent = { kind, at }; race.home = -1
+  if (!star) { travel(0, 0); setRide(f.spec.orbit ? RIDES.indexOf(ride) : 14) } else if (f.spec.warp !== true || dead) setRide(14)
+  if (star && star === away.at && globe.i === w) { f.landed = false; jump.arrive({ id: star, i: w }) } // here already: from high up, or the ship has nowhere to come from
+  offer(f, kind); quest.mark.plate = true; answer(f)
+}
 document.getElementById('k-go').onclick = () => { menu.close(); if (!career.on) { showTitle(); return document.getElementById('t-career').click() } forget(); race.home = -1; travel(0, 0); begin(); visited = true; openOffice('board') }
 document.getElementById('k-book').onclick = () => { menu.close(); if (!career.on) { showTitle(); document.getElementById('t-career').click() } else openOffice('book') }
 document.getElementById('m-main').onclick = () => { menu.close(); showTitle() }
@@ -701,12 +711,12 @@ function driveTank() {
 }
 const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !f.spec.rocket && !f.spec.foot && !(f.spec.hop && (f.landed || f.leap)) && !walk.on && !(f.cut > 0) && !gun.on && !card.on && (keys.has('Space') || gp.fire)
 const drifts = () => f.spec.drift && f.space && !f.landed && !gun.on // the Wren and the Peregrine: hold the job button
-const outward = () => ['far', 'goods', 'trade', 'convoy', 'second'].includes(career.job?.kind) || career.job?.kind === 'part' && !part.have ? career.job.at.w ?? 1 : 0 // these aim the moon's railgun by themselves
+const outward = () => ['far', 'goods', 'trade', 'convoy', 'second'].includes(task()?.kind) || career.job?.kind === 'part' && !part.have ? task().at.w ?? 1 : 0 // these aim the moon's railgun by themselves
 const level = (x, z) => dock ? f.pos.y > dock.p.y - 25 ? dock.floor(x, z) : -1e6 : aloft(f.pos.y) ? MOON + lunar(x, z, diver(f.pos.y)) : race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
 const regolith = { c: [0x8b8396, 0xa1a0ac, 0xc5cad6] }, HALF = new THREE.Quaternion(1, 0, 0, 0)
 function over() { // half way to the moon up and down change places, see lunar.js. The camera turns over with everything else, so nothing shows
   if (!lost(f.pos)) return
-  if (planet.planet.dark || away.at) past(f.pos); else if (gun.on && gun.to && !globe.i) { (aloft(f.pos.y) ? past : flip)(f.pos); visit(gun.to) } else { flip(f.pos); visit(0) } // another world takes the moon's place while there is nothing to see but streaks
+  if (planet.planet.dark || away.at && !(gun.on && gun.to && globe.i !== gun.to)) past(f.pos); else if (gun.on && gun.to && (away.at || !globe.i)) { (aloft(f.pos.y) ? past : flip)(f.pos); visit(gun.to) } else { flip(f.pos); visit(0) } // another world takes the moon's place while there is nothing to see but streaks
   wasAt.copy(f.pos); f.vel.set(f.vel.x, -f.vel.y, -f.vel.z); f.q.premultiply(HALF); rig.premultiply(HALF); fx.clearRibbons()
 }
 function ride_() { // the rocket
@@ -917,8 +927,8 @@ export function step() {
     const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on, !dead) } stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
   stepHeat(DT, t, T, !!dead, !rush.on && !front.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepTow(DT, f, !dead); stepWater(DT, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && (!f.spec.ship && !f.spec.rocket || career.job)) // a ship can't get to the towns that ring
   if (career.on) careerStep()
-  stepVisitors(DT, f, !dead && !down.on, !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !career.job && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage && barns.out < 0 && !moths.on && !moths.finale)
-  stepMoths(DT, f, !dead && !down.on, !visitors.what && !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !career.job && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage)
+  stepVisitors(DT, f, !dead && !down.on, !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage && barns.out < 0 && !moths.on && !moths.finale)
+  stepMoths(DT, f, !dead && !down.on, !visitors.what && !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage)
   stepConvoy(DT, f, !dead); stepColony(DT)
   if (!gun.on) gun.dock = yard.gun && yard.dock.onStrip(f.pos) ? yard.dock : null; gun.far = gun.free && !net.on && career.job?.kind !== 'moon'; stepCard(f, !dead && !title, outward()); stepScan(DT, f, !dead); stepStrange(DT, t, f, !dead && !f.landed, n => fx.hurt(n)); stepFinds(DT, f, !dead, f.landed && f.speed < 4 && !baseDist(f.pos.x, f.pos.z)); stepMeteors(DT, f, !dead)
   showDust(f, f.space && !f.landed && !dead && !gun.on, camera.position, scene)
