@@ -1,4 +1,4 @@
-// Rooms for Pixel jet. One Durable Object per join code passes messages between up to eight players and
+// Rooms and accounts for Pixel jet. Accounts are at the end. For rooms, one Durable Object per join code passes messages between up to eight players and
 // remembers the damage to the world, so someone who joins late sees the same ruins.
 import { DurableObject } from 'cloudflare:workers'
 
@@ -8,6 +8,7 @@ const KINDS = { x: 1, b: 1, t: 1, u: 1, v: 1, f: 0, h: 0, k: 0, d: 0, g: 0, c: 0
 
 export default {
   async fetch(request, env) {
+    if (new URL(request.url).pathname.startsWith('/account/')) return account(request, env)
     const code = new URL(request.url).pathname.slice(1)
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Pixel jet rooms are running.')
     if (!SITES.test(request.headers.get('Origin') ?? '') || !/^[A-Z2-9]{5}$/.test(code)) return new Response('Not allowed', { status: 403 })
@@ -67,4 +68,61 @@ export class Room extends DurableObject {
   }
   async flush() { if (this.dirty) { this.dirty = false; await this.ctx.storage.put('log', this.log) } }
   async alarm() { if (this.players().length) return this.flush(); this.log = []; this.open = false; await this.ctx.storage.deleteAll() }
+}
+
+// Accounts: one Durable Object per player, found by a scrambled form of the number Google gives them. No name, address or picture is ever kept, only the save, and a fingerprint of each device's key.
+const CLIENT = '663002666394-i4slhehrfg1ndno796rr5pnk92e6bhe5.apps.googleusercontent.com' // public, it is in the page as well
+const MOST = 60000, OLD = 30 * 864e5, SOON = 5 * 60e3, PARTS = ['career', 'war', 'paint', 'trail', 'tally', 'best', 'race', 'rival', 'name', 'parts'] // letters in a save, how long the other save is kept, how long a pairing code lasts, what a save may hold
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), text = b => new TextDecoder().decode(b)
+const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('')
+const print = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), b => b.toString(16).padStart(2, '0')).join('')
+async function google(token, env) { // the player's number, if Google really signed this for the game and it is still fresh
+  try {
+    const [h, p, s, more] = token.split('.'), head = JSON.parse(text(b64(h))), who = JSON.parse(text(b64(p))), now = Date.now() / 1000; if (more !== undefined || head.alg !== 'RS256') return
+    if (who.aud !== CLIENT || !['accounts.google.com', 'https://accounts.google.com'].includes(who.iss) || !(who.exp > now) || !(who.iat < now + 300) || typeof who.sub !== 'string' || !/^\d{1,255}$/.test(who.sub)) return
+    const { keys } = env.TEST_KEYS ? JSON.parse(env.TEST_KEYS) : await (await fetch('https://www.googleapis.com/oauth2/v3/certs', { cf: { cacheEverything: true, cacheTtl: 3600 } })).json() // TEST_KEYS is only ever set by accounts.mjs, on the machine it runs on
+    const key = keys.find(k => k.kid === head.kid && k.kty === 'RSA'); if (!key) return
+    const k = await crypto.subtle.importKey('jwk', { kty: 'RSA', n: key.n, e: key.e }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify'])
+    if (await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k, b64(s), new TextEncoder().encode(h + '.' + p))) return who.sub
+  } catch {}
+}
+const fits = s => { if (typeof s !== 'string' || s.length > MOST) return false; try { const o = JSON.parse(s); return o !== null && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every(k => PARTS.includes(k)) } catch { return false } }
+async function account(request, env) {
+  const origin = request.headers.get('Origin') ?? '', say = (status, o = {}) => Response.json(o, { status, headers: { 'Access-Control-Allow-Origin': origin, Vary: 'Origin', 'Cache-Control': 'no-store' } })
+  if (!SITES.test(origin) || request.method !== 'POST') return new Response('Not allowed', { status: 403 })
+  const raw = await request.text(), A = env.ACCOUNTS; if (raw.length > MOST * 5) return say(413)
+  let m; try { m = JSON.parse(raw) } catch {} if (m === null || typeof m !== 'object') return say(400)
+  const what = new URL(request.url).pathname.slice(9), pair = async c => A.get(A.idFromName('code:' + c))
+  if (what === 'in') { const sub = typeof m.credential === 'string' && await google(m.credential, env); if (!sub) return say(401); const id = A.idFromName('google:' + sub); return say(200, await A.get(id).enter(id.toString())) }
+  if (what === 'use') { const c = String(m.code).toUpperCase().replace(/[^A-Z0-9]/g, ''), id = c.length === 8 && await (await pair(c)).take(); return id ? say(200, await A.get(A.idFromString(id)).enter(id)) : say(404) }
+  const [, id, key] = /^([0-9a-f]{64})\.([0-9a-f]{64})$/.exec(m.token) ?? []; let box; try { box = A.get(A.idFromString(id)) } catch { return say(401) }
+  if (what === 'put' && !(fits(m.data) && (m.old === undefined || fits(m.old)) && Number.isInteger(m.base))) return say(400)
+  const [status, o] = await box.act(what, key, { data: m.data, old: m.old, base: m.base }); if (status !== 200 || what !== 'code') return say(status, o)
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => LETTERS[b % LETTERS.length]).join(''); await (await pair(code)).lend(id); return say(200, { code })
+}
+
+export class Account extends DurableObject {
+  busy = { t: 0, n: 0 }
+  slow() { const now = Date.now(); if (now - this.busy.t > 60e3) this.busy = { t: now, n: 0 }; return ++this.busy.n > 40 } // calls a minute
+  async state() { const s = this.ctx.storage, save = await s.get('save'), old = await s.get('old'); return { n: save?.n ?? 0, data: save?.data ?? null, at: save?.at ?? 0, old: old && old.at > Date.now() - OLD ? old : null } }
+  async enter(id) { // a device comes in and gets a key of its own. The ten used last stay
+    const key = random(32), all = [...await this.ctx.storage.list({ prefix: 'key:' })].sort((a, b) => b[1] - a[1]); await this.ctx.storage.delete(all.slice(9).map(([k]) => k)); await this.ctx.storage.put('key:' + await print(key), Date.now())
+    return { token: id + '.' + key, ...await this.state() }
+  }
+  async act(what, key, m) {
+    if (this.slow()) return [429, {}]
+    const s = this.ctx.storage, k = 'key:' + await print(key), seen = await s.get(k); if (!seen) return [401, {}]
+    if (Date.now() - seen > 864e5) await s.put(k, Date.now())
+    if (what === 'get' || what === 'code') return [200, await this.state()]
+    if (what === 'out') { await s.delete(k); return [200, {}] }
+    if (what === 'gone') { await s.deleteAll(); await s.deleteAlarm(); return [200, {}] }
+    if (what !== 'put') return [404, {}]
+    const now = await this.state(); if (m.base !== now.n) return [409, now] // another device was first
+    await s.put('save', { n: now.n + 1, data: m.data, at: Date.now() }); if (m.old !== undefined) { await s.put('old', { data: m.old, at: Date.now() }); await s.setAlarm(Date.now() + OLD) }
+    return [200, { n: now.n + 1 }]
+  }
+  // The same kind of object under the name of a pairing code: it knows for a few minutes which account made it, once
+  async lend(id) { await this.ctx.storage.put('for', { id, till: Date.now() + SOON }); await this.ctx.storage.setAlarm(Date.now() + SOON) }
+  async take() { const f = await this.ctx.storage.get('for'); if (!f) return null; await this.ctx.storage.deleteAll(); return f.till > Date.now() ? f.id : null }
+  async alarm() { if (await this.ctx.storage.get('for')) await this.ctx.storage.deleteAll(); else await this.ctx.storage.delete('old') }
 }

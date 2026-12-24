@@ -1,6 +1,6 @@
 // Xbox and PlayStation controllers, read once per frame through the browser's standard button layout.
 import { menu, end, garage } from './touch.js'
-const title = document.getElementById('title'), album = document.getElementById('album'), war = document.getElementById('map'), office = document.getElementById('office'), scene = document.getElementById('scene'), page = () => scene.open ? scene : office.open ? office : album.open ? album : war.open ? war : end.open ? end : garage.open ? garage : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
+const title = document.getElementById('title'), album = document.getElementById('album'), war = document.getElementById('map'), office = document.getElementById('office'), scene = document.getElementById('scene'), account = document.getElementById('account'), page = () => account.open ? account : scene.open ? scene : office.open ? office : album.open ? album : war.open ? war : end.open ? end : garage.open ? garage : menu.open ? menu : title.hidden ? null : title // whichever menu is showing
 export const gp = { name: '', x: 0, y: 0, yaw: 0, throttle: 0, lookX: 0, lookY: 0, fire: false }
 const AXES = ['x', 'y', 'yaw', 'throttle', 'lookX', 'lookY']
 const dead = v => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86
@@ -27,7 +27,7 @@ export function pollGamepad({ press, wake, found }) {
   for (const i of pressed) press(i)
 }
 function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu button closes
-  const at0 = page()
+  const at0 = page(); if (account.open && (i === 1 || i === 9)) return account.close()
   if ((scene.open || office.open) && (i === 1 || i === 9)) return at0.dispatchEvent(new Event('cancel', { cancelable: true })) // they know themselves what Back is
   if (album.open && (i === 1 || i === 9)) return album.close()
   if (war.open && (i === 1 || i === 8 || i === 9)) return war.close()

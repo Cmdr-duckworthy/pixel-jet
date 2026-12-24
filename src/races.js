@@ -23,6 +23,7 @@ for (const c of COURSES) { // where the rings are and which way they face
 // Best runs, one for each course: { t, splits, ride, at: ten points a second }. Kept apart from the other settings, which are written far more often
 const KEY = 'pixel-jet-race-', bests = COURSES.map((_, i) => { try { return JSON.parse(localStorage.getItem(KEY + i)) } catch { return null } })
 export const best = i => bests[i]
+export function putBest(i, b) { if (bests[i] && bests[i].t <= b.t) return; bests[i] = { ...b, at: [] }; try { localStorage.setItem(KEY + i, JSON.stringify(bests[i])) } catch {} } // a time from another device. The flight itself stays there, so it has no ghost
 export const time = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`
 const ROW = 7, last = new THREE.Vector3(), way = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion()
 let rec = [], ticks = 0, pop = 0, popped = null, crown = 0

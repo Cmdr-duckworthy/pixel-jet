@@ -129,7 +129,7 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   const copy = async b => { const was = b.textContent; try { if (navigator.share && pad.on) await navigator.share({ url: link() }); else { await navigator.clipboard.writeText(link()); b.textContent = 'Link copied' } } catch (e) { if (e.name !== 'AbortError') b.textContent = 'Code: ' + net.code } setTimeout(() => { b.textContent = was }, 2500) }
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
-  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !garage.open && !$('album').open && home.hidden) back() })
+  addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !garage.open && !$('album').open && !$('account').open && home.hidden) back() })
   pick.onsubmit = e => { e.preventDefault(); if (swapping) { opts.ride = saved.ride = +at().value; save(); show(false); menu.close(); return swap(opts.ride) } play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course, fight && !net.on) }
   return {
     chosen: () => +at().value,
@@ -183,7 +183,7 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
   openMenu = () => { if (menu.open) return; $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
   hold($('b-menu'), null, null, openMenu); hold($('b-signal'), null, null, () => act('Signal')); hold($('b-wing'), () => act('KeyG'))
-  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map,#garage) button')) tick(12) }, true) // every lever and button clicks
+  for (const n of ['change', 'click']) addEventListener(n, e => { if (n === 'change' ? e.target.matches('[type=checkbox],[type=radio]') : e.target.matches('#menu button,#title button,:is(#end,#album,#map,#garage,#account) button')) tick(12) }, true) // every lever and button clicks
   $('m-close').onclick = () => menu.close()
   $('m-restart').onclick = () => { act('Again'); menu.close() }
   $('m-level').onclick = () => { level = lean; note('Level set.') }

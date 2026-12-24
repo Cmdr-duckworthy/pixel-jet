@@ -280,4 +280,4 @@ Friends join with a five-character code or a link, up to eight in a room, and sh
 
     VITE_ROOMS=wss://pixel-jet-rooms.YOUR-NAME.workers.dev
 
-Put that line in `.env.production` (the address is public, not a secret). To allow another site to use the server, add it to `SITES` in `server/worker.js`.
+Put that line in `.env.production` (the address is public, not a secret). The same Worker keeps the accounts, one more Durable Object per player: `src/account.js` is the game's side, the end of `server/worker.js` the other. The Google client ID in both files is public; there is no secret. `WRANGLER=path/to/wrangler node accounts.mjs` checks it against a local server with a made-up key. To allow another site to use the server, add it to `SITES` in `server/worker.js`.
