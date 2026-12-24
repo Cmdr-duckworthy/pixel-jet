@@ -31,12 +31,12 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // drift: can go on the way it was going while its nose looks somewhere else, see drifting in coast()
 // tug: carries things on two arms, see tow.js
 // glide: how much of the usual drag its long wings have
-// stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds, dash: the same high up; stand: how high it sits on its wheels
+// stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed it holds in photo mode in a room, when nobody flies it; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
   4: { stand: 1.4, thrust: 1.25, roll: 1.1, vector: 1, stealth: true, tip: [4.8, 0, 2.7] },
   5: { stand: 1.55, thrust: 1.05, pitch: .95, vector: .6, stovl: true, tip: [4.7, .2, 3.2] },
-  6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, hyper: 2330, cruise: 420, dash: 1332, tip: [3.7, 0, 2.7] },
+  6: { stand: 1.35, thrust: 1.8, roll: .8, pitch: .7, slick: .17, hyper: 2330, cruise: 420, tip: [3.7, 0, 2.7] },
   7: { stand: 1.75, thrust: .66, roll: .75, slow: .45, prop: true, fixed: true, sit: .16, tip: [4.75, 1.5, -.8] }, // Ag Cat
   8: { stand: 1.7, thrust: .85, slow: .75, prop: true, sit: .15, tip: [4.7, -.1, -1] }, // P-51D
   9: { stand: 2, thrust: .85, slow: .65, prop: true, steady: 2.2, power: 2, tip: [6.4, .3, -.8] }, // B-25
@@ -46,10 +46,10 @@ export const JETS = {
   16: { stand: 2.65, thrust: .8, roll: .8, slow: .5, prop: true, fixed: true, float: true, tip: [6.7, 1.55, .9] }, // DHC-2 Beaver
   17: { stand: 1.95, thrust: .9, roll: .85, slow: .6, prop: true, float: true, scoop: true, steady: 1.7, tip: [7.95, 1.5, -.9] }, // CL-415
   15: { stand: 23, rocket: true, thrust: 1, tip: [2.4, 0, 18] }, // rocket.js flies it
-  14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, dash: 800, tip: [4.75, .75, 3.6] }, // Starling
+  14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, tip: [4.75, .75, 3.6] }, // Starling
   19: { stand: 1.25, thrust: .55, roll: .6, slow: .4, prop: true, steady: 1.5, glide: .4, tip: [10.2, 1.8, -.5] }, // Albatross
-  18: { stand: 2.6, thrust: 2, roll: .8, pitch: .8, slick: .2, hyper: 700, orbit: true, nimble: .6, cruise: 260, dash: 600, tug: true, tip: [5, 0, 3.5] }, // Mule
-  20: { stand: 1.5, thrust: 2.9, roll: 1.8, pitch: 1.4, vector: 1, slick: .15, hyper: 800, orbit: true, drift: true, nimble: 1.2, cruise: 280, dash: 700, tip: [4, .95, -1] }, // Wren
+  18: { stand: 2.6, thrust: 2, roll: .8, pitch: .8, slick: .2, hyper: 700, orbit: true, nimble: .6, cruise: 260, tug: true, tip: [5, 0, 3.5] }, // Mule
+  20: { stand: 1.5, thrust: 2.9, roll: 1.8, pitch: 1.4, vector: 1, slick: .15, hyper: 800, orbit: true, drift: true, nimble: 1.2, cruise: 280, tip: [4, .95, -1] }, // Wren
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then

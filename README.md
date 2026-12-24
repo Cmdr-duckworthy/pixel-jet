@@ -244,7 +244,7 @@ Drag to look around and use the wheel to zoom.
 
 ### Phones
 
-Put your thumb anywhere on the left and pull. The jet banks, turns and climbs that way by itself, and flies level when you let go. Hold it all the way up for a loop, and double tap for a barrel roll. The throttle looks after itself until you slide it. Push up on the runway to take off, and hold down near the ground to land. In the cockpit the thumb works like the stick of a real jet instead: sideways keeps rolling, up keeps pulling, and upside down it stays that way until you roll back. Low down it eases you away from the ground. Tap or flick the ammo panel to swap. Pinch to zoom on the right side. A direct stick and tilt steering are in the menu. In a tank the stick drives and dragging the other side aims.
+Put your thumb anywhere on the left and pull. The jet banks, turns and climbs that way by itself, and flies level when you let go. Hold it all the way up for a loop, and double tap for a barrel roll. The throttle stays where you slide it. Slide it up on the runway to take off; to land, slide it low and hold down near the ground. In the cockpit the thumb works like the stick of a real jet instead: sideways keeps rolling, up keeps pulling, and upside down it stays that way until you roll back. Low down it eases you away from the ground. Tap or flick the ammo panel to swap. Pinch to zoom on the right side. A direct stick and tilt steering are in the menu. In a tank the stick drives and dragging the other side aims.
 
 ## Put it on an iPhone Home Screen
 

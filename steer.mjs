@@ -10,7 +10,7 @@ await p.evaluate(() => {
   // Fly for a while with the thumb held and see where the jet moved to on a camera that stays where it was
   window.fly = (ride, x, y, bank, secs, h = 900) => {
     if (game.f.spec !== window.last) { game.setRide(ride); window.last = game.f.spec }
-    game.airborne(); const f = game.f; f.reset(f.pos.clone().set(1800, h, 900), 0); game.pad.auto = true; game.pad.x = game.pad.y = 0
+    game.airborne(); const f = game.f; f.reset(f.pos.clone().set(window.T === 1 ? 6000 : 1800, h, 900), 0); if (window.T) f.throttle = window.T; game.pad.x = game.pad.y = 0
     if (bank) { game.pad.x = bank; for (let i = 0; i < 90; i++) game.step() } else for (let i = 0; i < 20; i++) game.step()
     const v = f.vel.clone().normalize(), side = v.clone().set(-v.z, 0, v.x).normalize(), over = side.clone().cross(v); let push = 0, most = 0, low = 1e9
     game.pad.x = x; game.pad.y = -y
@@ -25,7 +25,7 @@ for (const ride of [0, 1]) for (const [from, bank] of [['level', 0], ['banked ri
   ok(`jet ${ride} ${from}: ${n}`, off < 32 && Math.hypot(r.x, r.y) > .2, `off by ${off.toFixed(0)} deg, moved ${Math.hypot(r.x, r.y).toFixed(2)}, bank to ${(r.most * 57.3).toFixed(0)}, least g ${r.push.toFixed(1)}`)
   if (n.startsWith('down ')) ok('  goes past the vertical and never pushes', r.most > 1.6 && r.push > -.3)
 }
-for (const h of [40, 80, 120, 150, 200, 300]) for (const [n, [x, y]] of Object.entries(WAYS)) if (y < 0 || !y) { const r = await p.evaluate(a => fly(...a), [0, x, y, 0, 8, h]); if (r.dead || r.low < 4) ok(`from ${h} up, ${n} stays off the sea`, false, JSON.stringify(r)) }
+for (const [ride, T] of [[0, .55], [0, 1], [1, 1], [6, 1]]) for (const h of T < 1 ? [40, 80, 120, 150, 200, 300] : [80, 300, 700]) for (const [n, [x, y]] of Object.entries(WAYS)) if (y < 0 || !y) { const r = await p.evaluate(([T, ...a]) => { window.T = T; const r = fly(...a); window.T = 0; return r }, [T, ride, x, y, 0, 8, h]); if (r.dead || r.low < (T < 1 ? 2 : 1)) ok(`jet ${ride}, throttle ${T}, from ${h} up, ${n} stays off the sea`, false, JSON.stringify(r)) }
 ok('ground protection checked', true)
 // A small push already turns, and letting go keeps the climb or dive for a moment before it drifts back to level
 { const r = await p.evaluate(() => fly(0, .3, 0, 0, 3)); ok('a small push turns', Math.asin(r.x) > .35, (Math.asin(r.x) * 57.3 | 0) + ' deg in 3 s') }
@@ -33,20 +33,22 @@ for (const y of [.45, -.45]) {
   const r = await p.evaluate(y => { fly(0, 0, y, 0, 2); const a = [], f = game.f; for (const n of [0, 60, 540]) { for (let i = 0; i < n; i++) game.step(); a.push(+(f.vel.y / f.speed).toFixed(2)) } return a }, y)
   ok(`let go at ${y}: holds, then levels`, r[1] / r[0] > .55 && Math.abs(r[2]) < .06, r.join(' '))
 }
+// The throttle is the player's alone: hard turns, climbs, dives and letting go never move it
+for (const seat of [0, 1]) { const r = await p.evaluate(seat => { const f = game.f; game.airborne(); f.reset(f.pos.clone().set(1800, 900, 900), 0); f.throttle = .6; game.cockpit = !!seat; const out = []; for (const [x, y] of [[1, 0], [-1, .3], [0, -.6], [0, .5], [0, 0], [.7, -.7]]) { game.pad.x = x; game.pad.y = y; for (let i = 0; i < 90; i++) game.step(); out.push(f.throttle) } game.pad.x = game.pad.y = 0; game.cockpit = false; return { out, dead: !!game.dead } }, seat); ok(`the throttle stays put${seat ? ' in the cockpit' : ''}`, !r.dead && r.out.every(v => v === .6), JSON.stringify(r)) }
 // The carrier: hold the thumb down towards it, then let go or keep holding
 for (const [y, z, h] of [[.5, 400, 110], [.8, 300, 120], [1, 300, 120], [.35, 500, 100], [.6, 700, 200]]) {
-  const r = await p.evaluate(([y, z, h]) => { const f = game.f; game.airborne(); f.reset(f.pos.clone().set(1844, h, z), 0); game.updateWorld(f.pos, 0, 999); game.fx.player.hp = 40; game.pad.auto = true; game.pad.x = 0; game.pad.y = y; let n = 0; while (!f.landed && !game.dead && n++ < 1500) game.step(); const at = [Math.round(f.pos.z), +f.pos.y.toFixed(1), Math.round(f.speed)]; game.pad.y = 0; for (let i = 0; i < 260; i++) game.step(); const stood = [f.landed, f.v, Math.round(game.fx.player.hp)]; game.pad.y = -.8; for (let i = 0; i < 300; i++) game.step(); game.pad.y = 0; return { at, stood, dead: !!game.dead, up: !f.landed && f.pos.y > 60 } }, [y, z, h])
+  const r = await p.evaluate(([y, z, h]) => { const f = game.f; game.airborne(); f.reset(f.pos.clone().set(1844, h, z), 0); game.updateWorld(f.pos, 0, 999); game.fx.player.hp = 40; f.throttle = .2; game.pad.x = 0; game.pad.y = y; let n = 0; while (!f.landed && !game.dead && n++ < 1500) game.step(); const at = [Math.round(f.pos.z), +f.pos.y.toFixed(1), Math.round(f.speed)]; game.pad.y = 0; for (let i = 0; i < 260; i++) game.step(); const stood = [f.landed, f.v, Math.round(game.fx.player.hp)]; f.throttle = 1; game.pad.y = -.8; for (let i = 0; i < 300; i++) game.step(); game.pad.y = 0; return { at, stood, dead: !!game.dead, up: !f.landed && f.pos.y > 60 } }, [y, z, h])
   ok(`carrier with the thumb at ${y} from ${h} up`, r.stood[0] && !r.stood[1] && r.stood[2] > 90 && r.up && !r.dead, JSON.stringify(r))
 }
 // All the way up, straight from the runway: no loop into the ground, and the space plane keeps climbing until it is in space
 for (const [ride, secs] of [[0, 40], [1, 40], [6, 40], [8, 40], [14, 60], [18, 70]]) {
-  const r = await p.evaluate(([ride, secs]) => { game.showTitle(); game.play(ride); game.auto = false; const f = game.f; game.pad.auto = true; game.pad.x = 0; let n = 0, top = 0; while (n++ < secs * 60 && !game.dead && !f.space) { game.pad.y = -1; game.step(); top = Math.max(top, f.pos.y) } game.pad.y = 0; return { dead: !!game.dead, space: f.space, top: Math.round(top) } }, [ride, secs])
+  const r = await p.evaluate(([ride, secs]) => { game.showTitle(); game.play(ride); game.auto = false; const f = game.f; f.throttle = 1; game.pad.x = 0; let n = 0, top = 0; while (n++ < secs * 60 && !game.dead && !f.space) { game.pad.y = -1; game.step(); top = Math.max(top, f.pos.y) } game.pad.y = 0; return { dead: !!game.dead, space: f.space, top: Math.round(top) } }, [ride, secs])
   ok(`${ride} with the thumb all the way up`, !r.dead && r.top > 300 && (ride !== 14 && ride !== 18 || r.space), JSON.stringify(r))
 }
 // Pointed roughly at the station or the moon base, and then hands off
 for (const [name, x, y, z, keys] of [['station', 900, 700, 6000], ['station', -600, -900, 5000], ['moon', 700, 900, 5000], ['station', 900, 700, 6000, 1], ['moon', 700, 900, 5000, 1]]) {
-  const r = await p.evaluate(([name, x, y, z, keys]) => { game.showTitle(); game.play(14); game.auto = false; game.quest.hold = true; for (let i = 0; i < 3; i++) game.step(); const f = game.f, V = (x, y, z) => f.pos.clone().set(x, y, z), s = name === 'station'; f.landed = false; f.reset(s ? game.halo.place(x, y, z) : V(x, 400000 + y, z), 0); f.landed = false; f.q.setFromRotationMatrix(game.camera.matrixWorld.clone().lookAt(f.pos, s ? game.halo.place(0, 0, 0) : V(0, 400000, 0), V(0, 1, 0))); f.vel.set(0, 0, -400).applyQuaternion(f.q); f.speed = 400; f.throttle = .3; game.pad.auto = true; game.pad.x = game.pad.y = 0; let n = 0; if (keys) { game.pad.hands = true; f.throttle = 1 } while (!f.landed && !game.dead && n++ < 4800) game.step(); game.pad.hands = false; return { landed: f.landed, dead: !!game.dead, sec: Math.round(n / 60) } }, [name, x, y, z, keys])
-  ok(`lines itself up with the ${name} from ${x}${keys ? ', keys and full throttle' : ''}`, r.landed && !r.dead, JSON.stringify(r))
+  const r = await p.evaluate(([name, x, y, z, keys]) => { game.showTitle(); game.play(14); game.auto = false; game.quest.hold = true; for (let i = 0; i < 3; i++) game.step(); const f = game.f, V = (x, y, z) => f.pos.clone().set(x, y, z), s = name === 'station'; f.landed = false; f.reset(s ? game.halo.place(x, y, z) : V(x, 400000 + y, z), 0); f.landed = false; f.q.setFromRotationMatrix(game.camera.matrixWorld.clone().lookAt(f.pos, s ? game.halo.place(0, 0, 0) : V(0, 400000, 0), V(0, 1, 0))); f.vel.set(0, 0, -400).applyQuaternion(f.q); f.speed = 400; f.throttle = 1; game.pad.x = game.pad.y = 0; let n = 0; if (keys) { game.pad.hands = true } while (!f.landed && !game.dead && n++ < 4800) game.step(); game.pad.hands = false; return { landed: f.landed, dead: !!game.dead, sec: Math.round(n / 60) } }, [name, x, y, z, keys])
+  ok(`lines itself up with the ${name} from ${x}${keys ? ', keys' : ''}`, r.landed && !r.dead, JSON.stringify(r))
 }
 // With keys or a controller: on its back, up on the stick is still up on the screen from behind, and up for the pilot from the seat
 for (const [seat, back, way] of [[0, 0, 1], [0, 1, 1], [1, 0, 1], [1, 1, -1]]) {

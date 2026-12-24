@@ -9,8 +9,8 @@ const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Ma
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 export const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
 // flip turns up and down round for everything. The stick has its own default: pushing up climbs until the menu switch says otherwise.
-// point: the jet flies where the stick points. auto: the throttle looks after itself. hands: a keyboard was used since the last touch
-export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0, auto: true, hands: false, sliding: false, get up() { return saved.flip !== false }, get point() { return pad.on && !pad.tilting && !saved.direct && !pad.hands } }
+// point: the jet flies where the stick points. hands: a keyboard was used since the last touch
+export const pad = { on: false, flip: !!saved.flip, tilting: false, x: 0, y: 0, hands: false, sliding: false, get up() { return saved.flip !== false }, get point() { return pad.on && !pad.tilting && !saved.direct && !pad.hands } }
 export const opts = { ride: saved.ride ?? 0, action: saved.action ?? !matchMedia('(prefers-reduced-motion: reduce)').matches }
 export const menu = $('menu')
 export const volume = k => saved[k] ?? 1 // k: engine or effects
@@ -178,7 +178,7 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; stick.removeAttribute('style') })
   hold($('b-guns'), () => { keys.add('Space'); act('Space') }, null, () => keys.delete('Space'))
   hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => { keys.add('KeyH'); act('KeyH') }, null, () => keys.delete('KeyH'))
-  hold($('throttle'), () => { pad.auto = false; pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
+  hold($('throttle'), () => { pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); $('m-map').onclick = () => act('KeyB'); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
   openMenu = () => { if (menu.open) return; $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal() }
@@ -234,7 +234,7 @@ export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch
   const lone = !wing || phone && innerWidth > innerHeight; if ($('b-wing').hidden !== !!lone) $('b-wing').hidden = !!lone // the phone lies there. It is in the menu too
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
   const h = $('b-hover'); const there = !!(f.spec.stovl || f.spec.heli || board); if (h.hidden === there) h.hidden = !there; if (there) { const s = board ? board : f.spec.heli ? winch ? 'Reel in' : 'Winch' : f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
-  coach(f); const k = `scaleY(${f.throttle.toFixed(3)})`; if (k !== filled) $('fill').style.transform = filled = k; $('throttle').classList.toggle('auto', pad.point && pad.auto)
+  coach(f); const k = `scaleY(${f.throttle.toFixed(3)})`; if (k !== filled) $('fill').style.transform = filled = k
   if ($('b-guns').textContent !== trigger) { $('b-guns').textContent = trigger; $('b-guns').classList.toggle('hot', trigger === 'Eject') }
   if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo
   const at = [box.x, box.y, box.w, box.h].map(v => Math.round(v * scale) + 'px'), s = $('b-swap').style // the button lies over the drawn ammo reel
