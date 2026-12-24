@@ -34,7 +34,7 @@ void main(){
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
-varying vec2 p;varying vec3 away,nor;varying float tall;${BASIC}${LAMP}${GROUND}${AIRY}
+uniform vec4 beam;uniform vec3 beamAt;varying vec2 p;varying vec3 away,nor;varying float tall;${BASIC}${LAMP}${GROUND}${AIRY}
 void main(){
   float d=length(away);if(bayer(gl_FragCoord.xy)<smoothstep(2300.,2900.,d))discard;
   vec3 n=normalize(nor),v=away/d;float fine=smoothstep(900.,120.,d);
@@ -46,11 +46,11 @@ void main(){
 #ifdef OUTSIDE
 if(gap(p)<0.)discard;c=tone(state.x>1.5?slots.y:5,p,tall,1.-n.y,fine)*dye.rgb*(lit*1.35*vec3(1.,.97,.92)*sunTone.rgb+.34+.12*n.y);if(state.x<1.5)c=mix(c,hex(0x3a6a94)*(lit+.4),smoothstep(700.,0.,gap(p))*.6);
 #else
-float wet=step(tall,sea.x+.6+step(.5,state.x)*${DEEP}.);vec3 w=sea_(p,fine);
+float wet=(1.-dive)*step(tall,sea.x+.6+step(.5,state.x)*${DEEP}.);vec3 w=sea_(p,fine);
 if(state.x>.5){vec3 at=vec3(p.x,tall,p.y),l=vec3(floor(p.x/${GAP}.+.5)*${GAP}.,${LAMPAT}.,floor(p.y/${GAP}.+.5)*${GAP}.)-at;float day=smoothstep(40.,-120.,gap(p+LAMP.xz/LAMP.y*${ROOF - DEEP}.)),r=length(l);
   c=soil(p,tall-(${DEEP}.),1.-n.y,fine)*(lit*day*1.3*vec3(1.,.97,.9)*sunTone.rgb+(state.x>1.5?0.:(dot(n,l/r)*.5+.5)*exp(-r/2600.)*2.2)*vec3(1.,.8,.52)+(.34+.2*n.y)*(state.x>1.5?mix(vec3(.5,.45,.6),mist.rgb*1.4,.5):vec3(.5,.8,1.)));c+=seaTone*.5*exp(-max(tall-(${DEEP}.)-sea.x,0.)/26.);}
 if(slots.x==10){c=soil(p,tall,0.,fine)*(.3+1.05*max(dot(n,LAMP),0.)*(.6+.4*getShadowMask()));if(bayer(gl_FragCoord.xy)>smoothstep(60.,420.,d))discard;}else if(state.x<.5&&sea.x>-1e5)c+=seaTone*exp(-max(tall-sea.x,0.)/12.)*.8;
-c+=glows(p)*(1.-wet);c=mix(c,w*(sea.y+lit*.5),wet);
+if(beam.w>0.){vec3 m=away-beamAt;float l=length(m);c*=1.+3.*smoothstep(.9,.975,dot(m/l,beam.xyz))*exp(-l/420.);}c+=glows(p)*(1.-wet);c=mix(c,w*(sea.y+lit*.5),wet);
 #endif
 if(light.z>0.)c=mix(c,tint[2]*.8,light.z*.85*smoothstep(26.,-30.,tall-step(.5,state.x)*${DEEP}.)*smoothstep(0.,500.,d)); // fog that has settled in the low places
   gl_FragColor=vec4(mix(c,airy(vec3(v.x,max(v.y,0.),v.z)),veil(upTo(cameraPosition.y),v,d)),1.);}` })); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; scene.add(o); return o }
@@ -72,7 +72,7 @@ export const me = { value: new THREE.Vector3() }, KINDS = { cinder: copies(stone
   const m = KINDS.bloom.material = stuff.clone(), was = stuff.onBeforeCompile; m.customProgramCacheKey = () => 'bloom'; m.onBeforeCompile = s => { was(s); s.uniforms.me = me; s.vertexShader = 'uniform vec3 me;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat shy=smoothstep(60.,230.,distance(instanceMatrix[3].xyz,me));transformed.xz*=mix(.22,1.,shy);transformed.y*=mix(1.5,1.,shy);') }
 }
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), none = { kind: null }
-export const planet = { clear: [], mood: null, dark: false, who: null } // clear: places nothing may stand: [x, z, radius]
+export const planet = { deep: 0, clear: [], mood: null, dark: false, who: null } // clear: places nothing may stand: [x, z, radius]
 const seen = new Map()
 const PLENTY = { 1: [.42, 'rock', .07, 'arch'], 2: [.06, 'rock'], 3: [.13, 'pillar'], 4: [.5, 'shard'], 5: [.12, 'shard'], 6: [.3, 'shard'], 7: [.16, 'cinder'], 8: [.16, 'cinder'], 12: [.04, 'crystal'], 13: [.72, 'crystal'], 14: [.5, 'cap'], 15: [.32, 'arch', .5, 'rock'] } // how often there is what on each land
 const made = (c, g, a, r) => { const [n, one, m = 0, two] = PLENTY[g] ?? [.24, 'rock']; return a < n ? one : a < n + m ? two : c.life === 'bloom' && a > .72 ? 'bloom' : null }
@@ -121,6 +121,7 @@ export function drawPlanet(now, dt = 1 / 60) {
   const s = planet.snap ? 1 : 1 - Math.exp(-dt * .9); planet.snap = false; mood.c.lerp(col, s); mood.thick += (thick - mood.thick) * s; mood.wind += (wind - mood.wind) * s // the weather changes on the way
   far.mist.value.set(mood.c.r, mood.c.g, mood.c.b, mood.thick * (inside && !card.isles ? 1 : card.hollow && !card.isles ? .3 : 1 - .45 * smoothstep(h, 300, 2500)))
   if (card.gas && h < 60) { const k = Math.min(1, (60 - h) / 700); far.mist.value.set(mood.c.r * (1 - k * .62), mood.c.g * (1 - k * .74), mood.c.b * (1 - k * .8), mood.thick * (2 + k * 9)) } // under the cloud tops it gets browner and thicker
+  if (planet.deep) { const [r, g, b] = far.seaTone.value.toArray(), k = .55 - planet.deep * .3; far.mist.value.set(r * k, g * k, b * k, 26) } // under the sea
   const low = 1 - smoothstep(h, 1500, 9000); lights.sun.color.lerp(mix.set(0xffe6cc).multiply(paint.setRGB(...far.sunTone.value.toArray().slice(0, 3))), low); lights.sun.intensity += (3.1 - lights.sun.intensity) * low; lights.air.color.lerp(mix.copy(mood.c).lerp(col.set(0xd8c8d0), .4), low); lights.air.groundColor.lerp(mix.set(0x8a5a48), low); lights.air.intensity += (2.1 - lights.air.intensity) * low
   land.visible = h < 2900 && (!card.hollow || card.isles || gap(c.x, c.z) < 2900); shell.visible = !!card.hollow && h < 2900 && !inside; if (h >= 2900) return hidePlanet()
   from.value.set(Math.round(c.x / 128) * 128, Math.round(c.z / 128) * 128); shade.on = true; lay(c); if (planet.who) me.value.copy(planet.who)

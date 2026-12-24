@@ -3,7 +3,7 @@
 // flip() turns a place on one side into the same place on the other. How high something is always says which side it is on: see aloft()
 import { Vector3, Vector4 } from 'three'
 import { hash, noise, ss } from './height.js'
-import { world, terrain, crust, gap, ROOF, DECK } from './worlds.js'
+import { world, terrain, crust, gap, ROOF, DECK, dive, seaTop } from './worlds.js'
 export const MOON = 400000, HALFWAY = 300000, SPLIT = 350000, LUNE = 60000 // LUNE: the moon's radius. SPLIT: nothing is ever this high, it only tells the two sides apart
 const BOTH = 900000 // a height on one side plus the same height on the other
 export const aloft = y => y > SPLIT
@@ -31,7 +31,7 @@ export const onDeck = (x, z, by = 0) => !!world.card?.gas && Math.abs(x - DECK.x
 export const under = y => aloft(y) && !!world.card?.hollow && y < MOON + ROOF // inside a hollow world
 export function lunar(x, z, y) { // height of the ground, from MOON, on whichever world is there. y: how high whoever asks is, for whoever may be on the outside of a hollow one
   if (world.card?.gas) return onDeck(x, z) && !(y < MOON + tide.y - 30) ? tide.y : terrain(x, z)
-  if (world.i) { let h = world.card.hollow && y >= MOON + ROOF && gap(x, z) > 0 ? crust(x, z) : terrain(x, z); for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w); return h }
+  if (world.i) { let h = world.card.hollow && y >= MOON + ROOF && gap(x, z) > 0 ? crust(x, z) : terrain(x, z, undefined, dive.on && y < MOON + seaTop() - .01); for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w); return h }
   const wild = spot.z ? ss(900, 2600, Math.hypot(x, z)) : 1, X = x + spot.x, Z = z + spot.y; let h = 0 // level around the base
   if (wild) { h = (noise(X / 3000, Z / 3000, 351) - .5) * 110 + (noise(X / 800, Z / 800, 352) - .5) * 26; for (const p of PITS) h += pit(X, Z, p); h *= wild }
   for (const d of dents) if (d.w) h += bowl(Math.hypot(x - d.x, z - d.y) / d.z, d.w)

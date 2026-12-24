@@ -128,7 +128,7 @@ export function aimSun(c, half = 420) { // half: how far the shadow map reaches,
 
 export const skyTime = { value: 0 }
 // What a far world looks like, shared by all that draws it. trip: 0 to 1, on the way there from the moon. on: it is there. sea: how high it stands, how much it glows, time, how white the poles are. state: hollow or not, inside or not. thick: its air. See worlds.js
-export const far = { seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 } }
+export const far = { seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
 const dome = deep => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',

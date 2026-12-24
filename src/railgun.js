@@ -73,7 +73,7 @@ const streaks = new THREE.Mesh(tube, new THREE.ShaderMaterial({ side: THREE.Doub
   fragmentShader: `uniform float t,k;varying vec2 a;${NOISE}\nvoid main(){float c=floor(a.x*90.),r=hs(vec2(c,3.)),z=fract(a.y/(260.+r*300.)-t*(2.2+r*2.)+r*9.);if(r>k*.6||abs(fract(a.x*90.)-.5)>.16||z>.34)discard;gl_FragColor=vec4(z<.05||r<.1?hex(0xfffdf5):r<.35?hex(0xcbe8ff):hex(0x4f8cff),1.);}` }))
 streaks.frustumCulled = false; streaks.visible = false; streaks.renderOrder = 1; scene.add(streaks)
 export function showRail(f, now) {
-  line.visible = gun.free; glow.visible = gun.free || luna.site.busy === 'power'; t.value = now % 500; power.value = luna.site.busy === 'power' ? 1 : !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = gun.on ? clamp((f.speed - 3000) / 12000, 0, 1) : 0
+  line.visible = gun.free; glow.visible = gun.free || luna.site.busy === 'power'; t.value = now % 500; power.value = luna.site.busy === 'power' ? 1 : !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = (gun.on ? 1 : (f.burn ?? 0) * .7) * clamp((f.speed - 3000) / 12000, 0, 1)
   far.trip.value = gun.on && gun.to && !world.i ? smoothstep(f.pos.y - MOON, 400, 26000) : 0 // the planet comes out of the dark over the moon
   flow.value = (flow.value + clamp(now - seen, 0, .1) * Math.sqrt(Math.max(1, f.speed / 22200))) % 500; seen = now; streaks.visible = fast.value > .02; if (streaks.visible) { streaks.position.copy(camera.position); streaks.quaternion.setFromUnitVectors(a.set(0, 0, -1), dir.copy(f.vel).normalize()) }
 }

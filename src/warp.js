@@ -27,7 +27,7 @@ export function heading() { // where the course lies in the sky: as on the map, 
 }
 const height = f => f.pos.y - (aloft(f.pos.y) ? MOON : 0)
 const airy = () => aloft(camera.position.y) ? world.i ? world.card.air > .1 ? 11000 : 3000 : 1500 : EDGE + 9000 // below this the rings are away
-const clear = f => f.space && !f.landed && !f.wheels && height(f) + f.vel.y * 1.6 > airy() && !(station.near && !aloft(f.pos.y))
+export const clear = f => f.space && !f.landed && !f.wheels && height(f) + f.vel.y * 1.6 > airy() && !(station.near && !aloft(f.pos.y))
 // go: { dark(), arrive(to), drop() } from main.js. Returns true while it does the flying
 let hum = 0
 export const foldWarp = dt => { warp.out = Math.max(0, warp.out - dt / 1.5) } // every tick, whatever else is going on, so they can never be left standing out

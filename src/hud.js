@@ -286,7 +286,8 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
     if (p.ok && !f.spec.rocket && !f.spec.foot && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
     if (f.spec.rocket) { const y = touch ? safe.t + 56 : 66, x = touch ? safe.l + 84 : 10; if (!f.landed) { text('FUEL', x, y, f.fuel < .25 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, f.fuel * 40, 3, f.fuel < .25 ? RED : AMBER) } }
-    else if (f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
+    else if (f.gauge) { const [name, v] = f.gauge, y = touch ? safe.t + 74 : 66, x = touch ? safe.l + 14 : 10; text(name, x, y, CREAM, 0, true); px(x + 20, y, 42, 5, INK); px(x + 21, y + 1, v * 40, 3, v > .95 && blink ? CREAM : AMBER) }
+    if (f.spec.rocket || f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
     else if (f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
   if (alive) { if (!dark) drawMinimap(f, inside, touch, t); if (!f.spec.rocket && !f.spec.foot) drawReel(inside, touch) }

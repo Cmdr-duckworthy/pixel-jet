@@ -27,6 +27,9 @@ export const PLANES = [
   { ride: 19, name: 'Albatross', job: 'Thin air', cost: 500000, rate: 150000, open: c => !!c.worlds[1]?.beacon, says: 'SHE WEIGHS LESS THAN MY LUNCH. DO NOT SNEEZE.', mood: 'worried' },
   { ride: 20, name: 'Wren', job: 'Space fights', cost: 700000, rate: 160000, extra: true, open: c => c.worlds[1]?.col > 4, says: 'SHE FLIES ONE WAY AND LOOKS THE OTHER. LIKE ME IN THE KITCHEN.', mood: 'smug' },
   { ride: 21, name: 'Heron', job: 'Cloud skimming', space: true, cost: 1200000, rate: 220000, open: c => !!c.worlds[4]?.beacon, says: 'SHE DRINKS CLOUDS. NOW THE SHED IS DAMP.', mood: 'worried' },
+  { ride: 29, name: 'Cricket', job: 'Leaps, any slope', space: true, cost: 400000, rate: 110000, extra: true, open: c => c.moon > 5, says: 'FOUR LEGS. NO WINGS. I DID NOT SIGN UP TO BE A VET.', mood: 'worried' },
+  { ride: 30, name: 'Lantern', job: 'Swims', space: true, cost: 900000, rate: 170000, extra: true, open: c => !!c.worlds[2]?.beacon, says: 'A PLANE THAT DIVES ON PURPOSE. USUALLY THAT IS MY CUE TO DUCK.', mood: 'smug' },
+  { ride: 31, name: 'Salamander', job: 'Lives off heat', space: true, cost: 1500000, rate: 240000, extra: true, open: c => !!c.worlds[3]?.beacon, says: 'SHE PURRS IF YOU PARK HER ON THE STOVE. DO NOT ASK HOW I KNOW.', mood: 'happy' },
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
   { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: 'I DID NOT ORDER THIS. THE RECEIPT IS DATED NEXT YEAR.', mood: 'worried' }, // the last one: after three other stars
 ]
@@ -82,7 +85,7 @@ export const JOBS = { // only ever grows at the end: the parts of old planes cou
   sat: { who: 'vale', mood: 'calm', k: 1, rides: [15], title: () => 'Launch a satellite', more: 'Bring the booster home.' },
   build: { who: 'vale', mood: 'happy', pay: 25000, rides: [15], title: () => PIECES[career.data.up], more: 'This one is ours.' },
   moon: { who: 'vale', mood: 'happy', pay: 150000, rides: [18, 14], title: () => `Moon: ${LOADS[career.data.moon].toLowerCase()}`, more: 'Straight up. Then keep going.' },
-  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21, 22], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
+  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21, 22, 29, 30, 31], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
   far: { who: 'vale', mood: 'happy', pay: 250000, rides: [14, 18], title: p => cap(called(p.w)), more: 'By railgun, from the moon. Leave a light on.' },
   survey: { who: 'vale', mood: 'calm', k: 1, rides: [19], title: () => `Survey ${career.data.worlds[1]?.name ? career.data.worlds[1].name[0] + career.data.worlds[1].name.slice(1).toLowerCase() : 'the red world'}`, more: 'Three pictures. Then land by the light.' },
   goods: { who: 'vale', mood: 'calm', pay: 120000, rides: [18, 14], title: p => `${GOODS[career.data.worlds[p.w].col ?? 0]} for ${p.w === 1 ? 'the colony' : called(p.w)}`, more: 'From the moon base. Drop it beside the light.' },
@@ -151,7 +154,7 @@ export function board(where) {
   return out.slice(0, 4)
 }
 // Magpie and Finch fly planes you can spare on dull routes. Each flight you finish brings in a fifth of what theirs would. hire: { who: { ride, back } }, back: on the way home, free again tomorrow
-export const ROUTES = { 16: 'Island post', 8: 'Parcels', 12: 'Coast watch', 3: 'Guard duty', 9: 'Museum tours', 13: 'Cargo run', 2: 'Guard duty', 17: 'Fire watch', 10: 'Patrol', 1: 'Patrol', 0: 'Patrol', 5: 'Patrol', 4: 'Patrol', 6: 'Survey run', 11: 'Harbour watch', 14: 'Trade route', 18: 'Heavy freight', 21: 'Fuel run', 23: 'Air shows', 24: 'Air shows', 25: 'Air shows', 26: 'Air shows', 27: 'Air shows', 28: 'Air shows' } // the last three go to another world and back. hire then has to: which one
+export const ROUTES = { 16: 'Island post', 8: 'Parcels', 12: 'Coast watch', 3: 'Guard duty', 9: 'Museum tours', 13: 'Cargo run', 2: 'Guard duty', 17: 'Fire watch', 10: 'Patrol', 1: 'Patrol', 0: 'Patrol', 5: 'Patrol', 4: 'Patrol', 6: 'Survey run', 11: 'Harbour watch', 14: 'Trade route', 18: 'Heavy freight', 21: 'Fuel run', 29: 'Moon rounds', 30: 'Sea survey', 31: 'Lava samples', 23: 'Air shows', 24: 'Air shows', 25: 'Air shows', 26: 'Air shows', 27: 'Air shows', 28: 'Air shows' } // the last three go to another world and back. hire then has to: which one
 export const spare = () => { const c = career.data; return c.own.filter(r => ROUTES[r] && r !== c.at && !away(r) && (!planeOf(r).space || settled(1))) }
 export function hire(who, ride, to = [4, 3, 2, 1].find(settled)) { if (career.data.hire[who] || !spare().includes(ride)) return false; career.data.hire[who] = planeOf(ride).space ? { ride, to } : { ride }; write(); return true }
 export function recall(who) { const h = career.data.hire[who]; if (h) { h.back = true; write() } }

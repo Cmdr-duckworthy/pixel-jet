@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { scene, NOISE } from './render.js'
 import { JETS, DT, EDGE, burn, vapour } from './flight.js'
+import { cricket, lantern, salamander } from './trio.js'
 import { camel, geebee, spitfire, forktail, vampire, horten } from './olds.js'
 
 // Paint jobs: `skin` holds where a panel is on the vehicle, and w which part it is: 2 bodywork, 3 fins and tips. Anything without it keeps its own colour
@@ -628,9 +629,9 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
   9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 19: [[0xf4f1e4, 0xd8d2c4, 0xb9b0a8], [0x7cc7c4]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]], 20: [[0xf4f2ee, 0xcdd0d9], [0xd9542f]], 22: [[0xb6ccc6, 0x7fa09e], [0xd9a93c]], 21: [[0xf0e2c8, 0xcdb79c], [0x3f8f96]],
-  23: [[0x8a8a4c, 0x6f6c3c, 0xe6d8b4], [0x34507a]], 24: [[0xf4f1e4, 0xcfc8bc], [0xd9482f, 0xa8382c]], 25: [[0x7f8a56, 0x7d5f42, 0xb6d2d2], [0xb6e0d8]], 26: [[0xc6ccd2, 0x98a0aa, 0x848c98], [0xd9482f, 0xb83a2e]], 27: [[0xb8c4c4, 0x8d9a9e, 0x6f8290], [0xe8b050]], 28: [[0x6f7a5c, 0x59624c, 0x9db4b8], [0xe8b050]],
+  23: [[0x8a8a4c, 0x6f6c3c, 0xe6d8b4], [0x34507a]], 24: [[0xf4f1e4, 0xcfc8bc], [0xd9482f, 0xa8382c]], 25: [[0x7f8a56, 0x7d5f42, 0xb6d2d2], [0xb6e0d8]], 26: [[0xc6ccd2, 0x98a0aa, 0x848c98], [0xd9482f, 0xb83a2e]], 27: [[0xb8c4c4, 0x8d9a9e, 0x6f8290], [0xe8b050]], 28: [[0x6f7a5c, 0x59624c, 0x9db4b8], [0xe8b050]], 29: [[0xd8dccf, 0xa3ab9a], [0x6fae4a]], 30: [[0xe8dcc0, 0xb9a680], [0x3f9a98]], 31: [[0xd9733c, 0xa84e2e], [0xf0b850]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine, 23: camel, 24: geebee, 25: spitfire, 26: forktail, 27: vampire, 28: horten }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine, 23: camel, 24: geebee, 25: spitfire, 26: forktail, 27: vampire, 28: horten, 29: cricket, 30: lantern, 31: salamander }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -659,6 +660,9 @@ const GEAR = {
   26: [[0, -2.8, .32, .2], [1.75, .2, .42, .26]],
   27: [[0, -2.9, .26, .18], [1.7, .2, .32, .2]],
   28: [[0, -1.9, .44, .24], [1.3, .9, .32, .2]],
+  29: [], // legs of its own
+  30: [[0, -4, .26, .16, 0, .12], [1.1, 1.4, .34, .22, .3]],
+  31: [[0, -3.8, .34, .24, 0, .2], [2, 1.4, .46, .34, .1]],
 }
 // Vapour: in a hard pull the air over the wing roots and the back goes white and tears off behind. One small dithered mesh, only drawn while it shows.
 // It leaves the ink outline's marks in the picture alone, or every speck of it would get a black edge
@@ -702,7 +706,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     const k = .2
     a += ((f.barrel > 0 ? f.barrelDir : input.roll) - a) * k; e += (input.pitch - e) * k; r += (input.yaw - r) * k
     const fan = f.fan ?? 0; n += (.35 * Math.max(-1, Math.min(1, -input.pitch - (f.space ? f.sy : 0) - (f.pr ?? 0) * .7)) - n) * k
-    for (const s of surf) if (s.leg) s.m.rotation.x = (f.right ?? 0) * s.leg; else if (s.grid) s.m.rotation.x = (1 - (f.left ?? 0)) * s.grid; else if (s.ship) s.m.visible = !f.left; else if (s.ramp) s.m.rotation.x = (f.ramp ?? 0) * s.ramp; else if (s.fan) s.m.rotation.x = fan * s.fan + (s.aim ? n * (1 - fan) : 0); else if (s.tilt) s.m.rotation.x = n; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
+    if (JETS[kind].hop) o.position.y -= f.crouch * 1.9; for (const s of surf) if (s.move) s.move(f, t); else if (s.leg) s.m.rotation.x = (f.right ?? 0) * s.leg; else if (s.grid) s.m.rotation.x = (1 - (f.left ?? 0)) * s.grid; else if (s.ship) s.m.visible = !f.left; else if (s.ramp) s.m.rotation.x = (f.ramp ?? 0) * s.ramp; else if (s.fan) s.m.rotation.x = fan * s.fan + (s.aim ? n * (1 - fan) : 0); else if (s.tilt) s.m.rotation.x = n; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
     rails.forEach((m, i) => { // after a swap each missile slides forward onto its rail, one after another
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2

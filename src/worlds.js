@@ -75,12 +75,14 @@ export function lands(x, z, c = world.card) {
   const a = noise(x / 11000, z / 11000, c.seed + 11), b = noise(x / 9000, z / 9000, c.seed + 12), hi = ss(.56, .64, a), lo = ss(.44, .36, a), k = (1 - hi) * (1 - lo)
   return [hi, lo, k * ss(.5, .58, b), k * ss(.42, .34, b)]
 }
-export function terrain(x, z, c = world.card) { // height of the bare ground, from MOON
+const bed = d => d * 3 + 90 * d / (d + 8) + 1 // how deep it is where the bare land would lie d under the sea. The same in the shader below
+export const dive = { on: false }, seaTop = (c = world.card) => c?.sea ? (c.hollow ? DEEP : 0) + c.sea[1] : -1e6 // dive.on: whoever flies can go under the sea. seaTop: how high it stands, from MOON
+export function terrain(x, z, c = world.card, deep) { // deep: the bed under the sea, for a swimmer. // height of the bare ground, from MOON
   if (c.gas) return ABYSS
   const w = lands(x, z, c); let level = 1, h = 0; c.ground.forEach((g, i) => { if (!w[i]) return; if (LANDS[g].flat) level -= w[i]; else h += w[i] * LANDS[g].js(x, z, c.seed) })
   h += level * ((noise(x / 5200, z / 5200, c.seed + 1) - .5) * 150 + (noise(x / 900, z / 900, c.seed + 2) - .5) * 22)
   if (c.rift) h -= ss(.05, .026, Math.abs(noise(x / 11000, z / 11000, c.seed + 9) - .5)) * 1150 // a crack three thousand feet deep
-  if (c.sea) h = Math.max(h, c.sea[1]); if (!c.hollow) return h; if (c.isles) return DEEP + h
+  if (c.sea) h = deep && h < c.sea[1] ? c.sea[1] - bed(c.sea[1] - h) : Math.max(h, c.sea[1]); if (!c.hollow) return h; if (c.isles) return DEEP + h
   const i = Math.floor(x / PILLAR), k = Math.floor(z / PILLAR), s = c.seed + 81; if (hash(i, k, s) < .6 && gap(x, z, c) > 300) { const r = 170 + 170 * hash(i, k, s + 3), l = Math.hypot(x - (i + .25 + hash(i, k, s + 1) * .5) * PILLAR, z - (k + .25 + hash(i, k, s + 2) * .5) * PILLAR), u = ss(r + 110, r, l); h += u * u * (ROOF - DEEP + 60 - h) }
   return DEEP + h
 }
@@ -94,7 +96,7 @@ export function site(n, c = world.card, far = 9000) {
 }
 // The shader half: en() is noise(), from space.js. seed, slots and air come from the card
 export const TERRAIN = /* glsl */`
-uniform int seed;uniform ivec4 slots;uniform vec4 sea;uniform vec3 seaTone;uniform vec4 light,dye;
+uniform float dive;uniform int seed;uniform ivec4 slots;uniform vec4 sea;uniform vec3 seaTone;uniform vec4 light,dye;
 #ifndef STATE
 #define STATE
 uniform vec2 state;
@@ -107,7 +109,7 @@ float land(int i,vec2 p){${Object.keys(LANDS).map(i => `if(i==${i})return land${
 float flat_(int i){return ${Object.entries(LANDS).filter(([, l]) => l.flat).map(([i]) => `i==${i}`).join('||')}?1.:0.;}
 float gap(vec2 p){if(state.x>1.5){vec2 c=floor(p/${ISLE}.);int i=int(c.x),k=int(c.y),s=seed+71;return eh(i,k,s+3)>.62?-999.:550.+850.*eh(i,k,s+2)+(en(p/260.,s+4)-.5)*240.-length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.16)*${ISLE}.);}vec2 c=floor(p/${GAP}.);int i=int(c.x),k=int(c.y),s=seed+71;return length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.4)*${GAP}.)-1500.-900.*eh(i,k,s+2);}
 float crust(vec2 p){bool l=state.x>1.5;float k=ss(0.,l?240.:800.,gap(p));return ${ROOF}.*(1.-k)+k*((l?land(slots.y,p):land5(p,seed))+(en(p/5200.,seed+1)-.5)*160.);}
-float terrain(vec2 p){if(slots.x==10)return land10(p,seed);vec4 w=lands(p);float level=1.,h=0.;for(int i=0;i<4;i++)if(w[i]>0.){float f=flat_(slots[i]);level-=w[i]*f;if(f<.5)h+=w[i]*land(slots[i],p);}h+=level*((en(p/5200.,seed+1)-.5)*150.+(en(p/900.,seed+2)-.5)*22.);if(light.w>0.)h-=ss(.05,.026,abs(en(p/11000.,seed+9)-.5))*1150.;h=max(h,sea.x);if(state.x<.5)return h;if(state.x>1.5)return ${DEEP}.+h;
+float terrain(vec2 p){if(slots.x==10)return land10(p,seed);vec4 w=lands(p);float level=1.,h=0.;for(int i=0;i<4;i++)if(w[i]>0.){float f=flat_(slots[i]);level-=w[i]*f;if(f<.5)h+=w[i]*land(slots[i],p);}h+=level*((en(p/5200.,seed+1)-.5)*150.+(en(p/900.,seed+2)-.5)*22.);if(light.w>0.)h-=ss(.05,.026,abs(en(p/11000.,seed+9)-.5))*1150.;h=dive>.5&&h<sea.x?sea.x-(sea.x-h)*3.-90.*(sea.x-h)/(sea.x-h+8.)-1.:max(h,sea.x);if(state.x<.5)return h;if(state.x>1.5)return ${DEEP}.+h;
   vec2 c=floor(p/${PILLAR}.);int i=int(c.x),k=int(c.y),s=seed+81;if(eh(i,k,s)<.6&&gap(p)>300.){float r=170.+170.*eh(i,k,s+3),u=ss(r+110.,r,length(p-(c+.25+vec2(eh(i,k,s+1),eh(i,k,s+2))*.5)*${PILLAR}.));h+=u*u*(${ROOF - DEEP + 60}.-h);}
   return ${DEEP}.+h;}
 `
