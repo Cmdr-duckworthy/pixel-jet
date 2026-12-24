@@ -23,9 +23,9 @@ const LOOK = ['000000', '100000', '111000', '111100', '111110', '111111'], strip
 const parts = [
   async () => {
     const p = await page(), g = (f, a) => p.evaluate(f, a); await g(() => { game.play(14); run(5); game.draw() }); const free = await g(() => sky()); ok('free flight has all of Halo', /^5,.*,true,111111$/.test(free), free)
-    await g(() => enter()); await g(() => { job('jump', 1); run(3) }).catch(() => {}); ok('a new career has an empty sky', (await g(() => sky())).endsWith('false,000000') && await g(() => !game.luna.site.on && !game.gun.free), await g(() => sky()))
+    await g(() => enter()); await g(() => { job('jump', 1); run(3) }).catch(() => {}); ok('a new career has an empty sky', (await g(() => sky())).endsWith('false,000000') && await g(() => !game.luna.site.built && !game.gun.free), await g(() => sky()))
     for (let up = 0; up < 7; up++) { const s = await g(up => { on(up); job('sat'); run(5); return sky().split(',') }, up), n = Math.max(0, up - 1); ok(`stage ${up}: only its own parts`, +s[0] === n && +s[1] === Math.min(1, up) && s[3] === String(strip(n)) && s[4] === LOOK[n], s) }
-    await g(() => { on(3); job('sat'); run(3); game.career.write?.(); document.getElementById('m-main').click(); game.play(14); run(5) }); const back = await g(() => sky()); ok('leaving career mode gives it back', /^5,.*,true,111111$/.test(back) && await g(() => game.luna.site.on && game.gun.free), back)
+    await g(() => { on(3); job('sat'); run(3); game.career.write?.(); document.getElementById('m-main').click(); game.play(14); run(5) }); const back = await g(() => sky()); ok('leaving career mode gives it back', /^5,.*,true,111111$/.test(back) && await g(() => game.luna.site.built && game.gun.free), back)
   },
   async () => {
     const p = await page(), g = (f, a) => p.evaluate(f, a); await g(() => enter())

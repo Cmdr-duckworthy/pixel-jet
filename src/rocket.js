@@ -9,7 +9,11 @@ import { topOf } from './winch.js'
 import { Build, shipMesh } from './jet.js'
 import { orbiters, slot, make, placeAt } from './orbiters.js'
 import { raise, start as startRaise, stop as stopRaise, step as stepRaise, show as showRaise } from './raise.js'
-import { career } from './career.js'
+import { career, write } from './career.js'
+import * as luna from './moonbase.js'
+import { gun } from './railgun.js'
+import { spot } from './lunar.js'
+import { startWalk, stopWalk } from './walk.js'
 import { assemble, beam, block, hull, light, WHITE, PALE, GREY, BLACK, COAL } from './station.js'
 import { saved, save } from './touch.js'
 import * as sfx from './audio.js'
@@ -96,10 +100,13 @@ const load = () => haul.what === 'sat' ? sat : slot(saved.parts)
 function launch(f) { arrive(); haul.t = 0; haul.on = 0; ship.position.set(0, 0, -33).applyQuaternion(f.q).add(f.pos); ship.quaternion.copy(f.q); v.copy(f.vel); haul.what = !career.on ? 'station' : career.job?.kind === 'build' ? 'raise' : 'sat'; if (haul.what === 'station') { saved.parts = (saved.parts ?? 0) + 1; save() } } // parts: how many stations it has put up
 export function arrive() { // whatever was going on is over: the sky is as it is written down. In career mode that is the player's own
   stopRaise(); if (haul.on && haul.what !== 'raise') load().body.scale.setScalar(1); sat.o.visible = false; haul.t = -1; haul.on = 0; ship.visible = false; if (ship.parent !== scene) scene.add(ship); orbiters.shown = career.on ? Math.min(1, career.data.up) : saved.parts ?? 0; assemble(career.on ? Math.max(0, career.data.up - 1) : 5)
+  stopWalk(); const c = career.on && career.data, n = c ? c.moon : 6; luna.assemble(n); gun.free = n > 5; if (c) spot.set(...c.spot, +(n > 0)); else spot.set(0, 0, 1)
 }
 arrive()
 const OVER = { raise: () => career.data.up < 2 ? 'OUR FIRST STATION' : career.data.up < 6 ? `HALO, PART ${career.data.up - 1} OF 5` : 'HALO IS FINISHED', sat: () => 'SATELLITE IN ORBIT', station: () => `STATION ${saved.parts} IN ORBIT` }
-const finish = () => { const s = OVER[haul.what](); arrive(); say(s) }
+const finish = () => { const { n } = raise, s = n > 6 ? n > 12 ? 'THE RAILGUN WORKS' : `MOON BASE, LOAD ${n - 6} OF 6` : OVER[haul.what](); arrive(); say(s); if (n === 12) { luna.assemble(6); startWalk(haul.f) } }
+// Load n has been let go over the moon. n 7: the last cable is in, so the lights come on
+export function dig(n, f) { if (n === 7) { career.data.moon = 6; write() } arrive(); Object.assign(haul, { t: 0, on: 1e-3, what: 'raise', f }); asked = -9; startRaise(6 + n) }
 export const arriving = () => !haul.on ? null : haul.what === 'raise' ? raise.n === 1 ? slot(1) : null : load()
 let asked = -9
 export function skip() { if (haul.t - asked < 2) finish(); else { asked = haul.t; say('AGAIN TO SKIP') } } // a scene, twice so that nobody loses one by accident

@@ -21,10 +21,12 @@ export const PLANES = [
   { ride: 6, name: 'SR-72', job: 'Far and fast', cost: 260000, rate: 32000, extra: true, says: 'THE PAINT GETS HOT. SO DO I WHEN YOU SCRATCH IT.', mood: 'smug' },
   { ride: 15, name: 'Rocket', job: 'Launches', cost: 400000, rate: 100000, open: c => c.met.vale !== undefined, says: 'IT IS A FIREWORK WITH A DOOR. I LOVE IT. I HATE IT.', mood: 'worried' },
   { ride: 14, name: 'Starling', job: 'Space', cost: 1000000, rate: 120000, open: c => c.up > 5, says: 'SHE FLIES TO SPACE. FROM HERE. FROM MY SHED.', mood: 'happy' },
+  { ride: 18, name: 'Mule', job: 'Heavy loads', cost: 300000, rate: 125000, extra: true, open: c => c.up > 5, says: 'TWO ARMS. NO WINGS. SHE LIFTS MORE THAN I DO.', mood: 'smug' },
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
 ]
-export const CHAPTERS = ['Harrow Field', 'Air company', 'First station']
+export const CHAPTERS = ['Harrow Field', 'Air company', 'First station', 'Moon railgun']
 export const PIECES = ['A small station', 'Halo: the hull', 'Halo: the strip', 'Halo: solar wings', 'Halo: inner ring', 'Halo: outer ring'] // what the rocket carries up for the player's own, in this order. up: how many are there
+export const LOADS = ['The lander', 'Rovers and homes', 'The diggers', 'The rails', 'The coils', 'The power'] // for the moon, in this order. moon: how many are there. spot: where on it
 export const forSale = p => !p.open || !!career.data && p.open(career.data)
 export const planeOf = ride => PLANES.find(p => p.ride === ride)
 const WINGS = [7, 16, 8, 9, 13, 17, 10, 1, 0, 5, 4, 6], ARMED = [8, 10, 1, 0, 5, 4], BIG = [10, 1, 0, 5, 4]
@@ -51,10 +53,11 @@ export const JOBS = {
   airship: { who: 'kestrel', mood: 'smug', k: 1.2, rides: [1, 0, 5, 4, 6], title: () => 'Bring down the airship', more: 'Engines first. Then the rest.' },
   sat: { who: 'vale', mood: 'calm', k: 1, rides: [15], title: () => 'Launch a satellite', more: 'Bring the booster home.' },
   build: { who: 'vale', mood: 'happy', pay: 25000, rides: [15], title: () => PIECES[career.data.up], more: 'This one is ours.' },
-  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
+  moon: { who: 'vale', mood: 'happy', pay: 150000, rides: [18, 14], title: () => `Moon: ${LOADS[career.data.moon].toLowerCase()}`, more: 'Straight up. Then keep going.' },
+  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
   warTrain: { who: 'kestrel', mood: 'smug', k: 1.2, rides: BIG, title: () => 'Break the war train', more: 'Hit the engine or every wagon.' },
 }
-export const fresh = () => ({ v: 3, up: 0, cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
+export const fresh = () => ({ v: 4, up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
 let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
 export const career = { on: false, job: null, over: false, data: null, paid: 0, wages: 0, bill: 0 }
@@ -89,6 +92,7 @@ export function board(where) {
   const rival = () => pin(best.length && r(5) < .4 ? 'duel' : 'race')
   if (!best.length) { little(); rival(); pin('isle'); return out.slice(0, 4) }
   if (c.up < PIECES.length && mine.includes(15)) pin('build', 0, 15)
+  if (c.up === PIECES.length && c.moon < LOADS.length && (mine.includes(14) || mine.includes(18))) pin('moon', 0, mine.includes(c.at) && JOBS.moon.rides.includes(c.at) ? c.at : mine.includes(18) ? 18 : 14)
   const one = work(best[0], 21, []), two = best[1] ?? best[0], other = work(two, 22, [one]); pin(one, 0, best[0]); if (other) pin(other, 1, two)
   if (d % 3 === 1 && mine.includes(16)) pin('isle'); else if (d % 2) pin('parcel'); else pin('dust')
   const p = next(c); if (d % 3 === 0 && p) { const k = work(p.ride, 23, [one, other]); if (k) pin(k, 2, p.ride, p.name) } else rival()
@@ -125,14 +129,14 @@ const num = (v, a, b, whole = true) => typeof v === 'number' && Number.isFinite(
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o)
 export function clean(c) {
   try {
-    if (!plain(c) || ![1, 2, 3].includes(c.v) || !(Number.isInteger(c.up ?? 0) && (c.up ?? 0) >= 0 && (c.up ?? 0) <= PIECES.length) || !plain(c.hire ?? {}) || !num(c.cash, 0, 1e9) || !num(c.ch, 1, 8) || !num(c.day, 1, 1e6) || !num(c.flights, 0, 1e6) || !Array.isArray(c.own) || !plain(c.log) || !plain(c.met) || !Array.isArray(c.seen)) return null
+    if (!plain(c) || ![1, 2, 3, 4].includes(c.v) || !num(c.moon ?? 0, 0, LOADS.length) || !(Array.isArray(c.spot ?? [0, 0]) && (c.spot ?? [0, 0]).length === 2 && (c.spot ?? [0, 0]).every(n => num(n, -2e6, 2e6))) || !(Number.isInteger(c.up ?? 0) && (c.up ?? 0) >= 0 && (c.up ?? 0) <= PIECES.length) || !plain(c.hire ?? {}) || !num(c.cash, 0, 1e9) || !num(c.ch, 1, 8) || !num(c.day, 1, 1e6) || !num(c.flights, 0, 1e6) || !Array.isArray(c.own) || !plain(c.log) || !plain(c.met) || !Array.isArray(c.seen)) return null
     if (!c.own.includes(7) || new Set(c.own).size !== c.own.length || !c.own.every(planeOf) || !c.own.includes(c.at)) return null
     if (c.seen.length > 500 || !c.seen.every(s => typeof s === 'string' && /^[a-z0-9-]{1,24}$/.test(s))) return null
     const log = {}, met = {}, hire = {}
     for (const [who, h] of Object.entries(c.hire ?? {})) { if (!['magpie', 'finch'].includes(who) || !plain(h) || h.ride === 7 || h.ride === c.at || !c.own.includes(h.ride) || Object.values(hire).some(o => o.ride === h.ride)) return null; hire[who] = h.back ? { ride: h.ride, back: true } : { ride: h.ride } }
     for (const [k, l] of Object.entries(c.log)) { if (!planeOf(+k) || !plain(l) || !num(l.h, 0, 1e9, false) || !num(l.land, 0, 1e7) || !num(l.kill, 0, 1e7) || !Array.isArray(l.patch) || l.patch.length > 8 || !l.patch.every(p => Array.isArray(p) && p.length === 2 && p.every(v => num(v, -20, 20, false)))) return null; log[+k] = { h: l.h, land: l.land, kill: l.kill, patch: l.patch.map(p => [...p]) } }
     for (const [k, v] of Object.entries(c.met)) { if (!/^[a-z]{1,12}$/.test(k) || !num(v, -9, 9)) return null; met[k] = v }
-    return { v: 3, up: c.up ?? 0, cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
+    return { v: 4, up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
   } catch { return null }
 }
 // The save as a line of text to keep somewhere else, with a number at the end that gives a typing mistake away

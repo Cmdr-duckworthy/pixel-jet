@@ -508,6 +508,25 @@ function starling(mat) {
   surf.push({ m: pivot(jets.mesh(mat), 0, .2, 4.4), tilt: true })
   return { body, surf, pylons: inside(), flames: BELLS.map(([x, y]) => [x, 5.45, .85, 1, 1, y]), swing: 4.4 }
 }
+// Mule, the space tug: a cabin like a truck's, a spine with four round tanks on it, two big bells, and in front of it all two arms with claws
+function tug(mat) {
+  const LIT = 0xe8963c, MID = 0xb8682c, LOW = 0x5a4038, EDGE = 0x1f2028, STEEL = 0xc9ccd6, SHADE = 0x8f95ab, surf = []
+  const body = new Build()
+    .loft([[-7.4, 1.1, .5, -.9], [-6.9, 1.6, 1.3, -1.3], [-5.2, 1.9, 1.9, -1.5], [-2.2, 1.9, 1.9, -1.5], [-1.9, 1.5, 1.5, -1.2]], LIT, MID).loft([[-7.1, 1.2, 1.15, .1, .3], [-6.2, 1.62, 1.72, .5, .5], [-5.6, 1.7, 1.86, .6, .6]], 0x34507a, 0x1c2850)
+    .loft([[-2.24, 1.95, 1.95, -1.55], [-2, 1.95, 1.95, -1.55]], EDGE).loft([[-2, .7, .9, -.7], [5, .7, .9, -.7]], STEEL, SHADE).loft([[4.2, 1.9, 1, -.9], [5.4, 1.9, 1, -.9]], LOW, EDGE)
+  for (const z of [-1, .6, 2.2, 3.8]) body.loft([[z, .85, 1.05, -.85], [z + .3, .85, 1.05, -.85]], EDGE)
+  for (let i = 0; i < 5; i++) body.slab([[-1.5 + i * .6, -2.05], [-1.2 + i * .6, -2.05], [-1.2 + i * .6, -2.6], [-1.5 + i * .6, -2.6]], 1.72, .12, i % 2 ? EDGE : 0xf0c860)
+  const ball = (x, y, z, R, c, d) => { const P = (i, j) => { const a = i * Math.PI / 5, e = j * Math.PI / 6 - Math.PI / 2; return [x + Math.cos(a) * Math.cos(e) * R, y + Math.sin(e) * R, z + Math.sin(a) * Math.cos(e) * R] }; for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) body.poly([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], j === 2 ? EDGE : j < 2 ? d : c) }
+  const rod = (b, p, q, w, c) => { const [x, y, z] = p, [X, Y, Z] = q; b.poly([[x - w, y, z], [x + w, y, z], [X + w, Y, Z], [X - w, Y, Z]], c).poly([[x, y - w, z], [x, y + w, z], [X, Y + w, Z], [X, Y - w, Z]], c) }
+  for (const s of [-1, 1]) {
+    ball(s * 2.3, .1, 0, 1.55, STEEL, SHADE); ball(s * 2.1, .1, 2.9, 1.2, 0xf4f2ee, SHADE)
+    const arm = new Build(); rod(arm, [s * 1.7, -1, -5.2], [s * 3.6, -2.2, -7.2], .3, SHADE); rod(arm, [s * 3.6, -2.2, -7.2], [s * 3.1, -2.6, -10], .24, LIT); rod(arm, [s * 3.1, -2.6, -10], [s * 2.2, -2.2, -11], .18, EDGE); rod(arm, [s * 3.1, -2.6, -10], [s * 3.6, -3, -11], .18, EDGE); body.slab([[s * 3.6 - .4, -6.8], [s * 3.6 + .4, -6.8], [s * 3.6 + .4, -7.6], [s * 3.6 - .4, -7.6]], -2.2, .8, EDGE); surf.push({ m: pivot(arm.mesh(mat), s * 1.7, -1, -5.2), pitch: .1, roll: s * .1 })
+  }
+  const jets = new Build(), at = (x, r, a, z) => [x + Math.sin(a) * r, .1 + Math.cos(a) * r, z]
+  for (const x of [-1.1, 1.1]) for (const [z0, r0, z1, r1, c] of [[5.3, .35, 5.8, .45, SHADE], [5.8, .5, 7.2, .95, LOW], [7.2, .98, 7.35, .98, STEEL], [7.1, .85, 6, .3, 0x15141c]]) for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, b = a + Math.PI / 5; jets.poly([at(x, r0, a, z0), at(x, r0, b, z0), at(x, r1, b, z1), at(x, r1, a, z1)], c) }
+  surf.push({ m: pivot(jets.mesh(mat), 0, .1, 5.3), tilt: true })
+  return { body, surf, pylons: inside(), flames: [-1.1, 1.1].map(x => [x, 7.1, 1.3, 1, 1, .1]), swing: 5.3 }
+}
 // The rocket, nose first like everything else: a booster with folding legs and fins, and the ship on top of it
 const SKIN = [0xf4f2ee, 0xcdd0d9, 0x1f2028]
 const tube = (b, z0, z1, r0, r1, col, n = 12) => { const P = (i, r, z) => [Math.sin(i / n * 6.2832) * r, Math.cos(i / n * 6.2832) * r, z]; for (let i = 0; i < n; i++) b.poly([P(i, r0, z0), P(i + 1, r0, z0), P(i + 1, r1, z1), P(i, r1, z1)], col); for (const [z, r] of [[z0, r0], [z1, r1]]) if (r > .1) b.poly(Array.from({ length: n }, (_, i) => P(i, r, z)), col); return b }
@@ -531,9 +550,9 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
-  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]],
+  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -550,6 +569,7 @@ const GEAR = {
   15: [], // legs of its own
   16: [], // floats
   17: [[0, -3.7, .26, .16, 0, .14], [1.15, .1, .42, .28]],
+  18: [[0, -5.4, .34, .22, 0, .2], [1.7, 3.4, .44, .32, .1]],
   12: [[0, 4.7, .19, .14], [.85, -1.75, .27, .18, .3]],
 }
 // Vapour: in a hard pull the air over the wing roots and the back goes white and tears off behind. One small dithered mesh, only drawn while it shows.

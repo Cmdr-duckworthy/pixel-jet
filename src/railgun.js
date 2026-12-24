@@ -47,20 +47,22 @@ export function stepRail(dt, f, { punch }) {
 
 // Lights along the rails: a slow pulse, then faster and brighter as it charges. Ahead of the plane they light up as it goes
 const t = { value: 0 }, power = { value: 0 }
-const strips = (n, at) => { // two lines of lights along a track
+const strips = (n, at, coils) => { // two lines of lights along a track, and one up each arm of its coils
   const p = [], s = [], A = new THREE.Vector3(), B = new THREE.Vector3()
-  for (let i = 0; i < n * 25 - 1; i += 25) { at(i, A); at(i + 25, B); for (const e of [-1, 1]) for (const [o, x, l] of [[A, 5, 0], [A, 6.6, 0], [B, 6.6, 25], [A, 5, 0], [B, 6.6, 25], [B, 5, 25]]) { p.push(o.x + e * x, o.y + .8, o.z); s.push(i + l) } }
+  for (let i = 0; i < n * 25 - 1; i += 25) { at(i, A); at(i + 25, B); for (const e of [-1, 1]) for (const [o, x, l] of [[A, 5, 0], [A, 6.6, 0], [B, 6.6, 25], [A, 5, 0], [B, 6.6, 25], [B, 5, 25]]) { p.push(o.x + e * x, o.y + .8, o.z); s.push(i + l) }
+    if (coils) { const l = B.distanceTo(A), y = -(B.z - A.z) / l, z = (B.y - A.y) / l, w = i % 50 ? 0 : 5; for (const e of [-1, 1]) for (const [x, h, o] of [[8.2, -3, 0], [11.2, 9, 0], [11.2, 9, 1], [8.2, -3, 0], [11.2, 9, 1], [8.2, -3, 1]]) { const k = (o - .5) * w * 2; p.push(A.x + e * x, A.y + h * y + k * z, A.z + h * z - k * y); s.push(i) } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('s', new THREE.Float32BufferAttribute(s, 1))
   return new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t, k: power }, vertexShader: 'attribute float s;varying float v;void main(){v=s;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float t,k;varying float v;${NOISE}\nvoid main(){float w=fract(v/160.-t*(.35+k*3.)),b=max(step(w,.12+k*.5),step(.97,k)),g=step(.5,fract(v/12.5));gl_FragColor=vec4(b>.5?(k>.6?hex(0xfffdf5):hex(0x7fe8ff)):mix(hex(0x1c2850),hex(0x34507a),g),1.);}` }))
 }
-const line = strips(52, (s, o) => o.set(0, 0, 620 - s)); halo.add(line); luna.model.add(strips(Math.floor(luna.railLong / 25), luna.rail))
+const line = strips(52, (s, o) => o.set(0, 0, 620 - s)); halo.add(line)
+export const glow = strips(Math.floor(luna.railLong / 25), luna.rail, true); luna.model.add(glow)
 // At Mach 100 there is nothing out there to rush past, so streaks do
 const tube = new THREE.CylinderGeometry(26, 26, 900, 40, 1, true).rotateX(Math.PI / 2), fast = { value: 0 }
 const streaks = new THREE.Mesh(tube, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { t, k: fast }, vertexShader: 'varying vec2 a;void main(){a=vec2(uv.x,position.z);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `uniform float t,k;varying vec2 a;${NOISE}\nvoid main(){float c=floor(a.x*90.),r=hs(vec2(c,3.)),z=fract(a.y/(260.+r*300.)-t*(2.2+r*2.)+r*9.);if(r>k*.6||abs(fract(a.x*90.)-.5)>.16||z>.34)discard;gl_FragColor=vec4(z<.05||r<.1?hex(0xfffdf5):r<.35?hex(0xcbe8ff):hex(0x4f8cff),1.);}` }))
 streaks.frustumCulled = false; streaks.visible = false; streaks.renderOrder = 1; scene.add(streaks)
 export function showRail(f, now) {
-  line.visible = gun.free; t.value = now % 500; power.value = !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = gun.on ? clamp((f.speed - 3000) / 12000, 0, 1) : 0
+  line.visible = gun.free; glow.visible = gun.free || luna.site.busy === 'power'; t.value = now % 500; power.value = luna.site.busy === 'power' ? 1 : !gun.on ? 0 : gun.stage ? 1 : gun.t / LOAD; fast.value = gun.on ? clamp((f.speed - 3000) / 12000, 0, 1) : 0
   streaks.visible = fast.value > .02; if (streaks.visible) { streaks.position.copy(camera.position); streaks.quaternion.setFromUnitVectors(a.set(0, 0, -1), dir.copy(f.vel).normalize()) }
 }

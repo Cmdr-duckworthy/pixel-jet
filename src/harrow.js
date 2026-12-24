@@ -9,8 +9,11 @@ import { FIELD, plots } from './farms.js'
 import { career, mist, patched, settle, done, flown, write, planeOf, JOBS, ACROSS, DOWN } from './career.js'
 import { quest, offer, answer, drop, giveUp, route, nameOf, JOBS as CALLS } from './quests.js'
 import { onStrip } from './station.js'
+import * as luna from './moonbase.js'
+import { canRail } from './railgun.js'
+import { podMesh } from './raise.js'
 import { blaze, shore } from './missions.js'
-import { supply, jump, haul, ship, airship, warTrain, sat, build, dock, north } from './company.js'
+import { supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon, north } from './company.js'
 import { race } from './races.js'
 import { COURSES, bored } from './racemap.js'
 import { LOOK } from './rival.js'
@@ -20,7 +23,7 @@ import * as sfx from './audio.js'
 
 const PORCH = new THREE.Vector3(BASE.x + 112, BASE.h, BASE.z + 6), INK = 0x303048, WOOD = 0xa87850, DARKER = 0x7d5840, CREAM = 0xf3e4cf
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), title = s => s[0] + s.slice(1).toLowerCase()
-export const home = f => f.landed && f.speed < 4 && onStrip(f.pos) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
+export const home = f => f.landed && f.speed < 4 && !canRail(f) && (onStrip(f.pos) || luna.onStrip(f.pos)) || f.spec.ship ? f.speed < 3 && !career.job : (f.tank || f.landed) && f.speed < 4 && Math.abs(f.pos.x) < 3000 && Math.abs(f.pos.z + 500) < 3000 && f.pos.y < 100 && baseDist(f.pos.x, f.pos.z) === 0
 
 // The porch faces the runway, so the plane that taxis up sees the board and June next to it
 const porch = new THREE.Group(); porch.visible = false; scene.add(porch)
@@ -76,9 +79,18 @@ export function showCentre() { // drawn like the plans on her desk: white is up 
   ink(0); q(14, 22, 16, 4); q(20, 14, 4, 20); q(10, 15, 24, 3); q(10, 30, 24, 3); film.needsUpdate = true
 }
 
+// The cargo yard: what is still to go to the moon waits here on a slab, under a crane
+const yard = new THREE.Group(), YARD = { k: 'yard', kind: 'porch', x: BASE.x - 118, y: BASE.h, z: BASE.z - 40, w: 21, h: 12, bear: () => true }, boxes = []; yard.visible = false; scene.add(yard)
+{
+  const b = new Build(); box(b, 0, -1, 0, 44, 1.5, 46, 0x8b8396, 0x6f6e84); for (const s of [-1, 1]) for (const z of [-21, 21]) box(b, s * 20, .5, z, 1.6, 21, 1.6, 0xe8b050, 0xb88030); for (const s of [-1, 1]) box(b, s * 20, 21, 0, 2, 1.6, 46, 0xe8b050, 0xb88030); box(b, 0, 22.6, 6, 43, 2, 3, 0xe8b050, 0xb88030); box(b, 5, 19, 6, 4, 3.6, 5, 0x3a3553); box(b, 5, 13, 6, .4, 6, .4, INK)
+  for (let i = 0; i < 9; i++) box(b, -20 + i * 5, .5, 22.4, 2.5, .3, 1, i % 2 ? 0xe8b050 : INK); box(b, -20, 5, 0, .5, 5, 16, CREAM, 0xe8b050); yard.add(b.mesh(paint)); yard.position.set(YARD.x, YARD.y, YARD.z)
+  for (let i = 0; i < 6; i++) { const m = podMesh(); m.scale.setScalar(.62); m.position.set(-9 + i % 2 * 18, .5, -14 + (i >> 1) * 14); m.rotation.y = i % 2 * .12; yard.add(m); boxes.push(m) }
+}
+export function showYard() { const c = career.data; yard.visible = !!career.on && c.up > 5 && (c.own.includes(14) || c.own.includes(18)); boxes.forEach((m, i) => { m.visible = i >= c?.moon + (career.job?.kind === 'moon') }) }
+
 // The practice fields are farms like any other, only that nobody but a career has them
 const OWN = [{ x: 240, z: -112, name: 'east field' }, { x: 240, z: 16, name: 'south field' }], MINE = { '0,-1': { ...OWN[0], tone: .3 }, '0,0': { ...OWN[1], tone: .7 } }
-export function openHarrow(on) { if (!!plots.own !== on) { plots.own = on ? MINE : null; resetWorld() } porch.visible = on; showShed(); showCentre(); if (!on) { sheet.visible = poles.visible = false; begun = false } }
+export function openHarrow(on) { if (!!plots.own !== on) { plots.own = on ? MINE : null; resetWorld() } porch.visible = on; showShed(); showCentre(); showYard(); if (!on) { sheet.visible = poles.visible = false; begun = false } }
 
 // Where a job is, out of what is around: the same all day
 const ISLES = ['Gull Rock', 'Heron Isle', 'Little Skerry', 'Lantern Isle', 'Teapot Island', 'Seal Point']
@@ -146,7 +158,7 @@ export const isle = {
   stop: () => [],
 }
 
-Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock })
+Object.assign(CALLS, { dust, isle, supply, jump, haul, ship, airship, warTrain, sat, build, dock, moon })
 
 // Someone to race: Kestrel in a Mustang, round the course at a pace that suits what you fly, and a little better every time you win
 let mustang = null; const ace = () => mustang ??= (() => { const j = jetModel(8, true); coat(j, LOOK); return j.o })()
@@ -186,7 +198,7 @@ let begun = false, hurt = false, wait = 0, tries = 0
 export function forget() { settle(false); done(); begun = false; tries = chase.all = 0; if (mustang) mustang.visible = false; race.rival = null; drop() } // the player starts over, or leaves
 export function stepHarrow(dt, t, f, alive) {
   const j = career.job, near = flat(f.pos, PORCH)
-  if (near < 1800) { life.things.push(...solid); if (shed.visible) life.things.push(SHED); if (centre.visible) life.things.push(CENTRE); arm.rotation.z = near < 160 && !f.landed || near < 60 ? 2.5 + Math.sin(t * 9) * .4 : .1 }
+  if (near < 1800) { life.things.push(...solid); if (shed.visible) life.things.push(SHED); if (centre.visible) life.things.push(CENTRE); if (yard.visible) life.things.push(YARD); arm.rotation.z = near < 160 && !f.landed || near < 60 ? 2.5 + Math.sin(t * 9) * .4 : .1 }
   if (f.landed && !f.tank && Math.abs(f.pos.x - PORCH.x) < 11 && Math.abs(f.pos.z - PORCH.z) < 15) { f.pos.x = PORCH.x - 11.5; f.v = 0; f.throttle = 0 } // nobody drives into the porch
   if (alive && !f.landed && !f.tank) flown(dt)
   if (player.hp < 80) hurt = true; else if (hurt && player.hp >= 100) { hurt = false; if (alive) { patched(player.side * (1 + Math.random() * 2.4), (Math.random() - .5) * 1.2 - .8); write(); return 'aged' } }

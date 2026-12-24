@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { EARTH } from './space.js'
 import { HIGH } from './flight.js'
-import { MOON, aloft, PITTED, REGOLITH } from './lunar.js'
+import { MOON, aloft, spot, PITTED, REGOLITH } from './lunar.js'
 export let W = 640, H = 360 // the picture takes the shape of the screen: at least 640x360, or 360 wide on an upright phone
 export const SUN = new THREE.Vector3(-0.62, 0.46, -0.5).normalize()
 
@@ -128,7 +128,7 @@ export const skyTime = { value: 0 }
 const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  uniforms: { time: skyTime, sky: skyUniform },
+  uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot } },
   fragmentShader: `varying vec3 d;uniform float time;${NOISE}${SKY}${PITTED}${REGOLITH}
   void main(){
     vec3 v=normalize(d),n=v,c=skyCol(v);if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);

@@ -27,6 +27,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // heli: held up by a rotor, so it hovers whenever it is off the ground and never flies on wings
 // hyper: engines that go on breathing at the edge of space, and about how fast they get it there
 // orbit: a thruster for space, see coast(). nimble: how fast it can swing its flight path round (radians a second) however fast it is going. Its engines ease off in a hard turn, or it would run wide
+// tug: carries things on two arms, see tow.js
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed a phone's own throttle holds, dash: the same high up; stand: how high it sits on its wheels
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
@@ -43,6 +44,7 @@ export const JETS = {
   17: { stand: 1.95, thrust: .9, roll: .85, slow: .6, prop: true, float: true, scoop: true, steady: 1.7, tip: [7.95, 1.5, -.9] }, // CL-415
   15: { stand: 23, rocket: true, thrust: 1, tip: [2.4, 0, 18] }, // rocket.js flies it
   14: { stand: 1.75, thrust: 2.7, roll: 1.45, pitch: 1.25, vector: 1, slick: .1, hyper: 960, orbit: true, nimble: .95, cruise: 300, dash: 800, tip: [4.75, .75, 3.6] }, // Starling
+  18: { stand: 2.6, thrust: 2, roll: .8, pitch: .8, slick: .2, hyper: 700, orbit: true, nimble: .6, cruise: 260, dash: 600, tug: true, tip: [5, 0, 3.5] }, // Mule
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then

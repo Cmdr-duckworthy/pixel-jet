@@ -217,12 +217,12 @@ if (navigator.standalone) {
 }
 let placed = ''
 let filled = ''
-export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch) { // board: what the button by a dock says, if it is there. winch: whether the helicopter's is down
+export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch, phone) { // phone: whether one lies on the screen. board: what the button by a dock says, if it is there. winch: whether the helicopter's is down
   // wing: the wingmen, or false where there are none
   if ($('m-wing').hidden === !!wing) $('m-wing').hidden = !wing; if (wing) { const s = wing.up < 2 ? 'Call a wingman' : 'Send wingmen home'; if ($('m-wing').textContent !== s) $('m-wing').textContent = s }
   if ($('m-map').hidden === front.on) $('m-map').hidden = $('b-map').hidden = !front.on
   if (!pad.on) return
-  if ($('b-wing').hidden === !!wing) $('b-wing').hidden = !wing
+  const lone = !wing || phone && innerWidth > innerHeight; if ($('b-wing').hidden !== !!lone) $('b-wing').hidden = !!lone // the phone lies there. It is in the menu too
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
   const h = $('b-hover'); const there = !!(f.spec.stovl || f.spec.heli || board); if (h.hidden === there) h.hidden = !there; if (there) { const s = board ? board : f.spec.heli ? winch ? 'Reel in' : 'Winch' : f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
   coach(f); const k = `scaleY(${f.throttle.toFixed(3)})`; if (k !== filled) $('fill').style.transform = filled = k; $('throttle').classList.toggle('auto', pad.point && pad.auto)
