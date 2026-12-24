@@ -6,7 +6,7 @@ import { known, trip, been } from './scan.js'
 import { world } from './worlds.js'
 import { planet } from './planet.js'
 import { card, ball } from './railcard.js'
-import { warp, course, hasDrive } from './warp.js'
+import { warp, course, hasDrive, crude, within, SHORT } from './warp.js'
 import { hudParts, px, disc, line, text } from './hud.js'
 import { still } from './talk.js'
 import * as sfx from './audio.js'
@@ -21,7 +21,7 @@ Object.assign(chart, { stars: true, id: 0, i: 0, x: 0, y: 0, z: 30, t: 0, open: 
 const c = chart; let W = 1, H = 1, k = 2, go = {}, alone = true
 const far = () => !career.on || career.data.moon === LOADS.length, drive = () => !career.on || career.data.drive > 3
 const word = (i, id = c.id) => id ? known(i, id).name ? title(known(i, id).name) : known(i, id).scan ? 'Unnamed' : '???' : i ? known(i, 0).name ? title(known(i, 0).name) : known(i, 0).scan ? career.on ? title(called(i)) : 'Unnamed' : '???' : 'Home'
-const reach = id => id === sky.at || been(id) || apart(sky.at, id) <= TANK, list = () => c.id ? system(c.id).map((_, i) => i).slice(1) : ORBITS.map((_, i) => i)
+const short = () => crude(go.ship()), reach = id => short() ? within(go.ship(), id) : id === sky.at || been(id) || apart(sky.at, id) <= TANK, list = () => c.id ? system(c.id).map((_, i) => i).slice(1) : ORBITS.map((_, i) => i)
 export function openChart() { c.on = true; c.stars = drive(); c.id = sky.at; c.i = sky.at ? world.i || 1 : 0; [c.x, c.y] = at(sky.at); show(); say('') }
 const say = s => { $('s-note').textContent = s }
 
@@ -34,7 +34,7 @@ const frame = (x, y, r) => { for (const a of [-1, 1]) for (const b of [-1, 1]) {
 const you = (x, y) => { for (let n = 0; n < 3; n++) px(x - 2 + n, y + n, 5 - n * 2, 1, GREEN) }
 const folk = id => id ? Object.values(been(id) ? trip(id).worlds : {}).filter(w => w.col > 3).length : [1, 2, 3, 4].filter(i => settled(i)).length + 1
 function drawStars() {
-  const ids = around(), old = ids.filter(been), [hx, hy] = spot(sky.at), R = TANK * c.z
+  const ids = around(), old = ids.filter(been), [hx, hy] = spot(sky.at), R = (short() ? SHORT : TANK) * c.z
   for (let i = 0; i < 90; i++) if (i % 3) px(round(hx + cos(i / 45 * PI) * R), round(hy + sin(i / 45 * PI) * R), 1, 1, '#3f8a62') // what one tank reaches
   for (const id of old) { const o = old.filter(o => o !== id && apart(o, 0) < apart(id, 0)).sort((a, b) => apart(a, id) - apart(b, id))[0]; if (o !== undefined) line(...spot(id), ...spot(o), '#4c495d') } // the way they came, more or less
   if (warp.to && warp.to.id !== sky.at) { const [x, y] = spot(warp.to.id), d = hypot(x - hx, y - hy); for (let n = 6; n < d - 6; n++) if ((n - (still.matches ? 0 : floor(c.t * 9)) % 6 + 6) % 6 < 3) px(round(hx + (x - hx) * n / d), round(hy + (y - hy) * n / d), 1, 1, GREEN) }
@@ -64,7 +64,7 @@ function draw() {
 // What is known about the one that is picked, and what can be done about it
 function rows() {
   if (c.stars) {
-    const s = star(c.id), old = been(c.id); if (!old) return ['???', [['Sun', reach(c.id) ? s.sun.name : '???'], ['Been there', 'Never'], ['Worlds', '???'], ['Distance', reach(c.id) ? 'One tank' : 'Too far for one tank']]]
+    const s = star(c.id), old = been(c.id); if (!old) return ['???', [['Sun', reach(c.id) ? s.sun.name : '???'], ['Been there', 'Never'], ['Worlds', '???'], ['Distance', reach(c.id) ? short() ? 'One short jump' : 'One tank' : 'Too far for ' + (short() ? 'a short jump' : 'one tank')]]]
     const t = c.id ? trip(c.id) : null, l = Object.values(t?.worlds ?? {}), here = c.id === sky.at, gone = career.on && t && !here ? career.data.flights - t.left : 0, free = c.id ? waiting().filter(w => w.star === c.id).length : 0
     return [title(s.name), [['Sun', s.sun.name + (s.twin ? ', and a second one' : '')], ['Been there', c.id ? t.n === 1 ? 'Once' : t.n + ' times' : 'You live here'], ['Worlds', c.id ? `${system(c.id).length - 1}, ${l.filter(w => w.scan).length} looked at` : 'Four, and a moon'], ...career.on ? [['Colonies', String(folk(c.id) - !c.id || 'None')], ['While you were away', here ? 'You are here' : !gone ? 'Nothing yet' : l.some(w => w.col > 3) ? `${gone} jobs, and ${min(12, Math.ceil(gone / 2))} new houses` : `${gone} jobs. Nobody noticed`], ['Waiting for you', !c.id ? 'June. The kettle is on' : free ? `${free} light${free > 1 ? 's' : ''}, and nobody there` : l.some(w => w.col > 3) ? 'People who know your name' : 'A world without a light']] : []]]
   }
@@ -84,7 +84,7 @@ function set() {
   if ($('s-go').disabled) return; sfx.clunk()
   if (!c.stars && !c.id && !sky.at) { card.course = c.i; show(); return say(c.i ? 'The next railgun you stand on will be aimed there.' : 'The railguns point where they always did.') }
   const to = { id: c.id, i: c.stars ? +!!c.id : c.i }; if (warp.to && warp.to.id === to.id && warp.to.i === to.i) { course(null); show(); return say('No course any more.') }
-  course(to.id, to.i); show(); const f = go.ship(); say(!hasDrive(f) ? 'Course is set. Only the Starling has the rings for it.' : f.space && !f.landed ? 'Course is set. Point at the ring in the sky and hold the throttle open.' : 'Course is set. Go up to space, point at the ring and hold the throttle open.')
+  course(to.id, to.i); show(); const f = go.ship(); say(!hasDrive(f) ? 'Course is set. Only the Starling and the Peregrine can jump.' : f.space && !f.landed ? 'Course is set. Point at the ring in the sky and hold the throttle open.' : 'Course is set. Go up to space, point at the ring and hold the throttle open.')
 }
 const choose = id => { if (id === c.id && c.stars) return; c.id = id; c.i = id ? 1 : 0; sfx.notch(); say(''); show() }
 function pick(x, y) { // a tap: whatever is nearest to it

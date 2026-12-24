@@ -8,16 +8,17 @@ import { planet } from './planet.js'
 import { station } from './station.js'
 import { EDGE } from './flight.js'
 import { Build, makeMat } from './jet.js'
-import { at, star, sky } from './stars.js'
+import { at, star, sky, apart, TANK } from './stars.js'
 import { career } from './career.js'
-import { nameOf } from './scan.js'
+import { nameOf, been } from './scan.js'
 import { hudParts, text, line, px, disc, safe, toScreen, scale } from './hud.js'
-import { say, jolt, buzz } from './fx.js'
+import { say, jolt, buzz, spark } from './fx.js'
 import * as sfx from './audio.js'
 
 const SPIN = 2.6, WAY = 5.4, SHUT = .8, NEAR = Math.cos(.11), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, and for the stars to close round. NEAR: how well it has to point
 export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, ready: false } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. They only come out while a jump charges up or is on
-export const hasDrive = f => !!f.spec.warp && (!career.on || career.data.drive > 3)
+export const SHORT = .9, crude = f => f.spec.warp === 'short', hasDrive = f => !!f.spec.warp && (crude(f) || !career.on || career.data.drive > 3) // SHORT: how far a crude engine jumps, in cells. The rings do TANK
+export const within = (f, id) => id === sky.at || (crude(f) ? apart(sky.at, id) <= SHORT : been(id) || apart(sky.at, id) <= TANK)
 export const course = (id, i = 1) => { warp.to = id === null ? null : { id, i } }
 export const label = ({ id, i }) => id === sky.at && id ? nameOf(i) : id ? star(id).name : i ? nameOf(i) : 'HOME'
 const way = new THREE.Vector3(), nose = new THREE.Vector3(), a = new THREE.Vector3(), q = new THREE.Vector3()
@@ -31,16 +32,16 @@ const clear = f => f.space && !f.landed && !f.wheels && height(f) + f.vel.y * 1.
 let hum = 0
 export const foldWarp = dt => { warp.out = Math.max(0, warp.out - dt / 1.5) } // every tick, whatever else is going on, so they can never be left standing out
 export function stepWarp(dt, f, alive, go) {
-  const w = warp, mine = alive && hasDrive(f), held = f.throttle >= (w.stage ? .6 : .95); w.ready = mine && clear(f); if (w.to) w.off = nose.set(0, 0, -1).applyQuaternion(f.q).dot(heading())
-  const on = !w.stage && !!w.to && w.ready && held && w.off > NEAR, open = mine && (w.stage || on); if (open) w.out = Math.min(1, w.out + dt / 2.4 + dt / 1.5); if (!mine) { w.stage = w.spin = 0; return false }
+  const w = warp, mine = alive && hasDrive(f), held = f.throttle >= (w.stage ? .6 : .95); w.ready = mine && clear(f) && !(w.to && !w.stage && !within(f, w.to.id)); if (w.to) w.off = nose.set(0, 0, -1).applyQuaternion(f.q).dot(heading())
+  const on = !w.stage && !!w.to && w.ready && held && w.off > NEAR, rough = crude(f), open = mine && !rough && (w.stage || on); if (open) w.out = Math.min(1, w.out + dt / 2.4 + dt / 1.5); if (!mine) { w.stage = w.spin = 0; return false }
   if (planet.dark && !w.stage) f.pos.y = MOON + 26000 // nothing is near, so nothing moves
   if (!w.to) { w.spin = Math.max(0, w.spin - dt); return false }
   if (!w.stage) {
-    const was = w.spin; w.spin = clamp(w.spin + (on ? dt / SPIN : -dt), 0, 1); if (on) { jolt(w.spin * .3); if ((hum -= dt) <= 0) { hum = .2; sfx.beep(90 * 2 ** (w.spin * 2.6), .24, .05 + w.spin * .05) } } else if (was && !w.spin) sfx.drain()
-    if (w.spin < 1 || w.out < 1) return false
+    const was = w.spin; w.spin = clamp(w.spin + (on ? dt / (rough ? 1.7 : SPIN) : -dt), 0, 1); if (on) { jolt(w.spin * (rough ? .7 : .3)); if (rough) { f.kick = .1; for (let i = 0; i < 3; i++) { a.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(16); spark(f.pos.x + a.x, f.pos.y + a.y, f.pos.z + a.z, f.vel.x - a.x * 3.4, f.vel.y - a.y * 3.4, f.vel.z - a.z * 3.4, { size: .5 + w.spin * .6, life: .26, color: i ? 0xffc860 : 0xe89aae, spin: 0 }) } } if ((hum -= dt) <= 0) { hum = .2; sfx.beep(90 * 2 ** (w.spin * 2.6), .24, .05 + w.spin * .05) } } else if (was && !w.spin) sfx.drain()
+    if (w.spin < 1 || !rough && w.out < 1) return false
     w.stage = 1; w.t = 0; w.moved = false; sfx.ignite(); sfx.whoosh(); jolt(1); buzz(160, 1); say(label(w.to))
   }
-  w.t += dt; f.space = true; f.retro = 0; f.kick = Math.max(0, f.kick - dt); f.vel.copy(nose).multiplyScalar(1); f.speed = 0; jolt(.06)
+  w.t += dt; f.space = true; f.retro = 0; f.kick = Math.max(0, f.kick - dt); f.vel.copy(nose).multiplyScalar(1); f.speed = 0; jolt(rough ? .22 : .06)
   if (!w.moved && w.t > SHUT) { w.moved = true; go.dark() }
   if (!held && w.t < WAY - SHUT) { w.stage = 0; w.spin = .4; if (!w.moved) go.dark(); say('BETWEEN THE STARS'); sfx.drain(); buzz(60); return true } // let go early: out in the dark, free to try again
   if (w.t > WAY - SHUT && planet.dark) go.arrive(w.to)
@@ -78,24 +79,24 @@ function pose() {
 }
 
 // On the way every star is wrapped round: ahead they bunch together and go green and white, behind they stretch and go red
-const round = { t: { value: 0 }, k: { value: 0 }, ahead: { value: new THREE.Vector3() }, side: { value: new THREE.Vector3() } }
+const round = { t: { value: 0 }, k: { value: 0 }, ahead: { value: new THREE.Vector3() }, side: { value: new THREE.Vector3() }, raw: { value: 0 } }
 const veil = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: round, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `uniform float t,k;uniform vec3 ahead,side;varying vec3 d;${NOISE}
+  fragmentShader: `uniform float t,k,raw;uniform vec3 ahead,side;varying vec3 d;${NOISE}
   void main(){vec3 n=normalize(d),up=cross(ahead,side);float c=clamp(dot(n,ahead),-1.,1.),g=acos(c);if(g>k*3.3)discard;
-    float e=2.*atan(tan(min(g,3.1)*.5)*3.2),az=atan(dot(n,up),dot(n,side))/6.2832+.5,r=0.;vec3 q=hex(0x0b0a16);
+    g=max(0.,g+raw*(vn(vec2(dot(n,side)*5.+t*3.,dot(n,up)*5.-t*7.))-.5)*.1);float e=2.*atan(tan(min(g,3.1)*.5)*3.2),az=atan(dot(n,up),dot(n,side))/6.2832+.5,r=0.;vec3 q=hex(0x0b0a16);
     for(int i=0;i<2;i++){float w=i<1?170.:90.,s=floor(az*w),h=hs(vec2(s,float(i)*7.+3.)),v=e*(1.1+h*.9)-t*(1.1+h)+h*9.,f=fract(v),len=mix(.05,.7,smoothstep(.4,2.8,e));
       if(hs(vec2(s,floor(v)))>.45&&f<len&&abs(fract(az*w)-.5)<mix(.34,.2,smoothstep(.5,3.,e)))q=e<1.5?(h>.5?hex(0xfffdf5):hex(0xbfffe0)):e<2.5?hex(0xcbe8ff):h>.5?hex(0xe07060):hex(0x9a3a4a);}
-    float glow=smoothstep(.24,.03,g);if(bayer(gl_FragCoord.xy)<glow)q=g<.05?hex(0xfffdf5):hex(0x86f0a8);
-    if(abs(g-k*3.3)<.05&&k<1.)q=hex(0x7fe8ff);gl_FragColor=vec4(q,1.);}` }))
+    float glow=smoothstep(.24,.03,g);if(bayer(gl_FragCoord.xy)<glow)q=g<.05?hex(0xfffdf5):raw>.5?hex(0xffc860):hex(0x86f0a8);
+    if(raw>.5&&g>=.05)q=q.r+q.g+q.b<.1?hex(0x241226):hs(vec2(floor(az*70.),floor(t*24.)))>.93?hex(0xfffdf5):q.b>q.r*1.2?hex(0xe89aae):hex(0xf0a050);if(abs(g-k*3.3)<.05&&k<1.)q=hex(0x7fe8ff);gl_FragColor=vec4(q,1.);}` }))
 veil.frustumCulled = false; veil.visible = false; veil.renderOrder = 1; scene.add(veil)
 export function showWarp(f, now, shown) {
   const w = warp; run.t.value = now * (.4 + w.spin * 3) % 60; run.k.value = w.stage ? 1 : w.spin; pose(); veil.visible = shown && !!w.stage; if (!veil.visible) return
-  round.t.value = w.t; round.k.value = Math.min(1, smoothstep(w.t, 0, SHUT), 1 - smoothstep(w.t, WAY - SHUT + .15, WAY)); round.ahead.value.set(0, 0, -1).applyQuaternion(f.q); round.side.value.set(1, 0, 0).applyQuaternion(f.q); veil.position.copy(camera.position)
+  round.t.value = w.t; round.raw.value = +crude(f); round.k.value = Math.min(1, smoothstep(w.t, 0, SHUT), 1 - smoothstep(w.t, WAY - SHUT + .15, WAY)); round.ahead.value.set(0, 0, -1).applyQuaternion(f.q); round.side.value.set(1, 0, 0).applyQuaternion(f.q); veil.position.copy(camera.position)
 }
 
 // Where to point, and how far the rings are up. No words but the name: a ring that fills says the rest
 export function drawWarp(f, touch, shown) {
-  warp.dot = null; if (!shown || !warp.to || warp.stage || !hasDrive(f) || f.landed || !f.space) return
+  warp.dot = null; if (!shown || !warp.to || warp.stage || !hasDrive(f) || f.landed || !f.space || !within(f, warp.to.id)) return
   const k = touch ? 2 : 1, up = W < H, d = heading(), v = toScreen(a.copy(camera.position).addScaledVector(d, 900)), s = label(warp.to), col = warp.off > NEAR ? '#86f0a8' : '#e8b050', g = hudParts.g
   a.copy(camera.position).addScaledVector(d, 900).applyMatrix4(camera.matrixWorldInverse); const seen = a.z < 0 && v.x > 14 && v.x < W - 14 && v.y > 14 && v.y < H - 14, name = (x, y) => { const z = s.length * 2 * k + 3; g.save(); g.translate(clamp(x, z, W - z), y); g.scale(k, k); text(s, 0, 0, col, 1, true); g.restore() }
   if (seen) {

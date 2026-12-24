@@ -579,6 +579,30 @@ function heron(mat) {
   }
   return { body, surf, pylons: inside(), flames: [[1.2, 10.7, .95, 1, 1, .3], [-1.2, 10.7, .95, 1, 1, .3]] }
 }
+// Peregrine, from somewhen else: a flat arrowhead in two layers, a cheek on each side of a long amber canopy, tips turned up, and two flat nozzles that swing up and down
+function peregrine(mat) {
+  const LIT = 0xb6ccc6, MID = 0x7fa09e, LOW = 0x42565e, EDGE = 0x1f2028, GOLD = 0xd9a93c, HOLE = 0x15141c, surf = []
+  const body = new Build()
+    .loft([[-6.6, .04, 0, -.08], [-5.2, .42, .3, -.26], [-3.6, .8, .56, -.44], [-1.5, 1.1, .74, -.6], [1.5, 1.3, .72, -.66], [4, 1.35, .56, -.56], [5, 1.2, .46, -.46]], LIT, LOW).loft([[-6.64, .05, .01, -.09], [-6, .2, .13, -.17]], MID, EDGE)
+    .loft([[-4.9, .1, .36, .2], [-4, .46, .8, .3], [-3, .58, 1.12, .4], [-2, .5, 1.1, .5], [-.9, .16, .84, .6]], 0xc9822f, 0x5a2a20).loft([[-4.92, .12, .37, .2], [-4.3, .4, .7, .28]], EDGE).loft([[-2.75, .585, 1.13, .4], [-2.6, .575, 1.13, .4]], EDGE)
+    .loft([[-1.2, .3, 1, .7], [1, .4, 1.02, .7], [4.6, .26, .66, .5]], MID, MID).loft([[4.7, 1.24, .48, -.48], [5.1, 1.2, .46, -.46]], EDGE)
+  for (const s of [-1, 1]) {
+    const F = o => o.map(([x, z]) => [x * s * .82, z]), m = ([x, y, z]) => [x * s * .82, y, z]
+    body.slab(F([[.3, -5], [2.6, -2.7], [2.8, -1.4], [1.7, -.5], [.6, -.5]]), .04, .28, LIT, LOW).slab(F([[.3, -5.03], [2.6, -2.73], [2.6, -2.5], [.3, -4.7]]), .05, .32, EDGE) // the cheek
+      .poly([[2.58, .26, -2.75], [2.8, .24, -1.4], [2.8, -.44, -1.5], [2.62, -.36, -2.5]].map(m), EDGE).slab(F([[2.6, -2.3], [2.92, -2.3], [2.92, -2], [2.6, -2]]), .04, .16, s > 0 ? 0x5fd8a0 : 0xd9542f)
+      .slab(F([[2.2, -1.1], [6.6, 3], [7, 4.6], [6.2, 5], [2.6, 4.6]]), -.12, .2, MID, LOW).slab(F([[2.2, -1.14], [6.6, 2.96], [6.7, 3.35], [2.2, -.75]]), -.12, .25, EDGE) // the lower, outer wing
+      .slab(F([[1, -1.6], [4.6, 1.7], [4.8, 2.4], [4.5, 3.4], [3.4, 4.3], [1.2, 4.7]]), .2, .34, LIT, LOW).slab(F([[1, -1.66], [4.6, 1.64], [4.68, 2], [1, -1.3]]), .2, .4, EDGE) // the upper one
+      .slab(F([[1.9, 1.1], [2.9, 1.5], [3.1, 2.6], [2.3, 3.1], [1.8, 2.2]]), .38, .05, MID).slab(F([[2.1, -.2], [3.9, 1.5], [3.9, 1.72], [2.1, .02]]), .38, .05, GOLD).slab(F([[3.5, 2.2], [3.66, 2.2], [3.66, 3.7], [3.5, 3.8]]), .38, .05, GOLD).slab(F([[.86, -4.1], [2, -2.5], [2, -2.34], [.86, -3.9]]), .19, .05, GOLD).slab(F([[4.9, 3], [5.9, 3.7], [6, 4.4], [5, 4.3]]), -.01, .05, LIT)
+      .loft([[-1.7, .1, .76, .6], [-1.1, .36, 1.02, .6], [.4, .36, 1, .6], [2.4, .16, .76, .6]], LIT, MID, s * .95).loft([[-1.74, .12, .78, .6], [-1.3, .3, .95, .6]], HOLE, HOLE, s * .95) // breathes over its shoulders
+    for (const o of [0, .1]) body.poly([[6.5 + o, -.04, 3], [6.95 + o, -.04, 4.65], [7.5 + o, 1.05, 5.4], [7.3 + o, 1, 4.7]].map(m), o ? MID : EDGE)
+    body.slab(F([[7.25, 4.75], [7.55, 4.75], [7.55, 5.05], [7.25, 5.05]]), 1.02, .16, s > 0 ? 0x5fd8a0 : 0xd9542f)
+    surf.push({ m: pivot(new Build().slab(F([[2.8, 4.4], [6, 4.8], [6, 5.4], [2.8, 5.2]]), -.12, .14, LIT, LOW).mesh(mat), 0, -.12, 4.6), pitch: .32, roll: s * .45 })
+  }
+  const jets = new Build(); for (const s of [-1, 1]) for (const [y, Y, c] of [[.44, .26, MID], [-.44, -.26, LOW]]) jets.poly([[s * .08, y, 5], [s * 1.12, y, 5], [s * 1.02, Y, 6.3], [s * .12, Y, 6.3]], c).poly([[s * .08, y * .8, 5], [s * 1.12, y * .8, 5], [s * 1.02, Y * .7, 6.28], [s * .12, Y * .7, 6.28]], HOLE)
+    .poly([[s * 1.12, 0, 5], [s * 1.12, y, 5], [s * 1.02, Y, 6.3], [s * 1.02, 0, 6.1]], EDGE).poly([[s * .08, 0, 5], [s * .08, y, 5], [s * .12, Y, 6.3], [s * .12, 0, 6.1]], EDGE)
+  surf.push({ m: pivot(jets.mesh(mat), 0, 0, 5), tilt: true })
+  return { body, surf, pylons: inside(), flames: [-.58, .58].map(x => [x, 5.95, .8, 1.05, .5, 0]), swing: 5 }
+}
 // The rocket, nose first like everything else: a booster with folding legs and fins, and the ship on top of it
 const SKIN = [0xf4f2ee, 0xcdd0d9, 0x1f2028]
 const tube = (b, z0, z1, r0, r1, col, n = 12) => { const P = (i, r, z) => [Math.sin(i / n * 6.2832) * r, Math.cos(i / n * 6.2832) * r, z]; for (let i = 0; i < n; i++) b.poly([P(i, r0, z0), P(i + 1, r0, z0), P(i + 1, r1, z1), P(i, r1, z1)], col); for (const [z, r] of [[z0, r0], [z1, r1]]) if (r > .1) b.poly(Array.from({ length: n }, (_, i) => P(i, r, z)), col); return b }
@@ -602,9 +626,9 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   0: [[LIT, MID, LOW, 0xfffdf5], [0xd9482f, 0xb83a2e]], 1: [[0xb4c6d8, 0x7d94b4, 0x4d5f84, 0xf3f6fa], [0xe8b050]],
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
-  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 19: [[0xf4f1e4, 0xd8d2c4, 0xb9b0a8], [0x7cc7c4]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]], 20: [[0xf4f2ee, 0xcdd0d9], [0xd9542f]], 21: [[0xf0e2c8, 0xcdb79c], [0x3f8f96]],
+  9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 19: [[0xf4f1e4, 0xd8d2c4, 0xb9b0a8], [0x7cc7c4]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]], 20: [[0xf4f2ee, 0xcdd0d9], [0xd9542f]], 22: [[0xb6ccc6, 0x7fa09e], [0xd9a93c]], 21: [[0xf0e2c8, 0xcdb79c], [0x3f8f96]],
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -624,6 +648,7 @@ const GEAR = {
   19: [[0, -.9, .2, .12, 0, 0, 0, -.14], [.2, 3.1, .12, .08, 0, 0, 0, .3]],
   18: [[0, -5.4, .34, .22, 0, .2], [1.7, 3.4, .44, .32, .1]],
   21: [[0, -7.4, .3, .2, 0, .4], [2.6, 4.4, .46, .3, .1, 0, .46]],
+  22: [[0, -3.4, .26, .16, 0, .14], [1.3, 2.4, .4, .28]],
   20: [[0, -3, .22, .14, 0, .12], [.7, 1.6, .28, .2, .4]],
   12: [[0, 4.7, .19, .14], [.85, -1.75, .27, .18, .3]],
 }
@@ -668,7 +693,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     o.position.copy(f.pos); o.quaternion.copy(f.q)
     const k = .2
     a += ((f.barrel > 0 ? f.barrelDir : input.roll) - a) * k; e += (input.pitch - e) * k; r += (input.yaw - r) * k
-    const fan = f.fan ?? 0; n += (.35 * Math.max(-1, Math.min(1, -input.pitch - (f.pr ?? 0) * .7)) - n) * k
+    const fan = f.fan ?? 0; n += (.35 * Math.max(-1, Math.min(1, -input.pitch - (f.space ? f.sy : 0) - (f.pr ?? 0) * .7)) - n) * k
     for (const s of surf) if (s.leg) s.m.rotation.x = (f.right ?? 0) * s.leg; else if (s.grid) s.m.rotation.x = (1 - (f.left ?? 0)) * s.grid; else if (s.ship) s.m.visible = !f.left; else if (s.ramp) s.m.rotation.x = (f.ramp ?? 0) * s.ramp; else if (s.fan) s.m.rotation.x = fan * s.fan + (s.aim ? n * (1 - fan) : 0); else if (s.tilt) s.m.rotation.x = n; else if (s.yaw) s.m.rotation.y = r * s.yaw; else s.m.rotation.x = e * (s.pitch ?? 0) + a * (s.roll ?? 0)
     rails.forEach((m, i) => { // after a swap each missile slides forward onto its rail, one after another
       const u = Math.max(0, Math.min(1, (swap - (5 - i) * .06) / .55))

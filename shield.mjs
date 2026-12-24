@@ -9,7 +9,7 @@ await g(() => {
   window.lit = () => game.f.shell.filter(m => m.visible).length
 })
 let r
-for (const i of [14, 18, 20, 21]) { r = await g(i => { up(i); const l = [lit()]; hit(9); steps(1); l.push(lit() === game.f.shell.length && lit() > 0, game.fx.player.hp); steps(70); l.push(lit()); return l }, i); ok(`plane ${i}: a hit lights the skin for a moment and the hull is untouched`, r.join() === '0,true,100,0', r) }
+for (const i of [14, 18, 20, 21, 22]) { r = await g(i => { up(i); const l = [lit()]; hit(9); steps(1); l.push(lit() === game.f.shell.length && lit() > 0, game.fx.player.hp); steps(70); l.push(lit()); return l }, i); ok(`plane ${i}: a hit lights the skin for a moment and the hull is untouched`, r.join() === '0,true,100,0', r) }
 r = await g(() => { up(14); game.shield.left = 60; for (let i = 0; i < 9; i++) hit(9); const l = [game.shield.left, game.fx.player.hp < 100, game.fx.news.text]; const was = game.fx.player.hp; hit(9); l.push(game.fx.player.hp < was); steps(120); l.push(game.shield.left); steps(400); l.push(game.shield.left); return l })
 ok('it wears through, then grows back once left alone', r[0] === 0 && r[1] && r[2] === 'SHIELD DOWN' && r[3] && r[4] === 0 && r[5] === 60, r)
 r = await g(() => { up(14); hit(400); return game.fx.player.hp }); ok('it is no help against a crash', r <= 0, r)

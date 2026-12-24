@@ -28,6 +28,7 @@ export const PLANES = [
   { ride: 20, name: 'Wren', job: 'Space fights', cost: 700000, rate: 160000, extra: true, open: c => c.worlds[1]?.col > 4, says: 'SHE FLIES ONE WAY AND LOOKS THE OTHER. LIKE ME IN THE KITCHEN.', mood: 'smug' },
   { ride: 21, name: 'Heron', job: 'Cloud skimming', space: true, cost: 1200000, rate: 220000, open: c => !!c.worlds[4]?.beacon, says: 'SHE DRINKS CLOUDS. NOW THE SHED IS DAMP.', mood: 'worried' },
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
+  { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: 'I DID NOT ORDER THIS. THE RECEIPT IS DATED NEXT YEAR.', mood: 'worried' }, // the last one: after three other stars
 ]
 export const CHAPTERS = ['Harrow Field', 'Air company', 'First station', 'Moon railgun', 'Second planet', 'Colony ships', 'The far worlds', 'Other suns']
 export const DRIVE = ['Front ring', 'Back ring', 'Core', 'Fuel'] // of the hyperdrive, one from each world at home. drive: how many are at Halo
@@ -68,19 +69,19 @@ export const JOBS = {
   sat: { who: 'vale', mood: 'calm', k: 1, rides: [15], title: () => 'Launch a satellite', more: 'Bring the booster home.' },
   build: { who: 'vale', mood: 'happy', pay: 25000, rides: [15], title: () => PIECES[career.data.up], more: 'This one is ours.' },
   moon: { who: 'vale', mood: 'happy', pay: 150000, rides: [18, 14], title: () => `Moon: ${LOADS[career.data.moon].toLowerCase()}`, more: 'Straight up. Then keep going.' },
-  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
+  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21, 22], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
   far: { who: 'vale', mood: 'happy', pay: 250000, rides: [14, 18], title: p => cap(called(p.w)), more: 'By railgun, from the moon. Leave a light on.' },
   survey: { who: 'vale', mood: 'calm', k: 1, rides: [19], title: () => `Survey ${career.data.worlds[1]?.name ? career.data.worlds[1].name[0] + career.data.worlds[1].name.slice(1).toLowerCase() : 'the red world'}`, more: 'Three pictures. Then land by the light.' },
   goods: { who: 'vale', mood: 'calm', pay: 120000, rides: [18, 14], title: p => `${GOODS[career.data.worlds[p.w].col ?? 0]} for ${p.w === 1 ? 'the colony' : called(p.w)}`, more: 'From the moon base. Drop it beside the light.' },
   hull: { who: 'vale', mood: 'happy', pay: 200000, rides: [15], title: () => 'The colony ship', more: 'The last big launch. This one is for people.' },
   board: { who: 'toby', mood: 'worried', pay: 150000, rides: [14, 18], title: () => 'Families for the ship', more: 'They are at the hall. Take them to Halo.' },
-  convoy: { who: 'toby', mood: 'worried', pay: 300000, rides: [20, 14], title: () => 'Bring them all there', more: 'Fly with the ship. Keep everything off it.' },
+  convoy: { who: 'toby', mood: 'worried', pay: 300000, rides: [22, 20, 14], title: () => 'Bring them all there', more: 'Fly with the ship. Keep everything off it.' },
   field: { as: 'dust', place: true, who: 'toby', mood: 'happy', pay: 100000, rides: [7], title: () => 'The first field', more: 'Low and level. You know how.' },
   trade: { as: 'goods', who: 'finch', mood: 'happy', k: 1.2, rides: [18, 14, 21], title: p => p.what ? `${cap(p.what)} for ${called(p.w)}` : 'Trade with New Fernwick', more: 'From the moon base. Drop it beside the light.' },
   part: { who: 'vale', mood: 'happy', pay: 300000, rides: [14], title: p => `Hyperdrive: ${DRIVE[p.w - 1].toLowerCase()}`, more: 'By railgun. Fetch it, then land on Halo.' },
   settle: { who: 'toby', mood: 'happy', pay: 500000, rides: [14], title: p => `People for ${where2(p)}`, more: 'Another star. Fly with the ship all the way down.' },
   scoop: { who: 'vale', mood: 'worried', k: 1, rides: [21], title: () => 'Drink a cloud', more: 'Dive, fill the tanks, come back up.' },
-  second: { as: 'convoy', who: 'kestrel', mood: 'smug', k: 1.3, rides: [20, 14], title: () => 'Fly with my ship', more: 'More people. More raiders. Me.' },
+  second: { as: 'convoy', who: 'kestrel', mood: 'smug', k: 1.3, rides: [22, 20, 14], title: () => 'Fly with my ship', more: 'More people. More raiders. Me.' },
   warTrain: { who: 'kestrel', mood: 'smug', k: 1.2, rides: BIG, title: () => 'Break the war train', more: 'Hit the engine or every wagon.' },
 }
 // drive: how many parts of the hyperdrive are at Halo, 4 is all of it. sys: other stars by number, see trip() in scan.js. worlds: what is known about each far world at home, see scan.js. finds: what is on the shelf, see finds.js
@@ -185,7 +186,7 @@ export function clean(c) {
 const sum = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) }
 // Everything worth keeping, as few letters as it takes: every value is a digit of one big number, each with its own radix. What only looks nice stays behind: landings, wins and patches in the logbook, and hours are kept roughly.
 // The lists only ever grow at the end, or old codes come back wrong
-export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight drive vale-rings otis-rings june-stars kestrel-stars toby-stars'.split(' ')
+export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight drive vale-rings otis-rings june-stars kestrel-stars toby-stars otis-peregrine'.split(' ')
 export const MET = ['june', 'otis', 'toby', 'kestrel', 'magpie', 'finch', 'vale'], ABC = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', LETTERS = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 // The one description of a code, for both ways: d(value, radix) writes the value down, or hands back the one that was there
 function layout(d, c, more = () => true) { // more: whether an old code has already come to its end
