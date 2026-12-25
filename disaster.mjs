@@ -1,0 +1,32 @@
+// Earthquakes, falling stones, tsunamis and who rings afterwards. node disaster.mjs [0 quake, 1 stone, 2 wave]
+let fail = 0; const ok = (n, v, x = '') => { if (!v) fail++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)) }
+const only = process.argv[2], want = n => only === undefined || +only === n, HOME = process.env.HOME
+const { chromium } = (await import('module')).createRequire('/opt/node-tools/')('playwright')
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const open = async () => {
+  const p = await (await b.newContext({ viewport: { width: 960, height: 540 } })).newPage(); p.on('pageerror', e => ok('no errors', false, e.stack.slice(0, 500)))
+  await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true }); await p.goto(`file://${HOME}/jet/dist/index.html`, { timeout: 90000 })
+  await p.evaluate(() => { game.auto = false; window.V = (x, y, z) => game.f.pos.clone().set(x, y, z); window.steps = n => { for (let i = 0; i < n; i++) game.step() }
+    window.view = (at, d, up, turn = 0) => { const f = game.f; f.pos.set(at.x + Math.sin(turn) * d, up, at.z + Math.cos(turn) * d); f.q.setFromUnitVectors(V(0, 0, -1), V(at.x, 40, at.z).sub(f.pos).normalize()); f.vel.set(0, 0, -60).applyQuaternion(f.q) }
+    window.hold = (n, at, d, up, turn) => { for (let i = 0; i < n; i++) { view(at, d, up, turn); game.fx.player.hp = 100; game.step() } }
+    window.left = at => { let n = 0; for (const c of game.chunks.values()) for (const b of c.buildings) if (b.alive && b.ny === 1 && Math.hypot(b.x - at.x, b.z - at.z) < 300) n++; return n }
+    window.near = (x, z, ride = 0) => { game.play(ride); game.quest.hold = true; game.f.reset(V(x, 400, z), 0); game.updateWorld(game.f.pos, 0, 999); steps(5) } }); return p
+}
+const parts = [async p => {
+  const g = (f, a) => p.evaluate(f, a); await g(() => { near(-177, 1500); game.disaster.wait = .01; steps(3) }); ok('one comes by itself', await g(() => !!game.disaster.kind)); await g(() => game.strike(game.f, 'quake')); let r = await g(() => { const D = game.disaster, was = left(D.at); hold(420, D.at, 420, 170); game.draw(); game.draw(); return [D.kind, D.at.name, was, left(D.at), game.fx.news.text] }); await p.screenshot({ path: `${HOME}/shots/d-quake.png` }); ok('the ground shakes, and houses fall', r[0] === 'quake' && r[3] < r[2] && /EARTHQUAKE/.test(r[4]), r)
+  r = await g(() => { const D = game.disaster, at = D.at; window.at = at; hold(420, at, 420, 170); const n = left(at); game.f.reset(V(at.x, 300, at.z + 900), 0); hold(600, at, 900, 300); return [D.kind, n, game.quest.stage, game.quest.kind, game.quest.to?.name, at.name, D.wait > 400] }); ok('it ends, some of the town is left, and they want tents', !r[0] && r[1] > 0 && r[2] === 'ring' && r[3] === 'parcel' && r[4] === r[5] && r[6], r)
+  r = await g(() => { game.answer(game.f); return game.quest.text }); ok('  and say so', /TENTS/.test(r), r)
+  r = await g(() => { game.showTitle(); near(1107, 3029, 12); steps(5); game.strike(game.f, 'quake'); const at = window.at = game.disaster.at; hold(1300, at, 500, 200); return [game.disaster.kind, game.quest.stage, game.quest.kind, game.crew().length] }); ok('a helicopter is asked to come and get them', !r[0] && r[1] === 'ring' && r[2] === 'ruins' && r[3] > 2, r)
+  r = await g(() => { game.answer(game.f); hold(60, at, 300, 120); game.draw(); game.draw(); let n = 0; for (const c of game.crew()) c.state = 'in'; game.f.pos.set(0, 0, 0); return game.crew().map(c => Math.round(c.p.y - game.surface(c.p.x, c.p.z))) }); await p.screenshot({ path: `${HOME}/shots/d-ruins.png` }); ok('they stand on something', r.every(y => y >= 0 && y < 16), r)
+}, async p => {
+  const g = (f, a) => p.evaluate(f, a); let r = await g(() => { near(-711, 3900); game.strike(game.f, 'stone'); const at = window.at = game.disaster.at, was = left(at); hold(800, at, 900, 260); game.draw(); game.draw(); return [was, game.fx.foes.length] }); await p.screenshot({ path: `${HOME}/shots/d-stone.png` })
+  const s = await g(() => { hold(240, at, 900, 260); game.draw(); game.draw(); return [left(at), game.disaster.kind, game.fx.foes.length, game.surface(at.x, at.z) - game.height(at.x, at.z)] }); await p.screenshot({ path: `${HOME}/shots/d-hit.png` }); ok('it can be shot at, and leaves a hole where the town was', r[1] === 1 && s[0] < r[0] && !s[1] && !s[2], [r, s])
+  r = await g(() => { game.showTitle(); near(-177, 1500); game.strike(game.f, 'stone'); const at = window.at = game.disaster.at, was = left(at); hold(300, at, 900, 260); game.fx.foes[0].hp = 0; hold(500, at, 900, 260); return [was, left(at), game.disaster.kind, game.disaster.call] }); ok('shot to pieces the town stands', r[1] >= r[0] - 2 && !r[2] && !r[3], r)
+}, async p => {
+  const g = (f, a) => p.evaluate(f, a); let r = await g(() => { for (const [x, z] of [[-177, 735], [282, -4106], [1107, 3029], [-711, 3069], [-4120, 3205], [2919, 3057], [3000, -1000], [5200, 900], [-3000, 0], [6000, 4000]]) { near(x, z + 700); if (game.strike(game.f, 'wave') && game.disaster.kind === 'wave') return [x, z, game.disaster.at.name]; game.showTitle() } }); ok('there is a town by the sea', !!r, r); if (!r) return
+  r = await g(() => { const at = window.at = game.disaster.at; window.turn = Math.atan2(at.dx, at.dz) + .9; const was = left(at); hold(1050, at, 520, 150, turn); game.draw(); game.draw(); return was }); await p.screenshot({ path: `${HOME}/shots/d-wave.png` }); await g(() => { hold(330, at, 520, 150, turn); game.draw(); game.draw() }); await p.screenshot({ path: `${HOME}/shots/d-wave2.png` })
+  const s = await g(() => { hold(700, at, 520, 150, turn); game.draw(); game.draw(); return [left(at), game.disaster.kind, game.disaster.fell] }); await p.screenshot({ path: `${HOME}/shots/d-after.png` }); ok('the wave takes houses, and goes', s[0] < r && !s[1], [r, s])
+  const ms = await g(() => { near(at.x, at.z + 700); const t = n => { const a = performance.now(); hold(n, at, 520, 150, 0); return (performance.now() - a) / n }, calm = t(240); game.resetWorld(); near(at.x, at.z + 700); game.strike(game.f, 'wave'); game.disaster.s = -300; return [calm, t(240)] }); console.log('    ms a step', ms.map(n => n.toFixed(2)).join(' ')); ok('and costs little', ms[1] < ms[0] + 2, ms)
+}]
+for (const [i, f] of parts.entries()) if (want(i)) { const p = await open(); await f(p); await p.close() }
+await b.close(); console.log('failures', fail); process.exit(fail ? 1 : 0)

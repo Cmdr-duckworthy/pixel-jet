@@ -53,7 +53,7 @@ let who = [], kind = '', wait = 0, tick = 0, water = null, boat = null, tower = 
 const need = () => who.filter(p => p.state !== 'out').length, aboard = () => who.filter(p => p.state === 'in').length
 const board = p => { p.state = 'in'; sfx.clunk(); buzz(20) }
 const people = list => { who = list.map(p => ({ p: p.clone(), at: p, state: 'wait', gone: 0, id: Math.random() * 9 })); wait = 0; told = false }
-const danger = f => flat(f.pos, site) < (kind === 'flood' ? 230 : 160) // too close to set anyone down
+const danger = f => flat(f.pos, site) < (kind === 'flood' || kind === 'ruins' ? 230 : 160) // too close to set anyone down
 
 function run(dt, t, f, on, alive) {
   tick++; const w = winch, near = flat(f.pos, site) < 900; let say = '', lost = false, n = 0
@@ -75,9 +75,9 @@ function run(dt, t, f, on, alive) {
     if (p.state !== 'in' && p.gone < 5 && n < 6) put(crowd, n++, p.p.x, p.p.y, p.p.z, (p.a ?? 0) + (p.state === 'wait' ? Math.sin(t * 3 + p.id) * .5 : 0), 1, p.state === 'hook' ? 0 : Math.sin(t * 7 + p.id) * .12)
   }
   crowd.count = n; crowd.visible = n > 0; crowd.instanceMatrix.needsUpdate = true
-  if (lost) return { lost: kind === 'flood' ? 'THE HOUSE IS GONE. THEY FELL IN' : 'THE ROOF IS GONE. THEY HAD NOWHERE TO GO' }
+  if (lost) return { lost: kind === 'flood' || kind === 'ruins' ? 'THE HOUSE IS GONE. THEY FELL IN' : 'THE ROOF IS GONE. THEY HAD NOWHERE TO GO' }
   if (on && f.landed && alive && aboard() && !danger(f) && (wait -= dt) <= 0) { const p = who.find(p => p.state === 'in'); wait = .6; p.state = 'out'; p.a = (f.heading ?? 0) + Math.PI / 2 + R(1); p.p.copy(f.pos); p.p.x += Math.sin(p.a) * 3; p.p.z -= Math.cos(p.a) * 3; p.p.y -= f.spec.stand; sfx.combo(4 - aboard(), 1); hooks.score?.('DIVE', 800, { name: 'RESCUED' }) }
-  if (on && !need() && who[0].gone > .8) return { won: { tower: 'WE CAN BREATHE AGAIN. THANK YOU PILOT', flood: 'DRY FEET. THANK YOU PILOT', overboard: 'I AM NEVER GOING NEAR A BOAT AGAIN' }[kind] }
+  if (on && !need() && who[0].gone > .8) return { won: { tower: 'WE CAN BREATHE AGAIN. THANK YOU PILOT', flood: 'DRY FEET. THANK YOU PILOT', overboard: 'I AM NEVER GOING NEAR A BOAT AGAIN', ruins: 'WE WILL BUILD IT AGAIN. FURTHER AWAY' }[kind] }
   const full = aboard() && !who.some(p => p.state === 'wait' || p.state === 'hook'); if (full) { const s = strip(f.pos.x, f.pos.z); mark.set(s.x, height(s.x, s.z) + 30, s.z); if (!told) { told = true; say = 'THAT IS ALL OF US. SET US DOWN ANYWHERE SAFE' } } else if (!on || !told) mark.copy(site)
   return { count: need(), say, tag: full ? 'AIRSTRIP' : '' }
 }
@@ -118,6 +118,20 @@ export const flood = {
     people([...h.houses].sort(() => Math.random() - .5).slice(0, some()).map(b => V(b.x + 7 + R(6), height(b.x + 7, b.z + 7) + 12, b.z + 7 + R(6)))); if (water) water.visible = false; mark.copy(site); return { name: 'FLOOD', p: mark }
   },
   step(dt, t, f, on, left, alive) { const r = run(dt, t, f, on, alive); if (!water?.visible && flat(f.pos, site) < 850) pool(); return r }, stop,
+}
+// After a disaster, see disaster.js: on whatever roofs are left, or between the rubble. place: the town, wet: the sea is still in it
+export const ruins = {
+  limit: 420, place: null, call: 'EVERYTHING FELL DOWN. SOME OF US ARE STILL IN THE MIDDLE OF IT', late: 'WE WALKED OUT. IT TOOK ALL DAY',
+  find() {
+    const h = ruins.place; if (!h) return; kind = 'ruins'; site.set(h.x, height(h.x, h.z) + 14, h.z)
+    people([...h.houses].sort(() => Math.random() - .5).slice(0, some()).map(b => { const x = b.x + 7 + R(4), z = b.z + 7 + R(4); return V(x, topOf(x, z, height(x, z) + 14), z) })); if (water) water.visible = false; mark.copy(site); return { name: h.name, p: mark }
+  },
+  step(dt, t, f, on, left, alive) {
+    const r = run(dt, t, f, on, alive), { wet, x, z } = ruins.place, near = flat(f.pos, site) < 1500; if (wet && !water?.visible && near) pool()
+    if (near && tick % 8 === 0) for (const p of who) if (p.state === 'wait' && tick / 8 % who.length === who.indexOf(p)) puff(p.p.x + 2, p.p.y + 3, p.p.z, 4, 4, 0xe8803c, 20) // orange smoke
+    if (near && tick % 40 === 0) { const X = x + R(150), Z = z + R(150); puff(X, ground(X, Z) + 4, Z, 9, 7, 0x4a4252, 12) }
+    return r
+  }, stop,
 }
 export const overboard = {
   limit: 300, call: 'WE HIT A ROCK. THE BOAT IS GOING DOWN AND SO ARE WE', late: 'A FISHERMAN PICKED US UP. IT IS VERY COLD',
