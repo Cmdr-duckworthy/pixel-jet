@@ -3,7 +3,7 @@ import { fresh, PLANES, clean, pack, unpack } from './src/career.js'
 import { near } from './src/stars.js'
 let fail = 0; const ok = (n, v, x = '') => { if (!v) fail++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)) }
 { const p = PLANES.find(p => p.ride === 22), c = fresh(), sys = n => Object.fromEntries(near(0).slice(0, n).map(i => [i, { n: 1, left: 0, worlds: {} }]))
-  ok('it is the last and dearest plane', p.ride === 22 && PLANES.every(o => o.cost <= p.cost)); c.drive = 4; c.sys = sys(2); ok('two stars are not enough', !p.open(c)); c.sys = sys(3); ok('three are', p.open(c)); c.drive = 3; ok('not without the hyperdrive', !p.open(c))
+  ok('only the Shrike costs more', PLANES.every(o => o.cost <= p.cost || o.ride === 34)); c.drive = 4; c.sys = sys(2); ok('two stars are not enough', !p.open(c)); c.sys = sys(3); ok('three are', p.open(c)); c.drive = 3; ok('not without the hyperdrive', !p.open(c))
   c.drive = 4; c.own.push(22); c.at = 22; ok('the save and its code keep it', clean(c)?.own.includes(22) && unpack(pack(c))?.at === 22) }
 { const { Flight, JETS } = await import('./src/flight.js'), { Vector3 } = await import('three'), f = new Flight(JETS[22]); f.reset(new Vector3(0, 800, 0), 0); const go = (o, n) => { for (let k = 0; k < n; k++) f.step({ pitch: 0, roll: 0, yaw: 0, throttle: 1, ...o }) }; for (let k = 0; k < 40; k++) { go({}, 45); f.pos.y = 800 }
   const M = f.speed / 222; go({ roll: 1 }, 24); let a = 0, p = f.vel.clone().normalize(); for (let k = 0; k < 180; k++) { go({ pitch: 1 }, 1); const q = f.vel.clone().normalize(); a += q.angleTo(p); p = q }

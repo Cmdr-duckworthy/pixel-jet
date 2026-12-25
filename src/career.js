@@ -32,7 +32,8 @@ export const PLANES = [
   { ride: 30, name: 'Lantern', job: 'Swims', space: true, cost: 900000, rate: 170000, extra: true, open: c => !!c.worlds[2]?.beacon, says: 'A PLANE THAT DIVES ON PURPOSE. USUALLY THAT IS MY CUE TO DUCK.', mood: 'smug' },
   { ride: 31, name: 'Salamander', job: 'Lives off heat', space: true, cost: 1500000, rate: 240000, extra: true, open: c => !!c.worlds[3]?.beacon, says: 'SHE PURRS IF YOU PARK HER ON THE STOVE. DO NOT ASK HOW I KNOW.', mood: 'happy' },
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
-  { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: 'I DID NOT ORDER THIS. THE RECEIPT IS DATED NEXT YEAR.', mood: 'worried' }, // the last one: after three other stars
+  { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: 'I DID NOT ORDER THIS. THE RECEIPT IS DATED NEXT YEAR.', mood: 'worried' }, // after three other stars
+  { ride: 34, name: 'Shrike', job: 'Too much', space: true, cost: 20000000, rate: 900000, open: c => c.own.includes(22), says: 'I ASKED WHO SIGNED FOR THIS. EVERYBODY LEFT THE ROOM.', mood: 'worried' }, // the last one of all
   { ride: 32, name: 'Guest', job: 'Any way up', space: true, cost: 0, rate: 250000, extra: true, open: () => false, says: 'NO NOSE. NO TAIL. SO WHICH END DO I WASH.', mood: 'worried' }, // a present, see visitors.js
   { ride: 33, name: 'Stray', job: 'Only one ever built', space: true, cost: 400000, rate: 200000, extra: true, stray: true, open: c => c.strays.l.length > 0, says: 'NO MAKER. NO PLATE. SOMEBODY LOVED IT, THOUGH.', mood: 'smug' }, // any of them, see strays.js
 ]
@@ -89,19 +90,19 @@ export const JOBS = { // only ever grows at the end: the parts of old planes cou
   sat: { who: 'vale', mood: 'calm', k: 1, rides: [15], title: () => 'Launch a satellite', more: 'Bring the booster home.' },
   build: { who: 'vale', mood: 'happy', pay: 25000, rides: [15], title: () => PIECES[career.data.up], more: 'This one is ours.' },
   moon: { who: 'vale', mood: 'happy', pay: 150000, rides: [18, 14], title: () => `Moon: ${LOADS[career.data.moon].toLowerCase()}`, more: 'Straight up. Then keep going.' },
-  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21, 22, 29, 30, 31, 32, 33], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
+  dock: { who: 'vale', mood: 'calm', k: 1, rides: [14, 18, 20, 21, 34, 22, 29, 30, 31, 32, 33], title: () => 'Supplies for Halo', more: 'Land on the strip up there.' },
   far: { who: 'vale', mood: 'happy', pay: 250000, rides: [14, 18], title: p => cap(called(p.w)), more: 'By railgun, from the moon. Leave a light on.' },
   survey: { who: 'vale', mood: 'calm', k: 1, rides: [19], title: () => `Survey ${career.data.worlds[1]?.name ? career.data.worlds[1].name[0] + career.data.worlds[1].name.slice(1).toLowerCase() : 'the red world'}`, more: 'Three pictures. Then land by the light.' },
   goods: { who: 'vale', mood: 'calm', pay: 120000, rides: [18, 14], title: p => `${GOODS[career.data.worlds[p.w].col ?? 0]} for ${p.w === 1 ? 'the colony' : called(p.w)}`, more: 'From the moon base. Drop it beside the light.' },
   hull: { who: 'vale', mood: 'happy', pay: 200000, rides: [15], title: () => 'The colony ship', more: 'The last big launch. This one is for people.' },
   board: { who: 'toby', mood: 'worried', pay: 150000, rides: [14, 18], title: () => 'Families for the ship', more: 'They are at the hall. Take them to Halo.' },
-  convoy: { who: 'toby', mood: 'worried', pay: 300000, rides: [22, 20, 14], title: () => 'Bring them all there', more: 'Fly with the ship. Keep everything off it.' },
+  convoy: { who: 'toby', mood: 'worried', pay: 300000, rides: [34, 22, 20, 14], title: () => 'Bring them all there', more: 'Fly with the ship. Keep everything off it.' },
   field: { as: 'dust', place: true, who: 'toby', mood: 'happy', pay: 100000, rides: [7], title: () => 'The first field', more: 'Low and level. You know how.' },
   trade: { as: 'goods', who: 'finch', mood: 'happy', k: 1.2, rides: [18, 14, 21], title: p => p.what ? `${cap(p.what)} for ${called(p.w)}` : 'Trade with New Fernwick', more: 'From the moon base. Drop it beside the light.' },
   part: { who: 'vale', mood: 'happy', pay: 300000, rides: [14], title: p => `Hyperdrive: ${DRIVE[p.w - 1].toLowerCase()}`, more: 'By railgun. Fetch it, then land on Halo.' },
   settle: { who: 'toby', mood: 'happy', pay: 500000, rides: [14], title: p => `People for ${where2(p)}`, more: 'Another star. Fly with the ship all the way down.' },
   scoop: { who: 'vale', mood: 'worried', k: 1, rides: [21], title: () => 'Drink a cloud', more: 'Dive, fill the tanks, come back up.' },
-  second: { as: 'convoy', who: 'kestrel', mood: 'smug', k: 1.3, rides: [22, 20, 14], title: () => 'Fly with my ship', more: 'More people. More raiders. Me.' },
+  second: { as: 'convoy', who: 'kestrel', mood: 'smug', k: 1.3, rides: [34, 22, 20, 14], title: () => 'Fly with my ship', more: 'More people. More raiders. Me.' },
   warTrain: { who: 'kestrel', mood: 'smug', k: 1.2, rides: BIG, title: () => 'Break the war train', more: 'Hit the engine or every wagon.' },
   join: { who: 'vale', mood: 'happy', pay: 0, rides: [18], title: p => `Dock the ${KINDS[p.kind].name.toLowerCase()}`, more: 'By hand. Mind the paint.' },
 }
@@ -270,10 +271,12 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
   if (!more()) return o // a code from before the moths
   if (d(+!!(c.alien.moth || c.alien.end), 2)) { o.alien.moth = d(c.alien.moth, 4); o.alien.end = d(c.alien.end, 3) }
   if (!more()) return o // a code from before the Guest and the Strays
-  const kept = d(+c.own.includes(32) + 2 * c.own.includes(33), 4); if (kept & 1) o.own.push(32); if (kept & 2) o.own.push(33); if (kept) { const n = d(Math.max(0, c.at - 31), 3); if (n) o.at = 31 + n }
+  const kept = d(+c.own.includes(32) + 2 * c.own.includes(33), 4); if (kept & 1) o.own.push(32); if (kept & 2) o.own.push(33); if (kept) { const n = d(c.at === 32 || c.at === 33 ? c.at - 31 : 0, 3); if (n) o.at = 31 + n }
   o.strays.l = list(c.strays.l, (s = { id: 0, k: [], done: 0 }) => ({ id: int(Math.abs(s.id)) * (d(+(s.id < 0), 2) ? -1 : 1), k: list(s.k, v => d(v, 64)), done: d(s.done, 2) })); if (o.strays.l.length) o.strays.at = d(c.strays.at, 128)
   if (!more()) return o // a code from before stations at other stars
   const far_ = farYards(c.yards), n = int(far_.length); for (let i = 0; i < n; i++) { const p = far_[i] ?? 0, x = int(Math.floor(p / 8)), w = d(p % 8, 8); o.yards[x * 8 + w] = list(c.yards[p] ?? [], v => d(v, TOP)) }
+  if (!more()) return o // a code from before the Shrike
+  const last = d(c.own.includes(34) ? c.at === 34 ? 2 : 1 : 0, 3); if (last) o.own.push(34); if (last > 1) o.at = 34
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }

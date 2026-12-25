@@ -94,7 +94,7 @@ function set() {
   if ($('s-go').disabled) return; sfx.clunk()
   if (!c.stars && !c.id && !sky.at) { card.course = c.i; show(); return say(c.i ? 'The next railgun you stand on will be aimed there.' : 'The railguns point where they always did.') }
   const to = { id: c.id, i: c.stars ? +!!c.id : c.i }; if (warp.to && warp.to.id === to.id && warp.to.i === to.i) { course(null); show(); return say('No course any more.') }
-  course(to.id, to.i); show(); const f = go.ship(); say(!hasDrive(f) ? 'Course is set. Only the Starling and the Peregrine can jump.' : f.space && !f.landed ? 'Course is set. Point at the ring in the sky and hold the throttle open.' : 'Course is set. Go up to space, point at the ring and hold the throttle open.')
+  course(to.id, to.i); show(); const f = go.ship(); say(!hasDrive(f) ? 'Course is set. Only the Starling, the Peregrine and the Shrike can jump.' : f.space && !f.landed ? 'Course is set. Point at the ring in the sky and hold the throttle open.' : 'Course is set. Go up to space, point at the ring and hold the throttle open.')
 }
 const choose = id => { if (id === c.id && c.stars) return; c.id = id; c.i = id ? 1 : 0; sfx.notch(); say(''); show() }
 function pick(x, y) { // a tap: whatever is nearest to it

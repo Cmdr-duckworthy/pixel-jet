@@ -31,7 +31,7 @@ const DO = {
   Storm() { const w = game.weather; w.hold = w.hold ? null : 1; return w.hold ? 'Storm on' : 'Storm off' },
   'Wanted: none': () => game.setHeat(0), 'Wanted: 3 stars': () => game.setHeat(3), 'Wanted: 5 stars': () => game.setHeat(5),
   'Enemy jet': () => { game.spawn(game.f) }, 'Phone call': () => game.offer(game.f) ? '' : 'No call to be had here',
-  Repair() { game.fx.rearm() },
+  Repair() { game.fx.rearm(game.f) },
   '1,000,000 credits'() { if (!game.career.on) return 'Only in a career'; game.pay(1e6) },
   'Own every plane'() { if (!game.career.on) return 'Only in a career'; const c = game.career.data; for (const v of document.querySelectorAll('#t-pick label:not(.old) [name=pick]')) if (game.planeOf(+v.value) && !c.own.includes(+v.value)) c.own.push(+v.value); game.keep() },
 }

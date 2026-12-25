@@ -4,7 +4,7 @@ import { NOISE } from './render.js'
 import * as sfx from './audio.js'
 
 const FULL = 60, REST = 3, GROW = 12, GLOW = .8, SPOTS = 6 // hull points it holds, seconds before it grows, points a second, how long a hit glows
-export const shield = { left: FULL, rest: 0 }
+export const shield = { left: FULL, rest: 0 }, full = f => f?.spec?.guard ?? FULL
 const spots = Array.from({ length: SPOTS }, () => new THREE.Vector4(0, 0, 0, 9)), a = new THREE.Vector3(), q = new THREE.Quaternion() // where, on the plane, and how long ago
 const skin = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { spots: { value: spots } },
   vertexShader: 'attribute vec4 skin;varying vec3 p;void main(){p=skin.xyz;vec4 v=modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);v.xyz+=n*(dot(n,v.xyz)>0.?-.22:.22);gl_Position=projectionMatrix*v;}', // lifted off the skin towards whoever is looking
@@ -23,13 +23,13 @@ export function absorb(n, f, from) { // what gets through to the hull
   for (const { geometry: { attributes: { skin: s } } } of f.shell) for (let i = 0; i < s.count; i++) { const d = (s.getX(i) - a.x) ** 2 + (s.getY(i) - a.y) ** 2 + (s.getZ(i) - a.z) ** 2; if (d < best) { best = d; x = s.getX(i); y = s.getY(i); z = s.getZ(i) } }
   spots.reduce((o, s) => s.w > o.w ? s : o).set(x, y, z, 0)
   const through = Math.max(0, n - shield.left); shield.left = Math.max(0, shield.left - n)
-  if (shield.left) sfx.beep(520 + shield.left * 9, .07, .07); else sfx.drain()
+  if (shield.left) sfx.beep(520 + shield.left / full(f) * 540, .07, .07); else sfx.drain()
   return through
 }
 export function stepShield(dt, f) {
   if (!f.shell) return
-  if ((shield.rest -= dt) <= 0) shield.left = Math.min(FULL, shield.left + GROW * dt)
+  if ((shield.rest -= dt) <= 0) shield.left = Math.min(full(f), shield.left + GROW * full(f) / FULL * dt)
   let lit = false; for (const s of spots) { s.w += dt; lit ||= s.w < GLOW }
   for (const m of f.shell) m.visible = lit
 }
-export function freshShield() { shield.left = FULL; shield.rest = 0; for (const s of spots) s.w = 9 }
+export function freshShield(f) { shield.left = full(f); shield.rest = 0; for (const s of spots) s.w = 9 }

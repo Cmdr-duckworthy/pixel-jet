@@ -152,7 +152,8 @@ const RIDES = [
   { f: new Flight(JETS[31]), model: jetModel(31), span: 11.4, show: 14, tough: .6 },
   { f: new Flight(JETS[32]), model: jetModel(32), span: 11.6, show: 14, tough: .7 },
   { f: new Flight(JETS[33]), model: jetModel(33), span: 11.5, show: 14, tough: .8 }, // whichever Stray it is, see strays.js
-  { f: new Foot(), model: tankModel(32), span: 2.9, show: 11, tough: 1.5 }, // somebody on foot: not in any list to pick from
+  { f: new Flight(JETS[34]), model: jetModel(34), span: 11.8, show: 15, tough: .2 },
+  { f: new Foot(), model: tankModel(33), span: 2.9, show: 11, tough: 1.5 }, // somebody on foot: not in any list to pick from
 ]
 const AFOOT = RIDES.length - 1; visitors.floor = (x, z, y) => surface(x, z, y); yard.cross = through; setupBarns(RIDES); barns.ride = (i, p, a) => { updateWorld(p, 0, 999); p.y += RIDES[i].f.spec.stand; setRide(i, { p, a }); snap = true }
 strays.floor = visitors.floor; strays.ride = barns.ride; RIDES.forEach((r, i) => { r.f.ride = i }) // picks the cockpit
@@ -406,7 +407,7 @@ function parkRide(i) {
   const b = f.spec.ship && berth(dockAt(PARK)), from = stage.x; if (b) stage.set(b.x, 0, b.z); else stage.copy(PARK); if (stage.x !== from) updateWorld(stage, 0, 999)
   wasAt.copy(PARK); wasAt.y = ground(PARK.x, PARK.z) + ride.model.stand; f.reset(wasAt, Math.PI - .38)
   if (b) { f.reset(stage, b.a); f.aimYaw = f.tYaw = b.a - .5; f.point() } else if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1; if (f.spec.sit) f.q.multiply(q.setFromAxisAngle(o.set(1, 0, 0), f.spec.sit)) }
-  fx.armFor(RIDES.indexOf(ride)); fx.rearm(); aimBombs(f, 0); ride.model.park(true); body.visible = true
+  fx.armFor(RIDES.indexOf(ride)); fx.rearm(f); aimBombs(f, 0); ride.model.park(true); body.visible = true
 }
 // fresh: with a whole city. A room keeps its ruins for someone who joins half way
 function endless(fresh = true, run = 0) {
@@ -514,7 +515,7 @@ net.safe = () => !!dead || !!title || parked()
 let held = 0 // the climb or dive kept for a while once the thumb lets go
 let fell = null // where the vehicle that was lost is, until its player starts again
 const patch = () => { if (fell) mendStrip(fell, net.others()); fell = null }
-function reset(pos, heading) { patch(); stopRail(); stopDown(); dark = false; f.reset(pos, heading); dead = held = 0; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(); snap = true }
+function reset(pos, heading) { patch(); stopRail(); stopDown(); dark = false; f.reset(pos, heading); dead = held = 0; body.visible = true; mend(ride.model); fx.clearRibbons(); fx.rearm(f); snap = true }
 // Hull gone in the air: the jet falls burning, and there is time to get out
 function shotDown(hit = true) { if (career.on) bill(); goDown(f, hit); fell = f.pos; dead = 1; died(); if (hit) { punch(9); fx.jolt(1); fx.buzz(120, 1) } }
 function bail() {

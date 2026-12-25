@@ -1,0 +1,18 @@
+// The Shrike: when it is sold, how it is saved, and that nothing stands up to it. node shrike.mjs, needs a build in dist
+import { fresh, PLANES, clean, pack, unpack } from './src/career.js'
+let fail = 0; const ok = (n, v, x = '') => { if (!v) fail++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)) }
+{ const p = PLANES.find(p => p.ride === 34), c = fresh(); ok('it is the dearest, and only for who owns the Peregrine', PLANES.every(o => o === p || o.cost < p.cost) && !p.open(c)); c.own.push(22); ok('then it is open', p.open(c))
+  c.own.push(34); for (const at of [22, 34]) { c.at = at; const u = unpack(pack(c)); ok('the save and its code keep it, flying ' + at, clean(c)?.own.includes(34) && u?.own.includes(34) && u.at === at, u) }
+  c.own = c.own.filter(i => i !== 34).concat(32); c.at = 32; const u = unpack(pack(c)); ok('the alien ship still comes through', u?.at === 32 && !u.own.includes(34), u) }
+const src = (await import('fs')).readFileSync('planet.mjs', 'utf8'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b)), { chromium } = (await import('module')).createRequire('/opt/node-tools/')('playwright')
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), open = new Function('b', 'ok', cut('const open = async', 'const shot =') + '; return open')(b, ok)
+const p = await open(), g = (f, a) => p.evaluate(f, a); let r
+await g(() => {
+  window.up = i => { game.setRide(i); const f = game.f; f.reset(V(0, 150000, 0), 0); f.wheels = f.landed = false; f.throttle = .5; steps(20) }
+  window.arm = (i, n) => { game.setRide(34); const f = game.f; game.fx.foes.length = 0; f.reset(V(0, 1500, 0), 0); f.wheels = f.landed = false; for (let k = 0; k < n; k++) game.fx.foes.push({ foe: true, p: f.pos.clone().add(V((k - n / 2) * 50, k % 2 * 40, -650)), v: V(0, 0, -140), hp: 10, f: null, t: 0, side: 1, z: 1, o: { quaternion: f.q.clone(), visible: true } }); game.fx.swapTo(i); for (let k = 0; k < 60; k++) game.fx.stepFx(1 / 60, f, true, false, f.pos); return f }
+})
+r = await g(() => { up(22); const a = game.shield.left; up(34); const b = game.shield.left, x = game.fx.player.hp = 100; for (let i = 0; i < 20; i++) game.fx.hurt(9, game.f, game.f.pos.clone().add(V(4, 0, 0))); return [a, b, game.fx.player.hp, game.shield.left > 0] }); ok('its shield takes twenty hits and there is some left', r[1] > r[0] * 4 && r[2] === 100 && r[3], r)
+const left = await g(() => { const l = []; for (const i of [0, 1, 2]) { const f = arm(i, i === 1 ? 14 : 30), aim = f.pos.clone().add(V(0, 10, -640)); game.fx.fireMissile(f, aim, null); const n = game.fx.foes.slice(); for (let k = 0; k < 420; k++) { for (const e of n) e.p.addScaledVector(e.v, 1 / 60); game.stepArms(1 / 60, true); game.fx.stepFx(1 / 60, f, true, false, f.pos); f.pos.addScaledVector(f.vel, 1 / 60) } l.push(n.filter(e => e.hp > 0).length) } game.fx.foes.length = 0; return l })
+ok('one SWEEP takes thirty, one NEEDLES fourteen, and the NOVA all of them', left[0] < 4 && left[1] < 2 && left[2] === 0, left)
+r = await g(() => { const turn = i => { up(i); const f = game.f, a = V(0, 0, -1).applyQuaternion(f.q); f.throttle = 1; steps(200); const fast = f.speed; a.set(0, 0, -1).applyQuaternion(f.q); let k = 0; game.keys.add('ArrowRight'); while (k++ < 600 && V(0, 0, -1).applyQuaternion(f.q).angleTo(a) < 1.5) steps(1); game.keys.delete('ArrowRight'); return [k, fast] }; return [turn(22), turn(34)] }); ok('it is faster than the Peregrine and turns no slower', r[1][0] <= r[0][0] && r[1][1] > r[0][1], r)
+await b.close(); console.log('failures', fail); process.exit(fail ? 1 : 0)

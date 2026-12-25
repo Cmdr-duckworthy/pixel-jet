@@ -12,7 +12,7 @@ const LOOK = [
 const swap = ([x, y, z]) => [y, x, z] // lets slab() extrude a side profile of [height, z] across the hull
 export function tankModel(kind, m = makeMat(0xffffff)) {
   if (kind === 9) return shipModel(m)
-  if (kind === 32) return footModel(m)
+  if (kind === 33) return footModel(m)
   const k = LOOK[kind], { L, W } = k, o = new THREE.Group(), turret = new THREE.Group(), gun = new THREE.Group()
   const hull = new Build()
     .slab([[.7, -L * .93], [1.35, -L * 1.02], [k.ty, -L * .55], [k.ty, L * .86], [1.7, L], [.7, L * .9]], 0, W * 1.7, k.deck, k.side, swap)
@@ -66,4 +66,4 @@ export const TANKS = [ // heavy: slow, thick, big gun. light: quick, thin, fast 
   { max: 66, accel: 36, turn: 1.5, slew: 2.1, len: 3.5, wide: 2.1, high: 2.6, gun: 7, cool: .55, blast: .72, rams: false },
 ]
 TANKS[9] = SHIP // the battleship is ride 11, and everything that asks for a tank asks for ride - 2
-TANKS[32] = FOOT // and somebody on foot is ride 34, always the last
+TANKS[33] = FOOT // and somebody on foot is ride 35, always the last

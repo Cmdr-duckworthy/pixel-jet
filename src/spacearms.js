@@ -40,7 +40,7 @@ function stepHoles(dt) {
     if (u < 0) { spark(h.p.x, h.p.y, h.p.z, 0, 0, 0, { size: 2.2, life: .3, color: 0x4f8cff }); continue }
     for (let i = 0; i < 2; i++) { v.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(70 + Math.random() * 60); spark(h.p.x + v.x, h.p.y + v.y, h.p.z + v.z, v.x * -2.4, v.y * -2.4, v.z * -2.4, { size: 1.1, life: .4, color: i ? 0xffc860 : 0xcbe8ff, spin: 0 }) }
     if (h.ghost) { if (u >= A.hole) { h.on = h.o.visible = false } continue }
-    for (const e of foes) if (!e.friend && !e.ground && !e.net && e.hp > 0) { v.subVectors(h.p, e.p); const d = v.length(); if (d < 520 && d > 12) { v.divideScalar(d); const k = (e.boss ? .3 : 1) * (1 - d / 620); e.p.addScaledVector(v, Math.min(d - 10, 260 * k * dt)); e.v.addScaledVector(v, 200 * k * dt) } }
+    for (const e of foes) if (!e.friend && !e.ground && !e.net && e.hp > 0) { v.subVectors(h.p, e.p); const d = v.length(); if (d < (A.pull ?? 520) && d > 12) { v.divideScalar(d); const s = (A.pull ?? 520) / 520, k = s * (e.boss ? .3 : 1) * (1 - d / 620 / s); e.p.addScaledVector(v, Math.min(d - 10, 260 * k * dt)); e.v.addScaledVector(v, 200 * k * dt) } }
     if (u >= A.hole) { h.on = h.o.visible = false; for (const e of foes) if (!e.friend && e.hp > 0 && e.p.distanceTo(h.p) < A.r * (e.size ?? 1)) wreck(e, A.hit); explode(h.p.clone(), A.r); jolt(1); buzz(120, 1) }
   }
 }
@@ -50,7 +50,7 @@ function stepLances(dt, alive) {
     const l = lances[i], { f, A } = l; if (!l.ghost && !alive || f.landed) { lances.splice(i, 1); continue }
     if ((l.t -= dt) > 0) continue
     l.t = .085; const b = fire(f, A, l.ghost); b.x = l.n % 2 ? 4.2 : -4.2; sfx.cannon(l.ghost ? f.pos : undefined); sfx.beep(1500 - l.n * 110, .05, .07); if (!l.ghost) { jolt(.45); buzz(20, 1) }
-    dir.set(0, 0, -1).applyQuaternion(f.q); let best = null, least = 9; if (!l.ghost) for (const e of foes) if (!e.friend && e.hp > 0) { const d = v.subVectors(e.p, f.pos).length(), a = v.angleTo(dir) + (l.had.has(e) ? 1 : 0); if (d < REACH && v.angleTo(dir) < .3 && a < least) { least = a; best = e } }
+    dir.set(0, 0, -1).applyQuaternion(f.q); let best = null, least = 9; if (!l.ghost) for (const e of foes) if (!e.friend && e.hp > 0) { const d = v.subVectors(e.p, f.pos).length(), a = v.angleTo(dir) + (l.had.has(e) ? 1 : 0); if (d < REACH && v.angleTo(dir) < (A.wide ?? .3) && a < least) { least = a; best = e } }
     b.to = best; if (best) l.had.add(best)
     if (!--l.n) lances.splice(i, 1)
   }
