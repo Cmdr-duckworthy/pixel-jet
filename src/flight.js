@@ -10,8 +10,8 @@ export let DT = TICK // shorter in slow motion, so it stays smooth
 export const setStep = d => { DT = d }
 export const EDGE = 20000 // and from here up the space plane's thruster takes over from its engines
 const WARP = 6700 // Mach 30
-// How fast the thruster can go at that height: it comes on as the last of the air goes, or as the moon's ground falls away
-export const topAt = y => Math.min(WARP, 900 * Math.exp(Math.max(0, aloft(y) ? (y - MOON) / 1600 : (y - EDGE) / 4000))) // nothing holds it back until the air does, and then every bit of the way down more so
+// How fast anything can go at that height. At home nothing holds it back until the air does, and then every bit of the way down more so. By the moon it goes as the ground comes near
+export const topAt = y => WARP * Math.exp(clamp(aloft(y) ? (y - MOON) / 1600 - 2 : (y - EDGE) / 5000, -2, 0))
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) }
@@ -257,6 +257,7 @@ export class Flight {
     acc.set(0, -grav, 0).addScaledVector(f, power * Math.pow(pull ? 1 : burn(this), 1.4) * (nimble && !this.kick && !dogfight ? 1 - .85 * ease((this.g - 4) / 6) * ease((a - 110) / 40) : 1) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
+    if (this.spec.orbit) { const most = Math.max(topAt(this.pos.y) * (this.spec.agile ?? 1), brisk * 1.2); if (v > most) this.vel.multiplyScalar(1 - (1 - most / v) * 8 * DT) } // in from space: the air takes the rest off
     this.pos.addScaledVector(this.vel, DT)
     axis.set(this.pr, -this.yr, -this.rr)
     const w = axis.length()

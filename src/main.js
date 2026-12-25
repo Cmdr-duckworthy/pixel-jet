@@ -804,6 +804,7 @@ function pace() {
   const { station } = halo; if (!station.built) return Infinity
   const d = off.subVectors(station.p, f.pos).length(), on = off.dot(f.vel) / v // how far off it is, and how far until the closest it will get
   if (d < 1100 && f.away <= 0 && Math.abs(station.p.y - f.pos.y) < 200) return 105 // over the strip
+  if (on < 0 && d > 4000) return Infinity // past it and on the way home
   if (on < -.8 * d) return 250 + d * .8
   return d * d - on * on > 3000 ** 2 && d > 4000 ? Infinity : clamp((d - 1300) * .45, 105, 1e5)
 }

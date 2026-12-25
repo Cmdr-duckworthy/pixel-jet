@@ -26,6 +26,10 @@ assert(Math.abs(j.bank) < 0.2 && Math.abs(j.pos.y - 230) < 40, 'barrel roll ends
 j = new Flight(); run(j, { throttle: 1 }, 30); log('max speed', j); assert(j.speed > 200 && j.speed < 280)
 j = new Flight(); run(j, { pitch: 1, throttle: 1 }, 6); log('loop', j)
 j = new Flight(); run(j, { pitch: -1 }, 3); run(j, {}, 8); log('dive recovery', j); assert(Math.abs(j.vel.y) < 30, 'pulls out of a dive')
+// Home from space at full speed: nothing slows it above the air, then the air does all of it well before the ground
+for (const kind of [14, 34, 32]) { j = new Flight(JETS[kind]); const down = new Vector3(1, 0, 0), top = 6700 * (JETS[kind].agile ?? 1); j.reset(new Vector3(0, 60000, 0), 0); j.throttle = 1; j.vel.set(0, -top, 0); let edge = 0
+  while (j.pos.y > 5000) { j.q.setFromAxisAngle(down, -1.5); j.step(idle); if (j.pos.y > 20000) edge = j.speed }
+  log('home ' + kind, j); assert(edge > top * .99 && j.speed < top / 5, 'only the air slows it on the way home') }
 console.log('jets ok')
 
 // Pulling back all the way goes over the top and round again without running out of speed
