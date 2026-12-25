@@ -377,7 +377,7 @@ const jump = {
   dark() { moths.leaving(); visit(0); planet.planet.dark = true; f.pos.set(0, MOON + 26000, 9000); wasAt.copy(f.pos); fx.clearRibbons() },
   arrive({ id, i, moon }) {
     go(id, i); f.throttle = .5; f.wheels = false
-    if (i || moon) { f.pos.set(0, MOON + 26000, 9000); look.lookAt(o.set(0, 0, 0), fwd.set(0, -.55, -1), up.set(0, 1, 0)) } else { f.pos.copy(halo.place(0, 900, 9000)); look.lookAt(f.pos, halo.station.p, up.set(0, 1, 0)) }
+    if (i || moon) { gun.near(f.pos); look.lookAt(o.set(0, 0, 0), fwd.set(0, -.55, -1), up.set(0, 1, 0)) } else { f.pos.copy(halo.place(0, 900, 9000)); look.lookAt(f.pos, halo.station.p, up.set(0, 1, 0)) }
     f.q.setFromRotationMatrix(look); f.vel.copy(fwd.set(0, 0, -1).applyQuaternion(f.q)).multiplyScalar(f.speed = 600); wasAt.copy(f.pos); snap = true; fx.clearRibbons(); orbit.x = orbit.y = 0
   },
 }

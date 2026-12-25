@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { scene, camera } from './render.js'
 import { Build } from './jet.js'
-import { career, write, task, setTown } from './career.js'
+import { career, write, task, towns, setTown } from './career.js'
 import { known } from './scan.js'
 import { quest } from './quests.js'
 import { MOON, aloft, lunar } from './lunar.js'
@@ -60,13 +60,16 @@ export const boarding = {
   stop() { gate.t = -1; return [] },
 }
 
-// The way there: from the moon's railgun to the light in three and a half minutes, slower once it is hurt.
+// The way there: from the moon's railgun to the light in three and a half minutes, slower once it is hurt. Once they have landed one, half a minute: just as fast, but let go much closer.
 // stage 0: on its sled, 1: down the rail, 2: on the way down, 3: landing. harm: what each drum went through, 0 to 3
-const TRIP = 210, RAIDERS = 6
-export const convoy = { stage: 0, t: 0, u: 0, harm: [0, 0, 0], p: show.p, v: V(), share: 1, mother: null, get to() { return goal() } } // to: where it is going
+const TRIP = 210, SHORT = 30, RAIDERS = 6
+const again = () => [towns(), career.data?.worlds, ...Object.values(career.data?.sys ?? {}).map(s => s.worlds)].some(l => Object.values(l ?? {}).some(w => w.col > 6)) // have they brought people down before, in a career or not?
+export const convoy = { stage: 0, t: 0, u: 0, harm: [0, 0, 0], trip: TRIP, p: show.p, v: V(), share: 1, mother: null, get to() { return goal() } } // to: where it is going. trip: seconds down
 const c = convoy, second = () => task()?.kind === 'second', settling = () => task()?.kind === 'settle', there = () => sky.at === goal().star && world.i === goal().w && !warp.stage, target = V(), from = V(), whole = () => 1 - (c.harm[0] + c.harm[1] + c.harm[2]) / 9
 export const share = () => .4 + .6 * whole() // of the pay
-function trail(u, out) { const p = place(); target.set(p.x + SHIP_AT.x, MOON + p.y + low(SHIP_AT.x, SHIP_AT.z) + 900, p.z + SHIP_AT.z); out.lerpVectors(from, target, u); const side = Math.sin(u * Math.PI); out.x += side * 2600; out.z += side * 1500; return out } // a wide arc: from the side it looks like a road
+const end = () => { const p = place(); return target.set(p.x + SHIP_AT.x, MOON + p.y + low(SHIP_AT.x, SHIP_AT.z) + 900, p.z + SHIP_AT.z) }
+gun.near = v => { v.set(0, MOON + 26000, 9000); return ['convoy', 'second', 'settle'].includes(task()?.kind) && c.stage < 2 && sky.at === goal().star && world.i === goal().w && again() ? v.lerp(end(), 1 - SHORT / TRIP) : v } // where whoever comes from far away is let go
+function trail(u, out) { out.lerpVectors(from, end(), u); const side = Math.sin(u * Math.PI) * c.trip / TRIP; out.x += side * 2600; out.z += side * 1500; return out } // a wide arc: from the side it looks like a road
 export const wreckShip = (n, k = Math.floor(Math.random() * 3), at) => { if (c.stage !== 2) return; const was = Math.floor(c.harm[k] + .02); c.harm[k] = Math.min(3, c.harm[k] + n); if (at) { bang(at.clone(), 12, false); for (let i = 0; i < 8; i++) spark(at.x, at.y, at.z, R(60), R(60), R(60), { size: 1, life: 1, g: 0 }) } if (Math.floor(c.harm[k] + .02) > was) { say(['LIGHTS OUT IN THE FRONT HOMES', 'LIGHTS OUT IN THE MIDDLE HOMES', 'LIGHTS OUT IN THE REAR HOMES'][k]); sfx.impact(c.p) } }
 
 // Raiders: rust and bone, a hooked fork of a hull. They go for the ship. One that has been shot at goes for whoever did it, for a while
@@ -92,7 +95,7 @@ function hunt(dt, r, f, alive) {
   if (r.away <= 0 && r.gun <= 0 && d < 650 && b.set(0, 0, -1).applyQuaternion(r.o.quaternion).dot(nose) > .95) { r.burst = (r.burst ?? 0) + 1; r.gun = r.burst % 4 ? .16 : 2.2; foeShoot({ p: r.p, d: nose.clone() }); if (!me && r.burst % 4 === 0) wreckShip(.035, undefined, a.set(R(40), 26, r.off.z * .5).applyQuaternion(show.q).add(c.p)) }
   for (const m of meteors.pile) if (m.on && m.p.distanceTo(r.p) < (m.big ? 16 : 9)) { r.hp = 0; m.hp = 0 } // their own fault
 }
-const PLAN = [[8, 'rocks', 22], [55, 'raid', 3], [90, 'rocks', 16], [94, 'raid', 3], [125, 'mother']], SAID = { rocks: 'ROCKS. SHOOT THE BIG ONES BEFORE THEY REACH US', raid: 'THOSE ARE NOT ROCKS. ROCKS DO NOT TURN ROUND', mother: 'THAT IS A VERY BIG ONE. IT HAS FOUR DOORS. CLOSE THEM' }
+const QUICK = [[2, 'rocks', 12], [7, 'raid', 3]], PLAN = [[8, 'rocks', 22], [55, 'raid', 3], [90, 'rocks', 16], [94, 'raid', 3], [125, 'mother']], SAID = { rocks: 'ROCKS. SHOOT THE BIG ONES BEFORE THEY REACH US', raid: 'THOSE ARE NOT ROCKS. ROCKS DO NOT TURN ROUND', mother: 'THAT IS A VERY BIG ONE. IT HAS FOUR DOORS. CLOSE THEM' }
 let rocks = 0, next = 0, brood = 0, tell = '' 
 function clear() { wing.forEach(r => { take(r); r.o.visible = false }); doors.forEach(take); mother.visible = false; c.mother = null; meteors.high = false; if (rocks > 0) clearMeteors(); rocks = 0 }
 function reset() { clear(); Object.assign(c, { stage: 0, t: 0, u: 0 }); c.harm = [0, 0, 0]; show.mode = ''; show.sled = false; tell = '' }
@@ -132,9 +135,9 @@ export function stepConvoy(dt, f, alive) {
   }
   if (c.stage !== 2) return
   if (!there()) { c.stage = 0; clear(); show.mode = ''; return } // whoever turns back finds the ship back on its sled
-  const sore = 9 * (1 - whole()), was = c.t - dt; c.u += dt / TRIP * (1 - sore * .035) * (alive ? 1 : .25); a.copy(c.p); trail(Math.min(1, c.u), c.p); c.v.subVectors(c.p, a).divideScalar(dt); steer(dt)
+  const sore = 9 * (1 - whole()), was = c.t - dt; c.u += dt / c.trip * (1 - sore * .035) * (alive ? 1 : .25); a.copy(c.p); trail(Math.min(1, c.u), c.p); c.v.subVectors(c.p, a).divideScalar(dt); steer(dt)
   if (!alive) return calmDown()
-  for (const [t, what, n] of PLAN) if (was < t && c.t >= t) { tell = SAID[what]; if (what === 'rocks') { rocks = n; next = 0; sfx.beep(330, .4, .08) } else if (what === 'raid') { launch(aside(1100), n); sfx.beep(220, .5, .1) } else { mother.visible = true; c.mother = { off: V(-820, 260, -500), t: 0 }; doors.forEach(d => { add(d); d.o.visible = true }); brood = 5; sfx.beep(110, 1, .14) } }
+  for (const [t, what, n] of c.trip < TRIP ? QUICK : PLAN) if (was < t && c.t >= t) { tell = SAID[what]; if (what === 'rocks') { rocks = n; next = 0; sfx.beep(330, .4, .08) } else if (what === 'raid') { launch(aside(1100), n); sfx.beep(220, .5, .1) } else { mother.visible = true; c.mother = { off: V(-820, 260, -500), t: 0 }; doors.forEach(d => { add(d); d.o.visible = true }); brood = 5; sfx.beep(110, 1, .14) } }
   if (rocks > 0) { rocks -= dt; if ((next -= dt) <= 0) { next = 1.5 + Math.random() * 1.3; const at = aside(1500).addScaledVector(c.v, 6), go = b.set(R(30), 0, R(330)).applyQuaternion(show.q).add(c.p).addScaledVector(c.v, 8).sub(at).multiplyScalar(1 / 8); throwOne(at, go.clone(), 1) } }
   for (const m of meteors.pile) if (m.on && struckShip(m.p)) { wreckShip(m.big ? .24 : .08, undefined, m.p); m.hp = 0; m.big = 0 }
   for (const r of wing) if (r.on) hunt(dt, r, f, alive)
@@ -152,7 +155,7 @@ export function stepConvoy(dt, f, alive) {
   }
 }
 // Beside them from here on, ship and escort going the same way
-function come(f) { c.stage = 2; c.t = 0; c.u = 0; from.copy(f.pos).addScaledVector(f.vel, 1400 / Math.max(1, f.speed)); from.x += 220; from.y -= 120; trail(0, c.p); show.q.identity(); meteors.high = true; tell = 'THERE IT IS. THREE MINUTES DOWN. STAY CLOSE'; for (let i = 0; i < 300; i++) steer(1 / 60) }
+function come(f) { c.stage = 2; c.t = 0; c.u = 0; c.trip = again() ? SHORT : TRIP; from.copy(f.pos).addScaledVector(f.vel, 1400 / Math.max(1, f.speed)); from.x += 220; from.y -= 120; trail(0, c.p); show.q.identity(); meteors.high = true; tell = `THERE IT IS. ${c.trip < TRIP ? 'HALF A MINUTE' : 'THREE MINUTES'} DOWN. STAY CLOSE`; for (let i = 0; i < 300; i++) steer(1 / 60) }
 const inside = p => { a.subVectors(p, mother.at).applyQuaternion((b.i ??= new THREE.Quaternion()).copy(mother.quaternion).invert()); return Math.abs(a.z) < 170 && Math.abs(a.x) < 24 && Math.abs(a.y) < 14 }
 const calmDown = () => { for (const r of wing) if (r.on) r.angry = 0 }
 function steer(dt) { trail(Math.min(1, c.u + .004), a); trail(Math.min(1, c.u), b); a.sub(b); if (a.lengthSq() < 1e-4) return; a.y *= .45; look.lookAt(O, a, UP); show.q.slerp((show.want ??= new THREE.Quaternion()).setFromRotationMatrix(look), 1 - Math.exp(-dt * .7)) } // nose a little down, not all the way
