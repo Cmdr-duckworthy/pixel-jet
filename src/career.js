@@ -59,7 +59,7 @@ export const PIECES = ['A small station', 'Halo: the hull', 'Halo: the strip', '
 export const LOADS = ['The lander', 'Rovers and homes', 'The diggers', 'The rails', 'The coils', 'The power'] // for the moon, in this order. moon: how many are there. spot: where on it
 export const GOODS = ['Food', 'Shelter', 'Power', 'Water'] // for the colony, in this order. col in worlds[1]: how many steps are done, see colony.js
 export const MAKES = ['', 'metal', 'water', 'core parts', 'fuel'], FROM = [0, 2, 4, 1, 3] // what each settled world sends out, and which one has what it wants: a ring, so each needs the next
-const PLAIN = ['', 'the red world', 'the ice moon', 'the lava world', 'the gas giant'], cap = s => s[0].toUpperCase() + s.slice(1)
+export const PLAIN = ['', 'the red world', 'the ice moon', 'the lava world', 'the gas giant'], cap = s => s[0].toUpperCase() + s.slice(1)
 export const lit = i => !!career.data?.worlds[i]?.beacon, settled = i => (career.data?.worlds[i]?.col ?? 0) >= (i === 1 ? 8 : 4) // the first got its people by ship, the others come by themselves once there is water
 export const called = i => { const n = career.data?.worlds[i]?.name; return n ? n.split(' ').map(s => s && cap(s.toLowerCase())).join(' ') : PLAIN[i] }
 export const waiting = () => Object.entries(career.data?.sys ?? {}).flatMap(([id, s]) => +id ? Object.entries(s.worlds).filter(([k, w]) => w.beacon && !w.col && habitable(+id, +k)).map(([w]) => ({ star: +id, w: +w })) : []) // lights at other stars where people could live, with nobody beside them yet

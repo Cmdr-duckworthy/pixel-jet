@@ -45,12 +45,24 @@ export function titleCamera(span, t, at = PARK, turn = 0, high = 0) { // the veh
 // The vehicle page: the real model on a turntable, lit for itself, drawn small and read back so the page can show it anywhere
 const stand = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(28, 1, .1, 900), film = new THREE.WebGLRenderTarget(8, 8, { colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter }), sizes = new WeakMap(), spot = new THREE.Vector3(), way = new THREE.Quaternion(), clear = new THREE.Color()
 { const key = new THREE.DirectionalLight(0xfff0d8, 3.2), back = new THREE.DirectionalLight(0x9ab8e8, 1.2); key.position.set(-.6, 1, .8); back.position.set(.7, .3, -1); stand.add(key, back, new THREE.AmbientLight(0x8b90b8, 1.3)) }
+const rims = new WeakMap()
+function rimOf(o, box) { // how far out it reaches at each height, which is all a full turn can show
+  const rim = Array(24).fill(0), v = new THREE.Vector3(), mid = box.getCenter(new THREE.Vector3()), tall = box.max.y - box.min.y || 1
+  o.traverseVisible(q => { const p = q.isMesh && !q.isInstancedMesh && !q.material.transparent && q.geometry.attributes.color && q.geometry.attributes.position; if (p) for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(q.matrixWorld).sub(mid); const k = Math.min(23, Math.floor((v.y / tall + .5) * 24)); rim[k] = Math.max(rim[k], Math.hypot(v.x, v.z)) } })
+  return rim.map((r, k) => [((k + .5) / 24 - .5) * tall, r]).filter(l => l[1])
+}
 export function turntable(o, c, turn, view) { // view: { tilt, zoom, at(p) } for the station builder, which also asks where a place ends up on the picture
-  const w = Math.max(8, Math.round(c.clientWidth / 2)), h = Math.max(8, Math.round(c.clientHeight / 2)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; film.setSize(w, h) }
+  const w = Math.max(8, Math.round(c.clientWidth / 2)), h = Math.max(8, Math.round(c.clientHeight / 2)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h } film.setSize(w, h) // every page shares the film, so another may have changed it
   const home = o.parent, seen = o.visible; spot.copy(o.position); way.copy(o.quaternion); stand.add(o); o.visible = true; o.position.set(0, 0, 0); o.quaternion.identity(); o.updateMatrixWorld(true)
-  if (!sizes.has(o)) { const b = new THREE.Box3(), a = new THREE.Box3(); o.traverseVisible(q => { if (q.isMesh && !q.isInstancedMesh && !q.material.transparent && q.geometry.attributes.color) b.union(a.setFromObject(q)) }); sizes.set(o, [b.getCenter(new THREE.Vector3()), Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2, (b.max.y - b.min.y) / 2]) }
-  const [mid, wide, high] = sizes.get(o), far = Math.max(wide * 1.02 / w * h, high + wide * .34) / Math.tan(eyes.fov * Math.PI / 360) + wide * .3
-  o.quaternion.setFromAxisAngle(o.up, turn); o.position.copy(mid).applyQuaternion(o.quaternion).negate(); eyes.aspect = w / h; { const l = view ? far / view.zoom : far, k = view?.tilt ?? .291; eyes.position.set(0, Math.sin(k) * l * 1.044, Math.cos(k) * l * 1.044) } eyes.lookAt(0, 0, 0); eyes.far = far * 6 + 900; eyes.updateProjectionMatrix()
+  if (!sizes.has(o)) { const b = new THREE.Box3(), a = new THREE.Box3(); o.traverseVisible(q => { if (q.isMesh && !q.isInstancedMesh && !q.material.transparent && q.geometry.attributes.color) b.union(a.setFromObject(q)) }); sizes.set(o, [b.getCenter(new THREE.Vector3()), Math.hypot(b.max.x - b.min.x, b.max.z - b.min.z) / 2, (b.max.y - b.min.y) / 2]); if (!view) rims.set(o, rimOf(o, b)) }
+  const [mid, wide, high] = sizes.get(o); let far = Math.max(wide * 1.02 / w * h, high + wide * .34) / Math.tan(eyes.fov * Math.PI / 360) + wide * .3
+  let mean = 0
+  if (!view) for (let n = 0; n < 6; n++) { // as near as a whole turn allows, with the space above and below shared out
+    let top = -9, low = 9, side = 0; const l = far * 1.044, cos = Math.cos(.291), sin = Math.sin(.291), lens = Math.tan(eyes.fov * Math.PI / 360)
+    for (const [y, r] of rims.get(o)) { const z = l - y * sin; low = Math.min(low, (y * cos - r * sin) / (z - r * cos)); top = Math.max(top, (y * cos + r * sin) / (z + r * cos), (y * cos - r * sin) / (z - r * cos)); low = Math.min(low, (y * cos + r * sin) / (z + r * cos)); side = Math.max(side, r / Math.sqrt(Math.max(z * z - r * r * cos * cos, .01))) }
+    mean = (top + low) / 2 / lens; far *= Math.max((top - low) / 2 / .9, side / w * h / .76) / lens // engine flames reach past the sides
+  }
+  o.quaternion.setFromAxisAngle(o.up, turn); o.position.copy(mid).applyQuaternion(o.quaternion).negate(); eyes.aspect = w / h; { const l = view ? far / view.zoom : far, k = view?.tilt ?? .291; eyes.position.set(0, Math.sin(k) * l * 1.044, Math.cos(k) * l * 1.044) } eyes.lookAt(0, 0, 0); eyes.far = far * 6 + 900; eyes.updateProjectionMatrix(); eyes.projectionMatrix.elements[9] = mean; eyes.projectionMatrixInverse.copy(eyes.projectionMatrix).invert()
   if (view) { eyes.updateMatrixWorld(); o.updateMatrixWorld(true); const m = o.matrixWorld.clone(), e = eyes.clone(); view.at = p => { const v = new THREE.Vector3(...p).applyMatrix4(m).project(e); return [(v.x + 1) / 2 * c.clientWidth, (1 - v.y) / 2 * c.clientHeight, v.z] } }
   const a = renderer.getClearAlpha(); renderer.getClearColor(clear); renderer.setClearColor(0, 0); renderer.setRenderTarget(film); renderer.clear(); renderer.render(stand, eyes); const bits = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(film, 0, 0, w, h, bits); renderer.setRenderTarget(null); renderer.setClearColor(clear, a)
   o.position.copy(spot); o.quaternion.copy(way); o.visible = seen; home ? home.add(o) : stand.remove(o)

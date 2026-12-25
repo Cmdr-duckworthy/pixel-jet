@@ -38,7 +38,7 @@ function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu b
   if (at0 === menu && (chart.on || desk.on) && (i === 6 || i === 7)) return (desk.on ? desk : chart).zoom(i > 6 ? 1.25 : .8)
   if (at0 === menu && desk.on && i === 2) return document.getElementById('y-turn').click() // X or Square turns the module
   if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
-  const on = document.activeElement, items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent), at = items.indexOf(on)
+  const on = document.activeElement, items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent && !e.matches(':disabled')), at = items.indexOf(on)
   if (on.id === 's-sky' && i > 11 && i < 16 && chart.move(i) || on.id === 'y-sky' && i > 11 && i < 16 && desk.move(i)) return
   if (i > 13 && on.type === 'range') { i > 14 ? on.stepUp() : on.stepDown(); on.oninput(); return on.onchange() }
   let to
