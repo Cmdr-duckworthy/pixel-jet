@@ -1,5 +1,6 @@
 import { MOON, aloft, under as buried } from './lunar.js'
 import { DEEP as CAVE } from './worlds.js'
+import { era } from './eras.js'
 import { front } from './frontline.js'
 import { base } from './front.js'
 import { Vector3 } from 'three'
@@ -187,11 +188,12 @@ function bracket(q, r, a, k, c) { // four corners round a target
 const under = (x, y, m) => { const b = quest.box; return b && x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m } // the phone lies on top of whatever is there
 function drawTargets(f, seeker, inside, t, dock) {
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
-  if (player.hp < LOW && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
+  if (player.hp < LOW && !era.on && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
   if (dock && !(quest.stage && quest.mark.p.distanceTo(dock.p) < 3000)) marks.push([dock, '#7ce0cc'])
   if (race.active) marks.push([race.mark, AMBER])
   if (front.on && front.goal && Math.hypot(front.goal.x - f.pos.x, front.goal.z - f.pos.z) > 260) marks.push([front.mark, front.goal.own > 0 ? '#7ce0cc' : AMBER])
+  if (era.on) for (const k of era.marks) marks.push([k, AMBER])
   for (const [e, RED] of marks) {
     if (e.p === quest.mark.p && e !== quest.mark || e.small) continue // one marker is enough, and a ship's small guns are too many to point at
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = units.far(e.p.distanceTo(f.pos))

@@ -80,29 +80,29 @@ body.title #m-box,body.title #m-photo,body.title #m-wing,body.title #m-ride,body
 #t-home{display:grid;gap:10px;width:230px}#menu #m-room{min-height:0;font-weight:700}
 #title button{min-height:48px;padding:0 18px}
 #title button,:is(#menu,#end,#album,#map,#garage,#account) button{color:#110f1c;background:#dbd2d0;border:2px solid #110f1c;border-radius:4px;cursor:pointer;font:700 17px/1 ui-monospace,Menlo,monospace}:is(#menu,#end,#album,#map,#garage,#account) button{min-height:44px;padding-left:14px;padding-right:14px;font-size:15px}
-#title #t-career,#garage #t-play,#title #t-jet{background:#e8b050}#title.away{visibility:hidden}
+#title #t-career,#garage #t-play,#title #t-jet,#title #t-fly{background:#e8b050}#title.away{visibility:hidden}
 #title button:hover,:is(#menu,#end,#album,#map,#garage,#account) button:hover{background:#fffdf5}
-#t-races fieldset{display:grid;gap:6px;margin:0 0 10px;padding:0;border:0;max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#e8b050 #242133}
-#t-races legend{padding:0 0 8px;font-weight:700;text-shadow:2px 2px #110f1c}
-#t-races label{position:relative;display:flex;align-items:center;gap:12px;width:300px;box-sizing:border-box;padding:6px 10px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}
-#t-races label:hover{border-color:#dbd2d0}
-#t-races label:has(:checked){background:#39395af2;border-color:#e8b050}
-#t-races label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}
-#t-races input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
-#t-races canvas{width:44px;height:44px;flex:none;image-rendering:pixelated}
-#t-races b,#t-races small{display:block}#t-races small{font-size:12px;color:#dbd2d0}
-#t-races div{display:flex;gap:8px}#t-play,#t-jet{flex:1}#garage.racing label:has([name=pick]:is([value="2"],[value="3"],[value="11"],[value="12"],[value="14"],[value="18"],[value="19"],[value="20"],[value="21"])){display:none}#garage.earthly label:has([name=pick][value="15"]){display:none}body.rocket :is(#b-missile,#b-swap,#b-wing){display:none}#t-races small:empty{display:none}
-#title #t-races button{padding:0 12px}#t-shop{width:300px}#t-shop fieldset{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 8px;padding:0;border:0}#t-shop legend{padding:0 0 6px;font-weight:700;text-shadow:2px 2px #110f1c}#t-shop label{position:relative;height:44px;box-sizing:border-box;padding:4px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}#t-shop label:has(:checked){border-color:#e8b050;background:#39395af2}#t-shop label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}#t-shop input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#t-shop canvas{display:block;width:100%;height:100%;image-rendering:pixelated}#t-shop .locked canvas{opacity:.35}#t-shop p{margin:0 0 8px;min-height:2.6em;text-shadow:1px 1px #110f1c}#garage #t-done{width:100%;background:#e8b050}
+:is(#t-races,#t-eras) fieldset{display:grid;gap:6px;margin:0 0 10px;padding:0;border:0;max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#e8b050 #242133}
+:is(#t-races,#t-eras) legend{padding:0 0 8px;font-weight:700;text-shadow:2px 2px #110f1c}
+:is(#t-races,#t-eras) label{position:relative;display:flex;align-items:center;gap:12px;width:300px;box-sizing:border-box;padding:6px 10px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}
+:is(#t-races,#t-eras) label:hover{border-color:#dbd2d0}
+:is(#t-races,#t-eras) label:has(:checked){background:#39395af2;border-color:#e8b050}
+:is(#t-races,#t-eras) label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}
+:is(#t-races,#t-eras) input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+:is(#t-races,#t-eras) canvas{width:44px;height:44px;flex:none;image-rendering:pixelated}
+:is(#t-races,#t-eras) b,:is(#t-races,#t-eras) small{display:block}:is(#t-races,#t-eras) small{font-size:12px;color:#dbd2d0}
+:is(#t-races,#t-eras) div{display:flex;gap:8px}#t-play,#t-jet,#t-fly{flex:1}#garage.racing label:has([name=pick]:is([value="2"],[value="3"],[value="11"],[value="12"],[value="14"],[value="18"],[value="19"],[value="20"],[value="21"])){display:none}#garage.earthly label:has([name=pick][value="15"]){display:none}body.rocket :is(#b-missile,#b-swap,#b-wing){display:none}:is(#t-races,#t-eras) small:empty{display:none}
+#title :is(#t-races,#t-eras) button{padding:0 12px}#t-shop{width:300px}#t-shop fieldset{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 8px;padding:0;border:0}#t-shop legend{padding:0 0 6px;font-weight:700;text-shadow:2px 2px #110f1c}#t-shop label{position:relative;height:44px;box-sizing:border-box;padding:4px;background:#242133d9;border:2px solid #55597a;border-radius:4px;cursor:pointer}#t-shop label:has(:checked){border-color:#e8b050;background:#39395af2}#t-shop label:has(:focus-visible){outline:3px solid #ffe9a0;outline-offset:1px}#t-shop input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#t-shop canvas{display:block;width:100%;height:100%;image-rendering:pixelated}#t-shop .locked canvas{opacity:.35}#t-shop p{margin:0 0 8px;min-height:2.6em;text-shadow:1px 1px #110f1c}#garage #t-done{width:100%;background:#e8b050}
 #t-friends{display:grid;gap:10px;width:300px}#t-friends label{display:grid;gap:4px;text-shadow:1px 1px #110f1c}#t-friends span{display:flex;gap:8px}#t-friends p{margin:0;min-height:1.3em;text-shadow:1px 1px #110f1c}#title #t-create{background:#e8b050}
 #t-friends fieldset{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:0;border:0}#t-friends legend{padding:0;text-shadow:1px 1px #110f1c}#t-friends label:has(:disabled){opacity:.45}#t-friends fieldset label{display:flex;align-items:center;gap:10px;min-height:36px;font-weight:700;cursor:pointer}
 #t-friends input:not([type=checkbox]){width:100%;min-width:0;height:44px;box-sizing:border-box;padding:0 12px;color:#f3e4cf;background:#242133;border:2px solid #a5a3b8;border-radius:4px;font:700 17px/1 ui-monospace,Menlo,monospace;text-transform:uppercase;-webkit-user-select:text;user-select:text}
 body:not(.room) #m-room,body:not(.room) #m-share{display:none!important}
-@media(min-height:640px) and (min-width:900px){#t-races label{width:340px;padding:5px 14px}#t-races canvas{width:66px;height:66px}#t-races b{font-size:17px}#t-races small{font-size:13px}}
-@media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}#t-races label{width:290px;padding:2px 10px}#t-races legend{padding-bottom:4px}#t-races fieldset{gap:4px;margin-bottom:6px;max-height:calc(100dvh - 150px)}#title #t-races button{min-height:44px}}
+@media(min-height:640px) and (min-width:900px){:is(#t-races,#t-eras) label{width:340px;padding:5px 14px}:is(#t-races,#t-eras) canvas{width:66px;height:66px}:is(#t-races,#t-eras) b{font-size:17px}:is(#t-races,#t-eras) small{font-size:13px}}
+@media(max-height:460px){#t-name{width:216px}#title h1{margin-bottom:12px}:is(#t-races,#t-eras) label{width:290px;padding:2px 10px}:is(#t-races,#t-eras) legend{padding-bottom:4px}:is(#t-races,#t-eras) fieldset{gap:4px;margin-bottom:6px;max-height:calc(100dvh - 150px)}#title :is(#t-races,#t-eras) button{min-height:44px}}
 @media(max-height:460px){#title:has(#t-friends:not([hidden])) h1,#t-friends legend{display:none}#t-friends{gap:6px}#title #t-friends button,#title #t-home button{min-height:44px}#t-friends p{font-size:14px}}
-@media(orientation:portrait){#t-races fieldset{max-height:56dvh}}
+@media(orientation:portrait){:is(#t-races,#t-eras) fieldset{max-height:56dvh}}
 @media(max-height:460px){#t-shop label{height:34px}#t-shop legend{padding-bottom:3px}#t-shop fieldset{margin-bottom:5px}#t-shop p{font-size:13px;margin-bottom:4px}}
-@media(max-height:350px){#t-shop{width:350px}#t-shop fieldset{grid-template-columns:repeat(9,1fr);gap:4px}#t-shop label{padding:2px}#title #t-races div{gap:4px}#title #t-races button{padding:0 7px;font-size:14px}#t-races label{width:236px;gap:8px;line-height:1.1}#t-races canvas{width:36px;height:36px}#t-races small{font-size:11px}#t-races b{font-size:14px}}
+@media(max-height:350px){#t-shop{width:350px}#t-shop fieldset{grid-template-columns:repeat(9,1fr);gap:4px}#t-shop label{padding:2px}#title :is(#t-races,#t-eras) div{gap:4px}#title :is(#t-races,#t-eras) button{padding:0 7px;font-size:14px}:is(#t-races,#t-eras) label{width:236px;gap:8px;line-height:1.1}:is(#t-races,#t-eras) canvas{width:36px;height:36px}:is(#t-races,#t-eras) small{font-size:11px}:is(#t-races,#t-eras) b{font-size:14px}}
 /* The pause menu is one more cockpit panel: the ammo panel's frame, the picker's cards, and levers for switches */
 :is(#menu,#end,#album,#map,#garage,#account){width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 12px);box-sizing:border-box;overflow:auto;padding:16px 20px;color:#f3e4cf;background:#39395a;border:4px solid #110f1c;border-radius:4px;box-shadow:inset 0 0 0 2px #55597a,inset 0 0 0 4px #242133;font:15px/1.35 ui-monospace,Menlo,monospace}
 :is(#menu,#end,#album,#map,#garage,#account)[open]{display:grid;grid-template-columns:repeat(12,1fr);gap:8px}
@@ -168,7 +168,7 @@ body:not(.room) #m-room,body:not(.room) #m-share{display:none!important}
 /* Chrome before 145 hides the highlight from a controller once the mouse has been used, so do not leave it to :focus-visible */
 body.gamepad :focus,body.gamepad label:has(:focus){outline:3px solid #ffe9a0;outline-offset:1px}
 #end{text-align:center;width:min(440px,calc(100vw - 20px))}#end #e-title,#end #e-score{image-rendering:pixelated;max-width:100%}#end #e-score{height:40px}#end #e-again{background:#e8b050}#end div{justify-content:center}
-#end p{font-size:15px}#end #e-best{font-weight:700;color:#e8b050}#end dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#end dl span{background:#242133;border:2px solid #55597a;border-radius:4px;padding:6px 4px}#end dt{font-size:12px;color:#dbd2d0}#end dd{margin:0;font-weight:700;font-size:18px}
+#end.era dl{display:none}#end #e-next{background:#e8b050}#end:has(#e-next:not([hidden])) #e-again{background:#dbd2d0}#end p{font-size:15px}#end #e-best{font-weight:700;color:#e8b050}#end dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#end dl span{background:#242133;border:2px solid #55597a;border-radius:4px;padding:6px 4px}#end dt{font-size:12px;color:#dbd2d0}#end dd{margin:0;font-weight:700;font-size:18px}
 #album h1{display:flex;justify-content:space-between;align-items:center;font-size:17px;line-height:1}#a-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:0;list-style:none;font-size:13px;font-weight:700}#a-pages :is(img,i){display:block;width:100%;aspect-ratio:16/9;box-sizing:border-box;margin-bottom:4px;background:#242133;border:2px solid #55597a;border-radius:4px}#a-pages img{border-color:#e8b050}#a-pages li:has(i){color:#a5a3b8}#tape input{pointer-events:auto;flex:0 1 420px;min-width:60px;height:44px}@media(max-width:600px){#tape{flex-wrap:wrap;align-content:end}#tape input{flex:0 0 90vw}}#album h2{margin:0 0 6px;font-size:15px}#album li button{min-height:38px;padding:0 12px 4px}#a-shelf{display:grid;gap:6px;margin:0 0 6px;padding:0;list-style:none}#a-shelf li{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#242133;border:2px solid #55597a;border-radius:4px;font-size:14px}#a-shelf span{flex:1}#album #a-close{background:#e8b050}#album div{bottom:-16px;margin-bottom:-16px;padding-bottom:16px}
 #t-row{display:flex;gap:10px}#title #t-row button{flex:1;padding-left:0;padding-right:0}
 /* Career: the logbook, the job board, the hangar and the save code are pages of one panel */
@@ -196,9 +196,10 @@ body.gamepad :focus,body.gamepad label:has(:focus){outline:3px solid #ffe9a0;out
 .heard{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 #scene{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden}#scene::backdrop{background:linear-gradient(#110f1c00 40%,#110f1cb0)}#scene div{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);line-height:0}#scene canvas{image-rendering:pixelated}#scene button{position:absolute;padding:0;background:none;border:0;cursor:pointer}
 @media(prefers-reduced-motion:reduce){#office *{transition:none!important;animation:none!important}}
-@media(max-height:700px){#t-home{width:292px;grid-template-columns:1fr 1fr;gap:8px}#title #t-home button{padding-left:0;padding-right:0;font-size:15px}#t-career,#t-together,#t-row{grid-column:1/-1}}
+@media(max-height:700px){#t-home{width:292px;grid-template-columns:1fr 1fr;gap:8px}#title #t-home button{padding-left:0;padding-right:0;font-size:15px}#t-career,#t-together,#t-row,#t-era{grid-column:1/-1}}
 #p-new{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 70px);margin:0;max-width:80vw;padding:8px 12px;color:#f3e4cf;background:#110f1cd9;font:700 15px/1.3 ui-monospace,Menlo,monospace}#p-new:empty{display:none}
-body:not(.career) #m-hangar,body.title #m-hangar,body.career #m-ride,body.rush #m-ride,body.rush.room #m-restart{display:none!important}
+body:not(.career) #m-hangar,body.title #m-hangar,body.career #m-ride,body.rush #m-ride,body.era :is(#m-ride,#m-wing),body.rush.room #m-restart{display:none!important}
+#t-eras#t-eras label{width:min(360px,calc(100vw - 48px))}
 </style>
 <script>
 // A log to copy when something goes wrong. Before everything else on the page, so that it also catches a game that never starts. It stays on this device, across reloads too
@@ -253,12 +254,13 @@ body:not(.career) #m-hangar,body.title #m-hangar,body.career #m-ride,body.rush #
 <pre id="q-stats" hidden></pre>
 <main id="title" hidden>
 <h1><canvas id="t-name" role="img" aria-label="Pixel jet"></canvas></h1>
-<div id="t-home"><button id="t-career">Career</button><button id="t-start">Free flight</button><button id="t-endless">Endless</button><button id="t-war">Territory war</button><button id="t-race">Air races</button><button id="t-together" hidden>Play with friends</button><div id="t-row"><button id="t-album">Album</button><button id="t-account" hidden>Account</button><button id="t-settings">Settings</button></div></div>
+<div id="t-home"><button id="t-career">Career</button><button id="t-start">Free flight</button><button id="t-endless">Endless</button><button id="t-war">Territory war</button><button id="t-race">Air races</button><button id="t-era">Missions</button><button id="t-together" hidden>Play with friends</button><div id="t-row"><button id="t-album">Album</button><button id="t-account" hidden>Account</button><button id="t-settings">Settings</button></div></div>
 <form id="t-races" hidden><fieldset><legend>Air races</legend>
 <label><input type="radio" name="course" value="0" checked><span><b>Canyon</b><small>Up the mountains, out by tunnel</small><small id="t-best0"></small></span></label>
 <label><input type="radio" name="course" value="1"><span><b>Viaduct</b><small>Under, over and under the railway</small><small id="t-best1"></small></span></label>
 <label><input type="radio" name="course" value="2"><span><b>Bridges</b><small>Low over the sea, under and over the roads</small><small id="t-best2"></small></span></label>
 </fieldset><div><button id="t-jet">Choose jet</button><button id="t-races-back" type="button">Back</button></div></form>
+<form id="t-eras" hidden><fieldset><legend>Missions</legend></fieldset><div><button id="t-fly">Fly</button><button id="t-eras-back" type="button">Back</button></div></form>
 <form id="t-friends" hidden autocomplete="off">
 <label>Your name (optional)<input id="t-name-in" maxlength="10" autocapitalize="characters" spellcheck="false"></label>
 <fieldset><legend>New room</legend><label><input id="t-police" type="checkbox">Police</label><label><input id="t-pvp" type="checkbox">PvP</label><label><input id="t-waves" type="checkbox">Endless</label></fieldset>
@@ -368,7 +370,7 @@ body:not(.career) #m-hangar,body.title #m-hangar,body.career #m-ride,body.rush #
 <p id="e-best" role="status"></p>
 <dl><span><dt>Wave</dt><dd id="e-wave"></dd></span><span><dt>Kills</dt><dd id="e-kills"></dd></span><span><dt>Top multiplier</dt><dd id="e-mult"></dd></span></dl>
 <p id="e-fact"></p>
-<div><button id="e-again">Try again</button><button id="e-main">Main menu</button></div>
+<div><button id="e-next" hidden>Next mission</button><button id="e-again">Try again</button><button id="e-main">Main menu</button></div>
 </dialog>
 <dialog id="album" aria-labelledby="a-title">
 <h1><canvas id="a-title" role="img" aria-label="Album"></canvas><span id="a-count"></span></h1>

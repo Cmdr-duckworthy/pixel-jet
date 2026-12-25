@@ -22,9 +22,10 @@ Object.assign(front, { goal: null, here: null, mark: { p: V(), tag: '', plate: t
 
 const YOURS = new THREE.Color(0x6fc7b8), THEIRS = new THREE.Color(0xd9402c), pole = many(box(new Build(), 0, 0, 0, 1.4, 58, 1.4, 0xe6e2da, 0xb8b0b8), front.nodes.length)
 const flag = many(new Build().slab([[0, 0], [26, 2], [22, 8], [26, 15], [0, 16]], 0, .6, 0xffffff, 0xd8d0d8, ([x, y, z]) => [z, y + 40, x]), front.nodes.length)
-const store = many([[-7, -4], [0, -5], [7, -3]].reduce((b, [x, z], i) => box(b, x, 0, z, 6, i === 1 ? 8 : 5, 6, 0xb08a58, 0x7d6248), box(new Build().loft([[-9, 3.2, 6.4, 0], [9, 3.2, 6.4, 0]], 0xb83a2e, 0x7a2c30).loft([[-9.4, 1, 7.4, 6], [-6, 1, 7.4, 6]], 0x3a3448), 0, 0, 9, 22, 1, 7, 0x4a4252)), STORES * 4)
+export const store = many([[-7, -4], [0, -5], [7, -3]].reduce((b, [x, z], i) => box(b, x, 0, z, 6, i === 1 ? 8 : 5, 6, 0xb08a58, 0x7d6248), box(new Build().loft([[-9, 3.2, 6.4, 0], [9, 3.2, 6.4, 0]], 0xb83a2e, 0x7a2c30).loft([[-9.4, 1, 7.4, 6], [-6, 1, 7.4, 6]], 0x3a3448), 0, 0, 9, 22, 1, 7, 0x4a4252)), STORES * 4)
 pole.count = flag.count = store.count = 0
 
+// (the missions put up the same stores, see eras.js)
 // Open, level ground around a place, away from roads and houses. The first spot is for the flag
 function spots(n) {
   if (n.spots) return n.spots; n.spots = []

@@ -12,6 +12,7 @@ import { foes, mates, player, LOW } from './fx.js'
 import { quest } from './quests.js'
 import { race } from './races.js'
 import { COURSES } from './racemap.js'
+import { era } from './eras.js'
 import { front } from './frontline.js'
 import { career } from './career.js'
 import { barns } from './barns.js'
@@ -81,6 +82,7 @@ function paint(f, t, m) {
   if (race.home >= 0 && !race.active && !race.last) put(race.mark.p, ring(AMBER), true, 1e9) // the start
   if (race.active) for (let c = COURSES[race.on].p, i = Math.min(c.length - 1, race.i + 3); i >= race.i; i--) put(c[i], i > race.i ? dot(AMBER, 0) : ring(AMBER), i === race.i, 1e9)
   if (front.on && front.goal) put(front.goal, ring(AMBER), true, 1e9)
+  if (era.on) for (const k of era.marks) put(k.p, ring(AMBER), true, 1e9)
   if (quest.stage && quest.stage !== 'bye') put(quest.mark.p, ring(CREAM), true, 1e9)
   for (const e of mates) put(e.p, dot(GREEN), true, 3)
   for (const e of foes) if (!e.small) put(e.p, e.friend || e.wing ? dot(GREEN) : gem(e.cop && beat ? BLUE : RED, e.boss || e.ace ? m + 2 : m + 1), true, e.friend ? 1e9 : 3)

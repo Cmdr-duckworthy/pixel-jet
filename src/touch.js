@@ -82,7 +82,14 @@ export function showEnd(r, stunt, { again, home }) {
   $('e-wave').textContent = r.wave; $('e-kills').textContent = r.kills; $('e-mult').textContent = 'x' + r.best
   $('e-fact').textContent = [r.coop && `You got ${r.mine} of them.`, r.biggest && `Biggest single score: ${n(r.biggest)}.`, stunt && `Favourite move: ${stunt[0].toLowerCase()}, ${stunt[1]} time${stunt[1] > 1 ? 's' : ''}.`].filter(Boolean).join(' ')
   $('e-again').onclick = () => { end.close(); again() }; $('e-main').onclick = () => { end.close(); home() }; end.oncancel = e => { e.preventDefault(); $('e-main').click() }
-  end.showModal(); $('e-again').focus({ focusVisible: false })
+  $('e-next').hidden = true; end.showModal(); $('e-again').focus({ focusVisible: false })
+}
+// The end of a mission. m: { name, won, t, was, best, next }
+const clockOf = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`
+export function showDone(m, { again, next, home }) {
+  end.classList.add('era'); pixelName($('e-title'), m.won ? 'MISSION DONE' : 'MISSION LOST'); pixelName($('e-score'), clockOf(m.t)); $('e-score').ariaLabel = clockOf(m.t); $('e-best').textContent = !m.won ? '' : m.best ? m.was ? 'New best! It was ' + clockOf(m.was) : 'Your first time' : 'Best: ' + clockOf(m.was); $('e-fact').textContent = m.name
+  const go = fn => () => { end.close(); end.classList.remove('era'); fn() }; $('e-next').hidden = !m.next; $('e-next').onclick = go(next); $('e-again').onclick = go(again); $('e-main').onclick = go(home); end.oncancel = e => { e.preventDefault(); $('e-main').click() }
+  end.showModal(); $(m.next ? 'e-next' : 'e-again').focus({ focusVisible: false })
 }
 export const garage = $('garage')
 // The pause page. Vehicle goes straight to the vehicle page where a change is allowed, and the tabs go along
@@ -100,12 +107,12 @@ export function tab(k, own) { // own: they pressed it themselves, so the war map
   if (k === 'ride') { const r = $('t-pick').querySelector(`[value="${career.on ? career.data.at : opts.ride}"]`).parentElement; const [n, ...about] = r.querySelectorAll('b,small'); $('r-name').textContent = n.textContent; $('r-about').textContent = about.map(s => s.textContent).join('\n') }
   if (k === 'career') { const c = career.data, p = c && next(c); $('k-name').textContent = c ? `${c.ch}. ${CHAPTERS[c.ch - 1]}` : 'Harrow Field'; $('k-about').textContent = !c ? 'An airfield that needs a pilot. Start with a crop duster, end up at another star.' : `Day ${c.day}, ${c.flights} job${c.flights === 1 ? '' : 's'} flown\n${c.cash.toLocaleString('en')} credits${p ? `\nNext: ${p.name}, ${c.cash >= p.cost ? 'you can buy it' : (p.cost - c.cash).toLocaleString('en') + ' to go'}` : ''}${career.on ? `\nJob: ${career.job?.title ?? 'none, pick one at the field'}` : ''}`; $('k-go').textContent = career.on ? career.job ? 'Job board, drop the job' : 'Job board' : c ? 'Go to Harrow Field' : 'Start a career' }
 }
-export function setupTitle({ courses, play, preview, dress, name, icons, net, join, leave, swap }) {
+export function setupTitle({ mission, missions, icon, courses, play, preview, dress, name, icons, net, join, leave, swap }) {
   room = net; pixelName = name
   for (const p of ROSTER) { // each at the end of its own part of the list
     const l = [...$('g-tabs').children].find(b => b.textContent === (p.barn ? 'Found' : p.tab)).dataset; $('t-pick').querySelector(`[value="${l.rides.split(' ').pop()}"]`).parentElement.insertAdjacentHTML('afterend', `<label${p.barn ? ' class="old"' : ''}><input type="radio" name="pick" value="${p.ride}"><canvas aria-hidden="true"></canvas><span><b>${p.name}</b>${p.about.map(s => `<small>${s}</small>`).join('')}</span></label>`); l.rides += ' ' + p.ride
   }
-  const page = $('title'), home = $('t-home'), races = $('t-races'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
+  const page = $('title'), home = $('t-home'), races = $('t-races'), eras = $('t-eras'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
   // The vehicle page. From the main menu the choice also parks outside; from the pause menu nothing changes until Fly it
   let swapping = false
   const tabs = [...$('g-tabs').children].map(b => [b, b.dataset.rides.split(' ').map(Number)]), at = () => rides.find(r => r.checked) ?? rides[0], there = r => getComputedStyle(r.parentElement).display !== 'none'
@@ -116,7 +123,7 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   $('m-ride').onclick = () => { swapping = true; garage.classList.remove('racing', 'earthly'); for (const r of rides) r.checked = +r.value === opts.ride; $('t-legend').textContent = 'Change vehicle'; $('t-share').hidden = true; pick.hidden = false; shop.hidden = true; show(true); at().focus({ focusVisible: false }) }
   garage.oncancel = e => { e.preventDefault(); shop.hidden ? $('t-back').onclick() : visit(false) }
   name($('g-title'), 'VEHICLES')
-  const step = (picking, quiet) => { friends.hidden = races.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); show(picking); (picking ? rides.find(r => r.checked) : $(quiet ? 't-career' : 't-start')).focus(quiet ? { focusVisible: false } : {}) }
+  const step = (picking, quiet) => { friends.hidden = races.hidden = eras.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); show(picking); (picking ? rides.find(r => r.checked) : $(quiet ? 't-career' : 't-start')).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name'))
   for (const r of rides) r.onchange = () => { if (!swapping) { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() } mark() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
@@ -134,6 +141,13 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   // Air races: a course, then a jet
   $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
   races.onsubmit = e => { e.preventDefault(); choose(false, +races.querySelector(':checked').value) }; $('t-races-back').onclick = () => step(false)
+  // Missions: each with its own plane, so there is nothing else to choose
+  $('t-era').onclick = () => {
+    const list = eras.querySelector('fieldset'), l = missions(), first = !list.querySelector('label'), at = Math.max(0, l.findIndex(m => !m.best))
+    if (first) for (const [i, m] of l.entries()) { list.insertAdjacentHTML('beforeend', `<label><input type="radio" name="era" value="${i}"><canvas aria-hidden="true"></canvas><span><b>${m.name}</b><small>${m.year}. ${m.about}</small><small id="t-era${i}"></small></span></label>`); icon(list.lastElementChild.querySelector('canvas'), m.o) }
+    l.forEach((m, i) => { $('t-era' + i).textContent = m.best ? 'Best ' + clockOf(m.best) : '' }); home.hidden = true; eras.hidden = false; const r = list.querySelectorAll('input')[at]; r.checked = true; r.focus({ focusVisible: false }); r.parentElement.scrollIntoView({ block: 'nearest' })
+  }
+  eras.onsubmit = e => { e.preventDefault(); mission(+eras.querySelector(':checked').value) }; $('t-eras-back').onclick = () => step(false)
   const back = () => { if (swapping) return show(false); if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle

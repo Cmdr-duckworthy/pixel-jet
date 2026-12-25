@@ -117,7 +117,7 @@ export function plate(view, touch, main, c, side, below, belowC = CREAM, out = 1
   const x = Math.round((up ? W * .5 : small ? W * (inside ? .72 : .385) : inside ? 92 : W / 2) - w * k / 2), y = Math.round(up ? safe.t + (inside ? 82 : 138) / scale : safe.t + 7 * k + 3)
   plate.scaled(k, () => {
     const push = Math.round(crown * 3); px(w / 2 - 5, -7 + push, 10, 8 - push, INK); px(w / 2 - 4, -6 + push, 8, 6 - push, RED)
-    if (below) { px(11, 17, w - 22, out, INK); px(12, 17, w - 24, Math.max(0, out - 1), '#242133'); if (out > 9) big(below, w / 2 + 1, 20, belowC, 1, false) }
+    if (below) { const n = Math.max(w - 22, below.length * 6 + 7), x = Math.round((w - n) / 2); px(x, 17, n, out, INK); px(x + 1, 17, n - 2, Math.max(0, out - 1), '#242133'); if (out > 9) big(below, w / 2 + 1, 20, belowC, 1, false) }
     px(0, 0, w, 19, INK); px(1, 1, w - 2, 17, PANEL); px(1, 1, w - 2, 1, EDGE); px(4, 4, w - 8, 11, INK); big(main, w / 2 + 1, 6, c, 1, false); if (side) text(side, w + 4, 7, c === GREEN ? GREEN : CREAM, 0, true)
   }, ...at ?? [x, y])
 }

@@ -76,6 +76,8 @@ import { stepFlak } from './flak.js'
 import { fleet } from './fleet.js'
 import { giants, stepGiants } from './giants.js'
 import { front, weaken, stepWar, unpackWar, packWar, take, launch, open as reachable } from './frontline.js'
+import { era, MISSIONS, pickEra, startEra, stopEra, stepEra, drawEra, best as bestEra } from './eras.js'
+import { armada, struckArmada, slowBattle, stepArmada, drawArmada, hideArmada, stopArmada, meet } from './armada.js'
 import { startFront, stopFront, stepFront, drawFront, hostile, base, targets, pick } from './front.js'
 import { map, openMap, stepMap, borders, field } from './warmap.js'
 import { stepNature, nature } from './nature.js'
@@ -116,7 +118,7 @@ import { duel } from './rival.js'
 import { drawComms } from './comms.js'
 import { party, startGame, stopGame, leaveGame, stepParty, drawParty, spot, wanted } from './party.js'
 import { race, best as bestRace, time as raceTime, grid, stepRace, drawRace, leaveRace } from './races.js'
-import { saved, save, desk, end, showEnd, pad, opts, openMenu, roomUi, steer, menu, garage, setupTouch, setupTitle, drawPad } from './touch.js'
+import { saved, save, desk, end, showEnd, showDone, pad, opts, openMenu, roomUi, steer, menu, garage, setupTouch, setupTitle, drawPad } from './touch.js'
 
 const aim = new THREE.Vector3()
 // What you can play as. span: width the camera frames, show: the same for the main menu, tough: how much damage gets through
@@ -211,10 +213,10 @@ function act(code) {
   if (code === 'KeyT') career.on && answerCall() || answer(f)
   if (code === 'KeyG' && !dead && solo()) f.speed > OUTRUN ? fx.say('TOO FAST FOR WINGMEN') : callWing(f)
   if (code === 'KeyP') openMenu()
-  if (code === 'KeyB') { keys.clear(); if (front.on) openMap(f); else if (!net.on) openMenu('map') }
+  if (code === 'KeyB') { keys.clear(); if (front.on) openMap(f); else if (!net.on && !era.on) openMenu('map') }
 }
 const OUTRUN = 1000 // no wingman keeps up with this
-const solo = () => !f.spec.foot && !rush.on && !net.on && !race.active && race.home < 0 // free flight by yourself
+const solo = () => !f.spec.foot && !rush.on && !net.on && !race.active && race.home < 0 && !era.on // free flight by yourself
 // Signals to friends: 4, 5 and 6, or a small panel on a phone or controller that closes by itself
 let shut = 0
 function signals(on) { document.body.classList.toggle('signals', on); clearTimeout(shut); if (on) shut = setTimeout(signals, 4000, false) }
@@ -280,7 +282,7 @@ const turnGun = (x, y) => { const k = cockpit ? .45 : 1; f.aimYaw = wrap(f.aimYa
 const racer = r => !r?.f.tank && !r?.f.spec.heli && !r?.f.spec.orbit && !r?.f.spec.rocket // fit for games and races. The space plane would win them all
 function setRide(i, at) { // at: { p, a } to be put there instead of at a starting place
   if (party.on) i = party.ship ? 11 : racer(RIDES[i]) ? i : 0
-  if (i === STRAY) morph(); if (RIDES[i]?.f.spec.rocket && (rush.on || front.on || race.home >= 0)) i = 0 // no use in a fight or a race
+  if (i === STRAY) morph(); if (RIDES[i]?.f.spec.rocket && (rush.on || front.on || race.home >= 0)) i = 0; if (era.on) i = era.m.ride // no use in a fight or a race
   const from = f.pos.clone(); arrive(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
   document.body.classList.toggle('tank', !!f.tank); document.body.classList.toggle('walk', !!f.spec.foot); document.body.classList.toggle('rocket', !!f.spec.rocket); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
   if (at) { updateWorld(at.p, 0, 999); reset(at.p, at.a); if (!f.tank) { f.settle(at.a) } } else begin(from)
@@ -292,7 +294,7 @@ let ashore = null, offered = false
 // On foot: any vehicle that has stopped can be left where it is, and climbed into again. left: { i, pos, q, vel, landed, heading, hp }, the way carryAll() likes them
 const left = []; let mine = 0, ridden = null, bumped = 0
 const forgetLeft = () => { for (const v of left) if (RIDES[v.i] !== ride) RIDES[v.i].model.o.visible = false; left.length = 0; ridden = null }
-const canLeave = () => !title && !f.spec.foot && !f.spec.ship && !f.spec.rocket && !dead && !down.on && !rush.on && !party.on && !race.active && race.home < 0 && !gun.on && !haul.on && !walk.on && (f.tank || f.landed && f.throttle < .05) && f.speed < 3
+const canLeave = () => !title && !f.spec.foot && !f.spec.ship && !f.spec.rocket && !dead && !down.on && !rush.on && !era.on && !party.on && !race.active && race.home < 0 && !gun.on && !haul.on && !walk.on && (f.tank || f.landed && f.throttle < .05) && f.speed < 3
 const thing = (x, y, z) => { const h = lifeAt(x, y, z); return h && ROOMS[h.k] ? inside(h, x, z) === 'wall' && h : h } // places with a room in them are only solid where the walls are
 const legs = { // what there is to walk on and into, see Foot.step
   get g() { return aloft(f.pos.y) ? 30 * (globe.i ? globe.card.g : .17) : 30 },
@@ -351,7 +353,7 @@ function stroll(x, y) {
   if ((bumped -= DT) < 0 && !aloft(p.y)) { const c = carNear(p, 2.4); if (c) { bumped = 1.5; f.vel.y = 9; f.air = true; fx.hurt(28, f, o.set(c.x, c.y, c.z)); sfx.struck() } }
   if (globe.i && globe.card.id === 3 && f.swim) faint('THAT WAS LAVA')
 }
-const canBoard = () => !career.on && !dead && !down.on && !rush.on && !party.on && !race.active && f.speed < 4 && (f.spec.ship ? alongside(f.pos) : docks.free && (f.tank || f.landed) && alongside(f.pos, 190))
+const canBoard = () => !career.on && !era.on && !dead && !down.on && !rush.on && !party.on && !race.active && f.speed < 4 && (f.spec.ship ? alongside(f.pos) : docks.free && (f.tank || f.landed) && alongside(f.pos, 190))
 function board() {
   sfx.clunk(); fx.buzz(30)
   if (!f.spec.ship) { const b = berth(docks.near), k = docks.near.k; ashore = { i: RIDES.indexOf(ride), p: f.pos.clone(), a: f.tank ? f.yaw : f.heading }; setRide(11, { p: new THREE.Vector3(b.x, 0, b.z), a: b.a }); docks.taken = k; return }
@@ -380,6 +382,7 @@ function through(way) { // a gate ring: out of the one at the next station that 
   f.pos.copy(siteOf(to)).add(g.c).addScaledVector(g.n, way * 90); const turn = new THREE.Quaternion().setFromUnitVectors(was, g.n); f.q.premultiply(turn); f.vel.applyQuaternion(turn); f.mount?.q !== f.q && f.mount?.q.premultiply(turn); wasAt.copy(f.pos); fx.clearRibbons(); snap = true; fx.jolt(.8); fx.buzz(80, 1); sfx.beam(); fx.say(`${placeName(to).toUpperCase()} STATION`)
 }
 function begin(from = f.pos) {
+  if (era.on) return mission()
   forgetLeft(); dropOld(); if (f.spec.foot || broken(RIDES.indexOf(ride))) { const i = f.spec.foot ? mine : -1; return setRide(i < 0 || broken(i) ? career.data.at : i) }
   if (planet.planet.dark) { planet.planet.dark = false; if (away.at) visit(1) } warp.stage = 0; stay()
   stow(f); const mate = beside(); if (mate) { reset(mate.p, mate.a); f.vel.copy(mate.v); f.speed = mate.v.length(); return } // next to the colony ship
@@ -426,7 +429,7 @@ const again = () => { if (!rush.coop) return endless(); const run = rush.run + 1
 net.again = run => { if (title) return resetWorld(); if (run <= rush.run) return; if (end.open) end.close(); endless(true, run) }
 function finish() { endRush(); closePhoto(); if (menu.open) menu.close(); keys.clear(); dead ||= 1e9; const results = () => { body.visible = false; updateWorld(f.pos, 0, 999); showEnd(rush, favourite(), { again, home: showTitle }) }; startReplay(ride.model, results) || results() }
 fx.hooks.best = best
-fx.hooks.home = struckTown; fx.hooks.chip = chipTown; fx.hooks.raze = (p, r) => { const l = razeTown(p, r); if (l.length) { fx.heap(l); fx.hooks.score?.('BUILDING', l.length * 100, p) } }
+fx.hooks.home = p => struckTown(p) || struckArmada(p); fx.hooks.chip = chipTown; fx.hooks.raze = (p, r) => { const l = razeTown(p, r); if (l.length) { fx.heap(l); fx.hooks.score?.('BUILDING', l.length * 100, p) } }
 // Shot down with friends still flying: ride along with one of them until the next wave, then come back beside them
 const flying = () => net.others().filter(o => !o.down), friend = () => flying().find(o => !o.tank) ?? flying()[0]
 function watch() { const o = friend(); if (!o) return; f.pos.copy(o.pos); f.q.copy(o.q); f.vel.copy(o.vel); if (f.tank) { f.point(); f.mount.pos.copy(o.mount.pos) } }
@@ -437,10 +440,18 @@ function rejoin() {
 function showTitle() {
   if (career.on) leaveCareer()
   travel(0, 0); course(null)
-  patch(); cabin = -1; clearCargo(); clearArms(); clearTsar(); stepGiants(0, 0, f, false); stopFront()
+  patch(); cabin = -1; clearCargo(); clearArms(); clearTsar(); stepGiants(0, 0, f, false); stopFront(); stopEra(); stopArmada()
   if (!title) shelf.last = snapshot(rideName()) ?? shelf.last; clearTape()
-  closePhoto(); clearReplay(); stopEmotes(); leaveGame(); leaveRace(); stepRace(0, f, false, false); signals(false); stepQuests(0, t, f, false, false); stepWing(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush'); title = true; dead = 0; stopDown(); cockpit = false; seen = 0; keys.clear(); calm(); calmWild(); calmVolcano(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(stage, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
+  closePhoto(); clearReplay(); stopEmotes(); leaveGame(); leaveRace(); stepRace(0, f, false, false); signals(false); stepQuests(0, t, f, false, false); stepWing(0, t, f, false, false); leave(); stopRush(); setStep(TICK); document.body.classList.remove('rush', 'era'); title = true; dead = 0; stopDown(); cockpit = false; seen = 0; keys.clear(); calm(); calmWild(); calmVolcano(); setClock(0); setHeat(0); fx.clearRibbons(); updateWorld(stage, 0, 999); showSet(true); parkRide(opts.ride); titleUi.show()
 }
+// A mission: its plane is lent, and it always begins the same way
+function mission() {
+  const { m } = era; forgetLeft(); dropOld(); planet.planet.dark = false; warp.stage = 0; stay(); stow(f); cockpit &&= !f.spec.rocket
+  const space = m.kind === 'fleet'; travel(0, m.world ?? 0); updateWorld(space ? PARK : new THREE.Vector3(m.at[0], 0, m.at[1]), 0, 999); const s = startEra(); height = space ? 2 : 0; reset(s.p, s.a); f.throttle = .8; f.wheels = false; f.gear = 0
+}
+const flyMission = i => { showTitle(); pickEra(i); play(MISSIONS[i].ride); document.body.classList.add('era') }
+function debrief() { const { m, i, over } = era; keys.clear(); if (menu.open) menu.close(); showDone({ name: m.name, ...over, next: over.won && i + 1 < MISSIONS.length }, { again() { begin() }, next: () => flyMission(i + 1), home: showTitle }) }
+armada.won = won => { if (won && career.on) { pay(400000); fx.say('THEY PAID YOU 400,000') } else fx.say(won ? 'THE WHITE FLEET THANKS YOU' : 'THE WHITE FLEET IS GONE') }
 function play(i = opts.ride, run = false, course = -1, fight = false) {
   if (fight) startFront()
   race.home = course; race.last = null; clearTape()
@@ -477,7 +488,7 @@ document.getElementById('t-career').onclick = () => { document.getElementById('t
 const dress = (p, t) => { for (const r of RIDES) paint(r.model, PAINTS[p]); fx.wearing.trail = TRAILS[t] }
 fx.hooks.feat = (k, n, best) => { did(k, n); for (const l of feat(k, n, best)) { unlocked.push(l); sfx.fanfare() } }
 const unlocked = []; let shown = 0, rolling = false
-const titleUi = setupTitle({ swap: setRide, dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach(c => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
+const titleUi = setupTitle({ mission: flyMission, missions: () => MISSIONS.map((m, i) => ({ ...m, best: bestEra(i), o: RIDES[m.ride].model.o })), icon, swap: setRide, dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach(c => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
 document.getElementById('m-wing').onclick = () => { menu.close(); act('KeyG') }
 document.getElementById('m-photo').onclick = () => { menu.close(); if (title) return; cockpit = false; seen = 0; keys.clear(); if (!net.on) sfx.pause(); openPhoto(() => { snap = true; if (active) sfx.resume() }) }
 // Black box: watched on the spot when alone. A room does not stand still, so there it goes into the album for later
@@ -499,9 +510,9 @@ document.getElementById('m-box').onclick = async () => {
 document.getElementById('x-save').onclick = keepFlight; document.getElementById('x-done').onclick = closeTape
 document.getElementById('p-save').onclick = () => act('Space'); document.getElementById('p-done').onclick = closePhoto
 document.getElementById('m-hangar').onclick = () => { menu.close(); forget(); race.home = -1; travel(0, 0); begin(); visited = true; openOffice('hangar') } // to change planes. A job that was on is given up
-setupDesign({ ship: () => f, busy: () => net.on || front.on || rush.on || party.on, aboard: () => yard.near && f.pos.distanceTo(siteOf(yard.at)) < 700 && (f.landed || f.spec.foot),
+setupDesign({ ship: () => f, busy: () => net.on || era.on || front.on || rush.on || party.on, aboard: () => yard.near && f.pos.distanceTo(siteOf(yard.at)) < 700 && (f.landed || f.spec.foot),
   fly: i => { menu.close(); aboard = i; begin() }, hand: (i, k) => { const m = stateOf(i).all[k]; menu.close(); flyJob({ kind: 'join', ride: 18, who: 'vale', pay: Math.round(cost(m.kind) * .4), title: `Dock the ${KINDS[m.kind].name.toLowerCase()}`, at: { w: i, k } }) } })
-setupChart({ ship: () => f, route: (w, who) => { menu.close(); openOffice('lend', w, who) }, send: sendShip, busy: () => front.on || rush.on || party.on || race.active })
+setupChart({ ship: () => f, route: (w, who) => { menu.close(); openOffice('lend', w, who) }, send: sendShip, busy: () => front.on || era.on || rush.on || party.on || race.active })
 // A colony ship to any world where people could live. In a career it is a job like the ones on the board, in free flight it goes the moment they ask
 function sendShip(star, w) {
   menu.close(); const kind = star ? 'settle' : 'convoy', at = { star, w }, { pay, who, rides, title } = JOBS[kind], own = career.on && rides.filter(r => career.data.own.includes(r) && !hired(r)); if (career.on) return flyJob({ kind, at, who, pay, title: title(at), ride: own.includes(career.data.at) ? career.data.at : own[0] })
@@ -660,7 +671,7 @@ const came = new THREE.Vector3(), went = new THREE.Vector3()
 const diver = y => dive.on ? Math.min(y, MOON + seaTop() - 1) : y // for a swimmer the ground is the bed, also from just above the sea
 function touchdown() { // on the moon: the ground, and what stands on it
   if (f.sunk) { const up = Math.max(...TIPS.map(p => { o.set(...p).applyQuaternion(f.q).add(f.pos); return surface(o.x, o.z, diver(o.y)) + 1 - o.y })); if (up > 0) { f.pos.y += up; if (f.speed > 30) { fx.jolt(.4); sfx.clunk() } f.vel.y = Math.abs(f.vel.y) * .4 } } // the bed is soft
-  for (const p of TIPS) { o.set(...p).applyQuaternion(f.q).add(f.pos); if (!f.landed && o.y < surface(o.x, o.z, o.y) - (f.gear === 1 ? 2.5 : 0) || luna.hit(o) || planet.hit(o) || struckTown(o) || struckRamp(o) || struckOdd(o) || ran(o)) return crash() }
+  for (const p of TIPS) { o.set(...p).applyQuaternion(f.q).add(f.pos); if (!f.landed && o.y < surface(o.x, o.z, o.y) - (f.gear === 1 ? 2.5 : 0) || luna.hit(o) || planet.hit(o) || struckTown(o) || struckArmada(o) || struckRamp(o) || struckOdd(o) || ran(o)) return crash() }
   if (f.landed && !f.spec.warm && globe.i && !globe.card.gas && wet(lunar(f.pos.x, f.pos.z, f.pos.y))) crash() // no sea out here is one to float on
 }
 const HALO = { get p() { return halo.station.p }, local: halo.local, floor: halo.floor, hit: halo.hit, onStrip: halo.onStrip }; let dock = null // the station close by, Halo or one of their own (yard.js)
@@ -755,7 +766,7 @@ function fly() {
   warp.seat = cockpit; if (warp.stage) { f.power(input.throttle); stepWarp(DT, f, true, jump); return void stepCome(DT, f) }
   if (stepCome(DT, f)) return void f.power(input.throttle)
   if (!net.on) stepWarp(DT, f, true, jump)
-  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f)) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f)) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out && !f.spec.any) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
   if (f.touch(level)) { fx.hooks.feat('land'); if (dock) { fx.say(dock === yard.dock ? 'YOUR STATION' : 'HALO STATION'); if (dock === yard.dock && !career.on) spy(); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (f.space) f.throttle = 0; fx.jolt(.5); sfx.clunk(); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!dock) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down && !f.spec.fixed) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
@@ -907,7 +918,7 @@ export function step() {
   foldWarp(DT); halo.stepStation(DT, net.on ? Date.now() / 1000 : t); stepOrbiters(); if (halo.station.near) left.forEach(v => carryAll(v, halo.carry)); if (!f.tank || f.spec.foot) carryAll(f, halo.carry); dock = stepYard(DT, f) ?? (halo.station.near ? HALO : null); if (f.spec.foot && halo.station.near && halo.station.d) { f.yaw += halo.station.d[2]; f.aimYaw += halo.station.d[2] }
   if (left.length) showLeft(); showPrints(away.at + ',' + globe.i)
   if (down.on) plunge()
-  else if (dead) { dead -= DT; if (dead <= 0) { if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
+  else if (dead) { dead -= DT; if (dead <= 0) { if (era.over) dead = .5; else if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
   else { if (!f.tank) { fly(); if (!gun.on && !f.spec.rocket && !waiting()) collide()
     const n = Math.floor(f.throttle * 4 + .001); if (n !== notch) { if (pad.sliding || input.throttle) n >= 3 && notch < 3 ? (sfx.clunk(), fx.buzz(22)) : tick(); notch = n } } // detents, with a heavier one into the burner
     if (parked()) { if (rush.on && !rush.coop && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
@@ -934,7 +945,7 @@ export function step() {
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0, fx.AMMO[fx.sel].count, fx.AMMO[fx.sel].chute)
   const T = [{ f, alive: !dead && !parked() && !f.spec.foot && wanted(0) }, ...net.others().map(f => ({ f, alive: !f.down && !parked(f) && wanted(f.id) }))] // nobody attacks you while you are parked at an airstrip
   if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } setStep(TICK * rush.rate) } else if (race.active) rush.heat = 0; else stepFree(DT, f, !dead)
-  stepParty(DT, f, !dead && !down.on); stepRace(DT, f, !dead && !down.on, !rush.on)
+  stepParty(DT, f, !dead && !down.on); stepRace(DT, f, !dead && !down.on, !rush.on && !era.on)
   if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 }
   rock(f, body); stepEmotes(DT, fx.wearing.trail.name === 'Vapour' ? PAINTS[worn()[0]].c : fx.wearing.trail.c)
   if (rush.on && !rush.over) { const foes = craft(); record(DT, f, !dead && firing(), [...turrets(ride.model), ...foes.flatMap(e => turrets(e.jet ?? e.m)), ...fx.flying.map(m => m.o)], foes) }
@@ -942,17 +953,18 @@ export function step() {
   { const on = f.spec.foot ? !dead && errand()?.say : canBoard() && !f.spec.ship && 'Board'; if (!on || on === offered || fx.news.t <= 0 || pad.on) { if (on && on !== offered && !pad.on) fx.say((gp.name ? 'D-PAD DOWN TO ' : 'H TO ') + (on === 'Lift home' ? 'GET A LIFT HOME' : on.toUpperCase())); offered = on } }
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets) }
-    const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on, !dead) } stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
-  stepHeat(DT, t, T, !!dead, !rush.on && !front.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepTow(DT, f, !dead); stepWater(DT, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && (!f.spec.ship && !f.spec.rocket || career.job)) // a ship can't get to the towns that ring
+    const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on && !era.on, !dead) } stepEra(DT, f, !dead && !down.on); if (era.over?.age > 3.5 && !end.open) debrief(); stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
+  stepHeat(DT, t, T, !!dead, !rush.on && !front.on && !era.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepTow(DT, f, !dead); stepWater(DT, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && (!f.spec.ship && !f.spec.rocket || career.job)) // a ship can't get to the towns that ring
   if (career.on) careerStep()
-  stepVisitors(DT, f, !dead && !down.on, !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage && barns.out < 0 && !moths.on && !moths.finale)
-  stepMoths(DT, f, !dead && !down.on, !visitors.what && !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage)
+  stepVisitors(DT, f, !dead && !down.on, !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !era.on && !armada.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage && barns.out < 0 && !moths.on && !moths.finale)
+  stepMoths(DT, f, !dead && !down.on, !visitors.what && !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !era.on && !armada.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage)
+  if (!era.on) { meet(DT, f, !dead && !down.on && solo() && !front.on && !party.on && !visitors.what && !moths.on && !moths.finale && !task() && !haul.on && !walk.on && !gun.on && !warp.stage && !yard.near && !(career.on && career.data.up < 6)); stepArmada(DT, f, !dead) }
   stepConvoy(DT, f, !dead); stepColony(DT)
   if (!gun.on) gun.dock = yard.gun && yard.dock.onStrip(f.pos) ? yard.dock : rampAt(f.pos); gun.far = gun.free && !net.on && career.job?.kind !== 'moon'; stepCard(f, !dead && !title, outward()); stepScan(DT, f, !dead); stepStrange(DT, t, f, !dead && !f.landed, n => fx.hurt(n)); stepFinds(DT, f, !dead, f.landed && f.speed < 4 && !baseDist(f.pos.x, f.pos.z)); stepMeteors(DT, f, !dead)
   showDust(f, f.space && !f.landed && !dead && !gun.on, camera.position, scene)
   { const hot = stepGlow(DT, f, !dead && !f.tank ? body : null, NOISE); if (hot > .1) fx.jolt(hot * .3); reach(f.pos.y) }
   stepSonic(DT, dead || gun.on ? null : f, net.others(), seen > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
-  stepFlak(DT, rush.on ? !rush.over : front.on ? front.flak : heat.stars > (f.spec.ship ? 0 : 3), f, !dead && (f.spec.ship || !f.tank && !f.landed)) // warships shoot back at a battleship straight away
+  stepFlak(DT, rush.on ? !rush.over : front.on || era.on ? front.flak || era.flak : heat.stars > (f.spec.ship ? 0 : 3), f, !dead && (f.spec.ship || !f.tank && !f.landed)) // warships shoot back at a battleship straight away
   sfx.update(f, camera, !dead || down.on && down.out === null, cockpit, Math.max(clock.storm, wild.near * 3))
   fx.stepFx(DT, f, !dead, firing(), camera.position)
   recordTape(net.on ? Date.now() / 1000 : t, f, RIDES.indexOf(ride), ride.model, PAINTS[worn()[0]], input, !dead, firing(), net.others())
@@ -967,7 +979,7 @@ export function draw() {
   if (tape.on) { placeTape(); luna.drawMoon(); planet.drawPlanet(t); drawStrange(t); aimSun(tape.eye); render(detail.level); return }
   const goal = warp.to, heads = goal?.i ? stars.system(goal.id)[goal.i] : WORLDS[haste.dot > .95 && f.throttle > .6 ? haste.aim?.i : 0]; if (heads) planet.ahead(heads)
   if (f.spec.orbit && !title) warmDeep() // it may leave for another world at any time. Not on the menu, where the game is still getting going
-  halo.model.visible = false; luna.hide(); planet.hidePlanet(); hideFinds(); hideBarns(); hideVisitors(); hideStrays(); hideMoths(); hideStrange(); hideOrbiters(); hideYard(); hideColony(); hideRamp(); hideSettled(); hideConvoy()
+  halo.model.visible = false; luna.hide(); planet.hidePlanet(); hideFinds(); hideBarns(); hideVisitors(); hideStrays(); hideMoths(); hideArmada(); hideStrange(); hideOrbiters(); hideYard(); hideColony(); hideRamp(); hideSettled(); hideConvoy()
   if (title) { // no sky ahead to light, so the shadows can be fine
     ride.model.pose(f, STILL, fx.loaded, t, fx.AMMO[fx.sel].tip, 0); if (f.spec.ship) titleCamera(ride.show, t, stage, -1, 12); else if (f.spec.rocket) titleCamera(ride.show, t, stage, 0, 22); else titleCamera(ride.show, t); aimSun(stage, f.spec.ship ? 200 : 70); render(detail.level); return
   }
@@ -975,16 +987,16 @@ export function draw() {
   if (photo.on) { // the whole screen is the picture
     placePhoto(); drawOrbiters(); drawYard(t); halo.drawStation(); luna.drawMoon(); planet.drawPlanet(t); drawStrange(t); body.visible = !dead || down.jet; aimSun(o.copy(photo.pos).addScaledVector(camera.getWorldDirection(fwd).setY(0), 200).setY(photo.pos.y > HIGH ? f.pos.y : ground(photo.pos.x, photo.pos.z))); render(detail.level); return
   }
-  showHaul(t, orbit); if (walk.on) showWalk(orbit, t); drawOrbiters(arriving()); drawYard(t); halo.drawStation(); luna.drawMoon(); planet.drawPlanet(t); drawFinds(t); drawBarns(f, tape.on || photo.on ? 0 : DT); drawVisitors(t, f); drawStrays(t, f); drawMoths(); shiftPaint(t); drawStrange(t); drawColony(t); drawRamp(); drawSettled(t); drawConvoy(t); drawMeteors(); showRail(f, dead ? 0 : t); showWarp(f, t, !dead); showBurn(f, DT, t, !dead); drawKnack(f, t, !dead); planet.planet.who = f.pos
+  showHaul(t, orbit); if (walk.on) showWalk(orbit, t); drawOrbiters(arriving()); drawYard(t); halo.drawStation(); luna.drawMoon(); planet.drawPlanet(t); drawFinds(t); drawBarns(f, tape.on || photo.on ? 0 : DT); drawVisitors(t, f); drawStrays(t, f); drawMoths(); drawArmada(t); shiftPaint(t); drawStrange(t); drawColony(t); drawRamp(); drawSettled(t); drawConvoy(t); drawMeteors(); showRail(f, dead ? 0 : t); showWarp(f, t, !dead); showBurn(f, DT, t, !dead); drawKnack(f, t, !dead); planet.planet.who = f.pos
   if (dock || aloft(f.pos.y)) aimSun(o.copy(f.pos).setY(dock ? dock.p.y : surface(f.pos.x, f.pos.z, f.pos.y))); else aimSun(o.copy(f.pos).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(f.mount.q).setY(0), 260).setY(ground(f.pos.x, f.pos.z)))
   render(detail.level)
   const view = f.spec.rocket || f.spec.foot ? 0 : seen
-  drawHud({ dock: moths.on && !yard.near && !dead ? moths.mark : f.spec.orbit && !dead && !f.landed && !gun.on && f.pos.y > HIGH ? haven() : null, f, input, view, seeker, aim, alive: !dead && !haul.on && !walk.on, out: walk.on, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: gun.on ? f.pos.y - 99999 : dock && f.pos.y > dock.p.y ? dock.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
+  drawHud({ dock: era.on ? null : armada.on && armada.met === true && !dead ? armada.mark : moths.on && !yard.near && !dead ? moths.mark : f.spec.orbit && !dead && !f.landed && !gun.on && f.pos.y > HIGH ? haven() : null, f, input, view, seeker, aim, alive: !dead && !haul.on && !walk.on, out: walk.on, t, muted, focused: active || net.on || !game.auto, touch: pad.on, controller: gp.name, floor: gun.on ? f.pos.y - 99999 : dock && f.pos.y > dock.p.y ? dock.p.y : surface(f.pos.x, f.pos.z, f.pos.y), mark, going: down.on && down.out === null, room: net.on })
   drawCard(pad.on, !dead && !haul.on && !walk.on); drawWarp(f, pad.on, !dead && !haul.on && !walk.on && !net.on); drawBurn(f, pad.on, !dead && !haul.on && !walk.on && !gun.on, net.on)
   { const key = gp.name ? 'PAD' : pad.on ? '' : 'T'; if (career.on) drawPhone(view > .55 && !dead, pad.on, key, t, !replay.on); else drawComms(view > .55 && !dead, !!f.tank, pad.on, key, t, !replay.on) }
   drawScan(pad.on, !dead && !warp.spin && !haul.on && !convoy.stage)
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
-  drawRace(view, pad.on, !dead); drawFront(view, pad.on, !dead); drawParty(view, pad.on)
+  drawRace(view, pad.on, !dead); drawFront(view, pad.on, !dead); drawEra(view, pad.on, !dead); drawParty(view, pad.on)
   drawRush(view, pad.on, !dead || down.on, dead > 1e8 && friend()?.owner.name)
   drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.coop ? 'Guns' : 'Skip' : walk.on ? 'Jets' : f.spec.foot ? 'Jump' : f.spec.hop && f.landed ? 'Leap' : f.spec.rocket ? 'Engine' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0), !dead && solo() && !f.spec.rocket && !waiting() && wing, haul.on && haul.what === 'raise' ? 'Skip' : walk.on ? 'Reel in' : f.spec.foot ? offered : f.canDrop || tow.ready ? 'Drop' : canTow(f) ? tow.held ? 'Let go' : 'Grab' : canBoard() ? f.spec.ship ? 'Ashore' : 'Board' : career.on && !dead && home(f) ? 'Jobs' : !dead && (gun.on ? false : canRail(f) ? !card.on && 'Railgun' : canPlant(f) ? 'Light' : canName() ? 'Name' : canBurst(f) ? 'Burst' : drifts() && 'Drift'), winch.on, !!quest.box, canLeave())
 }
@@ -1020,7 +1032,7 @@ function loop(now) {
   if (map.open) { if (active) stepMap(dt); acc = 0; slow = 0; return }
   if (menu.open) { stepChart(dt, !net.on); stepDesign(dt) }
   if (office.open || story.open) { if ((acc += dt) < TICK * 2 - 1e-6) return; talkOn(acc); acc = slow = 0; if (now - still > 250) { draw(); still = now } return }
-  if (!net.on && (!active || menu.open)) { if (now - still > (garage.open || menu.dataset.at === 'ride' ? 30 : 250)) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
+  if (!net.on && (!active || menu.open || era.on && end.open)) { if (now - still > (garage.open || menu.dataset.at === 'ride' ? 30 : 250)) { draw(); still = now } acc = 0; slow = 0; return } // nothing moves: a few pictures a second pick up what the menu changes // a room does not wait for anyone
   // Frames that stay late step the detail down. If that made no difference the limit is elsewhere (a phone saving power holds 30 a second), so put it back and leave it
   if (dt > .021) { slow++; late += dt } else if (slow) { late -= late / slow; slow-- }
   if (slow > 90 && before >= 0) { const each = late / slow; if (before && each > before * .95) { setDetail(detail.level - 1); before = -1 } else if (detail.level < 3) { before = each; setDetail(detail.level + 1) } slow = late = 0 }
@@ -1029,5 +1041,5 @@ function loop(now) {
   if (owed > (idle() ? 1 : 0)) { draw(); game.frames++; owed = 0 }
 }
 const talkOn = dt => { if (story.open) stepScene(dt); else if (office.open) stepOffice(dt) }
-const game = window.game = { tsars, rampAt, farOff: far.back, resting, cheat, go, pay, planeOf, keep: () => pay(0), save, settled, townIn, struckTown, razeTown, strays, wreckAt, moths, stateOf, siteOf, pickUp: answerCall, dress, visitors, theirs, story, talkOn, stepDesign, desk, openMenu, burn: haste, yard, design, setYard, yards, settle, get dock() { return dock }, holdMouse, top: p => surface(p.x, p.z, p.y), barns, chore, OLD, shield, stepArms, updateWorld, legs, cityAt, left, climbOut, climbIn, errand, warp, chart, stepChart, part, CARDS: stars.system, course, heading, trip, travel, enter, kinds: planet.KINDS, stars, account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { era, armada, flyMission, MISSIONS, meet, struckArmada, tsars, rampAt, farOff: far.back, resting, cheat, go, pay, planeOf, keep: () => pay(0), save, settled, townIn, struckTown, razeTown, strays, wreckAt, moths, stateOf, siteOf, pickUp: answerCall, dress, visitors, theirs, story, talkOn, stepDesign, desk, openMenu, burn: haste, yard, design, setYard, yards, settle, get dock() { return dock }, holdMouse, top: p => surface(p.x, p.z, p.y), barns, chore, OLD, shield, stepArms, updateWorld, legs, cityAt, left, climbOut, climbIn, errand, warp, chart, stepChart, part, CARDS: stars.system, course, heading, trip, travel, enter, kinds: planet.KINDS, stars, account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, jobs: { escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 setupCheats(game); showTitle(); warm(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)
