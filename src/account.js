@@ -12,7 +12,7 @@ export const account = { get in() { return !!me }, get clash() { return clash },
 const note = () => { try { me ? localStorage.setItem(KEY, JSON.stringify(me)) : localStorage.removeItem(KEY) } catch {} }
 
 // What goes along. Settings, pictures and flights stay on the device
-const snapshot = () => ({ career: career.data ?? undefined, war: saved.war, paint: saved.paint, trail: saved.trail, tally: saved.tally, best: saved.best, race: [0, 1, 2].map(i => { const b = best(i); return b ? { t: b.t, splits: b.splits, ride: b.ride } : null }), rival: saved.rival, name: saved.name, parts: saved.parts, yards: saved.yards, towns: saved.towns, corvus: saved.corvus, eras: saved.eras })
+const snapshot = () => ({ career: career.data ?? undefined, war: saved.war, paint: saved.paint, trail: saved.trail, tally: saved.tally, best: saved.best, race: [0, 1, 2].map(i => { const b = best(i); return b ? { t: b.t, splits: b.splits, ride: b.ride } : null }), rival: saved.rival, name: saved.name, parts: saved.parts, yards: saved.yards, towns: saved.towns, corvus: saved.corvus?.own.length || saved.corvus?.to || saved.corvus?.back ? saved.corvus : undefined, eras: Object.keys(saved.eras ?? {}).length ? saved.eras : undefined }) // empty ones stay out: just looking at them would count as something new here
 const num = (v, a = 0, b = 1e12) => typeof v === 'number' && v >= a && v <= b, plain = o => o !== null && typeof o === 'object' && !Array.isArray(o), row = (l, n, a) => Array.isArray(l) && l.length <= n && l.every(v => num(v, a))
 function sane(text) { // a save from elsewhere is read as carefully as a pasted save code
   try {
@@ -33,7 +33,7 @@ function sane(text) { // a save from elsewhere is read as carefully as a pasted 
     return out
   } catch { return null }
 }
-const records = (a, b) => ({ ...a, tally: Object.fromEntries([...new Set([...Object.keys(a.tally ?? {}), ...Object.keys(b.tally ?? {})])].map(k => [k, max(a.tally?.[k] ?? 0, b.tally?.[k] ?? 0)])), best: Array.from({ length: max(a.best?.length ?? 0, b.best?.length ?? 0) }, (_, i) => max(a.best?.[i] ?? 0, b.best?.[i] ?? 0)), eras: Object.fromEntries(Object.entries({ ...a.eras, ...b.eras }).map(([k, v]) => [k, Math.min(v, a.eras?.[k] ?? v)])), race: [0, 1, 2].map(i => { const x = a.race?.[i], y = b.race?.[i]; return x && y ? x.t <= y.t ? x : y : x ?? y ?? null }) }) // a's save with the better of both records
+const records = (a, b) => ({ ...a, tally: Object.fromEntries([...new Set([...Object.keys(a.tally ?? {}), ...Object.keys(b.tally ?? {})])].map(k => [k, max(a.tally?.[k] ?? 0, b.tally?.[k] ?? 0)])), best: Array.from({ length: max(a.best?.length ?? 0, b.best?.length ?? 0) }, (_, i) => max(a.best?.[i] ?? 0, b.best?.[i] ?? 0)), eras: a.eras || b.eras ? Object.fromEntries(Object.entries({ ...a.eras, ...b.eras }).map(([k, v]) => [k, min(v, a.eras?.[k] ?? v)])) : undefined, race: [0, 1, 2].map(i => { const x = a.race?.[i], y = b.race?.[i]; return x && y ? x.t <= y.t ? x : y : x ?? y ?? null }) }) // a's save with the better of both records
 function apply(o) {
   for (const k of ['career', 'war', 'paint', 'trail', 'tally', 'best', 'rival', 'name', 'parts', 'yards', 'towns', 'corvus', 'eras']) if (o[k] === undefined) delete saved[k]; else saved[k] = o[k]
   o.race.forEach((b, i) => b && putBest(i, b)); save(); bind(saved, save); hooks.applied()
