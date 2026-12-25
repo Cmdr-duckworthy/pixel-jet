@@ -1,7 +1,7 @@
 // A far world up close: its ground, its stones and arches, the dust in its air and the light. From far away the sky draws it as a ball (render.js, worlds.js).
 // main.js calls stepPlanet() once per step and drawPlanet() once per picture; both do nothing while the moon is in the far slot
 import * as THREE from 'three'
-import { scene, camera, shade, lights, far, deepen, isBuilt, NOISE } from './render.js'
+import { scene, camera, shade, lights, far, deepen, isBuilt, shape, foresee, shapeOf, NOISE } from './render.js'
 import { EN } from './space.js'
 import { MOON, LUNE, aloft, under, lunar, dents, BOWL } from './lunar.js'
 import { world, WORLDS, lands, landsAt, terrain, wet, TERRAIN, GROUND, AIRY, DEEP, ROOF, GAP, LAMPAT, gap } from './worlds.js'
@@ -11,8 +11,8 @@ import { Build } from './jet.js'
 import { box } from './life.js'
 
 const { smoothstep, clamp } = THREE.MathUtils, LAMP = 'const vec3 LAMP=vec3(-.6735,.4997,-.5432);', from = { value: new THREE.Vector2() }
-const BASIC = NOISE + EN + TERRAIN + BOWL, dig = 'for(int i=0;i<2*four;i++)if(dents[i].w>0.)'
-const ground = out => { const o = new THREE.Mesh(grid.geometry, new THREE.ShaderMaterial({ lights: true, defines: out ? { OUTSIDE: 1 } : {}, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 60, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), from, dents: { value: dents }, ...far },
+const BASIC = NOISE + EN + TERRAIN + BOWL, dig = 'for(int i=0;i<8;i++)if(dents[i].w>0.)'
+const ground = out => { const o = new THREE.Mesh(grid.geometry, new THREE.ShaderMaterial({ lights: true, defines: { ...shapeOf(WORLDS[1]), ...out && { OUTSIDE: 1 } }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 60, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), from, dents: { value: dents }, ...far },
   vertexShader: `#include <common>
 #include <shadowmap_pars_vertex>
 uniform vec2 from;uniform vec4 dents[8];varying vec2 p;varying vec3 away,nor;varying float tall;${BASIC}
@@ -24,7 +24,7 @@ float h=terrain(p);
 #endif
 ${dig}h+=bowl(p-dents[i].xy,dents[i].z,dents[i].w/dents[i].z).z;return h;}
 void main(){
-  p=from+position.xz;vec2 o=p-cameraPosition.xz;float l=length(o),e=max(10.,l*.012);vec3 hs3=vec3(0.);for(int i=0;i<four-1;i++)hs3[i]=high(p+vec2(i==1?e:0.,i==2?e:0.));float h=hs3.x;tall=h;nor=normalize(vec3(h-hs3.y,e,h-hs3.z)); // one call in a loop: each one written out is a whole copy to build
+  p=from+position.xz;vec2 o=p-cameraPosition.xz;float l=length(o),e=max(10.,l*.012),h=high(p);tall=h;nor=normalize(vec3(h-high(p+vec2(e,0.)),e,h-high(p+vec2(0.,e))));
   away=vec3(o.x,${MOON}.-cameraPosition.y+h-(1.-cos(l/${LUNE}.))*${LUNE}.*smoothstep(1000.,3500.,l),o.y);
   vec3 transformedNormal=mat3(viewMatrix)*nor;vec4 worldPosition=vec4(p.x,${MOON}.+h,p.y,1.);
   #include <shadowmap_vertex>
@@ -41,23 +41,23 @@ void main(){
 #ifdef OUTSIDE
   vec3 c;
 #else
-  vec3 raw=soil(p,state.x>.5&&slots.x!=10?tall-(${DEEP}.):tall,slots.x==10?0.:1.-n.y,fine),c=raw;
+  vec3 raw=soil(p,SHAPE>.5&&slots.x!=10?tall-(${DEEP}.):tall,slots.x==10?0.:1.-n.y,fine),c=raw;
 #endif
   float lit=max(dot(n,LAMP),0.)*getShadowMask();
   if(dye.a>0.)lit*=1.-.6*dye.a*smoothstep(.16,.1,abs(fract(p.y/9000.+sea.z*.004)-.5)); // the shadow of the ring, on its way across
   c*=lit*1.35*vec3(1.,.93,.84)*sunTone.rgb+hex(0xff8a50)*sunTone.a*.35*max(dot(n,LAMP2),0.)+(.3+.12*n.y)*mix(vec3(.5,.45,.6),mist.rgb*1.4,.5);
-  float deep=smoothstep(-120.,-230.,tall);if(deep>0.&&state.x<.5){float g=en(p/34.,seed+51)*en(p/11.,seed+52);c+=hex(0x5fd8a0)*step(.42,g)*deep*.8+hex(0x3f9a80)*deep*.12;} // it lives where the wind does not reach
+  float deep=smoothstep(-120.,-230.,tall);if(deep>0.&&SHAPE<.5){float g=en(p/34.,seed+51)*en(p/11.,seed+52);c+=hex(0x5fd8a0)*step(.42,g)*deep*.8+hex(0x3f9a80)*deep*.12;} // it lives where the wind does not reach
   
 #ifdef OUTSIDE
-if(gap(p)<0.)discard;c=tone(state.x>1.5?slots.y:5,p,tall,1.-n.y,fine)*dye.rgb*(lit*1.35*vec3(1.,.97,.92)*sunTone.rgb+.34+.12*n.y);if(state.x<1.5)c=mix(c,hex(0x3a6a94)*(lit+.4),smoothstep(700.,0.,gap(p))*.6);
+if(gap(p)<0.)discard;c=tone(SHAPE>1.5?slots.y:5,p,tall,1.-n.y,fine)*dye.rgb*(lit*1.35*vec3(1.,.97,.92)*sunTone.rgb+.34+.12*n.y);if(SHAPE<1.5)c=mix(c,hex(0x3a6a94)*(lit+.4),smoothstep(700.,0.,gap(p))*.6);
 #else
-float wet=(1.-dive)*step(tall,sea.x+.6+step(.5,state.x)*${DEEP}.);vec3 w=sea_(p,fine);
-if(state.x>.5){vec3 at=vec3(p.x,tall,p.y),l=vec3(floor(p.x/${GAP}.+.5)*${GAP}.,${LAMPAT}.,floor(p.y/${GAP}.+.5)*${GAP}.)-at;float day=smoothstep(40.,-120.,gap(p+LAMP.xz/LAMP.y*${ROOF - DEEP}.)),r=length(l);
-  c=raw*(lit*day*1.3*vec3(1.,.97,.9)*sunTone.rgb+(state.x>1.5?0.:(dot(n,l/r)*.5+.5)*exp(-r/2600.)*2.2)*vec3(1.,.8,.52)+(.34+.2*n.y)*(state.x>1.5?mix(vec3(.5,.45,.6),mist.rgb*1.4,.5):vec3(.5,.8,1.)));c+=seaTone*.5*exp(-max(tall-(${DEEP}.)-sea.x,0.)/26.);}
-if(slots.x==10){c=raw*(.3+1.05*max(dot(n,LAMP),0.)*(.6+.4*getShadowMask()));if(bayer(gl_FragCoord.xy)>smoothstep(60.,420.,d))discard;}else if(state.x<.5&&sea.x>-1e5)c+=seaTone*exp(-max(tall-sea.x,0.)/12.)*.8;
+float wet=(1.-dive)*step(tall,sea.x+.6+step(.5,SHAPE)*${DEEP}.);vec3 w=sea_(p,fine);
+if(SHAPE>.5){vec3 at=vec3(p.x,tall,p.y),l=vec3(floor(p.x/${GAP}.+.5)*${GAP}.,${LAMPAT}.,floor(p.y/${GAP}.+.5)*${GAP}.)-at;float day=smoothstep(40.,-120.,gap(p+LAMP.xz/LAMP.y*${ROOF - DEEP}.)),r=length(l);
+  c=raw*(lit*day*1.3*vec3(1.,.97,.9)*sunTone.rgb+(SHAPE>1.5?0.:(dot(n,l/r)*.5+.5)*exp(-r/2600.)*2.2)*vec3(1.,.8,.52)+(.34+.2*n.y)*(SHAPE>1.5?mix(vec3(.5,.45,.6),mist.rgb*1.4,.5):vec3(.5,.8,1.)));c+=seaTone*.5*exp(-max(tall-(${DEEP}.)-sea.x,0.)/26.);}
+if(slots.x==10){c=raw*(.3+1.05*max(dot(n,LAMP),0.)*(.6+.4*getShadowMask()));if(bayer(gl_FragCoord.xy)>smoothstep(60.,420.,d))discard;}else if(SHAPE<.5&&sea.x>-1e5)c+=seaTone*exp(-max(tall-sea.x,0.)/12.)*.8;
 if(beam.w>0.){vec3 m=away-beamAt;float l=length(m);c*=1.+3.*smoothstep(.9,.975,dot(m/l,beam.xyz))*exp(-l/420.);}c+=glows(p)*(1.-wet);c=mix(c,w*(sea.y+lit*.5),wet);
 #endif
-if(light.z>0.)c=mix(c,tint[2]*.8,light.z*.85*smoothstep(26.,-30.,tall-step(.5,state.x)*${DEEP}.)*smoothstep(0.,500.,d)); // fog that has settled in the low places
+if(light.z>0.)c=mix(c,tint[2]*.8,light.z*.85*smoothstep(26.,-30.,tall-step(.5,SHAPE)*${DEEP}.)*smoothstep(0.,500.,d)); // fog that has settled in the low places
   gl_FragColor=vec4(mix(c,airy(vec3(v.x,max(v.y,0.),v.z)),veil(upTo(cameraPosition.y),v,d)),1.);}` })); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; scene.add(o); return o }
 const land = ground(false), shell = ground(true) // shell: the outside of a hollow world
 
@@ -115,8 +115,9 @@ dust.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Array.fr
 
 const col = new THREE.Color(), mix = new THREE.Color(), mood = { c: new THREE.Color(0xcf9478), thick: 5, wind: .3 }
 export function dress(i) { // the sky and the ground of world i, before anybody gets there
-  const c = WORLDS[i]; if (!c) return; far.seed.value = c.seed; far.slots.value.set(...c.ground); far.thick.value = Math.min(1, c.air * 2.2); [c.low, c.high, c.halo, c.rim].forEach((h, k) => far.tint.value[k].set(h)); far.state.value.set(c.isles ? 2 : +!!c.hollow, 0); far.light.value.set(c.glow ?? 0, c.aurora ?? 0, c.low_ ?? 0, +!!c.rift); far.dye.value.set(...c.dye ?? [1, 1, 1], c.ring ?? 0); far.sunTone.value.set(...c.sun ?? [1, 1, 1], c.second ?? 0); far.twin.value.set(...c.twin ?? [0, 0, 0, 0]); const [tone, high, glow] = c.sea ?? [0, -1e6, 0]; far.seaTone.value.set(tone); far.sea.value.set(high, glow, 0, c.cap ?? 1)
+  const c = WORLDS[i]; if (!c) return; shape(c, [land, shell]); far.seed.value = c.seed; far.slots.value.set(...c.ground); far.thick.value = Math.min(1, c.air * 2.2); [c.low, c.high, c.halo, c.rim].forEach((h, k) => far.tint.value[k].set(h)); far.state.value.set(c.isles ? 2 : +!!c.hollow, 0); far.light.value.set(c.glow ?? 0, c.aurora ?? 0, c.low_ ?? 0, +!!c.rift); far.dye.value.set(...c.dye ?? [1, 1, 1], c.ring ?? 0); far.sunTone.value.set(...c.sun ?? [1, 1, 1], c.second ?? 0); far.twin.value.set(...c.twin ?? [0, 0, 0, 0]); const [tone, high, glow] = c.sea ?? [0, -1e6, 0]; far.seaTone.value.set(tone); far.sea.value.set(high, glow, 0, c.cap ?? 1)
 }
+export const ahead = c => c && foresee(c, [land, shell])
 export const hidePlanet = () => { land.visible = shell.visible = dust.visible = false; for (const m of Object.values(KINDS)) m.visible = false }
 export function drawPlanet(now, dt = 1 / 60) {
   const c = camera.position, h = c.y - MOON; far.on.value = planet.dark ? 2 : +!!world.i; deepen(planet.dark || aloft(c.y) && (!!world.i || far.trip.value > 0))

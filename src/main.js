@@ -953,6 +953,7 @@ export function draw() {
   if (garage.open) { spin(); if (title || !net.on) return } else if (menu.open && menu.dataset.at === 'ride' && !title) turntable(ride.model.o, document.getElementById('r-live'), .6 + performance.now() / 2000)
   showPad(f, !front.on)
   if (tape.on) { placeTape(); luna.drawMoon(); planet.drawPlanet(t); drawStrange(t); aimSun(tape.eye); render(detail.level); return }
+  const goal = warp.to, heads = goal?.i ? stars.system(goal.id)[goal.i] : WORLDS[haste.t > .6 ? haste.to || haste.aim?.i : 0]; if (heads) planet.ahead(heads)
   if (f.spec.orbit && !title) warmDeep() // it may leave for another world at any time. Not on the menu, where the game is still getting going
   halo.model.visible = false; luna.hide(); planet.hidePlanet(); hideFinds(); hideBarns(); hideVisitors(); hideStrays(); hideMoths(); hideStrange(); hideOrbiters(); hideYard(); hideColony(); hideSettled(); hideConvoy()
   if (title) { // no sky ahead to light, so the shadows can be fine

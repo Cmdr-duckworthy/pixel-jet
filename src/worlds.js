@@ -96,11 +96,19 @@ export function site(n, c = world.card, far = 9000) {
 }
 // The shader half: en() is noise(), from space.js. seed, slots and air come from the card
 export const TERRAIN = /* glsl */`
-uniform float dive;uniform int seed,four; // four: 4. A loop that ends at a uniform stays a loop: with a plain number Windows writes its body out again and again, and building the ground took it minutes
-uniform ivec4 slots;uniform vec4 sea;uniform vec3 seaTone;uniform vec4 light,dye;
+uniform float dive;uniform int seed;
+#ifdef SLOTS
+const ivec4 slots=SLOTS; // written in by shaped(): with these known, the browser can throw away every ground this world has not got
+#else
+uniform ivec4 slots;
+#endif
+uniform vec4 sea;uniform vec3 seaTone;uniform vec4 light,dye;
 #ifndef STATE
 #define STATE
 uniform vec2 state;
+#endif
+#ifndef SHAPE
+#define SHAPE state.x
 #endif
 float ss(float a,float b,float x){x=clamp((x-a)/(b-a),0.,1.);return x*x*(3.-2.*x);}
 vec4 lands(vec2 p){float a=en(p/11000.,seed+11),b=en(p/9000.,seed+12),hi=ss(.56,.64,a),lo=ss(.44,.36,a),k=(1.-hi)*(1.-lo);return vec4(hi,lo,k*ss(.5,.58,b),k*ss(.42,.34,b));}
@@ -108,9 +116,9 @@ float cone(vec2 p,int s){vec2 c=floor(p/2600.);int i=int(c.x),k=int(c.y);return 
 ${Object.entries(LANDS).map(([i, l]) => `float land${i}(vec2 p,int s){${l.glsl}}`).join('\n')}
 float land(int i,vec2 p){${Object.keys(LANDS).map(i => `if(i==${i})return land${i}(p,seed);`).join('')}return 0.;}
 float flat_(int i){return ${Object.entries(LANDS).filter(([, l]) => l.flat).map(([i]) => `i==${i}`).join('||')}?1.:0.;}
-float gap(vec2 p){if(state.x>1.5){vec2 c=floor(p/${ISLE}.);int i=int(c.x),k=int(c.y),s=seed+71;return eh(i,k,s+3)>.62?-999.:550.+850.*eh(i,k,s+2)+(en(p/260.,s+4)-.5)*240.-length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.16)*${ISLE}.);}vec2 c=floor(p/${GAP}.);int i=int(c.x),k=int(c.y),s=seed+71;return length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.4)*${GAP}.)-1500.-900.*eh(i,k,s+2);}
-float crust(vec2 p){bool l=state.x>1.5;float k=ss(0.,l?240.:800.,gap(p));return ${ROOF}.*(1.-k)+k*((l?land(slots.y,p):land5(p,seed))+(en(p/5200.,seed+1)-.5)*160.);}
-float terrain(vec2 p){if(slots.x==10)return land10(p,seed);vec4 w=lands(p);float level=1.,h=0.;for(int i=0;i<four;i++)if(w[i]>0.){float f=flat_(slots[i]);level-=w[i]*f;if(f<.5)h+=w[i]*land(slots[i],p);}h+=level*((en(p/5200.,seed+1)-.5)*150.+(en(p/900.,seed+2)-.5)*22.);if(light.w>0.)h-=ss(.05,.026,abs(en(p/11000.,seed+9)-.5))*1150.;h=dive>.5&&h<sea.x?sea.x-(sea.x-h)*3.-90.*(sea.x-h)/(sea.x-h+8.)-1.:max(h,sea.x);if(state.x<.5)return h;if(state.x>1.5)return ${DEEP}.+h;
+float gap(vec2 p){if(SHAPE>1.5){vec2 c=floor(p/${ISLE}.);int i=int(c.x),k=int(c.y),s=seed+71;return eh(i,k,s+3)>.62?-999.:550.+850.*eh(i,k,s+2)+(en(p/260.,s+4)-.5)*240.-length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.16)*${ISLE}.);}vec2 c=floor(p/${GAP}.);int i=int(c.x),k=int(c.y),s=seed+71;return length(p-(c+.5+(vec2(eh(i,k,s),eh(i,k,s+1))-.5)*.4)*${GAP}.)-1500.-900.*eh(i,k,s+2);}
+float crust(vec2 p){bool l=SHAPE>1.5;float k=ss(0.,l?240.:800.,gap(p));return ${ROOF}.*(1.-k)+k*((l?land(slots.y,p):land5(p,seed))+(en(p/5200.,seed+1)-.5)*160.);}
+float terrain(vec2 p){if(slots.x==10)return land10(p,seed);vec4 w=lands(p);float level=1.,h=0.;${[...'xyzw'].map(c => `if(w.${c}>0.){float f=flat_(slots.${c});level-=w.${c}*f;if(f<.5)h+=w.${c}*land(slots.${c},p);}`).join('')}h+=level*((en(p/5200.,seed+1)-.5)*150.+(en(p/900.,seed+2)-.5)*22.);if(light.w>0.)h-=ss(.05,.026,abs(en(p/11000.,seed+9)-.5))*1150.;h=dive>.5&&h<sea.x?sea.x-(sea.x-h)*3.-90.*(sea.x-h)/(sea.x-h+8.)-1.:max(h,sea.x);if(SHAPE<.5)return h;if(SHAPE>1.5)return ${DEEP}.+h;
   vec2 c=floor(p/${PILLAR}.);int i=int(c.x),k=int(c.y),s=seed+81;if(eh(i,k,s)<.6&&gap(p)>300.){float r=170.+170.*eh(i,k,s+3),u=ss(r+110.,r,length(p-(c+.25+vec2(eh(i,k,s+1),eh(i,k,s+2))*.5)*${PILLAR}.));h+=u*u*(${ROOF - DEEP + 60}.-h);}
   return ${DEEP}.+h;}
 `
@@ -119,8 +127,8 @@ export const GROUND = /* glsl */`
 vec3 tone(int i,vec2 p,float h,float steep,float fine){
   if(i==1){float b=fract(h/46.+en(p/900.,seed+31)*.8);vec3 r=b<.22?hex(0x834c4c):b<.5?hex(0xb36852):b<.62?hex(0xcfada1):hex(0x9a553f);return mix(mix(hex(0xb36852),hex(0xc47a58),en(p/240.,seed+32)),r,smoothstep(.25,.5,steep));}
   if(i==2){float r=fine*(step(.55,fract((p.x*.8+p.y*.6)/9.+en(p/60.,seed+33)*2.)))*.35;return mix(mix(hex(0xd18f67),hex(0xe9b684),en(p/420.,seed+34)),hex(0xb87550),r);}
-  if(i==3){vec3 k=mix(hex(0xf3e4e0),hex(0xe3cdbb),en(p/1300.,seed+36));if(fine<=0.)return k;vec2 c=p/46.,f=floor(c);float a=9.,b=9.;for(int i=0;i<2*four+1;i++){vec2 g=f+vec2(i%3-1,i/3-1);float l=length(g+vec2(hs(g),hs(g+7.))-c);if(l<a){b=a;a=l;}else b=min(b,l);}return mix(k,hex(0xc49f8a),fine*step(b-a,.07));}
-  if(i==4&&state.x>.5&&steep>.32)return mix(hex(0x5a86a4),hex(0x86aec2),step(.5,en(vec2(h/16.,(p.x+p.y)/80.),seed+35)));if(i==4){float n=en(p/300.,seed+8),v=en(p/70.,seed+37),k=v*.4+n*.6+(en(p/16.,seed+38)-.5)*.12*fine;return steep>.32?mix(hex(0x6e9eab),hex(0xa1c0c6),step(.5,fract(h/13.))):k>.52?hex(0xd8dde2):k>.47?hex(0xa8a9b8):state.x>.5?mix(hex(0x4d6a8c),hex(0x3a5478),step(.4,k)):mix(hex(0x906752),hex(0x7a5648),step(.4,k));}
+  if(i==3){vec3 k=mix(hex(0xf3e4e0),hex(0xe3cdbb),en(p/1300.,seed+36));if(fine<=0.)return k;vec2 c=p/46.,f=floor(c);float a=9.,b=9.,l;vec2 g;${[...'012345678'].map(i => `g=f+vec2(${i % 3 - 1},${(i / 3 | 0) - 1});l=length(g+vec2(hs(g),hs(g+7.))-c);if(l<a){b=a;a=l;}else b=min(b,l);`).join('')}return mix(k,hex(0xc49f8a),fine*step(b-a,.07));}
+  if(i==4&&SHAPE>.5&&steep>.32)return mix(hex(0x5a86a4),hex(0x86aec2),step(.5,en(vec2(h/16.,(p.x+p.y)/80.),seed+35)));if(i==4){float n=en(p/300.,seed+8),v=en(p/70.,seed+37),k=v*.4+n*.6+(en(p/16.,seed+38)-.5)*.12*fine;return steep>.32?mix(hex(0x6e9eab),hex(0xa1c0c6),step(.5,fract(h/13.))):k>.52?hex(0xd8dde2):k>.47?hex(0xa8a9b8):SHAPE>.5?mix(hex(0x4d6a8c),hex(0x3a5478),step(.4,k)):mix(hex(0x906752),hex(0x7a5648),step(.4,k));}
   if(i==5){float k=abs(en(p/1500.,seed+14)-.5);vec3 c=mix(hex(0xc5cad6),hex(0xe4ecf0),step(.5,en(p/260.,seed+37)));c=mix(c,hex(0x9fb8cc),step(.62,en(p/2600.,seed+38))*.6);return mix(c,hex(0x3f7f9c),smoothstep(.02,.008,k));}
   if(i==6){float b=step(.5,en(vec2(h/14.,p.x/90.+p.y/70.),seed+35));return steep>.3?mix(hex(0x3a6a94),hex(0x5a9ab8),b):mix(hex(0x6f8fb0),hex(0x8fb4c8),step(.5,en(p/120.,seed+37)));}
   if(i==7){float k=abs(en(p/2600.,seed+17)-.5),b=step(.5,fract((p.x+p.y)/7.));vec3 c=steep>.3?mix(hex(0x242133),hex(0x3a3553),b*fine+.5*(1.-fine)):mix(hex(0x39303c),hex(0x4a3e48),step(.5,en(p/110.,seed+37)));float v=abs(en(p/420.,seed+39)-.5);return c+hex(0xf0702a)*smoothstep(.012,.0,v)*step(.55,en(p/1700.,seed+40))*1.6;}
@@ -131,12 +139,12 @@ vec3 tone(int i,vec2 p,float h,float steep,float fine){
   if(i==13){float f=step(.55,en(p/70.,seed+53));return mix(mix(hex(0x3a3560),hex(0x524a80),f),hex(0x9fd8e8),fine*step(.86,en(p/9.,seed+54)));}
   if(i==14){float a=en(p/210.,seed+53);return mix(mix(hex(0x4a6a4a),hex(0x6f8a52),step(.5,a)),hex(0x8a5a7a),step(.72,en(p/60.,seed+54)));}
   if(i==15){float b=step(.5,fract(h/9.+en(p/300.,seed+53)));return mix(mix(hex(0xb8785a),hex(0xcf9468),step(.5,en(p/240.,seed+54))),hex(0x8a5a50),b*smoothstep(.1,.3,steep));}
-  return slots.x==7?mix(hex(0x33293a),hex(0x55444c),step(.5,en(p/260.,seed+38))):state.x>.5?mix(hex(0x4d6a8c),hex(0x7a96b0),en(p/700.,seed+38)):mix(hex(0x9f5f48),hex(0xb87552),en(p/700.,seed+38));
+  return slots.x==7?mix(hex(0x33293a),hex(0x55444c),step(.5,en(p/260.,seed+38))):SHAPE>.5?mix(hex(0x4d6a8c),hex(0x7a96b0),en(p/700.,seed+38)):mix(hex(0x9f5f48),hex(0xb87552),en(p/700.,seed+38));
 }
 vec3 sea_(vec2 p,float fine){float w=en(p/70.+vec2(sea.z*.05,sea.z*.03),seed+61)*.6+en(p/23.-vec2(sea.z*.09,0.),seed+62)*.4*fine+.2*(1.-fine);return seaTone*(.7+.5*step(.52,w)+.9*step(.66,w));}
-vec3 soil(vec2 p,float h,float steep,float fine){ // hi and lo never meet, and neither do the other two, so there are three grounds at most in one place. Each tone() written here is a whole copy of it for the browser to build, so there is one, in a loop
-  bool gas=slots.x==10;vec4 w=gas?vec4(1.,0.,0.,0.):lands(p);vec3 c=vec3(0.),k=vec3(max(w.x,w.y),max(w.z,w.w),0.);k.z=1.-k.x-k.y;ivec3 g=ivec3(w.x>0.?slots.x:slots.y,w.z>0.?slots.z:slots.w,0);
-  for(int i=0;i<four-1;i++)if(k[i]>(i==2?.01:0.))c+=tone(g[i],p,h,steep,fine)*k[i];
+vec3 soil(vec2 p,float h,float steep,float fine){ // no loops and no ground picked by a sum: see shaped()
+  bool gas=slots.x==10;vec4 w=gas?vec4(1.,0.,0.,0.):lands(p);vec3 c=vec3(0.);float k=1.-w.x-w.y-w.z-w.w;
+  ${[...'xyzw'].map(c => `if(w.${c}>0.)c+=tone(slots.${c},p,h,steep,fine)*w.${c};`).join('')}if(k>.01)c+=tone(0,p,h,steep,fine)*k;
   return gas?c:c*dye.rgb*(.88+.24*mix(.5,en(p/26.,seed+39),fine));}
 vec3 glows(vec2 p){return light.x*mix(hex(0x2fd8b0),hex(0x9a6aff),step(.5,en(p/1700.,seed+56)))*smoothstep(.62,.8,en(p/90.,seed+55));} // ground that shines by itself
 `
@@ -146,14 +154,17 @@ export const AIRY = /* glsl */`
 #define STATE
 uniform vec2 state;
 #endif
+#ifndef SHAPE
+#define SHAPE state.x
+#endif
 uniform vec4 mist,sunTone,twin;uniform vec3 tint[4];uniform float thick;const vec3 LAMP2=vec3(.36,.3,-.883);
 const float ROOF=400000.+(${ROOF}.);
-vec3 airy(vec3 v){if(state.y>.5&&state.x<1.5)return mist.rgb; // looking up from the ground
+vec3 airy(vec3 v){if(state.y>.5&&SHAPE<1.5)return mist.rgb; // looking up from the ground
   float e=max(v.y,0.),s=max(dot(v,LAMP),0.);vec3 c=mix(mist.rgb,tint[1],smoothstep(0.,.55,e));c=mix(c,vec3(.91,.66,.42)*sunTone.rgb,pow(s,6.)*.5);return mix(c,vec3(.97,.94,.86)*sunTone.rgb,pow(s,60.)*.6);
 }
-float upTo(float y){return y-400000.+(state.x>1.5&&state.y>.5?2200.:0.);} // how high the eye is over the ground it looks at
+float upTo(float y){return y-400000.+(SHAPE>1.5&&state.y>.5?2200.:0.);} // how high the eye is over the ground it looks at
 float veil(float up,float down){float k=mist.a*.09;return 1.-exp(-(down<0.?k*(1.-exp(-up/900.))/-down:k*exp(-up/900.)/max(down,.004)+thick*6.*exp(-up/2600.)));} // how much air there is between a height and what lies that way: thickest near the ground
-float veil(float up,vec3 v,float d){if(state.y>.5&&state.x<1.5)return 1.-exp(-d*mist.a*.00005);float k=mist.a*.0001,y=v.y*d/900.;return 1.-exp(-k*d*exp(-up/900.)*(abs(y)<.01?1.:(1.-exp(-y))/y));} // the same to something that far away
+float veil(float up,vec3 v,float d){if(state.y>.5&&SHAPE<1.5)return 1.-exp(-d*mist.a*.00005);float k=mist.a*.0001,y=v.y*d/900.;return 1.-exp(-k*d*exp(-up/900.)*(abs(y)<.01?1.:(1.-exp(-y))/y));} // the same to something that far away
 `
 export const GLOBE = /* glsl */`
 uniform float folk;
@@ -170,9 +181,9 @@ vec3 globe(vec3 c,vec3 d,vec3 at){ // like moonball(): straight below at, which 
   if(q<=0.||b>=0.)return c;float t=-b-sqrt(q);
   vec3 n=vec3(d.x*t,R+at.y+d.y*t,d.z*t)/R;float l=length(n.xz),wide=t*.0024/max(-dot(n,d),.06);vec2 p=at.xz+n.xz/max(l,1e-5)*asin(min(l,1.))*R;
   float cap=smoothstep(.72,.8,abs(n.z)+(en(p/5000.,seed+41)-.5)*.16),dark=smoothstep(.46,.6,en(p/26000.,seed+42)*.7+en(p/7000.,seed+43)*.3),near=smoothstep(3000.,300.,wide);
-  bool isles=state.x>1.5,shell=state.x>.5;vec3 g,u;if(isles||!shell)u=soil(p,isles?60.:120.*en(p/1700.,seed+3),0.,isles?0.:smoothstep(8.,2.,wide));g=shell?tone(isles?slots.y:5,p,0.,0.,smoothstep(8.,2.,wide))*dye.rgb:u;if(state.x<.5&&sea.x>-1e5)g=mix(g,seaTone*1.3,smoothstep(.475,.455,en(p/5200.,seed+1)));g=mix(g,g*vec3(.55,.45,.5),(slots.x==10?.0:1.)*dark*smoothstep(4000.,20000.,at.y));g=mix(g,hex(0xf3e4e0),cap*sea.w*smoothstep(6000.,30000.,at.y));
+  bool isles=SHAPE>1.5,shell=SHAPE>.5;vec3 g,u;if(isles||!shell)u=soil(p,isles?60.:120.*en(p/1700.,seed+3),0.,isles?0.:smoothstep(8.,2.,wide));g=shell?tone(isles?slots.y:5,p,0.,0.,smoothstep(8.,2.,wide))*dye.rgb:u;if(SHAPE<.5&&sea.x>-1e5)g=mix(g,seaTone*1.3,smoothstep(.475,.455,en(p/5200.,seed+1)));g=mix(g,g*vec3(.55,.45,.5),(slots.x==10?.0:1.)*dark*smoothstep(4000.,20000.,at.y));g=mix(g,hex(0xf3e4e0),cap*sea.w*smoothstep(6000.,30000.,at.y));
   float cloud=smoothstep(.6,.78,en(vec2(p.x/9000.+en(p/14000.,seed+44)*3.,p.y/3800.),seed+45))*smoothstep(5000.,16000.,at.y)*(slots.x==10?.2:.5);g=mix(g,tint[2],cloud);
-  g*=(max(dot(n,LAMP),0.)*1.25+.05)*sunTone.rgb;g+=glows(p)*.5+hex(0xff8a50)*sunTone.a*max(dot(n,LAMP2),0.)*.18;if(state.x>.5){float e=gap(p);g=mix(isles?u*.5+mist.rgb*.12:seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}if(folk>.5&&state.x<.5&&sea.x<=-1e5||folk>.5&&state.x<.5&&en(p/5200.,seed+1)>.47){float dusk=smoothstep(.3,.06,dot(n,LAMP));if(dusk>0.)g+=lamps(p,wide)*dusk*1.6;}float rim=1.-max(-dot(n,d),0.);
+  g*=(max(dot(n,LAMP),0.)*1.25+.05)*sunTone.rgb;g+=glows(p)*.5+hex(0xff8a50)*sunTone.a*max(dot(n,LAMP2),0.)*.18;if(SHAPE>.5){float e=gap(p);g=mix(isles?u*.5+mist.rgb*.12:seaTone*(.5+.35*en(p/400.,seed+62)),g*smoothstep(-300.,900.,e),smoothstep(-160.,0.,e));}if(folk>.5&&SHAPE<.5&&sea.x<=-1e5||folk>.5&&SHAPE<.5&&en(p/5200.,seed+1)>.47){float dusk=smoothstep(.3,.06,dot(n,LAMP));if(dusk>0.)g+=lamps(p,wide)*dusk*1.6;}float rim=1.-max(-dot(n,d),0.);
   return mix(mix(g,tint[3]*(max(dot(n,LAMP),0.)+.08),rim*rim*rim*.7),airy(vec3(d.x,0.,d.z)),veil(at.y,dot(n,d))*smoothstep(9000.,2900.,at.y));
 }
 `
@@ -182,7 +193,7 @@ vec3 heavens(vec3 c,vec3 v,vec3 at,float time){
   float R=60000.,b=(R+at.y)*v.y,q=b*b-at.y*(2.*R+at.y),hit=b<0.&&q>0.?-b-sqrt(q):1e9;
   if(hit>1e8){
     if(sunTone.a>0.){float s=dot(v,LAMP2);c+=vec3(1.,.5,.25)*sunTone.a*pow(max(s,0.),90.)*.5;if(s>.9972)c=hex(0xffb070);}
-    if(light.y>0.&&v.y>.02){float az=atan(v.x,v.z);for(int i=0;i<four-1;i++){float k=float(i),w=az*(1.6+k*.5)+k*2.1,y=v.y-(.12+.1*k+.05*sin(w*2.+time*.06+k));c+=mix(hex(0x5fd8a0),hex(0x8a5ad0),smoothstep(.03,.3,y))*light.y*smoothstep(-.012,.02,y)*exp(-max(y,0.)*(6.-k))*(.25+.75*en(vec2(w*30.-time*.3,k*5.+time*.15),seed+57))*.8;}}
+    if(light.y>0.&&v.y>.02){float az=atan(v.x,v.z);for(int i=0;i<3;i++){float k=float(i),w=az*(1.6+k*.5)+k*2.1,y=v.y-(.12+.1*k+.05*sin(w*2.+time*.06+k));c+=mix(hex(0x5fd8a0),hex(0x8a5ad0),smoothstep(.03,.3,y))*light.y*smoothstep(-.012,.02,y)*exp(-max(y,0.)*(6.-k))*(.25+.75*en(vec2(w*30.-time*.3,k*5.+time*.15),seed+57))*.8;}}
     if(twin.a>0.){vec3 d=normalize(vec3(.55,.42,.72));float s=dot(v,d),r=sin(twin.a);float o=sqrt(max(0.,1.-s*s));if(s>0.&&o<r){vec3 n=normalize(v*(s-sqrt(r*r-o*o))-d);float l=max(dot(n,LAMP),0.),k=en(n.xy*9.+n.z*5.,seed+58)*.6+en(n.xy*31.,seed+59)*.4;c=mix(c,twin.rgb*(.55+.6*step(.5,k))*(l*1.3+.12)*sunTone.rgb,.94);}else if(s>0.)c+=twin.rgb*.35*exp(-(o-r)*26.);}
   }
   if(dye.a>0.){vec3 n=vec3(.32,.55,.77);float d=dot(n,v),t=-dot(n,vec3(0.,R+at.y,0.))/(abs(d)<1e-4?1e-4:d);if(t>0.&&t<hit){float r=length(vec3(0.,R+at.y,0.)+v*t)/R;if(r>1.35&&r<2.4){float k=en(vec2(r*34.,1.),seed+60),g=smoothstep(1.35,1.42,r)*smoothstep(2.4,2.25,r)*step(.3,k)*(abs(r-1.93)<.035?.1:1.);c=mix(c,mix(tint[2],tint[3],k)*sunTone.rgb*.9,g*(.45+.4*k)*dye.a);}}}
@@ -194,13 +205,13 @@ export const LAMPAT = -1150 // the small sun hangs this deep, over the corners o
 export const INSIDE = /* glsl */`
 vec3 inside(vec3 c,vec3 v,vec3 at,float time){
   float up=step(0.,v.y),t=(mix(${DEEP}.,${ROOF}.,up)-at.y)/(abs(v.y)<.002?.002*(up*2.-1.):v.y);vec2 p=at.xz+v.xz*t;vec3 g,l=vec3(floor(at.x/${GAP}.+.5)*${GAP}.,${LAMPAT}.,floor(at.z/${GAP}.+.5)*${GAP}.),m=l-at;float e=gap(p),far_=1.-exp(-t*mist.a*.00005),fine=smoothstep(3000.,600.,t);
-  float ball=step(state.x,1.5),near=exp(-length(p-l.xz)/2600.)*ball;
+  float ball=step(SHAPE,1.5),near=exp(-length(p-l.xz)/2600.)*ball;
   if(up>.5){float a=en(p/420.,seed+91),b=en(p/90.,seed+92),k=en(p/1500.,seed+93);
     g=mix(hex(0x27405e),hex(0x4a7090),step(.5,a*.6+b*.4*fine+.2*(1.-fine)))*(.45+.5*k);g+=hex(0x7fe8ff)*step(.8,b)*step(.55,a)*fine*.7;g*=.6+1.6*near;
     vec2 q=at.xz+v.xz*(-620.-at.y)/max(v.y,.002)+time*9.;if(at.y<-620.){float w=smoothstep(.56,.7,en(q/900.,seed+94)*.7+en(q/240.,seed+95)*.3);float flash=step(.985,fract(sin(floor(time*7.))*91.7))*step(.62,en(q/2600.,seed+96));g=mix(g,mix(vec3(.16,.26,.34),vec3(.8,.9,1.),flash)*(1.+near),w*.8);}
-    if(state.x>1.5){if(e<0.)return c;return mix(mix(hex(0x4a3a40),hex(0x6e5a58),step(.5,a*.6+b*.4*fine))*dye.rgb*(.5+.4*k)+hex(0x9fc8dc)*exp(-e/60.)*.2,airy(vec3(v.x,0.,v.z)),veil(at.y+2200.,v,t));}
+    if(SHAPE>1.5){if(e<0.)return c;return mix(mix(hex(0x4a3a40),hex(0x6e5a58),step(.5,a*.6+b*.4*fine))*dye.rgb*(.5+.4*k)+hex(0x9fc8dc)*exp(-e/60.)*.2,airy(vec3(v.x,0.,v.z)),veil(at.y+2200.,v,t));}
     if(e<0.)return mix(mix(vec3(.62,.78,.9),c,.4),mist.rgb,far_*.7);g+=hex(0x9fc8dc)*exp(-e/160.)*.5; // out through an opening, and its bright edge
-  }else{g=soil(p,120.*en(p/900.,seed+15),0.,0.);float w=en(p/5200.,seed+1);g=mix(g,sea_(p,0.),sea.x>-1e5?smoothstep(.55,.45,w):0.)*(.35+.9*near)+glows(p);if(state.x>1.5)return mix(g*1.6*sunTone.rgb,airy(vec3(v.x,0.,v.z)),veil(at.y+2200.,v,t));}
+  }else{g=soil(p,120.*en(p/900.,seed+15),0.,0.);float w=en(p/5200.,seed+1);g=mix(g,sea_(p,0.),sea.x>-1e5?smoothstep(.55,.45,w):0.)*(.35+.9*near)+glows(p);if(SHAPE>1.5)return mix(g*1.6*sunTone.rgb,airy(vec3(v.x,0.,v.z)),veil(at.y+2200.,v,t));}
   g=mix(g,mist.rgb,far_);
   float d=length(m),s=dot(v,m/d),r=150./d;if(s>0.&&ball>.5){float o=sqrt(max(0.,1.-s*s));g+=vec3(1.,.75,.4)*exp(-max(o-r,0.)*9.)*.35*exp(-d/9000.);if(o<r)g=mix(vec3(1.,.86,.55),vec3(1.,.97,.85),smoothstep(r,r*.6,o));}
   return g;

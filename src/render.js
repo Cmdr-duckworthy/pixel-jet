@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { EARTH } from './space.js'
 import { HIGH } from './flight.js'
 import { MOON, aloft, spot, PITTED, REGOLITH } from './lunar.js'
-import { TERRAIN, GROUND, AIRY, GLOBE, HEAVENS, INSIDE } from './worlds.js'
+import { WORLDS, TERRAIN, GROUND, AIRY, GLOBE, HEAVENS, INSIDE } from './worlds.js'
 export let W = 640, H = 360 // the picture takes the shape of the screen: at least 640x360, or 360 wide on an upright phone
 export const SUN = new THREE.Vector3(-0.62, 0.46, -0.5).normalize()
 
@@ -128,12 +128,14 @@ export function aimSun(c, half = 420) { // half: how far the shadow map reaches,
 
 export const skyTime = { value: 0 }
 // What a far world looks like, shared by all that draws it. trip: 0 to 1, on the way there from the moon. on: it is there. folk: people live there. sea: how high it stands, how much it glows, time, how white the poles are. state: hollow or not, inside or not. thick: its air. See worlds.js
-export const far = { four: { value: 4 }, folk: { value: 0 }, seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
-const dome = deep => new THREE.ShaderMaterial({
+export const far = { folk: { value: 0 }, seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
+// Everything that draws far ground is built for one world at a time, with its four grounds and its shape written in. For all fifteen at once Windows needs minutes, and Chrome gives up before that. No loops round land() or tone() either, for the same reason: lost.mjs watches both
+export const shapeOf = c => ({ SLOTS: `ivec4(${c.ground})`, SHAPE: (c.isles ? 2 : +!!c.hollow) + '.' })
+const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1]) : {},
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot }, ...deep && far },
-  fragmentShader: `varying vec3 d;uniform float time;${NOISE}${deep ? SKY.replace('/100800.', '/(100800.-52000.*smoothstep(300000.,420000.,p.y))') : SKY}${PITTED}${REGOLITH}${deep ? TERRAIN + GROUND + AIRY + GLOBE + HEAVENS + INSIDE + 'uniform float trip,on;' : ''}
+  uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot }, ...far },
+  fragmentShader: `varying vec3 d;uniform float time;${NOISE}${deep ? SKY.replace('/100800.', '/(100800.-52000.*smoothstep(300000.,420000.,p.y))') : SKY}${PITTED}${REGOLITH}${deep ? TERRAIN + GROUND + AIRY + GLOBE + HEAVENS + INSIDE + 'uniform float trip,on;' : 'uniform float on;uniform vec3 tint[4];'}
   void main(){
     vec3 v=normalize(d),n=v,c=skyCol(v);${deep ? 'c=mix(c,vec3(.006,.005,.012),trip);' : ''}if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
     float open=E*max(1.,eye().y/100000.);
@@ -162,20 +164,30 @@ const dome = deep => new THREE.ShaderMaterial({
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
     ${deep ? 'if(on>.5)c*=mix(vec3(1.),sunTone.rgb,smoothstep(.98,.99,s));' : ''}if(s>.9938&&E>0.)c=n.y>.128||away>.5?hex(0xfffdf5)${deep ? '*mix(vec3(1.),sunTone.rgb,on)' : ''}:mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
     ${deep ? `vec3 at=vec3(cameraPosition.x,cameraPosition.y-400000.,cameraPosition.z);
-    bool far_=on>.5&&on<1.5,in_=far_&&state.y>.5,deck=far_&&!in_&&slots.x==10&&at.y<0.,ball=far_&&!in_&&!deck,trip_=on<=.5&&trip>0.; // globe(), heavens() and inside() are called from one place each: every call written here is a whole copy for the browser to build
+    bool far_=on>.5&&on<1.5,in_=SHAPE>.5&&far_&&state.y>.5,deck=far_&&!in_&&slots.x==10&&at.y<0.,ball=far_&&!in_&&!deck,trip_=on<=.5&&trip>0.; // globe(), heavens() and inside() are called from one place each: every call written here is a whole copy for the browser to build
     if(ball||trip_)c=mix(c,globe(c,ball?v:vec3(v.x,-v.yz),ball?at:vec3(at.x,400000.-at.y,-at.z)),ball?1.:trip);
     if(deck)c=mix(airy(v),mist.rgb,min(1.,.3-at.y/300.)*step(-.9,v.y));
     if(ball){float b=(60000.+at.y)*v.y;if(b>0.||b*b<at.y*(120000.+at.y))c=mix(c,airy(v),veil(at.y,max(v.y,0.)));else if(at.y<2900.)c=mix(c,airy(vec3(v.x,0.,v.z)),veil(at.y,v.y));}
-    if(in_&&state.x>1.5)c=mix(c,airy(v),veil(at.y+2200.,max(v.y,0.)));
-    if(in_&&state.x>1.5||ball&&sunTone.a+light.y+twin.a+dye.a>0.)c=heavens(c,v,at,time);
+    if(in_&&SHAPE>1.5)c=mix(c,airy(v),veil(at.y+2200.,max(v.y,0.)));
+    if(in_&&SHAPE>1.5||ball&&sunTone.a+light.y+twin.a+dye.a>0.)c=heavens(c,v,at,time);
     if(in_)c=inside(c,v,at,time);
-    if(on<=.5){c=moonball(c,v,at);}` : `if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);c=mix(c,moonball(c,m?v:vec3(v.x,-v.yz),q),smoothstep(12000.,30000.,cameraPosition.y));}`} // the moon you can fly to, or the world past it
+    if(on<=.5){c=moonball(c,v,at);}` : `if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);vec3 b=moonball(c,m?v:vec3(v.x,-v.yz),q);if(on>.5&&b!=c)b=mix(tint[0],tint[1],min(1.,dot(b,vec3(.6))));c=mix(c,b,smoothstep(12000.,30000.,cameraPosition.y));}`} // the moon you can fly to, or the world past it
     gl_FragColor=vec4(bank(mix(c,skyCol(v),sky[12].z*.95*(1.-away)),v,3000.),1.);}`, // a storm hides the sun and everything else up there
 })
 const near_ = dome(false), deep_ = dome(true), sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), near_)
 // The far sky takes seconds to build, so it is built in the background, and until it is there the near one stands in. Drawing with it any sooner makes the browser wait, and one that waits too long throws the whole picture away
 let asked = false, built = false
-export const warmDeep = () => { if (asked) return; asked = true; const m = sky.material; sky.material = deep_; renderer.setRenderTarget(target); renderer.compile(sky, camera, scene); renderer.setRenderTarget(null); sky.material = m }
+const build = o => { renderer.setRenderTarget(target); renderer.compile(o, camera, scene); renderer.setRenderTarget(null) }
+export const warmDeep = () => { if (asked) return; asked = true; const m = sky.material; sky.material = deep_; build(sky); sky.material = m }
+let sooner = [], next = ''
+export function foresee(c, meshes) { // where somebody is going next: built on the way, so it is there when they are
+  const d = shapeOf(c), k = d.SLOTS + d.SHAPE; if (k === next) return; next = k
+  const old = sooner; sooner = [[sky, deep_], ...meshes.map(o => [o, o.material])].map(([o, m]) => { const was = o.material, n = m.clone(); Object.assign(n.defines, d); o.material = n; build(o); o.material = was; return n }); old.forEach(m => m.dispose()) // the same words make the same program, so shape() finds these ready
+}
+export function shape(c, meshes) { // before anybody gets there. It is built in the background, see isBuilt
+  const d = shapeOf(c); if (deep_.defines.SLOTS === d.SLOTS && deep_.defines.SHAPE === d.SHAPE) return
+  for (const m of [deep_, ...meshes.map(o => o.material)]) { Object.assign(m.defines, d); m.needsUpdate = true } sky.material = near_; asked = built = false; warmDeep(); meshes.forEach(build)
+}
 export const isBuilt = m => !!renderer.properties.get(m).currentProgram?.isReady() // drawing with one that is not makes the browser wait for it, with everything standing still
 const ready = () => built ||= isBuilt(deep_)
 export const deepen = on => { if (on) warmDeep(); const m = on && ready() ? deep_ : near_; if (sky.material !== m) sky.material = m }
