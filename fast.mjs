@@ -11,8 +11,8 @@ await p.addInitScript(() => { // a browser that builds shaders in the background
 })
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(600)
 const frames = () => p.evaluate('game.renderer.info.render.frame')
-ok('nothing is drawn while shaders are being built', await frames() < 2, await frames()); ok('but the menu is there', await p.locator('#title').isVisible())
-await p.evaluate('slow = false'); await p.waitForFunction('game.renderer.info.render.frame > 3', null, { timeout: 20000 }).catch(() => {}); ok('and the picture comes when they are done', await frames() > 3)
+ok('nothing is drawn while shaders are being built', await frames() < 2, await frames()); ok('a loading screen says so', await p.locator('#splash').isVisible()); await p.screenshot({ path: `${process.env.HOME}/shots/splash.png` })
+await p.evaluate('slow = false'); await p.waitForFunction('game.renderer.info.render.frame > 3', null, { timeout: 20000 }).catch(() => {}); ok('and the picture comes when they are done', await frames() > 3); ok('without the loading screen', await p.locator('#splash').count() === 0 && await p.locator('#t-start').isVisible())
 const r = await p.evaluate(() => {
   game.auto = false; game.play(0); game.airborne(); const f = game.f, C = [...game.chunks.values()].sort((a, b) => b.buildings.length - a.buildings.length)[0], at = f.pos.clone().set(C.x + 240, 300, C.z + 700)
   const go = () => { f.reset(at, 0); game.updateWorld(at, 0, 999); game.step(); game.draw(); game.draw() }, gl = game.renderer.getContext(); go()

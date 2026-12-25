@@ -1030,8 +1030,10 @@ function holdMouse() { const now = roaming(); if (now !== roamed) { roamed = now
 screen.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !mouseIn() && roaming()) takeMouse() })
 document.addEventListener('mousemove', e => { if (!mouseIn()) return; if (walk.on) { orbit.x -= e.movementX * .004; orbit.y = THREE.MathUtils.clamp(orbit.y + e.movementY * .0035, -1.5, 1.1); orbit.idle = 0 } else turnGun(e.movementX * .0026, -e.movementY * .0022) })
 
+let splash = document.getElementById('splash')
 function loop(now) {
   requestAnimationFrame(loop); holdMouse()
+  if (splash && !resting()) { draw(); splash.remove(); splash = null }
   if (!game.auto) return
   if (resting()) { last = now; return }
   pollGamepad(padHooks); drawCheats(now)
