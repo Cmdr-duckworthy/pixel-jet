@@ -1,7 +1,7 @@
 // A far world up close: its ground, its stones and arches, the dust in its air and the light. From far away the sky draws it as a ball (render.js, worlds.js).
 // main.js calls stepPlanet() once per step and drawPlanet() once per picture; both do nothing while the moon is in the far slot
 import * as THREE from 'three'
-import { scene, camera, shade, lights, far, deepen, NOISE } from './render.js'
+import { scene, camera, shade, lights, far, deepen, isBuilt, NOISE } from './render.js'
 import { EN } from './space.js'
 import { MOON, LUNE, aloft, under, lunar, dents, BOWL } from './lunar.js'
 import { world, WORLDS, lands, landsAt, terrain, wet, TERRAIN, GROUND, AIRY, DEEP, ROOF, GAP, LAMPAT, gap } from './worlds.js'
@@ -11,7 +11,7 @@ import { Build } from './jet.js'
 import { box } from './life.js'
 
 const { smoothstep, clamp } = THREE.MathUtils, LAMP = 'const vec3 LAMP=vec3(-.6735,.4997,-.5432);', from = { value: new THREE.Vector2() }
-const BASIC = NOISE + EN + TERRAIN + BOWL, dig = 'for(int i=0;i<8;i++)if(dents[i].w>0.)'
+const BASIC = NOISE + EN + TERRAIN + BOWL, dig = 'for(int i=0;i<2*four;i++)if(dents[i].w>0.)'
 const ground = out => { const o = new THREE.Mesh(grid.geometry, new THREE.ShaderMaterial({ lights: true, defines: out ? { OUTSIDE: 1 } : {}, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 60, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), from, dents: { value: dents }, ...far },
   vertexShader: `#include <common>
 #include <shadowmap_pars_vertex>
@@ -24,7 +24,7 @@ float h=terrain(p);
 #endif
 ${dig}h+=bowl(p-dents[i].xy,dents[i].z,dents[i].w/dents[i].z).z;return h;}
 void main(){
-  p=from+position.xz;vec2 o=p-cameraPosition.xz;float l=length(o),h=high(p),e=max(10.,l*.012);tall=h;nor=normalize(vec3(h-high(p+vec2(e,0.)),e,h-high(p+vec2(0.,e))));
+  p=from+position.xz;vec2 o=p-cameraPosition.xz;float l=length(o),e=max(10.,l*.012);vec3 hs3=vec3(0.);for(int i=0;i<four-1;i++)hs3[i]=high(p+vec2(i==1?e:0.,i==2?e:0.));float h=hs3.x;tall=h;nor=normalize(vec3(h-hs3.y,e,h-hs3.z)); // one call in a loop: each one written out is a whole copy to build
   away=vec3(o.x,${MOON}.-cameraPosition.y+h-(1.-cos(l/${LUNE}.))*${LUNE}.*smoothstep(1000.,3500.,l),o.y);
   vec3 transformedNormal=mat3(viewMatrix)*nor;vec4 worldPosition=vec4(p.x,${MOON}.+h,p.y,1.);
   #include <shadowmap_vertex>
@@ -38,7 +38,12 @@ uniform vec4 beam;uniform vec3 beamAt;varying vec2 p;varying vec3 away,nor;varyi
 void main(){
   float d=length(away);if(bayer(gl_FragCoord.xy)<smoothstep(2300.,2900.,d))discard;
   vec3 n=normalize(nor),v=away/d;float fine=smoothstep(900.,120.,d);
-  vec3 c=soil(p,tall,1.-n.y,fine);float lit=max(dot(n,LAMP),0.)*getShadowMask();
+#ifdef OUTSIDE
+  vec3 c;
+#else
+  vec3 raw=soil(p,state.x>.5&&slots.x!=10?tall-(${DEEP}.):tall,slots.x==10?0.:1.-n.y,fine),c=raw;
+#endif
+  float lit=max(dot(n,LAMP),0.)*getShadowMask();
   if(dye.a>0.)lit*=1.-.6*dye.a*smoothstep(.16,.1,abs(fract(p.y/9000.+sea.z*.004)-.5)); // the shadow of the ring, on its way across
   c*=lit*1.35*vec3(1.,.93,.84)*sunTone.rgb+hex(0xff8a50)*sunTone.a*.35*max(dot(n,LAMP2),0.)+(.3+.12*n.y)*mix(vec3(.5,.45,.6),mist.rgb*1.4,.5);
   float deep=smoothstep(-120.,-230.,tall);if(deep>0.&&state.x<.5){float g=en(p/34.,seed+51)*en(p/11.,seed+52);c+=hex(0x5fd8a0)*step(.42,g)*deep*.8+hex(0x3f9a80)*deep*.12;} // it lives where the wind does not reach
@@ -48,8 +53,8 @@ if(gap(p)<0.)discard;c=tone(state.x>1.5?slots.y:5,p,tall,1.-n.y,fine)*dye.rgb*(l
 #else
 float wet=(1.-dive)*step(tall,sea.x+.6+step(.5,state.x)*${DEEP}.);vec3 w=sea_(p,fine);
 if(state.x>.5){vec3 at=vec3(p.x,tall,p.y),l=vec3(floor(p.x/${GAP}.+.5)*${GAP}.,${LAMPAT}.,floor(p.y/${GAP}.+.5)*${GAP}.)-at;float day=smoothstep(40.,-120.,gap(p+LAMP.xz/LAMP.y*${ROOF - DEEP}.)),r=length(l);
-  c=soil(p,tall-(${DEEP}.),1.-n.y,fine)*(lit*day*1.3*vec3(1.,.97,.9)*sunTone.rgb+(state.x>1.5?0.:(dot(n,l/r)*.5+.5)*exp(-r/2600.)*2.2)*vec3(1.,.8,.52)+(.34+.2*n.y)*(state.x>1.5?mix(vec3(.5,.45,.6),mist.rgb*1.4,.5):vec3(.5,.8,1.)));c+=seaTone*.5*exp(-max(tall-(${DEEP}.)-sea.x,0.)/26.);}
-if(slots.x==10){c=soil(p,tall,0.,fine)*(.3+1.05*max(dot(n,LAMP),0.)*(.6+.4*getShadowMask()));if(bayer(gl_FragCoord.xy)>smoothstep(60.,420.,d))discard;}else if(state.x<.5&&sea.x>-1e5)c+=seaTone*exp(-max(tall-sea.x,0.)/12.)*.8;
+  c=raw*(lit*day*1.3*vec3(1.,.97,.9)*sunTone.rgb+(state.x>1.5?0.:(dot(n,l/r)*.5+.5)*exp(-r/2600.)*2.2)*vec3(1.,.8,.52)+(.34+.2*n.y)*(state.x>1.5?mix(vec3(.5,.45,.6),mist.rgb*1.4,.5):vec3(.5,.8,1.)));c+=seaTone*.5*exp(-max(tall-(${DEEP}.)-sea.x,0.)/26.);}
+if(slots.x==10){c=raw*(.3+1.05*max(dot(n,LAMP),0.)*(.6+.4*getShadowMask()));if(bayer(gl_FragCoord.xy)>smoothstep(60.,420.,d))discard;}else if(state.x<.5&&sea.x>-1e5)c+=seaTone*exp(-max(tall-sea.x,0.)/12.)*.8;
 if(beam.w>0.){vec3 m=away-beamAt;float l=length(m);c*=1.+3.*smoothstep(.9,.975,dot(m/l,beam.xyz))*exp(-l/420.);}c+=glows(p)*(1.-wet);c=mix(c,w*(sea.y+lit*.5),wet);
 #endif
 if(light.z>0.)c=mix(c,tint[2]*.8,light.z*.85*smoothstep(26.,-30.,tall-step(.5,state.x)*${DEEP}.)*smoothstep(0.,500.,d)); // fog that has settled in the low places
@@ -60,8 +65,9 @@ const land = ground(false), shell = ground(true) // shell: the outside of a holl
 export const stuff = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true, emissive: 0x1a1416, fog: false })
 stuff.onBeforeCompile = s => { Object.assign(s.uniforms, far); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAir;').replace('#include <fog_vertex>', 'vAir=transpose(mat3(viewMatrix))*mvPosition.xyz;')
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAir;${LAMP}${AIRY}`).replace('#include <fog_fragment>', '{float l=length(vAir);vec3 v=vAir/l;gl_FragColor.rgb=mix(gl_FragColor.rgb,airy(vec3(v.x,max(v.y,0.),v.z)),veil(upTo(cameraPosition.y),v,l));}') }
+{ const o = new Build().poly([[0, 0, 0], [0, 0, 0], [0, 0, 0]], 0).mesh(stuff); o.receiveShadow = true; o.visible = false; scene.add(o) } // never seen: the colony and the towns are built out of this without copies, and warm() should know
 const CELL = 260, REACH = 6, MANY = (2 * REACH + 1) ** 2, ARCH = 60 // an arch is a half ring this wide before it is scaled
-const copies = b => { const o = new THREE.InstancedMesh(b.mesh(stuff).geometry, stuff, MANY); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); return o }
+const copies = b => { const o = new THREE.InstancedMesh(b.mesh(stuff).geometry, stuff, MANY); o.setColorAt(0, new THREE.Color()); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.visible = false; scene.add(o); return o }
 function stone(cols, tall = 1) { const b = new Build(), P = (i, j) => { const a = i * 1.047, e = j * .52 - .3, r = Math.cos(e) * (1 + .3 * Math.sin(i * 2.4 + j)); return [Math.cos(a) * r, Math.sin(e) * tall * (1 + .15 * Math.sin(i * 1.7)), Math.sin(a) * r] }; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) b.poly([P(i, j), P((i + 1) % 6, j), P((i + 1) % 6, j + 1), P(i, j + 1)], cols[(i + j) % cols.length]); return b }
 const arch = () => { const b = new Build(), ring = (i, k) => { const a = i / 10 * Math.PI, w = 11 + 7 * Math.abs(Math.cos(a)) + 3 * Math.sin(i * 2.3), q = k * Math.PI / 3, R = ARCH + Math.cos(q) * w; return [Math.cos(a) * R, Math.sin(a) * R * 1.15 - 12, Math.sin(q) * w * .8] }; for (let i = 0; i < 10; i++) for (let k = 0; k < 6; k++) b.poly([ring(i, k), ring(i + 1, k), ring(i + 1, k + 1), ring(i, k + 1)], [0xb36852, 0x9a553f, 0x834c4c][(i + k) % 3]); return b }
 const crystal = () => { const b = new Build(); for (const [x, z, r, h, c] of [[0, 0, 1, 7, 0], [1.5, .6, .6, 4.2, 1], [-1.2, 1, .7, 5, 2], [.3, -1.5, .5, 3.4, 1]]) for (let i = 0; i < 5; i++) { const P = (i, k, y) => { const a = i * 1.257; return [x * (1 + y * .08) + Math.cos(a) * r * k, y, z * (1 + y * .08) + Math.sin(a) * r * k] }, col = [0x9a7ad8, 0x7fd8e8, 0xe8a0d0][(c + i) % 3]; b.poly([P(i, .8, -.6), P(i + 1, .8, -.6), P(i + 1, 1, h * .75), P(i, 1, h * .75)], col).poly([P(i, 1, h * .75), P(i + 1, 1, h * .75), P(0, 0, h)], 0xe8f6ff) } return b }
@@ -123,7 +129,7 @@ export function drawPlanet(now, dt = 1 / 60) {
   if (card.gas && h < 60) { const k = Math.min(1, (60 - h) / 700); far.mist.value.set(mood.c.r * (1 - k * .62), mood.c.g * (1 - k * .74), mood.c.b * (1 - k * .8), mood.thick * (2 + k * 9)) } // under the cloud tops it gets browner and thicker
   if (planet.deep) { const [r, g, b] = far.seaTone.value.toArray(), k = .55 - planet.deep * .3; far.mist.value.set(r * k, g * k, b * k, 26) } // under the sea
   const low = 1 - smoothstep(h, 1500, 9000); lights.sun.color.lerp(mix.set(0xffe6cc).multiply(paint.setRGB(...far.sunTone.value.toArray().slice(0, 3))), low); lights.sun.intensity += (3.1 - lights.sun.intensity) * low; lights.air.color.lerp(mix.copy(mood.c).lerp(col.set(0xd8c8d0), .4), low); lights.air.groundColor.lerp(mix.set(0x8a5a48), low); lights.air.intensity += (2.1 - lights.air.intensity) * low
-  land.visible = h < 2900 && (!card.hollow || card.isles || gap(c.x, c.z) < 2900); shell.visible = !!card.hollow && h < 2900 && !inside; if (h >= 2900) return hidePlanet()
+  land.visible = h < 2900 && (!card.hollow || card.isles || gap(c.x, c.z) < 2900) && isBuilt(land.material); shell.visible = !!card.hollow && h < 2900 && !inside && isBuilt(shell.material); if (h >= 2900) return hidePlanet()
   from.value.set(Math.round(c.x / 128) * 128, Math.round(c.z / 128) * 128); shade.on = true; lay(c); if (planet.who) me.value.copy(planet.who)
   dust.visible = h < 900; dust.material.uniforms.t.value = now % 3600 * (card.rule === 'rain' ? 9 : 1); dust.material.uniforms.wind.value = mood.wind
 }

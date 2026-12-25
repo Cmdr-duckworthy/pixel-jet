@@ -128,7 +128,7 @@ export function aimSun(c, half = 420) { // half: how far the shadow map reaches,
 
 export const skyTime = { value: 0 }
 // What a far world looks like, shared by all that draws it. trip: 0 to 1, on the way there from the moon. on: it is there. folk: people live there. sea: how high it stands, how much it glows, time, how white the poles are. state: hollow or not, inside or not. thick: its air. See worlds.js
-export const far = { folk: { value: 0 }, seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
+export const far = { four: { value: 4 }, folk: { value: 0 }, seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
 const dome = deep => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, depthTest: false,
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -176,9 +176,14 @@ const near_ = dome(false), deep_ = dome(true), sky = new THREE.Mesh(new THREE.Sp
 // The far sky takes seconds to build, so it is built in the background, and until it is there the near one stands in. Drawing with it any sooner makes the browser wait, and one that waits too long throws the whole picture away
 let asked = false, built = false
 export const warmDeep = () => { if (asked) return; asked = true; const m = sky.material; sky.material = deep_; renderer.setRenderTarget(target); renderer.compile(sky, camera, scene); renderer.setRenderTarget(null); sky.material = m }
-const ready = () => built ||= !!renderer.properties.get(deep_).currentProgram?.isReady()
+export const isBuilt = m => !!renderer.properties.get(m).currentProgram?.isReady() // drawing with one that is not makes the browser wait for it, with everything standing still
+const ready = () => built ||= isBuilt(deep_)
 export const deepen = on => { if (on) warmDeep(); const m = on && ready() ? deep_ : near_; if (sky.material !== m) sky.material = m }
-canvas.addEventListener('webglcontextrestored', () => { asked = built = false })
+// The graphics card let go of the game: every shader is gone. All are asked for again at once, and the game rests until they are there
+let gone = 0
+canvas.addEventListener('webglcontextlost', () => { gone = performance.now() })
+canvas.addEventListener('webglcontextrestored', () => { asked = built = false; warm() })
+export const resting = () => { if (!gone) return false; const s = (performance.now() - gone) / 1000; if (renderer.getContext().isContextLost() || s < 90 && !renderer.info.programs.every(p => p.isReady())) return true; gone = 0; window.note?.('picture back after ' + s.toFixed(1) + 's'); return false }
 sky.renderOrder = -10
 sky.frustumCulled = false
 scene.add(sky)
