@@ -10,7 +10,7 @@ await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
 const shot = async n => writeFileSync(`${process.env.HOME}/shots/${n}.png`, Buffer.from((await g(() => { game.draw(); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; for (const i of ['gl', 'hud']) g.drawImage(document.getElementById(i), 0, 0, 1280, 720); return c.toDataURL() })).split(',')[1], 'base64'))
 await g(() => {
-  game.play(0); game.auto = false
+  game.play(0); game.auto = false; game.real.on = false // the landings here are flown without anybody holding a torn wing level
   window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
   window.at = () => { const f = game.f; return { x: Math.round(f.pos.x), y: +f.pos.y.toFixed(1), z: Math.round(f.pos.z), v: Math.round(f.speed), landed: f.landed, hp: Math.round(game.fx.player.hp), dead: !!game.dead } }
   window.go = (x, y, z, h) => { while (game.dead) run(1); game.f.reset(game.f.pos.clone().set(x, y, z), h); game.updateWorld(game.f.pos, 0, 999) }

@@ -49,20 +49,20 @@ function feel(dt, f, input) {
   if (eyes.black > .85) { const k = 1 - (eyes.black - .85) * 4; input.pitch *= k; input.roll *= k } // hands go heavy
   const load = clamp((abs(g) - 7) / 5, 0, 1); if (f.space || !load) return; if (random() < load * dt * 14) jolt(.07 + .1 * load); if ((creak -= dt) < 0) { creak = .5 + random() * .9; sfx.creak(load) }
 }
-let art = null
-function shade(r, g, b, inner) { // six steps, closing in from the edges, dithered like everything else
-  return Array.from({ length: 6 }, (_, n) => { const c = document.createElement('canvas'), W = c.width = 160, H = c.height = 90, x = c.getContext('2d'), d = x.createImageData(W, H), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; for (let i = 0; i < W * H; i++) { const u = (i % W - W / 2 + .5) / (W / 2), w = (floor(i / W) - H / 2 + .5) / (H / 2), a = clamp((hypot(u, w * .8) - (inner - n * .19)) / .5, 0, 1); d.data.set([r, g, b, floor(a * 4 + (B[i % W % 4 + floor(i / W) % 4 * 4] + .5) / 16) / 4 * 245], i * 4) } x.putImageData(d, 0, 0); return c })
+const shade = (r, g, b, inner) => { // six steps, closing in from the edges, dithered like everything else. Each is drawn the first time it is needed
+  const made = []; return n => made[n] ??= (() => { const c = document.createElement('canvas'), W = c.width = 160, H = c.height = 90, x = c.getContext('2d'), d = x.createImageData(W, H), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; for (let i = 0; i < W * H; i++) { const u = (i % W - W / 2 + .5) / (W / 2), w = (floor(i / W) - H / 2 + .5) / (H / 2), a = clamp((hypot(u, w * .8) - (inner - n * .19)) / .5, 0, 1); d.data.set([r, g, b, floor(a * 4 + (B[i % W % 4 + floor(i / W) % 4 * 4] + .5) / 16) / 4 * 245], i * 4) } x.putImageData(d, 0, 0); return c })()
 }
+const art = [shade(12, 10, 20, 1.15), shade(150, 24, 30, 1.2), shade(110, 220, 255, 1.36)]
 export function veil(g, W, H) {
-  if (eyes.black < .06 && eyes.red < .06 && eyes.suit < .1) return; art ??= [shade(12, 10, 20, 1.15), shade(150, 24, 30, 1.2), shade(110, 220, 255, 1.36)]; g.imageSmoothingEnabled = false
-  if (eyes.suit >= .1) { g.globalAlpha = .3 * eyes.suit; g.drawImage(art[2][0], 0, 0, W, H) }
-  for (const [k, l] of [['black', art[0]], ['red', art[1]]]) if (eyes[k] > .06) { g.globalAlpha = min(k === 'red' ? .7 : 1, eyes[k] * 3); g.drawImage(l[min(5, floor(eyes[k] * 6))], 0, 0, W, H) } g.globalAlpha = 1
+  if (eyes.black < .06 && eyes.red < .06 && eyes.suit < .1) return; g.imageSmoothingEnabled = false
+  if (eyes.suit >= .1) { g.globalAlpha = .3 * eyes.suit; g.drawImage(art[2](0), 0, 0, W, H) }
+  for (const [k, l] of [['black', art[0]], ['red', art[1]]]) if (eyes[k] > .06) { g.globalAlpha = min(k === 'red' ? .7 : 1, eyes[k] * 3); g.drawImage(l(min(5, floor(eyes[k] * 6))), 0, 0, W, H) } g.globalAlpha = 1
 }
 
 // Down without wheels: flat, dry and not too fast. Anything else is a crash
 export function soft(f, p) {
   if (!f.real || f.spec.heli || f.spec.any || f.spec.hop || f.wheels || f.space || aloft(f.pos.y)) return false; const y = ground(p.x, p.z), n = max(f.speed, 1), rise = ground(f.pos.x + f.vel.x / n * 12, f.pos.z + f.vel.z / n * 12) - ground(f.pos.x, f.pos.z)
-  v.set(0, 0, -1).applyQuaternion(f.q); return y > 1 && !blockAt(p.x, y + 2, p.z) && f.speed < 150 * f.spec.slow && abs(f.bank) < .6 && v.y > -.4 && rise / 12 * f.speed - f.vel.y < 17 && rise < 4
+  v.set(0, 0, -1).applyQuaternion(f.q); return y > 1 && y - p.y < 5 && !blockAt(p.x, y + 2, p.z) && f.speed < 150 * f.spec.slow && abs(f.bank) < .6 && v.y > -.4 && rise / 12 * f.speed - f.vel.y < 17 && rise < 4
 }
 export function bellyDown(f, model) {
   v.set(0, 0, -1).applyQuaternion(f.q); const hard = -f.vel.y, side = sign(f.bank) || 1, snap = abs(f.bank) > .3 || hard > 11 || max(...harm.wing) > .6; f.settle(Math.atan2(v.x, -v.z), hypot(f.vel.x, f.vel.z)); Object.assign(f, { belly: true, wheels: false, gear: 0 }); harm.rest = 0

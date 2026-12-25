@@ -34,11 +34,9 @@ function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu b
   if (end.open && (i === 1 || i === 9)) return document.getElementById('e-main').click()
   if (garage.open && (i === 1 || i === 9)) return garage.dispatchEvent(new Event('cancel', { cancelable: true }))
   const nav = document.getElementById('m-tabs'), turn = n => { const l = [...nav.children].filter(b => b.offsetParent); l[(l.findIndex(b => b.matches('.on')) + n + l.length) % l.length].click() }
-  if (garage.open && at0.contains(nav) && (i === 6 || i === 7)) return turn(i > 6 ? 1 : -1) // the triggers leave it, for the other tabs of the pause page
-  if (at0 === menu && (i === 4 || i === 5) && nav.offsetParent) return turn(i > 4 ? 1 : -1)
+  if ((at0 === menu || at0.contains(nav)) && (i === 4 || i === 5) && nav.offsetParent) return turn(i > 4 ? 1 : -1)
   if (at0 === menu && (chart.on || desk.on) && (i === 6 || i === 7)) return (desk.on ? desk : chart).zoom(i > 6 ? 1.25 : .8)
   if (at0 === menu && desk.on && i === 2) return document.getElementById('y-turn').click() // X or Square turns the module
-  if (garage.open && (i === 4 || i === 5)) { const l = [...document.getElementById('g-tabs').children].filter(b => !b.hidden); return l[(l.findIndex(b => b.matches('.on')) + (i > 4 ? 1 : -1) + l.length) % l.length].click() } // the shoulder buttons turn the tabs
   if (menu.open ? i === 1 || i === 9 : i === 1) return menu.open ? menu.close() : document.getElementById('t-home').hidden && document.getElementById('t-back').click()
   const on = document.activeElement, items = [...at0.querySelectorAll('input,button,a')].filter(e => e.offsetParent), at = items.indexOf(on)
   if (on.id === 's-sky' && i > 11 && i < 16 && chart.move(i) || on.id === 'y-sky' && i > 11 && i < 16 && desk.move(i)) return

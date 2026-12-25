@@ -11,7 +11,7 @@ export const setStep = d => { DT = d }
 export const EDGE = 20000 // and from here up the space plane's thruster takes over from its engines
 const WARP = 6700 // Mach 30
 // How fast the thruster can go at that height: it comes on as the last of the air goes, or as the moon's ground falls away
-export const topAt = y => 900 + (WARP - 900) * ease((y - (aloft(y) ? MOON : EDGE)) / 20000)
+export const topAt = y => Math.min(WARP, 900 * Math.exp(Math.max(0, aloft(y) ? (y - MOON) / 1600 : (y - EDGE) / 4000))) // nothing holds it back until the air does, and then every bit of the way down more so
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) }
@@ -164,8 +164,9 @@ export class Flight {
     this.was.copy(this.q)
     this.vel.y += this.sink; let v = this.vel.length(); if (this.drifting && v > .5) { this.pos.addScaledVector(this.vel, DT); this.vel.y -= this.sink; this.retro *= .8; return Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false }) } // engines off the path: it keeps going, whatever the nose looks at
     if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * agile ** 2 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
-    this.retro += (clamp((v - want - 4) / 60, 0, 1) - this.retro) * .2
-    v += clamp(want - v, -(1900 + Math.max(0, v - top) * 2) * agile * DT, (1500 * agile + 9000 * this.burn) * DT)
+    const thick = Math.min(this.air ?? Infinity, top < WARP * agile ? top : Infinity), drag = Math.max(0, v - thick) // faster than the air lets it: that takes it down, not the brakes
+    this.retro += ((drag > 40 ? 0 : clamp((v - want - 4) / 60, 0, 1)) - this.retro) * .2
+    v += clamp(want - v, -((1900 + Math.max(0, v - top) * 2) * agile + drag * 8) * DT, (1500 * agile + 9000 * this.burn) * DT)
     const weight = aloft(this.pos.y) && !this.sunk ? 1 - ease((this.pos.y - MOON - 500) / 3000) : 0; this.sink += clamp(24 * weight * (1 - ease((v - 20) / 90)) - this.sink, -20 * DT, G * (world.card?.g ?? 1 / 6) * DT)
     const turned = axis.copy(this.vel).normalize().angleTo(lv); this.pulling += (Math.min(60, 1 + turned / DT * v / G) - this.pulling) * .1; this.vel.copy(lv).multiplyScalar(v); this.vel.y -= this.sink; this.pos.addScaledVector(this.vel, DT)
     Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false })
@@ -205,7 +206,7 @@ export class Flight {
     const round = aoa < -1.5 ? aoa + 2 * Math.PI : aoa, loose = this.loose = vector && this.barrel <= 0 ? ease((round - .4) / .4) : 0, nozzles = Math.max(this.flip, loose)
     if (this.spec.hop) lift *= .25 + .75 * ease((this.throttle - .1) / .3)
     if (bent) lift *= 1 + fold.lift * bent
-    const h = this.harm; if (h) lift *= 1 - .22 * Math.max(...h.wing)
+    const h = this.harm; if (h) lift *= 1 - .15 * Math.max(...h.wing)
     lift *= 1 - loose // sideways or backwards through the air the wings carry nothing
     // whip: any plane lets go if it is pulled hard enough while slow, unless its nozzles or its size prevent that. real: with realistic damage on
     const { whip = this.real && !this.spec.steady && !vector && !this.spec.orbit && !this.spec.stovl ? 82 : 0, gyro = 0 } = this.spec; this.strain = x > .85 && a < whip && !this.wheels && this.spun <= 0 && this.away <= 0 ? this.strain + DT : 0; if (this.strain > .4) { this.spun = this.spec.spin ?? 1.3; this.spunDir = (h ? h.wing[1] - h.wing[0] : 0) || (roll < 0 ? -1 : 1); this.spunDir = Math.sign(this.spunDir) }
@@ -232,7 +233,8 @@ export class Flight {
     let rr = roll ? roll * 3.3 * auth * this.spec.roll * (1 + gyro * Math.sign(roll)) : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : 0
     if (steady) rr = clamp((roll * BANK - this.bank) * 1.5, -.8, .8) * auth * (this.real ? .75 : 1)
     let yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5 * (1 - loose)
-    if (h) { rr = rr * (1 - .4 * h.tail) + (h.wing[1] - h.wing[0]) * .55 * auth; pr = pr * (pitch ? 1 - .4 * h.tail : 1) + h.tail * .16 * Math.sin(this.pos.x * .05 + this.pos.z * .05); yr += h.pull * h.engine * .16 * this.throttle }
+    if (h) { // with the wheels out it steadies, so it can be brought home
+      rr = rr * (1 - .4 * h.tail) + (h.wing[1] - h.wing[0]) * .4 * (1 - .85 * this.gear) * auth; pr = pr * (pitch ? 1 - .4 * h.tail : 1) + h.tail * .16 * Math.sin(this.pos.x * .05 + this.pos.z * .05); yr += h.pull * h.engine * .16 * this.throttle }
     if (this.spun > 0) { rr = this.spunDir * 5.5; pr = -.5 }
     const s = 1 - Math.exp(-8 * (h ? 1 - .6 * h.tail : 1) / (steady && this.real ? 1.8 : 1) * DT) // a heavy one takes its time
     this.pr += (pr - this.pr) * s; this.rr += (rr - this.rr) * s; this.yr += (yr - this.yr) * s

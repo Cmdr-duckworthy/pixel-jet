@@ -53,7 +53,9 @@ life.alarm = (p, r) => { for (const g of groups.values()) for (const o of g.list
 function scare(o, p, t) { if (o.fear <= 0) o.dir = (o.px - p.x) * o.u + (o.pz - p.z) * o.w < 0 ? -1 : 1; o.fear = Math.max(o.fear, t) }
 
 const tiles = []; for (let i = -7; i <= 7; i++) for (let k = -7; k <= 7; k++) tiles.push([i, k]); tiles.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)) // nearest first
+let half = false
 export function stepFolk(t, dt, p, riders, level) { // riders: every jet and tank about: { pos, vel, tank }
+  if (!riders.some(r => r.tank)) { if (half = !half) return; dt *= 2 } // seen from the air, 30 times a second is plenty
   const near = level > 1 ? 240 : RANGE, c = cityAt(p.x, p.z), i0 = Math.floor(p.x / BLOCK), k0 = Math.floor(p.z / BLOCK), here = []; beat++
   if (p.y - surface(p.x, p.z) < near) {
     if (Math.hypot(p.x - c.x, p.z - c.z) < CITY.r + near) for (const [i, k] of tiles) { const x = i0 + i, z = k0 + k; if (Math.hypot(i, k) * BLOCK < near && cityDist(x * BLOCK + 36, z * BLOCK + 36) < CITY.r - 20) here.push(load(x + ',' + z, () => city(x, z))) }

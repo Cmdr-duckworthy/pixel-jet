@@ -10,7 +10,7 @@ await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
 const shot = async n => writeFileSync(`${process.env.HOME}/shots/${n}.png`, Buffer.from((await g(() => { game.draw(); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; for (const i of ['gl', 'hud']) g.drawImage(document.getElementById(i), 0, 0, 1280, 720); return c.toDataURL() })).split(',')[1], 'base64'))
 await g(() => {
-  game.play(0); game.auto = false
+  game.play(0); game.auto = false; game.real.on = false // nobody at the stick here holds a torn wing level; harm.mjs lands one that is
   window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
   window.at = () => { const f = game.f; return { x: Math.round(f.pos.x), y: +f.pos.y.toFixed(1), z: Math.round(f.pos.z), v: Math.round(f.speed), landed: f.landed, gear: f.gear, hp: Math.round(game.fx.player.hp), dead: !!game.dead } }
   // Comes in towards north over x, z and holds the glide with the same keys a player has

@@ -43,7 +43,7 @@ export function stepScan(dt, f, alive) {
   if (old && s.close > .8) s.told += dt // those two cards show once on the way in, not every time
   s.held = alive && scan.far && !(old && (s.told > 7 || f.vel.y > 0)) && off < max(.3, wide * .55); s.close += ((s.held ? 1 : 0) - s.close) * min(1, dt * 5)
   if (s.held && s.part < 7) {
-    if (s.close > .9) s.part = min(7, s.part + dt / .8) // quick enough to be full by the time a fast plane is down among the hills
+    if (s.close > .9) s.part = min(7, s.part + dt / .45) // quick enough to be full by the time a fast plane is down among the hills
     if (floor(s.part + 1e-6) > k.scan) { k.scan = floor(s.part + 1e-6); learn(); if (k.scan < 7) { sfx.beep(520 + k.scan * 90, .06, .05); buzz(12) } else { say(k.name || 'CARD IS FULL'); sfx.fanfare(); buzz(40, 1) } }
   }
   s.show = s.held ? 5 : max(0, s.show - dt); s.out += ((s.show > 0 && (s.close > .8 || s.out > .1 || !scan.far) ? 1 : 0) - s.out) * min(1, dt * 7)

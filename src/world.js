@@ -1,7 +1,7 @@
 import { MOON, SPLIT, lunar } from './lunar.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { scene, DEEP, NOISE, skyTime, clock, skyUniform } from './render.js'
+import { renderer, scene, DEEP, NOISE, skyTime, clock, skyUniform } from './render.js'
 import { season, setSeason } from './season.js'
 import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, VOLCANO, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
@@ -130,6 +130,11 @@ const blob = (r, y, x, z, sq, k) => { // lumpy canopy with smooth normals
 }
 const trunk = () => tint(new THREE.CylinderGeometry(.5, .8, 6, 4, 1, true).toNonIndexed().translate(0, 3, 0), 0x5b393f)
 const flat = g => g.index ? g.toNonIndexed() : g
+// The shadows are drawn after three has listed what to draw, so the tree can be a plainer one for just that long
+const drawShadows = renderer.shadowMap.render; renderer.shadowMap.render = (...a) => {
+  if (!renderer.shadowMap.needsUpdate) return; const near = []; for (const c of chunks.values()) if (c.treeMesh?.geometry === treeGeo) near.push(c.treeMesh)
+  for (const m of near) m.geometry = treeShade; drawShadows.apply(renderer.shadowMap, a); for (const m of near) m.geometry = treeGeo
+}
 export const detail = { level: 0, trees: 1900, near: 620 } // lower levels draw fewer trees and shadows
 export function setDetail(l) {
   if (l > 3) return
@@ -138,6 +143,7 @@ export function setDetail(l) {
 }
 const shade = c => { if (c.treeMesh) c.treeMesh.castShadow = detail.level < 2; if (c.blockMesh) c.blockMesh.castShadow = detail.level < 3 }
 const farTree = new THREE.SphereGeometry(6, 5, 3).scale(1.1, .95, 1.1).translate(1, 5.6, 0); tint(farTree, 0xffffff)
+const treeShade = mergeGeometries([[5.4, 5.8, 0, 0], [3.6, 4.5, 4, 1.4]].map(([r, y, x, z]) => new THREE.SphereGeometry(r, 5, 4).scale(1, .88, 1).translate(x, y, z))) // what a near tree's shadow is made of: just inside the leaves, half the work
 const treeGeo = mergeGeometries([trunk(), flat(blob(5.8, 6, 0, 0, .88, 1)), flat(blob(3.9, 4.6, 4, 1.4, .85, 2))])
 // Leaf dabs and a warm rim, both by world position, so crowns look painted rather than faceted
 const treeMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `#include <color_fragment>

@@ -140,6 +140,10 @@ Smaller things: flocks of birds that scatter when a jet comes close, a deck crew
 
 **Sea battle** is one of the room games in the pause menu: one friend takes the battleship, everyone else has four minutes to sink it from the air. `node seabattle.mjs` checks it, with the same setup.
 
+### Earthquakes, falling stones and tsunamis
+
+Now and then, alone in free flight, one of them hits a town near you, and the people there ask for help: a winch for those left in the ruins, or supplies dropped from a plane. `src/disaster.js`, checked by `node disaster.mjs`.
+
 ### Enemy giants
 
 An airship 320 units long circles the east coast and the city, and an armoured train runs on the railway. Both shoot at whoever comes close. The airship comes apart by its five hull sections, four engines, gondola and guns: with three sections gone it breaks in two and falls. Each wagon of the train can be knocked off the viaduct, and without the engine the rest follow. New ones come after ten minutes. In a room everyone sees the same ones in the same state. `src/giants.js`, checked by `node giants.mjs`.
@@ -177,6 +181,14 @@ One life, waves that keep getting harder, and a boss every fourth wave. Every ki
 
 With friends: create a room with Endless on. Everyone shares one combo and one score, waves grow with the number of players, and anyone shot down rides along with a friend until the next wave. The run ends when nobody is left flying. There is no slow motion in rooms.
 
+### Missions and fleet battles
+
+Missions in the main menu: short battles for particular planes, from triplanes to spaceships, each with a best time. The last ones are battles between two fleets of big ships in space, whose guns, engines and cores can be shot off one by one. `src/eras.js` and `src/armada.js`, checked by `node eras.mjs`.
+
+### Corvus
+
+A rival company that settles planets too. It starts once you have the hyperdrive, or a first colony in free flight, and the star map shows where it is heading. Beat its ship there with your own, chase its ship down, or clear the fleet that guards a world it holds. It also raids your loads. `src/corvus.js`, checked by `node corvus.mjs`.
+
 ### Territory war
 
 A mode of its own, by yourself. Twenty-seven towns, docks, cities and airstrips are held by you or the enemy, and both sides keep attacking along the roads. The map (B, View on a controller, Map on a phone) shows who holds what, the attacks on their way and the borders as they move; the war goes on while you look at it. Fly to an enemy place, wreck its stores and shoot down its defenders to wear out the garrison: once that is gone your troops move in, if you hold a place next to it. Help where yours are attacked. An airstrip the enemy holds does not mend you. A capital stands until its side is down to eight places; taking Red Base wins, losing Home Base loses, and every war won brings a tougher enemy. It is kept between flights.
@@ -195,7 +207,9 @@ The police and other enemies now and then lock on and fire a homing missile, and
 
 ### Damage
 
-A building stands as long as every storey can hold up the middle. Knock out one side low down and the rest topples that way, breaking up where it lands and sometimes taking the neighbours along. Jets and tanks smoke, burn and lose parts on the side that was hit. On your own vehicle that is only for show until the hull runs out, and repairs put it right.
+A building stands as long as every storey can hold up the middle. Knock out one side low down and the rest topples that way, breaking up where it lands and sometimes taking the neighbours along. Jets and tanks smoke, burn and lose parts on the side that was hit. Repairs put your own vehicle right again.
+
+**Realistic damage** in the settings (on unless you turn it off) makes hits count where they land: a torn wing drags you to that side, a hurt engine loses power and pulls, a hit tail makes the plane sloppy, and a leaking tank trails fuel, can catch fire and runs dry. When the wheels are stuck, come in flat and slow on open ground: the plane slides on its belly, and a crew patches it up enough to fly home. Small planes spin when you pull too hard while slow (let go of the stick to stop it), heavy ones lean slowly, and hard turns darken the view, or redden it the other way. Spaceplanes pull far more, and their systems keep the pilot out of it. `src/harm.js`, checked by `node harm.mjs`.
 
 ### The sound barrier
 
@@ -239,6 +253,8 @@ An Xbox or PlayStation controller works too. Press any button on it to connect.
 | Press the right stick | Press the right stick | Zoom: normal, wide, close |
 | Menu | Options | Menu |
 | View | Create | Reset, or the map in a territory war |
+
+In the pause menu LB / RB (L1 / R1) turn the pages; the d-pad or the left stick does the rest.
 
 In a tank the left stick drives, the triggers go forward and back, and the right stick aims.
 
