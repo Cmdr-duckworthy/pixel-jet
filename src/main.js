@@ -791,15 +791,15 @@ function spaceSteer(x, y, roll = 0) { // roll: keys and controllers fly it like 
   const deck = !!dock && dock.strip !== false && f.pos.y > dock.p.y - 25; if (f.wheels && y < .4 && f.away <= 0 && (!deck || dock.floor(f.pos.x, f.pos.z) === dock.p.y)) { const here = level(f.pos.x, f.pos.z), side = level(f.pos.x - f.vel.z / v * 6, f.pos.z + f.vel.x / v * 6) - here, rise = (level(f.pos.x + f.vel.x * .3, f.pos.z + f.vel.z * .3) - here) / (v * .3); s.y = Math.abs(side) > 2.4 ? Math.max(s.y, .3) : Math.min(s.y, clamp((rise - .05 - f.vel.y / v) * 6, -1, 1)) } // with the wheels out it settles, though not on the side of a hill
   if (deck || aloft(f.pos.y) && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 700) for (const t of [.25, .6, 1, 1.6]) { const X = f.pos.x + f.vel.x * t, Z = f.pos.z + f.vel.z * t, need = ((deck ? dock.floor(X, Z) + (f.wheels ? f.spec.stand - 3.5 : 10) : lowest(X, Z)) - f.pos.y) / (v * t) - f.vel.y / v; if (need > 0) s.y = clamp(Math.max(s.y, need * 5), -1, 1) } // held down there it means land, not dig
 }
-// How fast a full throttle goes here: slower in the air of a world, and the closer a station gets, as long as it is flying that way
+// How fast a full throttle goes here: slower close to a world without air, and the closer a station gets, as long as it is flying that way
 function pace() {
   f.air = Infinity
-  if (f.spec.any && f.pos.y < EDGE) return 340 + Math.max(0, f.pos.y - 2900) * .1 // the Guest in air
   const { clamp } = THREE.MathUtils, v = Math.max(f.speed, 1)
   if (yard.o) { const s = yard.dock.p, d = off.subVectors(s, f.pos).length(), on = off.dot(f.vel) / v; if (d < 900 && f.away <= 0 && Math.abs(s.y - f.pos.y) < 200) return 105; if (d < 16000 && on > -.8 * d && d * d - on * on < 1500 ** 2) return clamp((d - 1000) * .45, 105, 1e5) } // the same for a station of their own
   if (aloft(f.pos.y)) { const h = f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y); const { hyper = 300, corner = hyper * .8 } = f.spec, air = globe.i ? globe.card.air : 0
     if (!globe.i && h < 500 && Math.hypot(f.pos.x, f.pos.z) < 3000 && f.away <= 0 && !rising) return Math.max(105, h * .5) // coming in to the moon base
-    f.air = corner / Math.max(.15, air) ** .35 * Math.exp(Math.min(20, Math.max(0, h) / (700 + 1300 * Math.min(air, 1.2)))) // low over another world it flies as fast as it does at home, faster in thin air and slower in thick. Higher up the air thins out quickly, and past it nothing slows it. Without air it only brakes close to the ground
+    if (air > .05) return Infinity // there the air does it, see airOf() in flight.js
+    f.air = corner / .15 ** .35 * Math.exp(Math.min(20, Math.max(0, h) / 700)) // nothing to slow it but itself, and only close to the ground
     return f.air + (f.vel.y > .1 * v && (h > 150 || rising) ? 300 + h * 2 : 0) }
   const { station } = halo; if (!station.built) return Infinity
   const d = off.subVectors(station.p, f.pos).length(), on = off.dot(f.vel) / v // how far off it is, and how far until the closest it will get

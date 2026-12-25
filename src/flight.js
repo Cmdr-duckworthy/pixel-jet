@@ -10,8 +10,13 @@ export let DT = TICK // shorter in slow motion, so it stays smooth
 export const setStep = d => { DT = d }
 export const EDGE = 20000 // and from here up the space plane's thruster takes over from its engines
 const WARP = 6700 // Mach 30
-// How fast anything can go at that height. At home nothing holds it back until the air does, and then every bit of the way down more so. By the moon it goes as the ground comes near
-export const topAt = y => WARP * Math.exp(clamp(aloft(y) ? (y - MOON) / 1600 - 2 : (y - EDGE) / 5000, -2, 0))
+// How much air a space plane flies through: none at all on the moon and on worlds that hardly have any
+const airAt = y => aloft(y) ? world.card?.air > .05 ? world.card.air : 0 : 1
+// And what it does. thin: 1 at the ground, less with every bit of height and never quite nothing, over a small world sooner than at home.
+// drag: the share of its speed that every unit of the way costs, so twice as fast is four times the brake. 7.5 is how many times over the whole depth of it could stop a plane
+const airOf = y => { const air = airAt(y), up = aloft(y) ? y - MOON : y, deep = aloft(y) ? 700 + 1300 * Math.min(air, 1.2) : 5000, thin = Math.exp(-Math.max(0, up) / deep); return { air, thin, drag: air && 7.5 * Math.sqrt(air) / deep * thin } }
+// Where there is no air a full throttle eases off by itself as the ground comes near, or nobody would ever land there
+export const topAt = y => WARP * (aloft(y) && !airAt(y) ? Math.exp(clamp((y - MOON) / 1600 - 2, -2, 0)) : 1)
 const LIFT = 0.0085, A_STALL = 0.31, A0 = 0.04, V_STALL = 58, V_LIFT = 68, ROLL_T = 1.1
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x) }
@@ -68,7 +73,7 @@ export const JETS = {
   30: { stand: 1.6, thrust: 2.2, roll: 1.2, pitch: 1.1, slick: .2, hyper: 620, orbit: true, swim: true, nimble: .9, cruise: 260, tip: [5.2, -.7, 3.2] }, // Lantern
   31: { stand: 2, thrust: 2.5, roll: .9, pitch: .95, slick: .2, hyper: 700, orbit: true, warm: true, nimble: .8, cruise: 280, tip: [5, -.1, 2.6] }, // Salamander
   // any: flies in air as it does in space, any way up and any way round, and can stop dead
-  32: { stand: 1.1, thrust: 2.6, roll: 1.8, pitch: 1.4, slick: .1, hyper: 700, orbit: true, drift: true, any: true, agile: 1.25, nimble: 1.4, cruise: 260, tip: [4.6, .6, 1] }, // the Guest
+  32: { stand: 1.1, thrust: 2.6, roll: 1.8, pitch: 1.4, slick: .1, hyper: 700, corner: 340, orbit: true, drift: true, any: true, agile: 1.25, nimble: 1.4, cruise: 260, tip: [4.6, .6, 1] }, // the Guest
   33: { stand: 1.7, thrust: 2, slick: .2, hyper: 600, orbit: true, nimble: 1, cruise: 260, drift: false, vector: 0, tip: [4.7, 0, 2] }, // a Stray: strays.js fills this in
   // plum: burns purple. guard: hull points its shield holds, instead of 60
   34: { stand: 1.7, thrust: 5.5, roll: 2.5, pitch: 2, vector: 1, slick: .05, hyper: 2600, corner: 380, orbit: true, drift: true, nimble: 2.6, agile: 2.4, cruise: 380, warp: true, power: 5, gatling: true, plum: true, guard: 400, tip: [5.75, .1, 4.3] }, // Shrike
@@ -164,9 +169,11 @@ export class Flight {
     this.was.copy(this.q)
     this.vel.y += this.sink; let v = this.vel.length(); if (this.drifting && v > .5) { this.pos.addScaledVector(this.vel, DT); this.vel.y -= this.sink; this.retro *= .8; return Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false }) } // engines off the path: it keeps going, whatever the nose looks at
     if (v > .5) lv.copy(this.vel).divideScalar(v).lerp(f, 1 - Math.exp(-5 * agile ** 2 * DT)).normalize(); else lv.copy(f); if (lv.lengthSq() < .5) lv.copy(f)
-    const thick = Math.min(this.air ?? Infinity, top < WARP * agile ? top : Infinity), drag = Math.max(0, v - thick) // faster than the air lets it: that takes it down, not the brakes
-    this.retro += ((drag > 40 ? 0 : clamp((v - want - 4) / 60, 0, 1)) - this.retro) * .2
-    v += clamp(want - v, -((1900 + Math.max(0, v - top) * 2) * agile + drag * 8) * DT, (1500 * agile + 9000 * this.burn) * DT)
+    const { air, thin, drag } = airOf(this.pos.y), { hyper = 300, corner = hyper * .8 } = this.spec, thick = air || !aloft(this.pos.y) ? Infinity : Math.min(this.air ?? Infinity, top < WARP * agile ? top : Infinity), over = Math.max(0, v - thick)
+    this.retro += ((over > 40 ? 0 : clamp((v - want - 4) / 60, 0, 1)) - this.retro) * .2
+    // Deep in the air it has only what its engines breathe, which is enough for the speed it flies at home, and the thruster comes on as that thins out
+    const rocket = 1500 * agile + 9000 * this.burn, push = air ? drag * Math.min(900 * agile * this.throttle ** 2, corner / air ** .35) ** 2 + rocket * (this.burst > 0 ? 1 : (1 - thin) ** 3) : rocket
+    v += clamp(want - v, -((1900 + Math.max(0, v - top) * 2) * agile + over * 8) * DT, push * DT); v /= 1 + drag * v * DT
     const weight = aloft(this.pos.y) && !this.sunk ? 1 - ease((this.pos.y - MOON - 500) / 3000) : 0; this.sink += clamp(24 * weight * (1 - ease((v - 20) / 90)) - this.sink, -20 * DT, G * (world.card?.g ?? 1 / 6) * DT)
     const turned = axis.copy(this.vel).normalize().angleTo(lv); this.pulling += (Math.min(60, 1 + turned / DT * v / G) - this.pulling) * .1; this.vel.copy(lv).multiplyScalar(v); this.vel.y -= this.sink; this.pos.addScaledVector(this.vel, DT)
     Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false })
@@ -253,11 +260,11 @@ export class Flight {
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
     const wide = Math.max(x, loose * (round + A0) / A_STALL) // counts past straight backwards too
-    const drag = glide * (bent ? 1 + fold.drag * bent : 1) * ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) * (1 - .96 * dogfight) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * Math.min(27, (a / brisk) ** 3) : 0) // broadside on, the air only holds a jet up once it is falling
+    const drag = glide * (bent ? 1 + fold.drag * bent : 1) * ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) * (1 - .96 * dogfight) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * Math.min(this.spec.orbit ? 2 : 27, (a / brisk) ** 3) : 0) // broadside on, the air only holds a jet up once it is falling
     acc.set(0, -grav, 0).addScaledVector(f, power * Math.pow(pull ? 1 : burn(this), 1.4) * (nimble && !this.kick && !dogfight ? 1 - .85 * ease((this.g - 4) / 6) * ease((a - 110) / 40) : 1) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)
-    if (this.spec.orbit) { const most = Math.max(topAt(this.pos.y) * (this.spec.agile ?? 1), brisk * 1.2); if (v > most) this.vel.multiplyScalar(1 - (1 - most / v) * 8 * DT) } // in from space: the air takes the rest off
+    if (this.spec.orbit && v > brisk) this.vel.multiplyScalar(1 / (1 + airOf(this.pos.y).drag * (v - brisk ** 2 / v) * DT)) // in from space, faster than the engines hold: the same air as in coast()
     this.pos.addScaledVector(this.vel, DT)
     axis.set(this.pr, -this.yr, -this.rr)
     const w = axis.length()
