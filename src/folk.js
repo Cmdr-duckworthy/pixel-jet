@@ -65,6 +65,7 @@ export function stepFolk(t, dt, p, riders, level) { // riders: every jet and tan
   let n = 0; const m = crowd.instanceMatrix.array, mo = moods.array, cols = crowd.instanceColor.array
   for (const list of here) for (const o of list) {
     if (o.gone > 0) { o.gone -= dt; continue }
+    if (life.pit(o.px, o.pz)) continue
     if (n >= MOST || !o.late && o.id * 7 % 1 > about) continue
     // Who is the closest, and is that too close?
     let best = 1e9, who = null; for (const r of riders) { const d = Math.hypot(r.pos.x - o.px, r.pos.y - o.py, r.pos.z - o.pz); if (d < best) { best = d; who = r } }

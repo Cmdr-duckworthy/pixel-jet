@@ -38,6 +38,7 @@ const carAt = (i, c) => { // c: the city
   const l = LANES[i / EACH | 0], n = i % EACH, L = l.half * 2, s = ((n + hash(l.id, n, 92) * .6) / EACH * L + life.t * l.v) % L - l.half, u = s * l.dir
   pose.s = clamp((l.half - Math.abs(s)) / 20, 0, 1); pose.a = l.along ? (l.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : l.dir > 0 ? Math.PI : 0
   if (l.along) { pose.x = c.x + u; pose.z = l.line + c.z - CITY.z } else { pose.x = l.line + c.x - CITY.x; pose.z = c.z + u }
+  if (life.pit(pose.x, pose.z)) pose.s = 0
   return pose
 }
 const plate = (i, c) => i + CARS * CITIES.indexOf(c)

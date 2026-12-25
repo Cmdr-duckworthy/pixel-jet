@@ -38,7 +38,7 @@ function highway(p) { // along the hard shoulder from whichever side the road is
   return best.length > 9 ? best : null
 }
 function call(p, r) {
-  if (r < 8 || p.y - surface(p.x, p.z) > 60) return
+  if (r < 8 || p.y - surface(p.x, p.z) > 60 || life.pit(p.x, p.z)) return
   const old = jobs.find(j => Math.hypot(j.p.x - p.x, j.p.z - p.z) < 140); if (old) { old.burn = Math.max(old.burn, 24); old.home = false; return }
   const way = street(p) ?? highway(p); if (!way) return
   if (jobs.length >= JOBS) { const far = jobs.reduce((a, b) => a.d > b.d ? a : b); if (far.d < 900) return; jobs.splice(jobs.indexOf(far), 1) } // nobody left to send

@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { Build } from './jet.js'
 import { box, many, put, gone } from './life.js'
-import { chunks, edits, missing, rebuildTo, packMissing, fillCrater, surface, site, BW, BH, SIZE } from './world.js'
+import { chunks, edits, missing, rebuildTo, packMissing, fillCrater, surface, site, inPit, BW, BH, SIZE } from './world.js'
 import { CITY, cityDist, strip, baseDist, ss } from './height.js'
 import { skyTime } from './render.js'
 import { tell, puff } from './fx.js'
@@ -26,7 +26,7 @@ const placed = j => { if (j.next === undefined) return; const p = spot(j.b, j.ne
 function look(p, mine) { // which buildings this game takes care of
   const now = skyTime.value, list = []
   for (const c of chunks.values()) if (c.edit?.blocks.size) for (const b of c.buildings) {
-    if (b.alive === b.nx * b.nz * b.ny || now - (c.edit.hit?.get(b.base) ?? -1e9) < rebuild.WAIT) continue
+    if (b.alive === b.nx * b.nz * b.ny || now - (c.edit.hit?.get(b.base) ?? -1e9) < rebuild.WAIT || inPit(b.x, b.z)) continue // nobody builds in the Tsar Bomba's pit
     const d = Math.hypot(b.x - p.x, b.z - p.z), k = id(c, b), j = rebuild.jobs.get(k); if (d > REACH || !mine(b.x, b.z) || gone('c' + k) || j && !j.mine && j.t < 12) continue
     list.push({ c, b, k, d: d - (j ? 400 : 0) }) // whatever they have started comes first
   }
@@ -35,7 +35,7 @@ function look(p, mine) { // which buildings this game takes care of
   for (const [k, j] of rebuild.jobs) if (j.mine && !keep.has(k) || !j.mine && j.t > 12 || chunks.get(j.c.k) !== j.c || !missing(j.c, j.b).length || now - (j.c.edit.hit?.get(j.b.base) ?? -1e9) < 5) rebuild.jobs.delete(k)
   for (const c of chunks.values()) for (const q of c.edit?.craters ?? []) { // one crater at a time, once everything around it stands
     if (Math.floor(q.x / 480) !== c.cx || Math.floor(q.z / 480) !== c.cz) continue
-    q.t ??= now; if (now - q.t < rebuild.WAIT || !mine(q.x, q.z)) continue
+    q.t ??= now; if (now - q.t < rebuild.WAIT || inPit(q.x, q.z) || !mine(q.x, q.z)) continue
     const near = c.buildings.filter(b => Math.hypot((b.x + b.x1) / 2 - q.x, (b.z + b.z1) / 2 - q.z) < 90)
     if (!near.length && cityDist(q.x, q.z) > CITY.r || near.some(b => b.alive < b.nx * b.nz * b.ny)) continue
     tell('v', q.x, q.z); return fillCrater(q.x, q.z)
