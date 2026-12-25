@@ -263,6 +263,7 @@ COCKPITS[31] = { ...COCKPITS[14], T: { panel: '#3a3038', edge: '#d9733c', deep: 
 COCKPITS[34] = { ...COCKPITS[14], T: { panel: '#343846', edge: '#757e8a', deep: '#15141c', label: '#e08af0' } }
 COCKPITS[32] = { ...COCKPITS[14], T: { panel: '#cfc6d8', edge: '#f4f1e4', deep: '#4a4460', label: '#4a4460' } }
 COCKPITS[33] = { ...COCKPITS[14], T: { panel: '#5f5346', edge: '#b8905a', deep: '#2a2430', label: '#f0d8a0' } }
+COCKPITS[35] = { ...COCKPITS[9], T: { ...COCKPITS[9].T, panel: '#2f7f7c', edge: '#6fb8ae', deep: '#1a3a40', label: '#e6f0e0' } } // Tupolev's blue-green
 const made = {}
 export const cockpitOf = f => COCKPITS[f.ride] ?? COCKPITS[0]
 export function drawCockpit(s, input) { // s: the flight and its figures

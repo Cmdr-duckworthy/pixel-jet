@@ -34,6 +34,7 @@ export const PLANES = [
   { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
   { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: 'I DID NOT ORDER THIS. THE RECEIPT IS DATED NEXT YEAR.', mood: 'worried' }, // after three other stars
   { ride: 34, name: 'Shrike', job: 'Too much', space: true, cost: 20000000, rate: 900000, open: c => c.own.includes(22), says: 'I ASKED WHO SIGNED FOR THIS. EVERYBODY LEFT THE ROOM.', mood: 'worried' }, // the last one of all
+  { ride: 35, name: 'Tu-95V', job: 'One very big bomb', cost: 2500000, rate: 90000, extra: true, says: 'EIGHT PROPELLERS. ONE BOMB. PLEASE DO NOT PARK IT NEAR MY LUNCH.', mood: 'worried' },
   { ride: 32, name: 'Guest', job: 'Any way up', space: true, cost: 0, rate: 250000, extra: true, open: () => false, says: 'NO NOSE. NO TAIL. SO WHICH END DO I WASH.', mood: 'worried' }, // a present, see visitors.js
   { ride: 33, name: 'Stray', job: 'Only one ever built', space: true, cost: 400000, rate: 200000, extra: true, stray: true, open: c => c.strays.l.length > 0, says: 'NO MAKER. NO PLATE. SOMEBODY LOVED IT, THOUGH.', mood: 'smug' }, // any of them, see strays.js
 ]
@@ -277,6 +278,8 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
   const far_ = farYards(c.yards), n = int(far_.length); for (let i = 0; i < n; i++) { const p = far_[i] ?? 0, x = int(Math.floor(p / 8)), w = d(p % 8, 8); o.yards[x * 8 + w] = list(c.yards[p] ?? [], v => d(v, TOP)) }
   if (!more()) return o // a code from before the Shrike
   const last = d(c.own.includes(34) ? c.at === 34 ? 2 : 1 : 0, 3); if (last) o.own.push(34); if (last > 1) o.at = 34
+  if (!more()) return o // a code from before the Tu-95V
+  const bear = d(c.own.includes(35) ? c.at === 35 ? 2 : 1 : 0, 3); if (bear) o.own.push(35); if (bear > 1) o.at = 35
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }

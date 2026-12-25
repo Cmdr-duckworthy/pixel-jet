@@ -5,7 +5,7 @@ import { missileMesh, TIPS } from './jet.js'
 import { vapour, HIGH } from './flight.js'
 import { aloft, bomb } from './lunar.js'
 import { offHull } from './tank.js'
-import { surface, ground, solid as hard, blockAt, BH, treeAt, killBlock, fellTree, blast, detail } from './world.js'
+import { surface, ground, solid as hard, blockAt, BH, treeAt, killBlock, fellTree, blast, detail, SHOCK } from './world.js'
 import { topple, stepRubble, clearRubble } from './rubble.js'
 import { fling, stepFling } from './fling.js'
 import { wear, stepWear } from './wear.js'
@@ -72,17 +72,17 @@ class Pool {
   flush(n) { this.mesh.count = n; upload(n, this.mesh.instanceMatrix, this.mesh.instanceColor) }
 }
 // Smoke and fire are flat discs facing the camera: hard colour bands, ordered dithering, no blending.
-class Puffs extends Pool {
-  constructor(n) {
+export class Puffs extends Pool {
+  constructor(n, haze = 500, lost = 2750) { // haze, lost: where it starts to fade into the sky, and where it is gone
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2, 2)); g.instanceCount = 0
     super(n, null, g)
     for (const [k, w] of [['iPos', 4], ['iInfo', 3], ['iCol', 3]]) { g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(n * w), w)); this[k] = g.attributes[k] }
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { sky: skyUniform },
+      uniforms: { sky: skyUniform, reach: { value: new THREE.Vector2(haze, lost) } },
       vertexShader: `attribute vec4 iPos;attribute vec3 iInfo,iCol;varying vec2 p;varying vec3 vI,vC,vP,vS;
       void main(){p=position.xy;vI=iInfo;vC=iCol;vP=iPos.xyz-cameraPosition;vS=mat3(viewMatrix)*vec3(${SUN.toArray().map(x => x.toFixed(3))});
       vec4 m=viewMatrix*vec4(iPos.xyz,1.);m.xy+=p*iPos.w;gl_Position=projectionMatrix*m;}`,
-      fragmentShader: `varying vec2 p;varying vec3 vI,vC,vP,vS;${NOISE}${SKY}
+      fragmentShader: `varying vec2 p;varying vec3 vI,vC,vP,vS;uniform vec2 reach;${NOISE}${SKY}
       void main(){
         float t=vI.x,seed=vI.y,a=atan(p.y,p.x),b=bayer(gl_FragCoord.xy);
         float r=length(p)*(1.+(sin(a*5.+seed)+sin(a*8.-seed*2.)*.6)*(vI.z>.5?.025:.06))*1.08;
@@ -97,7 +97,7 @@ class Puffs extends Pool {
           c=vC*(l>.62?vec3(1.):l>.38?vec3(.72,.62,.74):vec3(.42,.36,.52))*sky[12].y;
           if(b>(1.-t)*1.7-smoothstep(.7,1.,r)*.35)discard;
         }
-        float d=length(vP);gl_FragColor=vec4(bank(mix(c,skyCol(vP/d),smoothstep(500.,2750.,d)),vP/d,d),1.);
+        float d=length(vP);gl_FragColor=vec4(bank(mix(c,skyCol(vP/d),smoothstep(reach.x,reach.y,d)),vP/d,d),1.);
       }`,
     }))
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh)
@@ -139,6 +139,7 @@ const fell = (d, own, gen) => {
   topple(d, (p, color, speed) => { if (own) crush(p); land(p, color, speed) }, (p, h) => { if (left > 0) { left--; breakBlock(h, false, d => fell(d, true, gen + 1)) } return true })
 }
 const crush = p => { for (const e of foes) if (!e.friend && e.p.distanceToSquared(p) < 150) { mark(e, p); blame('RUBBLE', () => wreck(e, 50)) } }
+const vastFall = d => { hooks.feat('block', d.hit.length + d.fall.length); fell(d, false, 0) } // scored once for the whole city, in explode()
 export const onFall = d => fell(d, true, 0), ghostFall = d => fell(d, false, 0)
 
 export function shards(b, vel) { // glass out of every side of a building
@@ -149,6 +150,8 @@ export function shards(b, vel) { // glass out of every side of a building
   }
 }
 const few = n => Math.ceil(n * (1 - detail.level * .2)) // less of everything on a slow device
+export const glare = { k: 0 } // how white the screen is from the flash of the Tsar Bomba
+const VAST = 600 // a blast bigger than this is the Tsar Bomba's, see tsar.js
 const embers = [] // burning ground left by explosions
 export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
@@ -190,21 +193,23 @@ function burst(d, wet) { // a car, a wagon or a piece of a ship goes up in flame
   smoke(d.x, d.y + 3, d.z, d.r * .6, 4, 0x5a5070, 9)
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
-  mine = !byFoe; const up = p.y > HIGH; if (up && damage && aloft(p.y) && p.y - surface(p.x, p.z, p.y) < r * .5) bomb(p.x, p.z, r * .62); if (damage && !up) blast(p, r, byFoe === 'net' ? ghostFall : onFall); mine = true
+  mine = !byFoe; const up = p.y > HIGH; if (up && damage && aloft(p.y) && p.y - surface(p.x, p.z, p.y) < r * .5) bomb(p.x, p.z, r * .62); if (damage && !up) blast(p, r, byFoe === 'net' ? ghostFall : r > VAST ? vastFall : onFall); mine = true
   if (up) hooks.raze(p, r * .7)
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (!e.ship && gap(p, e) * (e.size ?? 1) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
-  for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
-    if (!byFoe) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); if (!d.foe) hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
+  if (r > VAST && !byFoe && !up) { hooks.score?.('BLOCKS', 800, p); hooks.crime?.(999, p) }
+  let seen = 0; for (const d of strikeLife(p, r)) { // cars, trains and ships caught in it
+    if (!byFoe && r <= VAST) { hooks.score?.('TRAFFIC', d.points ?? (d.r > 9 ? 200 : 100), d); if (!d.foe) hooks.crime?.(d.r > 9 ? 20 : 6, d); if (d.first) hooks.feat(d.first); if (d.text) say(d.text) }
+    if (r > VAST && ++seen > 16) continue // nobody can tell a hundred cars apart in there
     if (!damage || !d.body || !fling(d, p, r, burst)) burst(d)
   }
   if (!up) { life.alarm(p, r); life.rescue.call(p, r) }
-  bang(p, r, damage); hooks.boom?.(p, r, damage)
+  if (r > VAST) hooks.front(p, r); bang(p, r, damage); hooks.boom?.(p, r, damage)
 }
 export function bang(p, r, damage) { // only what it looks and sounds like
-  shove(p, r); sfx.boom(p, r); punchHole(p, r)
-  const y = surface(p.x, p.z, p.y), wet = ground(p.x, p.z) < 0 && p.y < 8
+  const vast = r > VAST; shove(p, r); if (!vast) { sfx.boom(p, r); punchHole(p, r) }
+  const y = surface(p.x, p.z, p.y), wet = ground(p.x, p.z) < 0 && (vast || p.y < 8); if (vast) return hooks.nuke(p, r, y, wet)
   for (let i = 0; i < few(10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
   for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
   for (let i = 0; i < few(40); i++) ember(p.x + R(r * .2), p.y + 4, p.z + R(r * .2), r * 1.4)
@@ -233,10 +238,10 @@ const shells = Array.from({ length: 6 }, () => {
 })
 let wave = 0
 function shove(p, r) {
-  const e = shells[wave = (wave + 1) % shells.length]; e.o.position.copy(p); e.o.material.uniforms.t.value = 0; e.r = r * 2.1; e.o.visible = true
+  const e = shells[wave = (wave + 1) % shells.length]; e.o.position.copy(p); e.o.material.uniforms.t.value = 0; e.r = r * 2.1; e.d = r > VAST ? e.r / SHOCK : r * 2.1 > 400 ? 1.6 : .5; e.o.visible = true
   for (const k of chunksPool.v) if (k.life > 0 && !k.delay) { v.subVectors(k.p, p); const d = v.length(); if (d < r * 2 && d > .1) { const f = (1 - d / r / 2) * r * 1.2 / d; k.v.x += v.x * f; k.v.z += v.z * f; k.v.y += Math.abs(v.y * f) * .4 + f * d * .35; k.v.clampLength(0, 75); k.rest = false; k.spin = R(5) } }
 }
-function stepWaves(dt) { for (const e of shells) if (e.o.visible) { const u = e.o.material.uniforms.t; u.value += dt / (e.r > 400 ? 1.6 : .5); e.o.scale.setScalar(Math.max(.1, e.r * (1 - (1 - u.value) ** 2))); if (u.value >= 1) e.o.visible = false } }
+function stepWaves(dt) { for (const e of shells) if (e.o.visible) { const u = e.o.material.uniforms.t; u.value += dt / e.d; e.o.scale.setScalar(Math.max(.1, e.r * (e.d > 2 ? u.value : 1 - (1 - u.value) ** 2))); if (u.value >= 1) e.o.visible = false } }
 
 // Guns
 const SHOTS = 96, SPEED = 950
@@ -332,8 +337,9 @@ const ARMS = [
   { name: 'SWEEP', r: 60, tip: 4, icon: 17, hit: 250, light: true, salvo: 30, ripple: .025, fan: 75, dart: true, cone: 3.2, far: 6000, cool: .6, reload: 2 }, // thirty at once, whichever way they are
   { name: 'NEEDLES', r: 50, tip: 1, icon: 18, hit: 400, beam: .16, lance: 14, wide: 1.2, cool: .5, reload: 2 },
   { name: 'NOVA', r: 420, tip: 2, icon: 19, hit: 2000, hole: 1.6, pull: 1500, cool: 1.5, reload: 3 },
+  { name: 'TSAR', r: 1100, tip: 1, icon: 20, bombs: true, count: 1, chute: true, one: true, cool: 3, reload: 45 }, // the Tu-95V's, one at a time, see tsar.js
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17], [0], [0, 9], [18], [0], [0], [15, 16], [0], [19, 20, 21], [0, 9], [0, 8], [0, 8], [0, 9, 3], [0, 9], [0, 9, 3], [0, 9], [0, 9], [0, 9, 8], [15, 16], [15, 17, 16], [22, 23, 24], [0]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
+const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17], [0], [0, 9], [18], [0], [0], [15, 16], [0], [19, 20, 21], [0, 9], [0, 8], [0, 8], [0, 9, 3], [0, 9], [0, 9, 3], [0, 9], [0, 9], [0, 9, 8], [15, 16], [15, 17, 16], [22, 23, 24], [0, 25], [0]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
@@ -348,7 +354,7 @@ export const buzz = (p, s = .35) => { rumble(p * 4, s); try { navigator.vibrate?
 function stepReel(dt) {
   for (let i = 0; i < 2; i++) { reel.v += ((reel.to - reel.pos) * 420 - reel.v * 21) * dt / 2; reel.pos += reel.v * dt / 2 }
   if (swapping > 0 && (swapping -= dt) <= 0) { swapping = 0; sfx.clunk(); jolt(.22); buzz(28) }
-  racks.forEach((k, i) => { if (!k.includes(false)) reloads[i] = 0; else if ((reloads[i] += dt) >= (AMMO[i]?.reload ?? 4)) { reloads[i] = 0; k[k.lastIndexOf(false)] = true; if (i === sel) sfx.reloaded() } })
+  racks.forEach((k, i) => { if (!k.includes(false)) reloads[i] = 0; else if ((reloads[i] += dt) >= (AMMO[i]?.reload ?? 4)) { reloads[i] = 0; AMMO[i]?.one ? k.fill(true) : k[k.lastIndexOf(false)] = true; if (i === sel) sfx.reloaded() } })
 }
 export const topUp = () => { const k = AMMO[sel].water && racks[sel], i = k ? k.indexOf(false) : -1; if (i >= 0) k[i] = true; return i } // one more tank full. Which one, or -1
 export const flying = Array.from({ length: 80 }, () => { const o = missileMesh(); o.scale.setScalar(1.5); o.visible = false; o.renderOrder = 2; scene.add(o); return { o, v: new THREE.Vector3(), to: new THREE.Vector3(), life: 0 } })
@@ -397,6 +403,7 @@ export function fireMissile(f, aim, lock) {
   }
   if (A.hole) { if (f.landed) { sfx.dry(); return false } loaded[i] = false; cool = A.cool; hooks.hole(f, A, aim, false); return true }
   if (A.beam) { if (f.landed) { sfx.dry(); return false } loaded[i] = false; cool = A.cool; hooks.beam(f, A, false); return true }
+  if (A.chute) { if (f.landed || f.pos.y > HIGH) { sfx.dry(); return false } loaded.fill(false); cool = A.cool; hooks.tsar(f, A, false); return true }
   if (A.fat && f.pos.y > HIGH && !aloft(f.pos.y)) { loaded[i] = false; cool = A.cool; sfx.clunk(); jolt(.4); hooks.orbital(f, A); return true }
   if (A.bombs || A.rockets || A.spray) { loaded[i] = false; cool = A.cool; stick(f, A, false); return true }
   if (A.salvo) {
@@ -439,6 +446,7 @@ export function ghostFire(f, id, aim, lock) { // another player's missile or she
   const A = ARMS[id]; if (!A || (A.shell && !f.spec.gun)) return
   if (A.water) return hooks.pour(f.live, 1.5, true)
   if (A.cargo) return hooks.drop(f.live, A, true)
+  if (A.chute) return hooks.tsar(f.live, A, true)
   if (A.hole) return hooks.hole(f.live, A, aim, true)
   if (A.beam) return hooks.beam(f.live, A, true)
   if (A.shell) { sfx.cannon(f.pos); shell(f.pos, f.q, f.spec, aim, A.shell, 0, true, true, A) } else if (A.bombs || A.rockets || A.spray) stick(f.live, A, true); else { sfx.launch(); launch(f, NOSE, A, aim, lock, true) }
@@ -522,14 +530,14 @@ function stepRibbons(f, alive, cam, ribbons, look, pull = alive && !f.landed && 
 export function clearRibbons() { for (const r of [...ribbons, ...tip]) for (const p of r.pts) p.a = 0 }
 
 // The black box plays in the real world: whatever is in the air waits, and what the replay stirred up is gone afterwards
-export function clearAir() { for (const p of [chunksPool, glow, puffs, tower]) for (const e of p.v) e.life = 0; for (const e of shots) e.life = 0; for (const e of shells) e.o.visible = false; embers.length = 0; clearRubble(); clearRibbons(); shake = 0 }
+export function clearAir() { hooks.settle?.(); for (const p of [chunksPool, glow, puffs, tower]) for (const e of p.v) e.life = 0; for (const e of shots) e.life = 0; for (const e of shells) e.o.visible = false; embers.length = 0; clearRubble(); clearRibbons(); shake = 0 }
 export function holdFire() {
   const kept = flying.filter(e => e.life > 0).map(e => [e, e.life]), left = sticks.splice(0), look = wearing.trail; for (const [e] of kept) { e.life = 0; e.o.visible = false } clearAir()
   return () => { clearAir(); wearing.trail = look; for (const [e, l] of kept) { e.life = l; e.o.visible = true } sticks.push(...left) }
 }
 
 export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
-  shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); news.t -= dt
+  shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); f.bare = AMMO.some((a, i) => a.one && !racks[i][0]); news.t -= dt
   player.flash = Math.max(0, player.flash - dt * 2.5); stepShield(dt, f)
   heat -= dt; cool = Math.max(0, cool - dt)
   const on = alive && firing
@@ -600,5 +608,5 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     if (Math.random() < .3) smoke(e.p.x + R(8), e.p.y + 6, e.p.z + R(8), 6, 4.5, 0x5a5070, 16)
   }
   stepRubble(dt); stepFling(dt, smoke); stepWaves(dt); stepWear(dt, smoke, fire)
-  chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); tower.step(dt, cam); stepRibbons(f, alive && !f.tank, cam, ribbons, wearing.trail); stepRibbons(f, alive, cam, tip, VAPOUR, alive && !f.tank && cam.distanceTo(f.pos) > 5 ? vapour(f) : 0) // not from the seat, they would run through the pilot's head
+  chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); tower.step(dt, cam); hooks.cloud?.(dt, cam); stepRibbons(f, alive && !f.tank, cam, ribbons, wearing.trail); stepRibbons(f, alive, cam, tip, VAPOUR, alive && !f.tank && cam.distanceTo(f.pos) > 5 ? vapour(f) : 0) // not from the seat, they would run through the pilot's head
 }

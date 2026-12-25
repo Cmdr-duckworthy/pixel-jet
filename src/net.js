@@ -77,7 +77,7 @@ function hide(p, gone) {
   const i = fx.foes.indexOf(p); if (i >= 0) fx.foes.splice(i, 1)
 }
 const nameOf = id => id === net.id ? 'YOU' : net.players.get(id)?.name ?? 'SOMEONE'
-const damage = (e, onFall = () => {}) => { if (e[0] === 'x') blast({ x: e[1], y: e[2], z: e[3] }, Math.min(e[4], 300), onFall); else redo(e, onFall) }
+const damage = (e, onFall = () => {}) => { if (e[0] === 'x') blast({ x: e[1], y: e[2], z: e[3] }, Math.min(e[4], 1100), onFall); else redo(e, onFall) }
 
 function heard(m) {
   if (m.join) { add({ id: m.join, name: m.name }); fx.say(m.name + ' JOINED'); return net.changed() }
@@ -97,7 +97,7 @@ function state(p, s) {
 }
 const at = new THREE.Vector3(), way = new THREE.Quaternion()
 function event(p, e) {
-  if (e[0] === 'x') { at.set(e[1], e[2], e[3]); fx.explode(at.clone(), Math.min(e[4], 300), !!e[5], 'net') }
+  if (e[0] === 'x') { at.set(e[1], e[2], e[3]); fx.explode(at.clone(), Math.min(e[4], 1100), !!e[5], 'net') }
   else if ('btuv'.includes(e[0])) damage(e, fx.ghostFall)
   else if (e[0] === 'f') {
     const lock = e[12] === net.id ? 'me' : e[12] > 9 ? enemy(e[12] - 10) : net.players.get(e[12]);
