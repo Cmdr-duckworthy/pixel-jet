@@ -114,6 +114,8 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     totalEmissiveRadiance+=l*sky[12].x*(1.-clamp(vE.y,0.,1.))*1.5;
   }
   c=mix(c,hex(0x33283f)*(1.+g),clamp(vE.y,0.,1.)*.85);
+  float pit=smoothstep(1.,1.5,vE.y+(b-.5)*.5); // burn over 1: the Tsar Bomba's pit, where nothing of what was there is left: churned earth, glassy black at the bottom
+  if(pit>0.){c=mix(c,mix(mix(hex(0x5a4650),hex(0xb08d78),smoothstep(.35,.65,stroke)),mix(hex(0x241d30),hex(0x443a4c),smoothstep(.3,.7,stroke)),smoothstep(.955,.99,up)*smoothstep(30.,8.,h))*(1.+g*.2),pit);totalEmissiveRadiance*=1.-pit;}
   }
   diffuseColor.rgb=c;`, 'extra')
 
@@ -238,12 +240,21 @@ export const journal = Object.assign([], { off: false })
 const note = (k, c, o) => { if (!journal.off) journal.push({ k, c, u: time.value, ...o }) }
 const editOf = k => { let e = edits.get(k); if (!e) edits.set(k, e = { craters: [], blocks: new Map(), trees: new Map() }); return e }
 
+// What the Tsar Bomba leaves: a bowl with a high rim. It stops just above the sea, or every one near the coast would be a lake. It only looks at the untouched ground, so it can be filled in again
+const PIT = 400, pits = [] // wider than this is one of those. pits: all there are, also where nothing is loaded
+function bowl(k, dx, dz, base) {
+  const a = Math.atan2(dz, dx), d = Math.hypot(dx, dz) / k.r / (1 + .05 * Math.sin(a * 3 + k.x) + .03 * Math.sin(a * 7 + k.z))
+  return (d < 1 ? -Math.min(k.depth * (1 - d * d), Math.max(0, base - 3)) : 0) + k.depth * .45 * (d < 1 ? ss(.72, 1, d) : Math.max(0, 1 - (d - 1) / .7) ** 2) * ss(-2, 8, base)
+}
+export const inPit = (x, z) => pits.some(k => Math.hypot(x - k.x, z - k.z) < k.r * 1.7)
+life.pit = inPit // life.js can't import this file
+
 function dent(c, k, dir = 1) { // apply one crater to a chunk's height grid, or with -1 fill it in again
   for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) {
     const d = Math.hypot(c.x + i * CELL - k.x, c.z + j * CELL - k.z) / k.r
     if (d > 1.7) continue
-    c.H[at2(i, j)] += dir * (d < 1 ? -k.depth * (1 - d * d) : k.depth * .22 * (1 - Math.abs(d - 1.3) / .4))
-    if (dir > 0 && i >= 0 && j >= 0 && i < N1 && j < N1) { const n = (j * N1 + i) * 4 + 1; c.extra[n] = Math.min(1, c.extra[n] + clamp(1.7 - d, 0, 1)) }
+    c.H[at2(i, j)] += dir * (k.r > PIT ? bowl(k, c.x + i * CELL - k.x, c.z + j * CELL - k.z, c.base[at2(i, j)]) : d < 1 ? -k.depth * (1 - d * d) : k.depth * .22 * (1 - Math.abs(d - 1.3) / .4))
+    if (dir > 0 && i >= 0 && j >= 0 && i < N1 && j < N1) { const n = (j * N1 + i) * 4 + 1; c.extra[n] = k.r > PIT ? Math.max(c.extra[n], 2 * ss(1.7, 1.15, d)) : Math.max(c.extra[n], Math.min(1, c.extra[n] + clamp(1.7 - d, 0, 1))) }
   }
 }
 function refreshGround(c) {
@@ -267,7 +278,8 @@ function placeTree(c, i, fall = 0) {
   qt.setFromAxisAngle(UP, t.rot)
   let y = t.y
   if (e !== undefined) { qt.premultiply(q2.setFromAxisAngle(v3.set(Math.sin(e), 0, -Math.cos(e)), -fall)); y = ground(t.x, t.z) + (fall > 1 ? .8 : 0) }
-  c.treeMesh.setMatrixAt(i, m4.compose(v3.set(t.x - c.x, y, t.z - c.z), qt, s3.set(t.s, t.s, t.s)))
+  const s = e !== undefined && inPit(t.x, t.z) ? 0 : t.s // nothing left of those in a pit
+  c.treeMesh.setMatrixAt(i, m4.compose(v3.set(t.x - c.x, y, t.z - c.z), qt, s3.set(s, s, s)))
   c.treeMesh.instanceMatrix.needsUpdate = true
 }
 const q2 = new THREE.Quaternion()
@@ -276,7 +288,7 @@ const tintBlock = (c, b, n) => c.blockMesh.setColorAt(b.base + n, col.set(b.tone
 function placeBlock(c, b, n) {
   const i = n % b.nx, j = Math.floor(n / b.nx) % b.nz, k = Math.floor(n / b.nx / b.nz), v = c.edit?.blocks.get(b.base + n)
   // Dead ground-floor blocks stay as low, scorched rubble.
-  const h = v === undefined ? BH : k === 0 ? 1.5 + v * 4 : 0
+  const h = v === undefined ? BH : k === 0 && !inPit(b.x, b.z) ? 1.5 + v * 4 : 0 // but a pit swallows it
   m4.makeScale(h ? BW : 0, h, h ? BW : 0).setPosition(b.x + (i + .5) * BW - c.x, b.y + k * BH, b.z + (j + .5) * BW - c.z)
   c.blockMesh.setMatrixAt(b.base + n, m4)
   if (v !== undefined) c.blockMesh.setColorAt(b.base + n, col.set(0x6b5c5a))
@@ -290,7 +302,7 @@ function build(cx, cz) {
     pos[n * 3] = i * CELL; pos[n * 3 + 2] = j * CELL; c.extra[n * 4] = forest(x, z) * ss(20, 60, baseDist(x, z)) * (roads.length ? ss(18, 46, clear(roads, x, z)) : 1); c.extra[n * 4 + 2] = leaf(x, z)
   }
   for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) { const x = c.x + i * CELL, z = c.z + j * CELL, h = height(x, z); c.H[at2(i, j)] = roads.length ? grade(roads, x, z, h) : h }
-  const base = c.H.slice()
+  const base = c.base = c.H.slice()
   c.sites = sites(cx, cz, roads, (x, z) => sample(base, x - c.x, z - c.z)); if (c.sites.farm) for (let j = 0, n = 0; j < N1; j++) for (let i = 0; i < N1; i++, n++) if (planted(c.sites, c.x + i * CELL, c.z + j * CELL)) c.extra[n * 4] = -1
   c.edit?.craters.forEach(e => dent(c, e))
   const g = new THREE.BufferGeometry()
@@ -421,7 +433,8 @@ export const packMissing = list => { const m = [0, 0, 0]; for (const n of list) 
 const unpackMissing = m => m.flatMap((v, i) => Array.from({ length: BITS }, (_, k) => Math.floor(v / 2 ** k) % 2 ? i * BITS + k : -1).filter(n => n >= 0))
 export const site = { built: () => {} } // rebuild.js listens in to put up a crane
 export function fillCrater(x, z, only) {
-  for (let i = Math.floor((x - 130) / SIZE); i <= Math.floor((x + 130) / SIZE); i++) for (let j = Math.floor((z - 130) / SIZE); j <= Math.floor((z + 130) / SIZE); j++) {
+  const pit = pits.findIndex(q => Math.abs(q.x - x) < .01 && Math.abs(q.z - z) < .01), R = pit < 0 ? 130 : pits.splice(pit, 1)[0].r * 1.7
+  for (let i = Math.floor((x - R) / SIZE); i <= Math.floor((x + R) / SIZE); i++) for (let j = Math.floor((z - R) / SIZE); j <= Math.floor((z + R) / SIZE); j++) {
     const k = key(i, j), c = chunks.get(k); if (only && only !== k) continue
     if (!c) { wait(k, () => fillCrater(x, z, k)); continue }
     const list = c.edit?.craters ?? [], n = list.findIndex(q => Math.abs(q.x - x) < .01 && Math.abs(q.z - z) < .01); if (n < 0) continue
@@ -450,7 +463,7 @@ export function smashWindows(p, r, shards) { // every building this close loses 
 // Damage to ground that is not loaded waits for it
 const later = new Map(), quiet = () => {}
 const wait = (k, f) => { if (!later.has(k)) later.set(k, []); later.get(k).push(f) }
-export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); due.length = falling.length = journal.length = 0; life.roads.reset() }
+export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); due.length = falling.length = journal.length = pits.length = 0; life.roads.reset() }
 export function redo(e, onFall) { // a block or tree another player destroyed: ['b', cx, cz, block, whole building] or ['t', cx, cz, tree, direction]
   if (e[0] === 'v') return fillCrater(e[1], e[2]) // ['v', x, z]: a crater filled in
   const [kind, cx, cz, n, a] = e, k = key(cx, cz), c = chunks.get(k); if (!c) return wait(k, () => redo(e, quiet))
@@ -493,6 +506,7 @@ const HUGE = 120, due = []; let now = 0
 export function blast(p, r, onFall, only) {
   if (r > HUGE && !only) {
     const at = { x: p.x, y: p.y, z: p.z }, R = r * 1.4, all = []; life.roads.hit(at, r)
+    if (r > 600 && !pits.some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r * 2)) pits.push(at.pit = { x: p.x, z: p.z, r: r * .45, depth: 170 }) // two in one place would dig below the sea
     for (let x = Math.floor((p.x - R) / SIZE); x <= Math.floor((p.x + R) / SIZE); x++) for (let z = Math.floor((p.z - R) / SIZE); z <= Math.floor((p.z + R) / SIZE); z++) all.push([x, z])
     const far = ([x, z]) => Math.hypot((x + .5) * SIZE - p.x, (z + .5) * SIZE - p.z); all.sort((a, b) => far(a) - far(b))
     for (const [x, z] of all) { const k = key(x, z), go = (f, c) => c && blast(at, r, f, c); if (chunks.has(k)) due.push({ at: r > 600 ? now + Math.max(0, far([x, z]) - SIZE / 2) / SHOCK : 0, go: () => chunks.has(k) ? go(onFall, chunks.get(k)) : wait(k, () => go(quiet, chunks.get(k))) }); else wait(k, () => go(quiet, chunks.get(k))) }
@@ -504,8 +518,8 @@ export function blast(p, r, onFall, only) {
   }
   if (!only) life.roads.hit(p, r)
   if (p.y - shaped(p.x, p.z) < r * .5) { // the untouched height, so the order of blasts never matters
-    const k = { x: p.x, z: p.z, r: r * .62, depth: r > HUGE ? 12 : r * .26 } // a wide one stays shallow, or every town by the sea would become a lake
-    for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); note('c', c.k, { q: k }); dent(c, k); refreshGround(c) }
+    const k = r > 600 ? p.pit : { x: p.x, z: p.z, r: r * .62, depth: r > HUGE ? 12 : r * .26 } // a wide one stays shallow, or every town by the sea would become a lake
+    if (k && (r <= 600 || pits.includes(k))) for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); note('c', c.k, { q: k }); dent(c, k); refreshGround(c) }
   }
   for (const c of near) {
     for (const b of c.buildings) {
