@@ -1,4 +1,4 @@
-// The two railguns: one down the middle of the station's strip, one up a ramp at the moon base. Each throws the space plane at the other, or at a world further out: the further, the faster.
+// The railguns: one down the middle of the station's strip, one up a ramp at the moon base. Each throws the space plane at the other, or at a world further out: the further, the faster.
 // main.js calls stepRail() instead of flying while gun.on, and showRail() once per picture
 import * as THREE from 'three'
 import { scene, camera, NOISE, far, warmDeep } from './render.js'
@@ -13,12 +13,12 @@ import { say, jolt, buzz } from './fx.js'
 
 const LOAD = 3, MACH = 222, MOVE = 66600, PUSH = 3600, { smoothstep, clamp } = THREE.MathUtils // seconds to load it, how fast it really moves at most (Mach 300; the worlds share one place, so the rest is streaks and waiting), and how hard it shoves on the rail
 export const mach = i => Math.round(300 * (WORLDS[Math.max(0, i)]?.far ?? 1) ** .75 / 50) * 50 // to the moon or home 300
-export const gun = { dock: null, free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false, to: 0, far: false, wait: 0, u: 0 } // stage 0: loading, 1: on the rail, 2: on the way. to: the world it aims at, 0 is the moon or home, whichever is at the other end. far: it may aim past those. dock: it is the one on a station of their own, see yard.js. wait: seconds left in the middle. u: how much of the way is done
+export const gun = { dock: null, free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false, to: 0, far: false, wait: 0, u: 0 } // stage 0: loading, 1: on the rail, 2: on the way. to: the world it aims at, 0 is the moon or home, whichever is at the other end. far: it may aim past those. dock: it is the one on a station of their own, see yard.js, or beside a colony, see ramp.js. wait: seconds left in the middle. u: how much of the way is done
 const start = new THREE.Vector3(), turn = new THREE.Quaternion(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(), look = new THREE.Matrix4(), q = new THREE.Quaternion(), O = new THREE.Vector3()
 let hum = 0
 export const canRail = f => gun.free && !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos) || !!gun.dock)
-const long = () => gun.dock ? 1130 : gun.moon ? luna.railLong : 1300
-const track = (s, out) => gun.dock ? out.copy(gun.dock.p).add(a.set(0, 0, 400 - s)) : gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
+const long = () => gun.dock ? gun.dock.long ?? 1130 : gun.moon ? luna.railLong : 1300
+const track = (s, out) => gun.dock?.rail ? gun.dock.rail(s, out) : gun.dock ? out.copy(gun.dock.p).add(a.set(0, 0, 400 - s)) : gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
 function along(s, out) { track(s, c); return track(s + 2, out).sub(c).normalize() }
 const face = (f, d, k) => { up.set(0, 1, 0).applyQuaternion(f.q); if (Math.abs(d.y) < .97) up.lerp(a.set(0, 1, 0), .04 + (gun.stage < 2 ? .9 : 0)); look.lookAt(O, d, up); f.q.slerp(q.setFromRotationMatrix(look), k) }
 const target = () => { if (gun.to) { dress(gun.to); warmDeep() } say('AIMED AT ' + (gun.to ? gun.name?.(gun.to) ?? 'A NEW WORLD' : gun.moon ? 'HOME' : 'THE MOON')) }
@@ -56,7 +56,7 @@ export function stepRail(dt, f, { punch }) {
 
 // Lights along the rails: a slow pulse, then faster and brighter as it charges. Ahead of the plane they light up as it goes
 const t = { value: 0 }, power = { value: 0 }
-const strips = (n, at, coils) => { // two lines of lights along a track, and one up each arm of its coils
+export const strips = (n, at, coils) => { // two lines of lights along a track, and one up each arm of its coils
   const p = [], s = [], A = new THREE.Vector3(), B = new THREE.Vector3()
   for (let i = 0; i < n * 25 - 1; i += 25) { at(i, A); at(i + 25, B); for (const e of [-1, 1]) for (const [o, x, l] of [[A, 5, 0], [A, 6.6, 0], [B, 6.6, 25], [A, 5, 0], [B, 6.6, 25], [B, 5, 25]]) { p.push(o.x + e * x, o.y + .8, o.z); s.push(i + l) }
     if (coils) { const l = B.distanceTo(A), y = -(B.z - A.z) / l, z = (B.y - A.y) / l, w = i % 50 ? 0 : 5; for (const e of [-1, 1]) for (const [x, h, o] of [[8.2, -3, 0], [11.2, 9, 0], [11.2, 9, 1], [8.2, -3, 0], [11.2, 9, 1], [8.2, -3, 1]]) { const k = (o - .5) * w * 2; p.push(A.x + e * x, A.y + h * y + k * z, A.z + h * z - k * y); s.push(i) } } }
