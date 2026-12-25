@@ -2,6 +2,7 @@
 import { Build, pivot, propeller, strut } from './jet.js'
 import { flip, lean, disc, arms, mirror, flap, INK, STEEL, GLASS, DEEP } from './olds.js'
 
+const folded = f => f.wings ?? f.fan ?? 0 // friends in a room and the black box carry it where the others keep their lift fan
 const HOLE = 0x1d1a2c, LINE = 0x474a68, RED = 0xd9482f, WOOD = 0xb98f63, BLACK = 0x26272f, TILE = 0x3a3b45
 // What nearly all of them share. T: the colours of the top, the shaded parts and the belly
 const kit = (mat, [LIT, MID, LOW]) => {
@@ -136,7 +137,7 @@ const SHAPE = {
       .wing([[.4, -3.2], [.9, -2.4], [2.2, -.2], [2.3, 2.1], [1.6, 3.3], [.4, 3.6]], .16, .16).wing([[.2, 2], [1.5, 2], [1.4, 4.6], [.2, 5]], -.02, .22, 0, T[1])
       .fin([[0, 2.3], [1.9, 3.8], [1.95, 4.5], [0, 4.4]], { x: 1.2, tilt: .08 }).fin([[1.5, 3.5], [1.95, 3.82], [1.98, 4.52], [1.5, 4.5]], { x: 1.2, tilt: .08, h: .18, top: INK, bot: INK }).rud([[.1, 4.4], [1.8, 4.5], [1.8, 4.85], [.1, 4.85]], { x: 1.2, tilt: .08 })
       .tail([[1.5, 3.5], [3.3, 4.9], [3.2, 5.6], [1.5, 5.5]], -.05, 4.4)
-    mirror(s => { const m = pivot(new Build().slab(flip(out, s), .24, .13, T[0], T[2]).edge(flip(out.slice(0, 2), s), .22, .25, .15, 0xf3f6fa, T[1]).slab(flip([[2.2, 1.5], [5.6, 1.26], [5.6, 1.5], [2.2, 1.75]], s), .25, .12, T[1], T[2]).mesh(mat), s * 1.8, 0, .3); let a = 0; k.surf.push({ m, move(f) { const to = f.landed ? 0 : Math.max(0, Math.min(1, (f.speed - 170) / 110)) * .82; a += (to - a) * .06; m.rotation.y = -s * a } }) }) // folded back as it speeds up
+    mirror(s => { const m = pivot(new Build().slab(flip(out, s), .24, .13, T[0], T[2]).edge(flip(out.slice(0, 2), s), .22, .25, .15, 0xf3f6fa, T[1]).slab(flip([[2.2, 1.5], [5.6, 1.26], [5.6, 1.5], [2.2, 1.75]], s), .25, .12, T[1], T[2]).mesh(mat), s * 1.8, 0, .3); k.surf.push({ m, move(f) { m.rotation.y = -s * .82 * folded(f) } }) }) // folded back as it speeds up
     return k.end([[1.15, -.95, .4], [1.7, -.6, -.2], [2.3, -.3, .5]], [[-1.15, 5.3, .9], [1.15, 5.3, .9]], { low: -.18 })
   },
   'F-15 Eagle'(mat, T) {
@@ -273,7 +274,7 @@ const SHAPE = {
     mirror(s => { for (let i = 0; i < 6; i++) disc(k.b, 0, 0, -4.4 + i * 1.05, .2, [W], ([x, h, z]) => [s * (.885 + h), .2 + x, z]) })
     mirror(s => {
       const b = new Build().loft([[3.2, .2, -.3, -.7], [4.4, .22, -.26, -.7], [7.6, .14, -.36, -.62]], T[0], T[1], s * 3.7).slab([[0, 5.4], [1.5, 6.8], [1.5, 7.7], [0, 7.7]], 0, .16, T[0], T[1], ([a, t, z]) => [s * 3.7 + t, -.4 + a, z]).slab([[0, 6.2], [-.8, 6.9], [-.8, 7.6], [0, 7.6]], 0, .14, T[1], T[1], ([a, t, z]) => [s * 3.7 + t, -.6 + a, z]).slab(flip([[3.8, 6.3], [4.9, 6.9], [4.9, 7.6], [3.8, 7.6]], s), -.45, .12, T[0], T[1]).slab([[.9, 6.24], [1.52, 6.82], [1.52, 7.72], [.9, 7.72]], 0, .18, 0x4f8cb8, 0x4f8cb8, ([a, t, z]) => [s * 3.7 + t, -.4 + a, z])
-      const m = pivot(b.mesh(mat), 0, -.5, 3.9); let a = 0; k.surf.push({ m, move(f) { a += ((!f.landed && f.throttle < .05 && f.pos.y > 9000 ? 1.05 : 0) - a) * .03; m.rotation.x = -a } })
+      const m = pivot(b.mesh(mat), 0, -.5, 3.9); k.surf.push({ m, move(f) { m.rotation.x = -1.05 * folded(f) } })
     })
     return k.end([[1.4, -.85, .6], [2, -.85, 1.2], [2.6, -.85, 1.8]], [[0, 5.3, 1.1]], { low: .04 }, .55)
   },

@@ -261,7 +261,7 @@ export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch
   if ($('b-out').hidden === !!out) $('b-out').hidden = !out
   const lone = !wing || phone && innerWidth > innerHeight; if ($('b-wing').hidden !== !!lone) $('b-wing').hidden = !!lone // the phone lies there. It is in the menu too
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
-  const h = $('b-hover'); const there = !!(f.spec.stovl || f.spec.heli || board); if (h.hidden === there) h.hidden = !there; if (there) { const s = board ? board : f.spec.heli ? winch ? 'Reel in' : 'Winch' : f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
+  const h = $('b-hover'); const there = !!(f.spec.stovl || f.spec.heli || f.spec.fold || board); if (h.hidden === there) h.hidden = !there; if (there) { const s = board ? board : f.spec.heli ? winch ? 'Reel in' : 'Winch' : f.spec.fold ? f.spec.fold.does[Math.round(f.fold ?? f.wings)] : f.landed ? 'Lift off' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }
   coach(f); const k = `scaleY(${f.throttle.toFixed(3)})`; if (k !== filled) $('fill').style.transform = filled = k
   if ($('b-guns').textContent !== trigger) { $('b-guns').textContent = trigger; $('b-guns').classList.toggle('hot', trigger === 'Eject') }
   if ($('b-missile').textContent !== ammo) $('b-missile').textContent = ammo

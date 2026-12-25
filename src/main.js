@@ -203,6 +203,7 @@ function act(code) {
   if (code === 'KeyH' && canBoard()) return board()
   if (code === 'KeyH' && !dead && f.spec.heli) return toggleWinch(f)
   if (code === 'KeyH' && !dead && f.toggleHover?.()) { sfx.clunk(); if (f.hover) sfx.whoosh(); fx.buzz(30); punch(4) }
+  if (code === 'KeyH' && !dead && f.toggleFold?.()) { sfx.clunk(); fx.buzz(30) }
   if (code === 'KeyX') fx.swapAmmo(1)
   if (code === 'KeyZ') fx.swapAmmo(-1)
   if (code.startsWith('Digit')) code[5] < 4 ? fx.swapTo(code[5] - 1) : wave(code[5] - 4)
@@ -228,11 +229,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) sleep
 addEventListener('pointerdown', () => { active = true; if (replay.on) skipReplay() }, true)
 let stick = -9, pulled = [-9, -9]
 const slam = up => { if (t - pulled[up] < .3 && !dead && !down.on && !f.tank && !f.hovering && !f.spec.heli) f[f.cut > 0 ? 'lever' : 'throttle'] = up; pulled[up] = t } // hovering, the triggers go up and down instead
+const ability = () => f.spec.stovl || f.spec.fold || f.spec.heli || f.spec.rocket || canBurst(f) || drifts() // what this plane can do that others can't: press the right stick. The zoom is on d-pad down for as long
+const stepZoom = () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }
 const padButtons = { // standard layout: bottom, right, left and top buttons, then L1 and R1
   0: () => act('Space'), 10: () => { if (t - stick < .5) act('KeyJ'); stick = t }, // pressing the left stick twice ejects
   1: () => !dead && !f.tank && f.startBarrel(gp.x < -.05 ? -1 : 1), 2: () => act('KeyF'), 3: () => act('KeyC'),
-  4: () => act('KeyZ'), 5: () => act('KeyX'), 6: () => slam(0), 7: () => slam(1), 8: () => act(net.on ? 'Signal' : front.on ? 'KeyB' : 'KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => act(f.spec.stovl || f.spec.heli || f.spec.rocket || canBoard() || canRail(f) || canPlant(f) || canName() || walk.on || f.spec.foot || tow.ready || canTow(f) || canBurst(f) || drifts() || career.on && home(f) ? 'KeyH' : 'KeyG'), 14: () => (career.on || quest.stage === 'ring') && act('KeyT'), // otherwise d-pad left only turns the nose
-  11: () => { orbit.zoom = orbit.zoom < -.5 ? 0 : orbit.zoom > .5 ? -1 : 1 }, // d-pad up, and pressing the right stick
+  4: () => act('KeyZ'), 5: () => act('KeyX'), 6: () => slam(0), 7: () => slam(1), 8: () => act(net.on ? 'Signal' : front.on ? 'KeyB' : 'KeyR'), 9: () => act('KeyP'), 12: () => act('KeyV'), 13: () => canBoard() || canRail(f) || canPlant(f) || canName() || walk.on || f.spec.foot || tow.ready || canTow(f) || career.on && home(f) ? act('KeyH') : ability() ? stepZoom() : act('KeyG'), 14: () => (career.on || quest.stage === 'ring') && act('KeyT'), // otherwise d-pad left only turns the nose
+  11: () => ability() ? act('KeyH') : stepZoom(),
 }
 const CARD = { 0: () => fireCard(f), 1: shutCard, 14: () => turnCard(-1), 15: () => turnCard(1) }, ringing = () => quest.stage === 'ring' || phone.ring; setupCard(() => fireCard(f)); setupWarp(RIDES.find(r => r.f.spec.warp).model.o, RIDES[34].model.o); for (const r of RIDES) if (r.f.spec.orbit) setupShield(r)
 const padHooks = { press: i => { if (tape.on) ({ 0: playTape, 1: closeTape, 9: closeTape, 2: keepFlight, 14: () => seekTape(tape.u - 2), 15: () => seekTape(tape.u + 2) })[i]?.(); else if (photo.on) [() => act('Space'), closePhoto][i === 9 ? 1 : i]?.(); else if (document.body.classList.contains('signals') && i > 0 && i < 4) wave([2, 3, 1].indexOf(i)); else if (card.on && !title && i in CARD && !(i === 14 && ringing())) CARD[i](); else if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }

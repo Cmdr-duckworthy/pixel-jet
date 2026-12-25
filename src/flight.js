@@ -92,11 +92,15 @@ export class Flight {
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
     this.flat = this.q.clone(); this.was = this.q.clone() // coast(): the way it points, without the lean, and how it was left
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, whirl: 0, sr: 0, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, strain: 0, spun: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, whirl: 0, sr: 0, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, strain: 0, spun: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity, fold: undefined, wings: this.spec.fold ? 0 : undefined })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
   power(throttle) {
+    const { fold } = this.spec; if (fold) {
+      const to = fold.to(this); if (this.fold === Math.round(to)) this.fold = undefined // it would do the same by itself by now, so it takes over again
+      this.wings += ((this.fold ?? to) - this.wings) * (1 - Math.exp(-3.5 * DT))
+    }
     if (!(this.cut > 0)) return this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
     this.lever = clamp(this.lever + throttle * 0.6 * DT, 0, 1); this.cut = Math.max(0, this.cut - DT); this.throttle = this.cut ? 0 : this.lever
   }
@@ -109,6 +113,11 @@ export class Flight {
     if (this.landed) { this.landed = false; this.fan = 1; this.rise = 2; this.pos.y += .5; this.vel.y = 4 } // straight up
     else if (!this.hover) this.throttle = 1
     this.barrel = 0; return true
+  }
+  // Wings or a tail that fold: by hand it stays the other way until it would have gone there by itself
+  toggleFold() {
+    if (!this.spec.fold) return false
+    this.fold = 1 - Math.round(this.fold ?? this.spec.fold.to(this)); return true
   }
   // pitch -1 = forwards, roll = turn, yaw = slide sideways, throttle = up and down; hands off holds it still
   float({ pitch, roll, yaw, throttle }) {
@@ -176,7 +185,7 @@ export class Flight {
     else if (this.throttle < .04) { this.shut = true; this.kick = 0 }
     else if (this.shut && this.throttle > (this.wheels || this.speed > 75 ? .5 : .12)) { this.shut = false; this.kick = .9 }
     else this.kick = Math.max(0, this.kick - DT)
-    const { slow } = this.spec, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
+    const { slow, fold } = this.spec, bent = fold ? this.wings - (fold.off ? fold.to(this) : 0) : 0, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
     const there = aloft(this.pos.y) && world.card, W = G * (there ? there.g : 1), high = this.pos.y - (there ? MOON : 0) // on another world things weigh less and the air holds up less
     lv.copy(this.vel).applyQuaternion(iq.copy(this.q).invert())
     const aoa = Math.atan2(-lv.y, -lv.z), slip = Math.atan2(lv.x, -lv.z)
@@ -195,6 +204,7 @@ export class Flight {
     this.flip = clamp(this.flip + (this.armed > .25 ? 4 : -3) * DT, 0, 1)
     const round = aoa < -1.5 ? aoa + 2 * Math.PI : aoa, loose = this.loose = vector && this.barrel <= 0 ? ease((round - .4) / .4) : 0, nozzles = Math.max(this.flip, loose)
     if (this.spec.hop) lift *= .25 + .75 * ease((this.throttle - .1) / .3)
+    if (bent) lift *= 1 + fold.lift * bent
     lift *= 1 - loose // sideways or backwards through the air the wings carry nothing
     const { whip = 0, gyro = 0 } = this.spec; this.strain = x > .85 && a < whip && !this.wheels && this.spun <= 0 && this.away <= 0 ? this.strain + DT : 0; if (this.strain > .4) { this.spun = this.spec.spin; this.spunDir = roll < 0 ? -1 : 1 }
     if (this.spun > 0) { this.spun -= DT; lift *= .3 }
@@ -238,7 +248,7 @@ export class Flight {
 
     const load = this.barrel > 0 ? 2 : this.g, hold = ease((a - 66) / 26) // turning costs less speed than it should, so a fight does not end in a stall
     const wide = Math.max(x, loose * (round + A0) / A_STALL) // counts past straight backwards too
-    const drag = glide * ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) * (1 - .96 * dogfight) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * Math.min(27, (a / brisk) ** 3) : 0) // broadside on, the air only holds a jet up once it is falling
+    const drag = glide * (bent ? 1 + fold.drag * bent : 1) * ((0.00078 + 0.0006 * this.gear) * (1 + (slick - 1) * ease((a - 180) / 250)) * a * a * air + 0.42 * load * load * (1 - .5 * hold) * (1 - .96 * dogfight) + (wide > 1 ? Math.min((wide - 1) * 25, 55) * (1 - nozzles * (1 - Math.min(1, (a / 100) ** 2))) : 0)) * slow + (hyper ? power * Math.min(27, (a / brisk) ** 3) : 0) // broadside on, the air only holds a jet up once it is falling
     acc.set(0, -grav, 0).addScaledVector(f, power * Math.pow(pull ? 1 : burn(this), 1.4) * (nimble && !this.kick && !dogfight ? 1 - .85 * ease((this.g - 4) / 6) * ease((a - 110) / 40) : 1) + (this.kick > 0 ? clamp((95 - this.vel.dot(f)) * 4, 0, 110) : 0))
       .addScaledVector(u, lift).addScaledVector(this.vel, (Math.max(lift, 0) * Math.sin(Math.max(aoa, 0)) * .75 * hold - drag) / v).addScaledVector(r, this.barrel > 0 ? 0 : -lv.x * 1.5)
     this.vel.addScaledVector(acc, DT)

@@ -39,5 +39,12 @@ await g(() => { game.cockpit = true; run(60) }); await shot('fastseat')
   await q.tap('#t-start'); await q.screenshot({ path: process.env.HOME + '/shots/j-phonepick.png' }); await q.locator('[name=pick][value="5"]').scrollIntoViewIfNeeded(); await q.locator('#t-pick label:has([value="5"])').tap(); await q.tap('#t-play'); await q.evaluate(() => { game.auto = false; for (let i = 0; i < 5; i++) game.step(); game.draw() })
   ok('Lift off button', (await q.textContent('#b-hover')) === 'Lift off'); await q.tap('#b-hover'); await q.evaluate(() => { for (let i = 0; i < 180; i++) game.step(); game.draw() }); ok('phone lifts off', ...await q.evaluate(() => [game.f.hover && game.f.pos.y - game.floor() > 12, game.f.pos.y - game.floor()])); await q.screenshot({ path: process.env.HOME + '/shots/j-phone.png' })
   ok('stick up goes forwards', ...await q.evaluate(() => { game.pad.y = -1; for (let i = 0; i < 90; i++) game.step(); const s = game.f.speed; game.pad.y = 0; return [s > 25 && !game.dead, s] })); await q.tap('#b-hover'); ok('flies on by itself', ...await q.evaluate(() => { for (let i = 0; i < 500; i++) game.step(); return [!game.dead && !game.f.hovering && game.f.speed > 100, game.f.speed] }))
+  // The same button for every plane with something of its own to do
+  for (const [ride, says, then] of [[46, 'Sweep', 'Spread'], [62, 'Tail up', 'Tail down'], [40 + 10, 'Lift off', 'Fly'], [12, 'Winch', 'Winch']]) {
+    const was = await q.evaluate(i => { game.setRide(i); for (let n = 0; n < 5; n++) game.step(); game.draw(); return document.getElementById('b-hover').textContent }, ride); await q.tap('#b-hover')
+    const [now, fits, wings] = await q.evaluate(() => { for (let n = 0; n < 90; n++) game.step(); game.draw(); const e = document.getElementById('b-hover'); return [e.textContent, e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight, game.f.wings] }); await q.screenshot({ path: process.env.HOME + `/shots/j-act${ride}.png` })
+    ok('action button on ' + ride, was === says && (ride === 12 || now === then) && fits && (wings === undefined || wings > .9), [was, now, fits, wings])
+  }
+  ok('and none for a plane without', await q.evaluate(() => { game.setRide(0); game.step(); game.draw(); return document.getElementById('b-hover').hidden }))
 }
 console.log('failures', fail); await b.close(); process.exit(fail ? 1 : 0)

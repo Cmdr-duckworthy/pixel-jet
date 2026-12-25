@@ -53,9 +53,11 @@ The carrier takes jets only. Come in along the deck, low and slow; a wire stops 
 | C-130 Hercules | A big, steady cargo plane that drops tanks, supplies and skydivers out of the back |
 | MH-60T Jayhawk | A rescue helicopter: hovers, lands on rooftops and winches people out |
 
-The rocket: hold E to launch and lean it with W/A/S/D. When the booster is empty it lets go of the ship, or press H to drop it sooner (d-pad down, the Drop button on a phone). The booster turns itself round and falls back towards the pad. Steer it there and hold E (the Engine button on a phone) to brake; there are about nine seconds of fuel, and it has to touch down slowly and upright. C looks down from the booster. Every ship puts a new small station in orbit, up to twelve at a time, and the Starling can fly up to them. `node rocket.mjs` checks it, also with `phone`, and `rocketroom.mjs` checks it in a room.
+The rocket: hold E to launch and lean it with W/A/S/D. When the booster is empty it lets go of the ship, or press H to drop it sooner (press the right stick on a controller, the Drop button on a phone). The booster turns itself round and falls back towards the pad. Steer it there and hold E (the Engine button on a phone) to brake; there are about nine seconds of fuel, and it has to touch down slowly and upright. C looks down from the booster. Every ship puts a new small station in orbit, up to twelve at a time, and the Starling can fly up to them. `node rocket.mjs` checks it, also with `phone`, and `rocketroom.mjs` checks it in a room.
 
-In the F-35B press H (d-pad down on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
+On a phone one button does whatever your plane can do that others can't, and says what that is: Hover in the F-35B and the Harrier, Winch in the helicopter, Sweep and Spread for the F-14's wings, Tail up and Tail down in SpaceShipTwo. On a keyboard it is H, on a controller press the right stick (d-pad down then does the zoom, which that press does in every other plane). The F-14's wings and SpaceShipTwo's tail also move by themselves: what you set by hand stays until they would have gone there anyway. Swept back the F-14 has less drag and turns wider; the tail up brakes hard and lets SpaceShipTwo fall gently.
+
+In the F-35B press H (the right stick on a controller, the Hover button on a phone) to hover. The nose keys then move it forwards and back, the roll keys turn it, the left and right arrows slide it sideways and the throttle takes it up and down. Press it again to fly off, or on the ground to lift straight up.
 
 The nozzles of the F-22 and the F-35B tilt with the stick. Shut the throttle, pull all the way back and hold it, and they swing the nose round past the way you are flying, even right behind you. Add power to fly off that way, or let go and the nose sinks back. It costs most of your speed. In a hard pull or a flip both jets go white with vapour over the wings, and two thin vortices come off the nose. `node nozzles.mjs` checks it.
 
@@ -81,11 +83,11 @@ A round map in every kind of game, with the way you are going at the top. White 
 
 ### The helicopter
 
-W and S lean it forwards and back, A and D turn it, the left and right arrows slide it sideways and E and Q take it up and down; let go and it holds where it is. It lands on anything flat enough, rooftops included. H (d-pad down on a controller, the Winch button on a phone) lets the winch down and reels it in. Towns ring for people stuck on a roof above a fire, in a flood or in the sea: hold the hook over them, wind them in, and set them down on level ground. `src/winch.js`, checked by `node heli.mjs`.
+W and S lean it forwards and back, A and D turn it, the left and right arrows slide it sideways and E and Q take it up and down; let go and it holds where it is. It lands on anything flat enough, rooftops included. H (press the right stick on a controller, the Winch button on a phone) lets the winch down and reels it in. Towns ring for people stuck on a roof above a fire, in a flood or in the sea: hold the hook over them, wind them in, and set them down on level ground. `src/winch.js`, checked by `node heli.mjs`.
 
 ### Wingmen
 
-Magpie and Finch fly in formation with you and take on the police, who then go after them instead of you. One who is shot down is replaced after a little over a minute. Press G, d-pad down on a controller (in the F-35B that is hover, so use the pause menu), or the Wing button on a phone. Free flight by yourself only. `src/wing.js` flies them and `node wing.mjs` checks them.
+Magpie and Finch fly in formation with you and take on the police, who then go after them instead of you. One who is shot down is replaced after a little over a minute. Press G, d-pad down on a controller (in a plane with an action of its own that is the zoom, so use the pause menu), or the Wing button on a phone. Free flight by yourself only. `src/wing.js` flies them and `node wing.mjs` checks them.
 
 ### Photo album and black box
 

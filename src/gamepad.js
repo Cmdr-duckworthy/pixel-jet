@@ -23,7 +23,7 @@ export function pollGamepad({ press, wake, found }) {
   }
   gp.x = dead(g.axes[0]); gp.y = dead(g.axes[1]); gp.lookX = dead(g.axes[2]); gp.lookY = dead(g.axes[3])
   gp.throttle = g.buttons[7].value - g.buttons[6].value
-  gp.yaw = (b[15] ? 1 : 0) - (b[14] ? 1 : 0); gp.fire = b[0]; gp.job = b[13]
+  gp.yaw = (b[15] ? 1 : 0) - (b[14] ? 1 : 0); gp.fire = b[0]; gp.job = b[11]
   for (const i of pressed) press(i)
 }
 function inMenu(i) { // d-pad moves, A or Cross picks, B or Circle or the menu button closes

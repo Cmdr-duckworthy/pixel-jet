@@ -28,7 +28,7 @@ const boomed = hooks.boom; hooks.boom = (p, r, damage) => { boomed?.(p, r, damag
 function who(id, make, coat, plain) { const k = `${id}|${make}|${coat?.name}|${plain}`; let i = known.get(k); if (i === undefined) { known.set(k, i = cast.length); cast.push({ make, coat: coat && { name: coat.name, c: coat.c, kind: coat.kind }, plain, own: id === 'me' || id === 'pilot' }) } return i }
 const NONE = { pitch: 0, roll: 0, yaw: 0 }
 // state: 1 flying or driving, 2 on its way down, 3 a pilot under a parachute
-const put = (i, state, o, v, m, firing, hull, side, g = NONE, input = NONE, rack = 0, tip = 0) => row.push(i, state, ...o.position, ...o.quaternion, v.x, v.y, v.z, ...m, +firing, hull, side, burn(g) ?? .6, g.gear ?? 0, g.barrel > 0 ? g.barrelDir : input.roll, input.pitch, input.yaw, g.left ?? 0, g.right ?? 0, g.fan ?? 0, g.g ?? 1, g.aoa ?? 0, rack, tip, o.scale.x)
+const put = (i, state, o, v, m, firing, hull, side, g = NONE, input = NONE, rack = 0, tip = 0) => row.push(i, state, ...o.position, ...o.quaternion, v.x, v.y, v.z, ...m, +firing, hull, side, burn(g) ?? .6, g.gear ?? 0, g.barrel > 0 ? g.barrelDir : input.roll, input.pitch, input.yaw, g.left ?? 0, g.right ?? 0, g.wings ?? g.fan ?? 0, g.g ?? 1, g.aoa ?? 0, rack, tip, o.scale.x)
 export function recordTape(now, f, ride, model, coat, input, alive, firing, friends) {
   if (tick++ % EVERY) return
   row.length = air.length = 0
