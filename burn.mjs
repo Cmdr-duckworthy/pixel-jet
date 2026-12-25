@@ -44,7 +44,7 @@ parts.push(async () => { // the far sky takes a browser seconds to build. Settin
   const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => ok('no page error', false, e.message))
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; window.slow = true; const G = WebGL2RenderingContext.prototype, get = G.getProgramParameter; const ext = G.getExtension; G.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? {} : ext.call(this, n) }; G.getProgramParameter = function (x, k) { return k === 0x91B1 ? !slow : get.call(this, x, k) } })
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`, { timeout: 90000 })
-  const r = await p.evaluate(() => { game.auto = false; game.play(14); const f = game.f, sky = () => 'trip' in game.scene.children.find(o => o.renderOrder === -10).material.uniforms, go = () => { game.step(); game.draw(); return sky() }; f.reset(f.pos.clone().set(0, 150000, 0), 0); f.wheels = f.landed = false; go(); game.travel(0, 1); f.pos.set(0, 426000, 9000); const early = go(); slow = false; return [early, go()] })
+  const r = await p.evaluate(() => { game.auto = false; game.play(14); const f = game.f, sky = () => 'trip' in game.scene.children.find(o => o.renderOrder === .5).material.uniforms, go = () => { game.step(); game.draw(); return sky() }; f.reset(f.pos.clone().set(0, 150000, 0), 0); f.wheels = f.landed = false; go(); game.travel(0, 1); f.pos.set(0, 426000, 9000); const early = go(); slow = false; return [early, go()] })
   ok('the far sky waits until it is built, and then it is there', r.join() === 'false,true', JSON.stringify(r)); await p.close()
 })
 for (const [i, f] of parts.entries()) if (want(i)) await f()
