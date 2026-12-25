@@ -69,14 +69,14 @@ export function icon(canvas, o, n = 44) {
     for (let i = 0; i < p.count; i += 3) { v.forEach((a, k) => box.expandByPoint(a.fromBufferAttribute(p, i + k).applyMatrix4(m))); tris.push([...v.flatMap(a => [a.x, a.y, a.z]), new THREE.Color(c.getX(i), c.getY(i), c.getZ(i)).getStyle()]) }
   })
   const s = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / (n - 4), cx = (box.max.x + box.min.x) / 2, cz = (box.max.z + box.min.z) / 2, hit = new Uint8Array(n * n)
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = cx + (i + .5 - n / 2) * s, z = cz + (j + .5 - n / 2) * s; let top = -1e9, col
-    for (const [ax, ay, az, bx, by, bz, dx, dy, dz, c] of tris) {
-      const k = (bz - dz) * (ax - dx) + (dx - bx) * (az - dz); if (Math.abs(k) < 1e-9) continue
-      const u = ((bz - dz) * (x - dx) + (dx - bx) * (z - dz)) / k, w = ((dz - az) * (x - dx) + (ax - dx) * (z - dz)) / k, y = u * ay + w * by + (1 - u - w) * dy
-      if (u >= 0 && w >= 0 && u + w <= 1 && y > top) { top = y; col = c }
+  const top = new Float64Array(n * n).fill(-1e9), cols = [], at = (a, c) => (a - c) / s + n / 2 - .5
+  for (const [ax, ay, az, bx, by, bz, dx, dy, dz, c] of tris) {
+    const k = (bz - dz) * (ax - dx) + (dx - bx) * (az - dz); if (Math.abs(k) < 1e-9) continue
+    for (let j = Math.max(0, Math.floor(at(Math.min(az, bz, dz), cz))); j < n && j <= at(Math.max(az, bz, dz), cz) + 1; j++) for (let i = Math.max(0, Math.floor(at(Math.min(ax, bx, dx), cx))); i < n && i <= at(Math.max(ax, bx, dx), cx) + 1; i++) { // only the pixels it can reach
+      const x = cx + (i + .5 - n / 2) * s, z = cz + (j + .5 - n / 2) * s, u = ((bz - dz) * (x - dx) + (dx - bx) * (z - dz)) / k, w = ((dz - az) * (x - dx) + (ax - dx) * (z - dz)) / k, y = u * ay + w * by + (1 - u - w) * dy
+      if (u >= 0 && w >= 0 && u + w <= 1 && y > top[j * n + i]) { top[j * n + i] = y; cols[j * n + i] = c }
     }
-    if (col) { hit[j * n + i] = 1; g.fillStyle = col; g.fillRect(i, j, 1, 1) }
   }
+  cols.forEach((c, k) => { hit[k] = 1; g.fillStyle = c; g.fillRect(k % n, Math.floor(k / n), 1, 1) })
   g.fillStyle = '#110f1c'; for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (!hit[k] && (hit[k - 1] || hit[k + 1] || hit[k - n] || hit[k + n])) g.fillRect(i, j, 1, 1) }
 }

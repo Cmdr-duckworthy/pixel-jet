@@ -112,12 +112,12 @@ export function setupTitle({ courses, play, preview, dress, name, icons, net, jo
   const found = () => { for (const r of rides) r.parentElement.classList.toggle('got', !!saved.tally?.['old' + ({ 32: 'G', 33: 'H' }[r.value] ?? 'ABCDEFIJKL'[planeOf(+r.value)?.old])]); if (there(at()) || !at().parentElement.matches('.old')) return; rides[0].checked = true; opts.ride = saved.ride = 0 } // the planes from the barns, once they have been flown home
   const mark = () => { found(); const [n, ...about] = at().parentElement.querySelectorAll('b,small'); $('g-name').textContent = n.textContent; $('g-about').textContent = about.map(s => s.textContent).join('\n'); for (const [b, l] of tabs) { const on = l.includes(+at().value); b.classList.toggle('on', on); b.ariaPressed = on; b.hidden = !rides.some(r => l.includes(+r.value) && there(r)) } }
   for (const [b, l] of tabs) b.onclick = () => { const r = rides.find(r => l.includes(+r.value) && there(r)); r.checked = true; r.onchange(); if (!shop.hidden) return; r.focus({ preventScroll: true }); r.parentElement.scrollIntoView({ block: 'start' }) }
-  const show = on => { if (on) { if (!garage.open) garage.showModal(); mark(); at().parentElement.scrollIntoView({ block: 'nearest' }) } else { swapping = false; pick.hidden = shop.hidden = true; if (garage.open) garage.close() } }
+  const show = on => { if (on) { icons?.(document.querySelectorAll('#t-pick canvas')); icons = null; if (!garage.open) garage.showModal(); mark(); at().parentElement.scrollIntoView({ block: 'nearest' }) } else { swapping = false; pick.hidden = shop.hidden = true; if (garage.open) garage.close() } }
   $('m-ride').onclick = () => { swapping = true; garage.classList.remove('racing', 'earthly'); for (const r of rides) r.checked = +r.value === opts.ride; $('t-legend').textContent = 'Change vehicle'; $('t-share').hidden = true; pick.hidden = false; shop.hidden = true; show(true); at().focus({ focusVisible: false }) }
   garage.oncancel = e => { e.preventDefault(); shop.hidden ? $('t-back').onclick() : visit(false) }
   name($('g-title'), 'VEHICLES')
   const step = (picking, quiet) => { friends.hidden = races.hidden = true; home.hidden = picking; pick.hidden = !picking; shop.hidden = true; page.classList.toggle('picking', picking); show(picking); (picking ? rides.find(r => r.checked) : $(quiet ? 't-career' : 't-start')).focus(quiet ? { focusVisible: false } : {}) }
-  name($('t-name')); icons(document.querySelectorAll('#t-pick canvas'))
+  name($('t-name'))
   for (const r of rides) r.onchange = () => { if (!swapping) { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() } mark() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
   const shop = $('t-shop'), chosen = () => [PAINTS, TRAILS].map((_, k) => +shop.querySelector(`[name=${['paint', 'trail'][k]}]:checked`).value)
