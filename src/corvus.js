@@ -43,16 +43,16 @@ const land = b => { b.own.push(b.to); b.to = 0; b.wait = 3 }
 export const toll = () => 1 - .1 * min(4, awake() ? books().own.length : 0) // what is left of the wages of the player's own pilots
 career.passed = () => { career.wages = round(career.wages * toll() / 10) * 10; return pass() }
 
-// Both ships going down to the same world. Theirs is quicker, until somebody does something about its engines
+// Both ships going down to the same world. Theirs is quicker, until somebody does something about its engines. On the short way down one engine is enough
 function race(dt) {
-  const b = awake() && books(), r = corvus.race, on = convoy.stage === 2 && b.to && b.to === placeOf(convoy.to.star, convoy.to.w) && !corvus.first
+  const b = awake() && books(), r = corvus.race, short = convoy.trip < 60, on = convoy.stage === 2 && b.to && b.to === placeOf(convoy.to.star, convoy.to.w) && !corvus.first
   if (!on) { if (r) { corvus.race = null; if (convoy.stage > 2 && b.to) { Object.assign(b, { to: 0, wait: 2 }); keep(); setTimeout(say, 5000, 'CORVUS TURNED ROUND') } if (armada.haul) stopArmada() } return }
   if (!r) {
     corvus.race = { u: 0, t: 0, ahead: true }
     return hauler(S => { S.p.set(-760, 130, -max(-1, min(1, (corvus.race?.u ?? 0) - convoy.u)) * 6000).clampLength(0, 1900).applyQuaternion(show.q).add(convoy.p); S.q.copy(show.q) })
   }
-  const jets = armada.ships[0].parts.filter(e => e.what === 'jet'), left = jets.filter(e => !e.out).length; r.t += dt; if (r.t > 5 && !r.told) { r.told = true; say('A CORVUS SHIP. SAME WORLD. HIT ITS ENGINES'); sfx.alarm() }
-  r.u += dt / 195 * (left ? .4 + .6 * left / jets.length : .15); const ahead = r.u > convoy.u; if (ahead !== r.ahead && r.t > 6) { r.ahead = ahead; say(ahead ? 'CORVUS IS IN FRONT' : 'YOUR SHIP IS IN FRONT'); sfx.beep(ahead ? 220 : 440, .3, .08) }
+  const jets = armada.ships[0].parts.filter(e => e.what === 'jet'), left = jets.filter(e => !e.out).length; r.t += dt; if (r.t > (short ? 1.5 : 5) && !r.told) { r.told = true; say('A CORVUS SHIP. SAME WORLD. HIT ITS ENGINES'); sfx.alarm() }
+  r.u += dt / convoy.trip * 1.077 * (left ? short ? left / jets.length : .4 + .6 * left / jets.length : .15); const ahead = r.u > convoy.u; if (ahead !== r.ahead && r.t > 6) { r.ahead = ahead; say(ahead ? 'CORVUS IS IN FRONT' : 'YOUR SHIP IS IN FRONT'); sfx.beep(ahead ? 220 : 440, .3, .08) }
   if (r.u >= 1) { corvus.first = true; corvus.race = null; land(b); keep(); stopArmada(); sfx.drain() }
 }
 

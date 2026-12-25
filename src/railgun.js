@@ -13,7 +13,7 @@ import { say, jolt, buzz } from './fx.js'
 
 const LOAD = 3, MACH = 222, MOVE = 66600, PUSH = 3600, { smoothstep, clamp } = THREE.MathUtils // seconds to load it, how fast it really moves at most (Mach 300; the worlds share one place, so the rest is streaks and waiting), and how hard it shoves on the rail
 export const mach = i => Math.round(300 * (WORLDS[Math.max(0, i)]?.far ?? 1) ** .75 / 50) * 50 // to the moon or home 300
-export const gun = { dock: null, free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false, to: 0, far: false, wait: 0, u: 0 } // stage 0: loading, 1: on the rail, 2: on the way. to: the world it aims at, 0 is the moon or home, whichever is at the other end. far: it may aim past those. dock: it is the one on a station of their own, see yard.js, or beside a colony, see ramp.js. wait: seconds left in the middle. u: how much of the way is done
+export const gun = { dock: null, free: true, on: false, stage: 0, t: 0, s: 0, v: 0, moon: false, to: 0, far: false, wait: 0, u: 0 } // stage 0: loading, 1: on the rail, 2: on the way. to: the world it aims at, 0 is the moon or home, whichever is at the other end. far: it may aim past those. dock: it is the one on a station of their own, see yard.js, or beside a colony, see ramp.js. wait: seconds left in the middle. u: how much of the way is done. near: where that way ends, see convoy.js
 const start = new THREE.Vector3(), turn = new THREE.Quaternion(), dir = new THREE.Vector3(), aim = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(), look = new THREE.Matrix4(), q = new THREE.Quaternion(), O = new THREE.Vector3()
 let hum = 0
 export const canRail = f => gun.free && !gun.on && !!f.spec.orbit && !!f.landed && f.speed < 4 && (onStrip(f.pos) || luna.onStrip(f.pos) || !!gun.dock)
@@ -40,18 +40,18 @@ export function stepRail(dt, f, { punch }) {
     return
   }
   // On the way. Past the middle it slows down for the other end, where it is let go lined up with the strip
-  const there = g.to ? world.i === g.to : aloft(f.pos.y) !== g.moon, TOP = mach(g.to) * MACH; let d = Infinity
-  if (g.to) { if (there) { aim.set(0, MOON + 26000, 9000); d = aim.distanceTo(f.pos) } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98) } // let go high up: there is a planet to look at first
+  const there = g.to ? world.i === g.to : aloft(f.pos.y) !== g.moon, TOP = mach(g.to) * MACH; let d = Infinity, soft = false
+  if (g.to) { if (there) { g.near(aim); d = aim.distanceTo(f.pos); soft = aim.y < MOON + 26000 } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98) } // let go high up: there is a planet to look at first. soft: or close to the ground, and slowly
   else if (g.moon) { if (there) { aim.copy(place(0, 170, 1700)); d = aim.distanceTo(f.pos); aim.copy(place(0, 170 + d * .06, 1700 + d * .4)) } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98) }
   else if (there) { aim.set(0, MOON + 1500, 4200); d = aim.distanceTo(f.pos); aim.y += d * .15; aim.z += d * .32 } else aim.set(f.pos.x * .98, 1e6, f.pos.z * .98)
-  const most = Math.max(g.to ? 2200 : g.moon ? 220 : 420, d * 1.7), fast = g.v >= TOP, mid = g.moon ? 550000 : 250000 // most: how fast it may still go this close to the end
+  const most = Math.max(soft ? 320 : g.to ? 2200 : g.moon ? 220 : 420, d * 1.7), fast = g.v >= TOP, mid = g.moon ? 550000 : 250000 // most: how fast it may still go this close to the end
   g.v = most < g.v ? g.v + (most - g.v) * (1 - Math.exp(-dt * 9)) : Math.min(g.v + TOP / 1.4 * dt, TOP); if (!fast && g.v >= TOP) say('MACH ' + mach(g.to))
   let move = Math.min(g.v, most, MOVE); if (!there && g.wait > 0 && f.pos.y > mid) { g.wait -= dt; move = 0 }
   if (there) { g.d ??= d; g.u = Math.max(g.u, 1 - (g.to ? .3 : .5) * Math.min(1, d / g.d)) } else { g.d = null; g.u = (g.to ? .3 : .5) * clamp((f.pos.y - g.y) / (mid - g.y), 0, 1) + (g.to ? .4 * (1 - g.wait / (1.6 * Math.sqrt(WORLDS[g.to].far))) : 0) }
   f.throttle = g.v < TOP && d < 1e6 ? .25 : 1; f.retro = d < 22000 ? .8 : 0
   dir.copy(f.vel).normalize().lerp(a.subVectors(aim, f.pos).normalize(), 1 - Math.exp(-dt * Math.min(3, g.t * 2))).normalize(); if (g.v > 9000) jolt(.12)
   f.vel.copy(dir).multiplyScalar(Math.max(move, 1)); f.speed = g.v; f.pos.addScaledVector(f.vel, dt); face(f, dir, .3) // the number shows what the world is worth, not what it moves
-  if (d < (g.to ? 2500 : 350) || g.t > 60) { g.on = false; f.speed = move; f.throttle = Math.sqrt(move / topAt(f.pos.y)); f.kick = 0; f.retro = 0; say(g.to ? gun.name?.(g.to) ?? 'A NEW WORLD' : g.moon ? 'BACK AT HALO' : 'THE MOON'); sfx.fanfare(); buzz(40) }
+  if (d < (g.to && !soft ? 2500 : 350) || g.t > 60) { g.on = false; f.speed = move; f.throttle = Math.sqrt(move / topAt(f.pos.y)); f.kick = 0; f.retro = 0; say(g.to ? gun.name?.(g.to) ?? 'A NEW WORLD' : g.moon ? 'BACK AT HALO' : 'THE MOON'); sfx.fanfare(); buzz(40) }
 }
 
 // Lights along the rails: a slow pulse, then faster and brighter as it charges. Ahead of the plane they light up as it goes
