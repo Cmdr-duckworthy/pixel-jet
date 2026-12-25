@@ -181,7 +181,7 @@ export const showWear = (model, o, hull, vel) => wear(model, hull, o.side ?? 1, 
 export const news = { text: '', t: 0 }
 export const say = text => { news.text = text; news.t = 2 }
 const ear = new THREE.Vector3()
-export function hurt(n, f, from) { if (player.hp <= 0) return; n *= player.tough * (player.guard ?? 1); const had = shield.left, n2 = absorb(n, f, from); if (n2 < n && !shield.left && had) say('SHIELD DOWN'); if (!n2) { jolt(.25); rumble(60, .5); return } if (f) mark(player, from, f.pos, f.q); { const was = player.hp; player.hp -= n2; if (was >= LOW && player.hp < LOW && player.hp > 0) say(f?.spec.ship ? 'HULL LOW - DOCK FOR REPAIRS' : 'HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
+export function hurt(n, f, from) { if (player.hp <= 0) return; n *= player.tough * (player.guard ?? 1); const had = shield.left, n2 = absorb(n, f, from); if (n2 < n && !shield.left && had) say('SHIELD DOWN'); if (!n2) { jolt(.25); rumble(60, .5); return } if (f) { mark(player, from, f.pos, f.q); hooks.harm?.(n2, f, from) } { const was = player.hp; player.hp -= n2; if (was >= LOW && player.hp < LOW && player.hp > 0) say(f?.spec.ship ? 'HULL LOW - DOCK FOR REPAIRS' : 'HULL LOW - LAND FOR REPAIRS') } player.flash = 1; jolt(.5); rumble(140, 1); sfx.struck() }
 export function repair(dt) { if (player.hp >= 100) return; player.hp = Math.min(100, player.hp + 20 * dt); say(player.hp < 100 ? 'REPAIRING HULL' : 'HULL REPAIRED'); if (player.hp >= 100) sfx.clunk() }
 export function dust(f, look = {}) { // thrown up behind the tracks
   if (f.spec.ship) return

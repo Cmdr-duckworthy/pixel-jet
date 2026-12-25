@@ -8,6 +8,7 @@ import { W, H, camera } from './render.js'
 import { surface } from './world.js'
 import { strip, CARRIER } from './height.js'
 import { units } from './units.js'
+import { veil } from './harm.js'
 import { nearestDock } from './roads.js'
 import { threat } from './threat.js'
 import { heat } from './heat.js'
@@ -245,7 +246,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = units.height(f.pos.y - (aloft(f.pos.y) ? MOON + (buried(f.pos.y) ? CAVE : 0) : 0)), quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = f.pos.y - floor
-  const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
+  const pull = (f.space ? f.pulling ?? 1 : f.g).toFixed(1), inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
   if (inside && !f.tank) sweep(f, az, t)
   if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive && !f.spec.foot) drawTank(f, hd, touch) }
   else if (inside) {
@@ -273,7 +274,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
       for (let i = -5; i <= 5; i++) { px(256 - (i % 5 ? 0 : 3), 143 + i * 7 + kt % 10 * .7, i % 5 ? 3 : 6, 1, GREEN); px(383, 143 + i * 7 + ft % 50 * .14, i % 5 ? 3 : 6, 1, GREEN) }
       const box = (x, w, s) => { px(x, 137, w, 13, 'rgba(17,15,28,.45)'); px(x, 137, w, 1, GREEN); px(x, 149, w, 1, GREEN); px(x, 137, 1, 13, GREEN); px(x + w - 1, 137, 1, 13, GREEN); big(s, x + 3, 140, GREEN, 0, false) }
       box(234, 23, pad(kt, 3)); box(382, 28, pad(ft, 4)); big('KT', 235, 94); big(units.tall, 397, 94)
-      big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(units.height(agl), 1), 410 - (2 + pad(units.height(agl), 1).length) * 6, 190)
+      big('G ' + pull, 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(units.height(agl), 1), 410 - (2 + pad(units.height(agl), 1).length) * 6, 190)
       for (let i = 0; i < (AMMO[sel].one ? 1 : 6); i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
     }
     drawCockpit({ f, t, az, hd, kt, ft, blink, low, dark }, input); if (H - OY > 360) px(-OX, 360, W, H, cab.T.deep)
@@ -282,7 +283,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   } else if (alive && touch) { // just the two numbers: the slider already shows the throttle
     g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT' + quick, 7, 7, CREAM); big(pad(ft, 4) + ' ' + units.tall, 7, 17, CREAM); g.restore()
   } else if (alive) {
-    big(pad(kt, 3) + ' KT' + quick, 10, 10, CREAM); big(pad(ft, 4) + ' ' + units.tall, 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
+    big(pad(kt, 3) + ' KT' + quick, 10, 10, CREAM); big(pad(ft, 4) + ' ' + units.tall, 10, 21, CREAM); text('G ' + pull, 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
   const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
@@ -298,6 +299,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   drawHeat(touch, t)
   if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text(f.spec.foot ? 'YOU' : 'HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
+  if (alive) veil(g, W, H)
   if (glare.k > .01) { g.fillStyle = `rgba(255,253,245,${glare.k})`; g.fillRect(0, 0, W, H) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (going) { big('EJECT', mid, top, blink ? RED : '#ffe9a0', 1); if (!touch) text(controller ? controller[0] === 'P' ? 'CROSS' : 'A' : 'SPACE', mid, top + 11, CREAM, 1, true) }

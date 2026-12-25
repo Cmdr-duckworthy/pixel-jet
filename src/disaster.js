@@ -32,7 +32,7 @@ const down = (c, b, from, all) => { D.fell += b.ny === 1; killBlock(all || b.ny 
 
 export function strike(f, kind = ['quake', 'stone', 'wave'][floor(random() * 3)]) {
   const at = towns(f.pos, kind === 'wave') ?? (kind === 'wave' ? towns(f.pos) : null); if (!at) return false; if (kind === 'wave' && at.dx === undefined) kind = random() < .5 ? 'quake' : 'stone'
-  clearDisaster(); Object.assign(D, { kind, at, t: 0, fell: 0, was: at.houses.length }); sfx.alarm()
+  clearDisaster(); Object.assign(D, { kind, at, t: 0, fell: 0, most: 0 }); sfx.alarm()
   if (kind === 'quake') say(`EARTHQUAKE AT ${at.name}`)
   else if (kind === 'stone') { const s = random() * 6.3; stone.p.set(at.x + sin(s) * 3400, 3300, at.z + cos(s) * 3400); stone.v.set(at.x, ground(at.x, at.z), at.z).sub(stone.p).multiplyScalar(1 / 17); stone.hp = stone.full; foes.push(stone); rock.visible = true; say(`METEOR OVER ${at.name}`) }
   else { D.s = -1500; say(`TSUNAMI AT ${at.name}`) }
@@ -45,7 +45,7 @@ function quake(dt, f) {
   const { at } = D, k = min(1, D.t / 2) * min(1, (QUAKE - D.t) / 3), d = flat(f.pos, at), low = max(0, 1 - (f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)) / 500)
   if ((next -= dt) > 0) return; next = .22; const near = max(0, 1 - d / 2200); if (near) jolt(k * near * (.12 + .5 * low)); if (floor(D.t / .22) % 5 === 0) { sfx.quake(a.set(at.x, 0, at.z), .7 * k + .2); if (near * low > .3) buzz(60, k) }
   const l = houses(520), [c, b] = l[floor(random() * l.length)] ?? []; for (let i = 0; i < 4; i++) { const x = at.x + R(420), z = at.z + R(420); puff(x, ground(x, z) + 2, z, 9, 3, 0xc4aa80, 7) }
-  if (b && random() < .45 * k) down(c, b, { x: b.x + R(60), y: b.y, z: b.z + R(60) })
+  D.most = max(D.most, l.length); if (b && l.length > D.most * .4 && random() < .45 * k) down(c, b, { x: b.x + R(60), y: b.y, z: b.z + R(60) })
   if (c?.trees.length && random() < .6) fellTree({ c, i: floor(random() * c.trees.length) }, R(1), R(1))
   if (D.t > QUAKE) over()
 }

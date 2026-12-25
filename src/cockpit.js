@@ -135,7 +135,7 @@ export const COCKPITS = {
     for (let i = 0; i < 5; i++) for (const y of [289, 297]) { px(292 + i * 11, y, 10, 6, T.edge); px(292 + i * 11, y, 10, 1, T.label) }
     screen(230, 283, 54, 17); screen(356, 283, 54, 17); screen(279, 309, 82, 51); screen(182, 309, 82, 51); screen(376, 309, 82, 51)
     const m = map(279, 302, BLUES, false), e = engine(384, 326, '#7cc7c4', true), flat = horizon(271, 291, 12, 8, false), low = lamp(357, 291, 'LOW', s => s.low && s.blink, 22), stall = lamp(381, 291, 'STALL', s => s.f.stalled && s.blink)
-    return [throttle(), s => { flat(s); text('G ' + s.f.g.toFixed(1), 233, 285, CREAM); text('H ' + pad(s.hd, 3), 233, 293, CREAM) }, s => { text(s.clock, 384, 285, AMBER, 1); low(s); stall(s) }, s => clip(279, 309, 82, 51, () => m(s)), stores(182, 312, '#7cc7c4', 82), s => { text('ENGINES', 418, 313, CREAM, 1); e(s) }, sideStick()]
+    return [throttle(), s => { flat(s); text('G ' + (s.f.space ? s.f.pulling ?? 1 : s.f.g).toFixed(1), 233, 285, CREAM); text('H ' + pad(s.hd, 3), 233, 293, CREAM) }, s => { text(s.clock, 384, 285, AMBER, 1); low(s); stall(s) }, s => clip(279, 309, 82, 51, () => m(s)), stores(182, 312, '#7cc7c4', 82), s => { text('ENGINES', 418, 313, CREAM, 1); e(s) }, sideStick()]
   } },
   // One screen right across, no glass: the helmet shows the figures wherever you look. A thick bow over the top, and a page for the lift fan
   5: { T: { panel: '#2b2c36', edge: '#4c4e5e', deep: '#1b1b24', label: '#9a9caa' }, ramp: BLUES, glass: null, draw() {
@@ -144,7 +144,7 @@ export const COCKPITS = {
     consoles(keys); keys(527, 3); keys(604, 3); px(143, 294, 354, 66, T.edge); px(144, 295, 352, 65, '#1d1a2c'); px(148, 299, 344, 61, INK)
     px(148, 299, 344, 8, '#24304c'); for (const x of [233, 319, 405]) px(x, 307, 1, 53, T.edge)
     const m = map(235, 300, BLUES, false), e = engine(152, 311, '#7cc7c4'), ball = horizon(448, 333, 42, 26, false), st = lamp(415, 300, 'STALL', s => s.f.stalled && s.blink), lo = lamp(446, 300, 'LOW', s => s.low && s.blink)
-    return [throttle(), s => { text(s.clock, 151, 301, CREAM); text('HDG ' + pad(s.hd, 3), 240, 301, CREAM); text('G ' + s.f.g.toFixed(1), 325, 301, CREAM); st(s); lo(s) }, s => { e(s); lift(s, 190, 336) }, s => clip(235, 307, 83, 53, () => m(s)), stores(321, 312, '#7cc7c4', 84), ball, sideStick()]
+    return [throttle(), s => { text(s.clock, 151, 301, CREAM); text('HDG ' + pad(s.hd, 3), 240, 301, CREAM); text('G ' + (s.f.space ? s.f.pulling ?? 1 : s.f.g).toFixed(1), 325, 301, CREAM); st(s); lo(s) }, s => { e(s); lift(s, 190, 336) }, s => clip(235, 307, 83, 53, () => m(s)), stores(321, 312, '#7cc7c4', 84), ball, sideStick()]
   } },
   // Black and full of dials, a windscreen split in two, three red read-outs instead of a glass, and a line of red light across it all that stays level
   6: { T: { panel: '#2c2833', edge: '#6a5560', deep: '#17141d', label: '#b8a598' }, ramp: AMBERS, glass: null, figures: false, draw() {
