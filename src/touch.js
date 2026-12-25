@@ -4,7 +4,7 @@ import { career, next, planeOf, CHAPTERS } from './career.js'
 import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 import { seasonCode } from './season.js'
-import { turnSeason } from './world.js'
+import { turnSeason, detail, setDetail } from './world.js'
 import { front } from './frontline.js'
 import { units } from './units.js'
 import { ROSTER } from './roster.js'
@@ -240,6 +240,8 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   document.addEventListener('fullscreenchange', () => { full.checked = !!document.fullscreenElement })
   $('m-action').checked = opts.action
   $('m-action').onchange = e => { opts.action = saved.action = e.target.checked; save() }
+  detail.calm = $('m-calm').checked = !!saved.calm; $('m-calm').onchange = e => { detail.calm = saved.calm = e.target.checked; save() }
+  detail.saver = $('m-saver').checked = !!saved.saver; $('m-saver').onchange = e => { detail.saver = saved.saver = e.target.checked; save(); setDetail(pad.on ? 1 : 0) }
   real.on = $('m-real').checked = saved.real !== false; $('m-real').onchange = e => { real.on = saved.real = e.target.checked; save() }
   units.metric = $('m-metric').checked = !!saved.metric; $('m-metric').onchange = e => { units.metric = saved.metric = e.target.checked; save() }
   $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }

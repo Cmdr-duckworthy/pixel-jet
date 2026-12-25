@@ -23,7 +23,7 @@ await p.evaluate(() => { let cb, now = performance.now() + 1e5; window.requestAn
 await rate('game.setHeat(0); game.airborne()', 5); ok('flying: 60 a second', await rate('') === 60)
 await rate('game.setRide(0)', 90); const park = await rate(''); ok('parked: 30 a second', park === 30, park); ok('a held key: back to 60 at once', await rate("game.keys.add('KeyA')") === 60); await rate("game.keys.clear()", 2)
 await rate("game.keys.add('KeyE')", 60); ok('rolling: 60', await rate('') === 60); await rate("game.keys.clear(); game.airborne()", 5)
-const blast = await rate('game.crash()', 30), after = await rate('', 60); ok('a crash: 60 for the blast, then 30', blast === 30 && after < 45, [blast, after])
+const blast = await rate('game.crash()', 30), after = await rate('', 60); ok('a crash: 60 for the blast less the moment it is held, then 30', blast >= 26 && blast <= 30 && after < 45, [blast, after])
 await rate('game.showTitle()', 4); const main = await rate(''); ok('main menu: 30', main === 30, main); await rate('game.play(0); game.airborne()', 5)
 const state = async () => { await p.waitForTimeout(300); return p.evaluate('sound.state') }
 await p.evaluate(() => { game.sfx.start() }); ok('sound runs', await state() === 'running'); await p.evaluate(() => { game.sfx.toggleMute() }); ok('muted: sound hardware sleeps', await state() === 'suspended')

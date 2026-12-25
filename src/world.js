@@ -156,8 +156,9 @@ const bared = new WeakSet(), bare = t => { // three.js gives a shadow map a colo
 }
 export const kept = { map: null, now: 0, drawn: 0 }, land = new THREE.Object3D()
 canvas.addEventListener('webglcontextrestored', () => { kept.now = 0 })
-export const detail = { level: 0, trees: 1900, near: 620 } // lower levels draw fewer trees and shadows
+export const detail = { level: 0, trees: 1900, near: 620, saver: false, calm: false } // lower levels draw fewer trees and shadows
 export function setDetail(l) {
+  if (detail.saver) l = 3
   if (l > 3) return
   Object.assign(detail, { level: l, trees: [1900, 1400, 1000, 700][l], near: [620, 330, 180, 0][l] })
   for (const c of chunks.values()) shade(c)

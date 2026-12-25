@@ -29,6 +29,15 @@ const TIMES = [ // when, look, height of the sun and of the moon
 ]
 const skyNow = new Float32Array(57) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, storm]. After that, [snow, blossom, green] from the season, and from wild.js [northern lights, is there fog, how thick] and the four mounds of a fog bank: x, z, radius
 for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.sky = { value: skyNow } // every fogged material shares this one array
+export const flare = new Float32Array(8) // the light of two explosions: x, y, z and how far each reaches, 0 when there is none. Set by fx.js
+THREE.ShaderLib.lambert.uniforms.flare = { value: flare }
+THREE.ShaderChunk.lights_lambert_pars_fragment += `\nuniform vec4 flare[2];
+vec3 flared(vec4 f,vec3 at,vec3 n){vec3 l=(viewMatrix*vec4(f.xyz,1.)).xyz-at;float d=length(l),k=1.-d/f.w;return k<=0.?vec3(0.):vec3(1.,.42,.14)*k*k*min(3.,f.w/d)*min(4.,f.w*.045)*(dot(n,l/d)*.5+.5);}`
+THREE.ShaderChunk.lights_fragment_end += `\n#ifdef LAMBERT
+if(flare[0].w>0.)reflectedLight.directDiffuse+=flared(flare[0],-vViewPosition,normal)*diffuseColor.rgb;
+if(flare[1].w>0.)reflectedLight.directDiffuse+=flared(flare[1],-vViewPosition,normal)*diffuseColor.rgb;
+#endif
+`
 export const skyUniform = { value: skyNow }
 export const FOG = 125 // how high a fog bank reaches
 // Sky colour doubles as fog colour, so terrain melts into the sky behind it.
@@ -246,7 +255,7 @@ renderer.shadowMap.autoUpdate = false
 export function render(level = 0) { // level: detail, 0 is full
   odd = !odd; renderer.shadowMap.needsUpdate = (camera.position.distanceTo(sun.target.position) < 2400 || shade.on) && // further away the haze has swallowed them
     (level < 1 || odd) // redrawing the shadows is about half of all the drawing, so phones do it every other frame
-  if (level > 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true }
+  const size = level > 1 ? 1024 : 2048; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true }
   sky.position.copy(camera.position)
   for (const p of passes) p(level)
   renderer.setRenderTarget(target)

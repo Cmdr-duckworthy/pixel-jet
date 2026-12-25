@@ -6,7 +6,7 @@ import { spray } from './fx.js'
 import { season } from './season.js'
 
 const v = new THREE.Vector3(), R = a => (Math.random() - .5) * 2 * a
-function under(f) { // what is thrown up here, and in which colours
+export function under(f) { // what is thrown up here, and in which colours
   const h = ground(f.pos.x, f.pos.z)
   if (h <= 0) return { h: 0, wet: true, c: 0xf3f8f8, d: 0xcfe0e4 }
   if (h < 6) return { h, c: 0xecd3a8, d: 0xcfa590 } // sand

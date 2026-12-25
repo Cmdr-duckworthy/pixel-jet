@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { scene, NOISE, SKY, SUN, skyUniform } from './render.js'
+import { scene, NOISE, SKY, SUN, skyUniform, flare, clock } from './render.js'
 import { season } from './season.js'
 import { missileMesh, TIPS } from './jet.js'
 import { vapour, HIGH } from './flight.js'
@@ -12,7 +12,8 @@ import { wear, stepWear } from './wear.js'
 import { FALL, COUNT, GAP } from './bombs.js'
 import { life, lifeAt, carNear, strikeLife } from './life.js'
 import { guns } from './flak.js'
-import { punchHole } from './clouds.js'
+import { punchHole, sky } from './clouds.js'
+import { under } from './wash.js'
 import * as sfx from './audio.js'
 import { ROSTER } from './roster.js'
 import { rumble } from './gamepad.js'
@@ -36,7 +37,7 @@ class Pool {
   add(x, y, z, vx, vy, vz, o) { // o: size, end, life, color, g, drag, delay, spin, trail
     const e = this.v[this.i = (this.i + 1) % this.v.length]
     e.p.set(x, y, z); e.v.set(vx, vy, vz); e.a.set(R(), R(), R()).normalize(); e.c.set(o.color ?? 0xffffff)
-    e.life = e.max = o.life; e.size = o.size; e.end = o.end ?? 0; e.g = o.g ?? 0; e.drag = o.drag ?? 0; e.delay = o.delay ?? 0; e.spin = o.spin ?? 2; e.trail = o.trail; e.rest = false; e.fire = o.fire; e.late = o.late; e.ang = R(3)
+    e.life = e.max = o.life; e.size = o.size; e.end = o.end ?? 0; e.g = o.g ?? 0; e.drag = o.drag ?? 0; e.delay = o.delay ?? 0; e.spin = o.spin ?? 2; e.trail = o.trail; e.rest = false; e.fire = o.fire; e.late = o.late; e.long = o.long; e.ang = R(3)
   }
   step(dt, cam) {
     let n = 0
@@ -67,7 +68,8 @@ class Pool {
   }
   write(n, e, t, k) {
     const z = k * Math.min(1, (1 - t) * 3.5)
-    m.compose(e.p, q.setFromAxisAngle(e.a, e.ang), s.set(z, z, z)).toArray(this.mesh.instanceMatrix.array, n * 16)
+    if (e.long) { const l = e.v.length(); q.setFromUnitVectors(Z, v.copy(e.v).divideScalar(l || 1)); s.set(z, z, z + l * e.long) } else { q.setFromAxisAngle(e.a, e.ang); s.set(z, z, z) }
+    m.compose(e.p, q, s).toArray(this.mesh.instanceMatrix.array, n * 16)
     e.c.toArray(this.mesh.instanceColor.array, n * 3)
   }
   flush(n) { this.mesh.count = n; upload(n, this.mesh.instanceMatrix, this.mesh.instanceColor) }
@@ -115,6 +117,21 @@ export const puff = smoke
 export const fire = (x, y, z, spread, size, life, delay = 0) => puffs.add(x, y, z, R(spread), Math.abs(R(spread)), R(spread), { size: size * .5, end: size, life, fire: true, drag: 2.5, delay, spin: 0 })
 export const spray = (...a) => puffs.add(...a), spraying = () => puffs.mesh.geometry.instanceCount
 export const spark = (...a) => glow.add(...a)
+const streak = (x, y, z, spread, up = 1) => glow.add(x, y, z, R(spread), Math.random() * spread * up, R(spread), { size: .45 + Math.random() * .4, long: .035, life: .5 + Math.random() * .8, color: Math.random() < .4 ? 0xfffdf5 : 0xffe9a0, g: 60 })
+export const scraps = (p, vel) => { for (let i = 0; i < few(7); i++) chunksPool.add(p.x, p.y, p.z, vel.x * .7 + R(22), vel.y * .7 + R(16), vel.z * .7 + R(22), { size: .6 + Math.random() * 1.1, life: 5, color: i % 2 ? 0x8a8794 : 0x4a4252, g: 34, spin: 9, trail: i < 2 }) } // panels off a plane
+// The light an explosion throws on everything round it. One that goes off beside another only feeds it, so a stick of bombs is one glow and not a flicker
+const heart = { p: new THREE.Vector3(), w: 0 } // the same light inside the clouds
+function light(p, r) {
+  if (detail.saver || r < 8) return
+  const R = Math.min(900, r * (detail.calm ? 4 : 5 + clock.dark * 4)); let i = flare[3] > 0 && Math.hypot(flare[0] - p.x, flare[1] - p.y, flare[2] - p.z) < R ? 0 : flare[7] > 0 && Math.hypot(flare[4] - p.x, flare[5] - p.y, flare[6] - p.z) < R ? 4 : flare[3] <= flare[7] ? 0 : 4
+  if (flare[i + 3] < R) flare.set([p.x, p.y + r * .35, p.z, R], i)
+  if (p.y > 250 && p.y < 1500 && detail.level < 3) { heart.p.copy(p); heart.w = Math.min(1.2, r / 40) * (detail.calm ? .4 : 1) }
+}
+function stepLight(dt) {
+  for (const i of [3, 7]) if ((flare[i] *= Math.exp(-dt * 4.5)) < 14) flare[i] = 0
+  if ((heart.w *= Math.exp(-dt * 5)) > .06 && heart.w > sky.flash.w) sky.flash.set(...heart.p, heart.w)
+}
+export const held = { t: 0, gap: 0 }, hold = t => { if (held.gap > 0 || detail.calm) return; held.t = t; held.gap = .8 } // the picture stands still for a moment, see loop() in main.js
 export const trail = (p, burning) => { smoke(p.x, p.y, p.z, 7, 2.2, 0x5a5070, 4); if (burning && Math.random() < .5) fire(p.x, p.y, p.z, 3, 4.5, .5) }
 const ember = (x, y, z, spread) => glow.add(x, y, z, R(spread), Math.abs(R(spread)) + 5, R(spread), { size: .7 + Math.random() * 1.3, life: .8 + Math.random() * 1.4, color: Math.random() < .5 ? 0xf08a50 : 0xe08a35, g: 22 })
 function crumble(x, y, z, color) {
@@ -206,19 +223,25 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
     if (!damage || !d.body || !fling(d, p, r, burst)) burst(d)
   }
   if (!up) { life.alarm(p, r); life.rescue.call(p, r) }
+  if (!byFoe && r >= 50 && p.distanceTo(ear) < 900) hold(.05)
   if (r > VAST) hooks.front(p, r); bang(p, r, damage); hooks.boom?.(p, r, damage)
 }
 export function bang(p, r, damage) { // only what it looks and sounds like
   const vast = r > VAST; shove(p, r); if (!vast) { sfx.boom(p, r); punchHole(p, r) }
   const y = surface(p.x, p.z, p.y), wet = ground(p.x, p.z) < 0 && (vast || p.y < 8); if (vast) return hooks.nuke(p, r, y, wet)
-  for (let i = 0; i < few(10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
-  for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
+  light(p, r); for (let i = 0; i < few(r / 3); i++) streak(p.x, p.y + 2, p.z, r * 2.2, .9)
+  if (wet) { // most of it goes into a column of water, which comes down again and leaves foam
+    for (let i = 0; i < few(46); i++) { const k = Math.random(); puffs.add(p.x + R(r * .1), 1, p.z + R(r * .1), R(r * .12 + (1 - k) * r * .3), r * (.6 + k * 2.1), R(r * .12 + (1 - k) * r * .3), { size: r * .05, end: r * (.1 + Math.random() * .09), life: 2.2 + k * 1.6, color: i % 3 ? 0xf9f4f3 : 0xa1c0c6, g: r * .85, drag: .1, spin: 0 }) }
+    for (let i = 0; i < few(34); i++) { const a = Math.random() * 6.28, w = r * (.3 + Math.random() * .5); puffs.add(p.x + Math.cos(a) * w, .6, p.z + Math.sin(a) * w, Math.cos(a) * r * .1, 0, Math.sin(a) * r * .1, { size: r * .03, end: r * .07, life: 5 + Math.random() * 3, color: 0xf3f8f8, drag: .3, delay: .3, late: true, spin: 0 }) }
+  }
+  for (let i = 0; i < few(wet ? 2 : 10); i++) fire(p.x + R(r * .6), p.y + r * .1 + Math.random() * r * .5, p.z + R(r * .6), r * .4, r * (.32 + Math.random() * .48), .9 + Math.random() * 1.1, i * .04)
+  if (!wet) for (let i = 0; i < 4; i++) fire(p.x + R(r * .2), p.y + r * (.5 + i * .22), p.z + R(r * .2), r * .15, r * (.36 - i * .04), 1.1 + Math.random() * .5, .22 + i * .11) // a second ball rolls up out of the first
   for (let i = 0; i < few(40); i++) ember(p.x + R(r * .2), p.y + 4, p.z + R(r * .2), r * 1.4)
   if (damage) for (let i = 0; i < few(r / 13); i++) { const a = Math.random() * 6.28; chunksPool.add(p.x, p.y + 4, p.z, Math.cos(a) * r * (.5 + Math.random() * .6), r * (.7 + Math.random() * .7), Math.sin(a) * r * (.5 + Math.random() * .6), { size: 2 + Math.random() * 2, life: 9, color: 0x3a3042, g: 38, trail: true }) } // burning pieces, each with its own trail
   for (let i = 0; i < few(28); i++) smoke(p.x + R(r * .42), p.y + 6 + Math.random() * r * .8, p.z + R(r * .42), r * (.12 + Math.random() * .2), 3 + Math.random() * 4, wet ? 0xf3f0f6 : [0x5a5070, 0x6f6488, 0x8b8396][i % 3], 10)
   for (let i = 0; i < 30; i++) { const a = i / 30 * 6.28; puffs.add(p.x, y + 2, p.z, Math.cos(a) * r * 3.2, 3, Math.sin(a) * r * 3.2, { size: r * .04, end: r * .13, life: 1.6, color: wet ? 0xf3f8f8 : 0xcfada1, drag: 2.2, spin: 0 }) } // dust driven out along the ground
   for (let i = 0; i < few(24); i++) chunksPool.add(p.x, p.y + 2, p.z, R(r), r * (.5 + Math.random()), R(r), { size: 1 + Math.random() * 2.4, life: 7, color: wet ? 0x97b6c2 : i % 2 ? 0x6f4c38 : 0x4a3230, g: 38 })
-  if (!wet) { embers.push({ p: p.clone().setY(aloft(p.y) ? y : ground(p.x, p.z)), t: 16 }); if (embers.length > 8) embers.shift() }
+  if (!wet) { embers.push({ p: p.clone().setY(aloft(p.y) ? y : ground(p.x, p.z)), t: 16, big: r >= 60 && embers.filter(e => e.big).length < 3 ? r / 60 : 0 }); const e = embers.at(-1); if (e.big) e.t = 45; if (embers.length > 8) embers.shift() }
   if (r > 200) cloud(p, y, r, wet)
   jolt(1.6 / (1 + p.distanceTo(ear) / (r > 200 ? 1500 : 300)))
 }
@@ -259,6 +282,8 @@ function shoot(f) {
   if (e.plasma) sfx.plasma(); else if (gatling) { sfx.brrt(); jolt(.13); if (next % 4 === 0) rumble(150, .7) } else sfx.gun()
   e.p.set(gatling ? 0 : f.spec.ship ? side * 7 : side * (nose ? .13 : .9), gatling ? -.36 : f.spec.ship ? -12 : .1, gatling ? -9 : -5).applyQuaternion(f.q).add(f.pos)
   e.v.set(R(.004), R(.004) + (f.spec.ship ? .02 : 0), -1).applyQuaternion(f.q).multiplyScalar(SPEED).add(f.vel); e.life = 1.7
+  if (!e.plasma && next % 3 === 0 && !detail.saver) { v.set(side * 9 + R(3), -6 + R(2), 5).applyQuaternion(f.q).add(f.vel); chunksPool.add(e.p.x, e.p.y, e.p.z, v.x, v.y, v.z, { size: gatling ? .5 : .32, life: 1.6, color: 0xd9a93c, g: 34, spin: 14 }) } // spent shells
+  if (!detail.saver && !detail.calm && flare[7] < 45) flare.set([e.p.x, e.p.y, e.p.z, 18 + Math.random() * 10], 4)
   if (gatling && next % 2) smoke(e.p.x, e.p.y, e.p.z, 1.6, .5, 0xdbd2d0, 1)
 }
 export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's round, which can only hurt this player
@@ -275,7 +300,7 @@ export function crewShoot(from, dir, vel, show, power = 1) { // a gunner's round
   e.p.copy(from).addScaledVector(dir, 2); e.v.copy(dir).multiplyScalar(SPEED).add(vel)
 }
 const gap = (p, o) => o.f?.spec?.ship ? offHull(p, o.f) : p.distanceTo(o.p) / (o.size ?? 1) // to an enemy: another player's ship is hit anywhere along its hull
-const winged = (p, n) => { for (const o of foes) if (!o.friend && gap(p, o) < 9.5) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp -= n; sfx.impact(p); for (let i = 0; i < 4; i++) ember(p.x, p.y, p.z, 16); return true } }
+const winged = (p, n) => { for (const o of foes) if (!o.friend && gap(p, o) < 9.5) { mark(o, p); if (o.hp > 0) o.by = 'GUNS'; o.hp -= n; sfx.impact(p); for (let i = 0; i < 4; i++) streak(p.x, p.y, p.z, 60); return true } }
 const off = (p, f) => f.off ? f.off(p) + 5 : p.distanceTo(f.pos) // from this player: a ship is hit anywhere along its hull
 const struck = (p, f, alive) => { if (!alive || off(p, f) >= 9) return false; hurt(9, f, p); ember(p.x, p.y, p.z, 14); return true }
 function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts for
@@ -290,16 +315,17 @@ function hitShot(p, foe, f, alive, n) { // n: how many ordinary rounds it counts
     const e = h.b, k = h.n; e.hits ??= {}; e.hits[k] = (e.hits[k] || 0) + (foe ? 1 : n)
     if (e.hits[k] >= 3) { mine = !foe; breakBlock(h); if (!foe && n > 3) for (const y of [BH, -BH]) { const next = blockAt(p.x, p.y + y, p.z); if (next) breakBlock(next) } mine = true }
     for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: h.b.tone, g: 34 })
+    smoke(p.x, p.y, p.z, 3.4, .9, 0xdbd2d0, 1); if (Math.random() < .5) for (let i = 0; i < 3; i++) glow.add(p.x, p.y, p.z, R(22), R(10) + 3, R(22), { size: .3 + Math.random() * .5, life: .9, color: i ? 0xcbd5db : 0xfffdf5, g: 34, spin: 9 }) // concrete dust and window glass
     ember(p.x, p.y, p.z, 14); return true
   }
   if (hooks.home?.(p)) { sfx.impact(p); for (let i = 0; i < 4; i++) chunksPool.add(p.x, p.y, p.z, R(14), R(10) + 6, R(14), { size: .9 + Math.random() * 1.4, life: 2.2, color: 0xcf8f78, g: 34 }); ember(p.x, p.y, p.z, 14); if (hooks.chip(p, foe ? 1 : n)) hooks.raze(p, 1); return true }
-  if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); ember(p.x, p.y, p.z, 14); if (!foe && h.kind === 'warship') life.fleet.wake(h.on); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if ((h.kind === 'train' && !h.safe || h.frail || h.chip?.(foe ? 0 : n)) && !foe) explode(p.clone(), 14, false); return true }
+  if (h = lifeAt(p.x, p.y, p.z)) { sfx.impact(p); for (let i = 0; i < 3; i++) streak(p.x, p.y, p.z, 70); if (!foe && h.kind === 'warship') life.fleet.wake(h.on); const car = !foe && h.kind === 'road' && carNear(p, 6); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false); if ((h.kind === 'train' && !h.safe || h.frail || h.chip?.(foe ? 0 : n)) && !foe) explode(p.clone(), 14, false); return true }
   if (h = treeAt(p.x, p.y, p.z)) { felled(h, p, v.set(R(), 0, R())); return true }
   const y = surface(p.x, p.z, p.y)
   if (p.y < y) {
-    const wet = y <= 0, car = !foe && carNear(p, 6); sfx.impact(p); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false)
-    for (let i = 0; i < 3; i++) chunksPool.add(p.x, y, p.z, R(5), 12 + Math.random() * 10, R(5), { size: .8 + Math.random(), life: 1.1, color: wet ? 0xdfeceb : aloft(y) ? 0x8b8396 : 0xb09468, g: 30 })
-    smoke(p.x, y + 1, p.z, 4.5, .8, wet ? 0xdfeceb : aloft(y) ? 0xc5cad6 : 0xc4aa80); return true
+    const wet = y <= 0, up = aloft(y), soil = !wet && !up && under({ pos: p }), car = !foe && carNear(p, 6); sfx.impact(p); if (car) explode(v.set(car.x, car.y + 1, car.z).clone(), 9, false)
+    for (let i = 0; i < 3; i++) chunksPool.add(p.x, y, p.z, R(5), 12 + Math.random() * 10, R(5), { size: .8 + Math.random(), life: 1.1, color: wet ? 0xdfeceb : up ? 0x8b8396 : soil.d, g: 30 })
+    smoke(p.x, y + 1, p.z, 4.5, .8, wet ? 0xdfeceb : up ? 0xc5cad6 : soil.c); return true
   }
 }
 export const breakBlock = (h, all = false, fall = onFall) => { tell('b', h.c.cx, h.c.cz, h.b.base + h.n, +all); killBlock(h, fall, all) }
@@ -531,14 +557,14 @@ function stepRibbons(f, alive, cam, ribbons, look, pull = alive && !f.landed && 
 export function clearRibbons() { for (const r of [...ribbons, ...tip]) for (const p of r.pts) p.a = 0 }
 
 // The black box plays in the real world: whatever is in the air waits, and what the replay stirred up is gone afterwards
-export function clearAir() { hooks.settle?.(); for (const p of [chunksPool, glow, puffs, tower]) for (const e of p.v) e.life = 0; for (const e of shots) e.life = 0; for (const e of shells) e.o.visible = false; embers.length = 0; clearRubble(); clearRibbons(); shake = 0 }
+export function clearAir() { hooks.settle?.(); flare.fill(0); heart.w = held.t = 0; for (const p of [chunksPool, glow, puffs, tower]) for (const e of p.v) e.life = 0; for (const e of shots) e.life = 0; for (const e of shells) e.o.visible = false; embers.length = 0; clearRubble(); clearRibbons(); shake = 0 }
 export function holdFire() {
   const kept = flying.filter(e => e.life > 0).map(e => [e, e.life]), left = sticks.splice(0), look = wearing.trail; for (const [e] of kept) { e.life = 0; e.o.visible = false } clearAir()
   return () => { clearAir(); wearing.trail = look; for (const [e, l] of kept) { e.life = l; e.o.visible = true } sticks.push(...left) }
 }
 
 export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
-  shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); f.bare = AMMO.some((a, i) => a.one && !racks[i][0]); news.t -= dt
+  stepLight(dt); held.gap -= dt; shake = Math.max(0, shake - dt * 1.8); ear.copy(cam); stepReel(dt); f.bare = AMMO.some((a, i) => a.one && !racks[i][0]); news.t -= dt
   player.flash = Math.max(0, player.flash - dt * 2.5); stepShield(dt, f)
   heat -= dt; cool = Math.max(0, cool - dt)
   const on = alive && firing
@@ -587,6 +613,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
     }
     if (e.soft) { if (e.soft.hp <= 0 || ahead(e.soft, p, Math.max(200, sp), meet).sub(p).angleTo(e.v) > (e.age < .5 ? .6 : .25)) e.soft = null; else e.to.copy(meet).add(p) } // it only leans towards the target: turn hard enough and it misses
     v.subVectors(e.to, p); const dist = v.length(); v.divideScalar(dist)
+    if (e.age > .22 && e.age - dt <= .22) { light(p, 8); for (let i = 0; i < 3; i++) { fire(p.x, p.y, p.z, 4, 3, .3); smoke(p.x + R(2), p.y + R(2), p.z + R(2), 5, 1.4, 0xf3f0f6, 0) } } // the motor lights
     if (e.age > .22) { // drop clear of the wing, then burn towards the target
       if (e.A.swarm) v.add(w.set(Math.sin(e.age * 9 + e.spin), Math.cos(e.age * 9 + e.spin), Math.sin(e.age * 7)).multiplyScalar(Math.min(.35, dist / 900)))
       e.v.normalize().lerp(v, Math.min(1, dt * (e.bite ? 2.3 : e.lock ? (5 + e.age * 3) * (e.A.dart ? 2.2 : 1) : e.soft ? 2.5 : 2.5 + e.age * 6))).normalize().multiplyScalar(Math.min(e.bite ? 330 : e.top, sp + (e.bite ? 170 : 420) * dt))
@@ -605,6 +632,7 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   cause = 'CHAIN'
   for (let i = embers.length; i--;) {
     const e = embers[i]; e.t -= dt; if (e.t <= 0) { embers.splice(i, 1); continue }
+    if (e.big && Math.random() < few(4) * .035) puffs.add(e.p.x + R(8), e.p.y + 10, e.p.z + R(8), 6 + R(1.5), 22 + R(4), 4 + R(1.5), { size: 7 * e.big, end: 26 * Math.min(1.6, e.big), life: 8 + Math.random() * 3, color: Math.random() < .5 ? 0x4a4258 : 0x5a5070, drag: .06, spin: 0 }) // a column the wind leans over, seen from far off
     if (Math.random() < .22) fire(e.p.x + R(12), e.p.y + 2, e.p.z + R(12), 3, 3.5, .7)
     if (Math.random() < .3) smoke(e.p.x + R(8), e.p.y + 6, e.p.z + R(8), 6, 4.5, 0x5a5070, 16)
   }
