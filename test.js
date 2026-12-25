@@ -198,9 +198,9 @@ console.log('falls ok')
 { const fast = (n, throttle, y = 24000) => { const f = new Flight(JETS[n]); f.pos.y = y; f.vel.set(0, 0, -900); for (let t = 0; t < 7200; t++) { f.pos.y = y; f.throttle = throttle; f.step(idle) } return f.vel.length() / 222 }
   const cruise = fast(6, .43), top = fast(6, 1); console.log('hypersonic', cruise.toFixed(1), top.toFixed(1)); assert(cruise > 5.4 && cruise < 6.6 && top > 9.4 && top < 10.6, 'Mach 6 and Mach 10'); assert(fast(4, 1, 5000) < 5, 'an F-22 stays far behind') }
 
-// Wings and a tail that fold: by hand it holds until it would have gone there by itself, and it matters
+// Wings and a tail that fold: by hand it holds until the next press, and it matters
 { const f = new Flight(JETS[46]), by = (n, hand) => { const f = new Flight(JETS[n]); f.pos.y = 1500; if (hand) f.toggleFold(); f.throttle = n === 46 ? .5 : 0; run(f, {}, 10); return f }
-  f.pos.y = 3000; f.throttle = .5; assert(f.toggleFold()); run(f, {}, 3); assert(f.wings > .9 && f.fold === 1, 'swept by hand')
-  f.vel.multiplyScalar(270 / f.vel.length()); f.throttle = 1; run(f, {}, .1); assert(f.fold === undefined, 'and by itself again once it is fast'); f.toggleFold(); assert(f.fold === 0, 'spread while fast')
+  f.pos.y = 700; f.throttle = 1; f.toggleFold(); let top = 0; for (let t = 0; t < 3600; t++) { f.step(idle); top = Math.max(top, f.speed); assert(t < 120 || f.wings > .85 && f.speed > top - 3, `swept by hand it stays swept and keeps its speed ${t} ${f.wings} ${f.speed}`) }
+  f.toggleFold(); run(f, {}, 20); assert(f.fold === 0 && f.wings < .1 && f.speed < top - 20, 'spread by hand while fast, and slower for it'); f.toggleFold(); run(f, {}, 20); assert(f.fold === undefined && f.wings > .9, 'back to sweeping by itself, all the way')
   assert(by(46, true).speed > by(46).speed + 15, 'swept is faster'); { const l = [false, true].map(hand => { const f = new Flight(JETS[62]); f.pos.y = 3000; f.vel.set(0, 0, -200); f.throttle = 0; if (hand) f.toggleFold(); run(f, {}, 4); return f.vel.length() }); assert(l[1] < l[0] - 15, `the tail brakes ${l}`) }; assert(!new Flight(JETS[0]).toggleFold()); f.reset(new Vector3(0, 900, 0), 0); assert(f.fold === undefined && f.wings === 0) }
 console.log('folding ok')

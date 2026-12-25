@@ -98,8 +98,7 @@ export class Flight {
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
   power(throttle) {
     const { fold } = this.spec; if (fold) {
-      const to = fold.to(this); if (this.fold === Math.round(to)) this.fold = undefined // it would do the same by itself by now, so it takes over again
-      this.wings += ((this.fold ?? to) - this.wings) * (1 - Math.exp(-3.5 * DT))
+      this.wings += ((this.fold ?? fold.to(this)) - this.wings) * (1 - Math.exp(-3.5 * DT))
     }
     if (!(this.cut > 0)) return this.throttle = clamp(this.throttle + throttle * 0.6 * DT, 0, 1)
     this.lever = clamp(this.lever + throttle * 0.6 * DT, 0, 1); this.cut = Math.max(0, this.cut - DT); this.throttle = this.cut ? 0 : this.lever
@@ -114,10 +113,10 @@ export class Flight {
     else if (!this.hover) this.throttle = 1
     this.barrel = 0; return true
   }
-  // Wings or a tail that fold: by hand it stays the other way until it would have gone there by itself
+  // Wings or a tail that fold: moved by hand it stays there. Moved back to where it would be by itself, it goes by itself again
   toggleFold() {
     if (!this.spec.fold) return false
-    this.fold = 1 - Math.round(this.fold ?? this.spec.fold.to(this)); return true
+    const by = Math.round(this.spec.fold.to(this)), to = 1 - Math.round(this.fold ?? by); this.fold = to === by ? undefined : to; return true
   }
   // pitch -1 = forwards, roll = turn, yaw = slide sideways, throttle = up and down; hands off holds it still
   float({ pitch, roll, yaw, throttle }) {
@@ -185,7 +184,7 @@ export class Flight {
     else if (this.throttle < .04) { this.shut = true; this.kick = 0 }
     else if (this.shut && this.throttle > (this.wheels || this.speed > 75 ? .5 : .12)) { this.shut = false; this.kick = .9 }
     else this.kick = Math.max(0, this.kick - DT)
-    const { slow, fold } = this.spec, bent = fold ? this.wings - (fold.off ? fold.to(this) : 0) : 0, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
+    const { slow, fold } = this.spec, bent = fold ? this.wings : 0, v = Math.max(this.vel.length(), 1), a = v / slow // a: the speed the wings feel, see slow above
     const there = aloft(this.pos.y) && world.card, W = G * (there ? there.g : 1), high = this.pos.y - (there ? MOON : 0) // on another world things weigh less and the air holds up less
     lv.copy(this.vel).applyQuaternion(iq.copy(this.q).invert())
     const aoa = Math.atan2(-lv.y, -lv.z), slip = Math.atan2(lv.x, -lv.z)

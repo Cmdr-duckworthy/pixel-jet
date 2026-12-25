@@ -2,8 +2,8 @@
 // like: the older ride it shares its cockpit and its kinds of job with. spec: how it flies, see JETS in flight.js. arms: numbers in ARMS, see fx.js. panel: the colour of its cockpit
 // barn: it waits under a sheet, see barns.js. open: what a career needs first
 const old = { prop: true, like: 8, tab: 'Props, heli' }, gold = c => c.worlds[1]?.beacon, up = c => c.up > 5
-// fold: a part that folds by itself or by hand, see toggleFold() in flight.js. to: how far it would by itself. does: what the button says, folded out and in. lift, drag: what it changes when all the way, off: only as far as it is from where it would be by itself
-const wings = { key: 'WINGS', does: ['Sweep', 'Spread'], off: true, lift: -.3, drag: -.3, to: f => f.landed ? 0 : Math.max(0, Math.min(1, (f.speed - 170) / 110)) }
+// fold: a part that folds by itself or by hand, see toggleFold() in flight.js. to: how far it would by itself. does: what the button says, folded out and in. lift, drag: what it changes when all the way
+const wings = { key: 'WINGS', does: ['Sweep', 'Spread'], lift: -.1, drag: -.3, to: f => f.landed ? 0 : Math.max(0, Math.min(1, (f.speed - 140) / 60)) }
 const tail = { key: 'TAIL', does: ['Tail up', 'Tail down'], lift: -.4, drag: 4, to: f => +(!f.landed && f.throttle < .05 && f.pos.y > 9000) }
 export const ROSTER = [
   // Old
