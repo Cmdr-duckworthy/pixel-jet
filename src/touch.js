@@ -5,6 +5,7 @@ import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 import { seasonCode } from './season.js'
 import { turnSeason } from './world.js'
 import { front } from './frontline.js'
+import { units } from './units.js'
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 export const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
@@ -218,6 +219,7 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   document.addEventListener('fullscreenchange', () => { full.checked = !!document.fullscreenElement })
   $('m-action').checked = opts.action
   $('m-action').onchange = e => { opts.action = saved.action = e.target.checked; save() }
+  units.metric = $('m-metric').checked = !!saved.metric; $('m-metric').onchange = e => { units.metric = saved.metric = e.target.checked; save() }
   $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }
   for (const el of document.querySelectorAll('[name=season]')) { el.checked = el.value === (saved.season ?? 'date'); el.onchange = () => { saved.season = el.value; save(); turnSeason(seasonCode(saved.season)) } }
   if (saved.direct) $('s-direct').checked = true

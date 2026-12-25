@@ -13,6 +13,8 @@ import { quest } from './quests.js'
 import { race } from './races.js'
 import { COURSES } from './racemap.js'
 import { front } from './frontline.js'
+import { career } from './career.js'
+import { barns } from './barns.js'
 import { base } from './front.js'
 import { threat } from './threat.js'
 import { heat } from './heat.js'
@@ -72,6 +74,7 @@ function paint(f, t, m) {
   if (front.on) for (const n of front.nodes) put(n, dot(n.own > 0 ? TEAL : RED, n.cap ? m + 1 : m))
   if (moon) { const b = world.i ? known().beacon : [0, 0]; if (b) { HERE.x = b[0]; HERE.z = b[1]; put(HERE, roof(TEAL), true, 1e9) } } else if (f.spec.ship) put(nearestDock(Math.floor(f.pos.x / SIZE), Math.floor(f.pos.z / SIZE)).pier, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9); else { const h = front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); put(h, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9) }
   if (!f.tank && !moon) put(CARRIER, roof(BLUE), false)
+  if (career.on && !moon && !front.on) barns.places().forEach((p, i) => career.data.barn.p[i] < 2 && barns.out !== i && put(p, (x, y) => { px(x - 3, y - 4, 7, 9, INK); text('?', x - 1, y - 2, AMBER) }, true, 4)) // a rumour of something in a barn, from a few map widths away
   if (f.falling) put(f.home, ring(AMBER), true, 1e9)
   if (f.spec.orbit && !moon && f.pos.y > HIGH) for (const s of orbiters.up) put(s.p, dot(TEAL), true, 1e9)
   if (f.spec.orbit && !moon && station.built) put(station.p, roof(TEAL), true, 1e9)

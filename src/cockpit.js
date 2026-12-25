@@ -1,5 +1,6 @@
 // One cockpit per plane, each after the real one: the Su-27, the Gripen, the F-22, the F-35B, the SR-72 after the SR-71 and X-15, the Ag Cat, the P-51, the B-25, the A-10, the C-130J.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
+import { units } from './units.js'
 import { aloft, lunar } from './lunar.js'
 import { world } from './worlds.js'
 import { nameOf } from './scan.js'
@@ -120,7 +121,7 @@ export const COCKPITS = {
     rim(this)
     consoles(switches); switches(527, 3); switches(604, 3); panel(116, 298, 80); panel(200, 294, 240); panel(444, 298, 70)
     for (const x of [205, 287, 369]) { px(x - 1, 297, 68, 63, '#1d1a2c'); px(x, 298, 66, 62, INK); for (let i = 0; i < 5; i++) px(x + 4 + i * 13, 295, 7, 2, T.label) }
-    text('RPM', 137, 301, T.label, 1); text('EGT', 175, 301, T.label, 1); text('MAP', 371, 300, GREEN); text('KT', 463, 303, T.label, 1); text('FT', 495, 303, T.label, 1)
+    text('RPM', 137, 301, T.label, 1); text('EGT', 175, 301, T.label, 1); text('MAP', 371, 300, GREEN); text('KT', 463, 303, T.label, 1); text(units.tall, 495, 303, T.label, 1)
     const g = GREENS, flat = horizon(238, 326, 30, 18, false, ['#1f6b3c', '#1f6b3c'], ['#143a24', '#143a24']), rose = compass(320, 330, 24, GREEN), m = map(361, 302, g, false)
     return [throttle(), revs(137, 325), heat(175, 325), s => { flat(s); text(pad(s.kt, 3), 208, 301); text(pad(s.ft, 5), 249, 301) }, s => { rose(s); text(pad(s.hd, 3), 290, 300) }, s => clip(369, 298, 66, 62, () => m(s)), small(462, 324, s => s.kt / 800), small(494, 324, s => s.ft % 10000 / 10000, AMBER), warnings(450, 341), stick(315, 340)]
   } },
@@ -239,7 +240,7 @@ export const COCKPITS = {
     consoles(switches); switches(527, 3); switches(604, 3); panel(116, 296, 398); for (const x of [150, 279, 408]) screen(x, 300, 82, 60)
     text('ROTOR', 392, 303, T.label, 1); text('CABLE', 255, 332, T.label, 1)
     const m = map(281, 302, BLUES, false), e = engine(156, 312, '#7cc7c4', true)
-    return [throttle(), s => { text('ENGINES', 191, 303, CREAM, 1); e(s) }, s => clip(279, 300, 82, 60, () => m(s)), horizon(449, 330, 40, 28, false), s => { big(pad(s.kt, 3), 255, 306, '#7cc7c4', 1, false); text('KT', 255, 317, T.label, 1); big(pad((s.f.right ?? 0) * 135, 3), 255, 341, AMBER, 1, false) }, revs(384, 326), warnings(494, 306, 0, 13), stick(330, 340), sideless()]
+    return [throttle(), s => { text('ENGINES', 191, 303, CREAM, 1); e(s) }, s => clip(279, 300, 82, 60, () => m(s)), horizon(449, 330, 40, 28, false), s => { big(pad(s.kt, 3), 255, 306, '#7cc7c4', 1, false); text('KT', 255, 317, T.label, 1); big(pad(units.height((s.f.right ?? 0) * 45), 3), 255, 341, AMBER, 1, false) }, revs(384, 326), warnings(494, 306, 0, 13), stick(330, 340), sideless()]
   } },
 }
 const magnetic = (x, y) => { disc(x, y, 24, T.edge); disc(x, y, 23, INK); return compass(x, y, 21, CREAM) }
@@ -267,10 +268,10 @@ const made = {}
 export const cockpitOf = f => COCKPITS[f.ride] ?? COCKPITS[0]
 export function drawCockpit(s, input) { // s: the flight and its figures
   const C = cockpitOf(s.f); T = C.T
-  if (!made[s.f.ride]) { const c = document.createElement('canvas'); c.width = 640 + FX * 2; c.height = 360 + FY; const live = hudParts.swap(c.getContext('2d')); hudParts.g.translate(FX, FY); made[s.f.ride] = { c, parts: C.draw() }; hudParts.swap(live) }
+  const key = s.f.ride + units.tall; if (!made[key]) { const c = document.createElement('canvas'); c.width = 640 + FX * 2; c.height = 360 + FY; const live = hudParts.swap(c.getContext('2d')); hudParts.g.translate(FX, FY); made[key] = { c, parts: C.draw() }; hudParts.swap(live) }
   sx += ((s.f.barrel > 0 ? s.f.barrelDir : input.roll) * 9 - sx) * .25; sy += (input.pitch * 5 - sy) * .25
   s.pitch = Math.asin(d.set(0, 0, -1).applyQuaternion(s.f.q).y); const n = new Date(); s.clock = pad(n.getHours(), 2) + ':' + pad(n.getMinutes(), 2)
-  hudParts.g.drawImage(made[s.f.ride].c, -FX, -FY); made[s.f.ride].parts.forEach((p, i) => { if ((!s.dark || p.metal) && !(s.f.sick && i % 3 === 0)) p(s) }) // sick: an old plane that has not been mended, see barns.js
+  hudParts.g.drawImage(made[key].c, -FX, -FY); made[key].parts.forEach((p, i) => { if ((!s.dark || p.metal) && !(s.f.sick && i % 3 === 0)) p(s) }) // sick: an old plane that has not been mended, see barns.js
   return C
 }
 // The planes out of the barns. A Camel is wood and brass, and the others are painted the way they were

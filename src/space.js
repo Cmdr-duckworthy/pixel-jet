@@ -12,9 +12,10 @@ float en(vec2 p,int s){vec2 f=floor(p);int x=int(f.x),z=int(f.y);f=p-f;f=f*f*(3.
 `
 export const EARTH = /* glsl */`
 const float GLOBE=900000.; // a small planet, so that it curves
+uniform float back; // how much further off than it is, for whoever comes in from far away: see come() in warp.js
 bool moonside(){return cameraPosition.y>350000.;}
 vec3 away(vec3 d){float a=1.326*(1.-smoothstep(3000.,90000.,cameraPosition.y-400000.));return vec3(d.x,sin(a)*d.z-cos(a)*d.y,-sin(a)*d.y-cos(a)*d.z);} // from the moon's side to the Earth's. Coming down, the sky leans over until the Earth hangs above the end of the strip
-vec3 eye(){vec3 p=cameraPosition;if(moonside())p=vec3(p.x,900000.-p.y,-p.z);if(p.y>120000.)p.y=120000.*exp((p.y-120000.)/100800.);return p;} // seen from the Earth's side. Far out it falls away faster than you fly, or it would fill half the sky from the moon
+vec3 eye(){vec3 p=cameraPosition;if(moonside())p=vec3(p.x,900000.-p.y,-p.z);if(p.y>120000.)p.y=120000.*exp((p.y-120000.)/100800.);if(!moonside())p.y+=back;return p;} // seen from the Earth's side. Far out it falls away faster than you fly, or it would fill half the sky from the moon
 float rise(){float h=eye().y;return h<1400.?0.:sqrt(h*(2.*GLOBE+h))/(GLOBE+h)*smoothstep(1400.,2900.,h);} // how far the horizon has sunk
 ${EN}vec3 ec(int c){return pow(vec3((c>>16)&255,(c>>8)&255,c&255)/255.,vec3(2.2));}
 vec3 earth(vec3 c,vec3 d){ // c: the haze that hides it all from low down

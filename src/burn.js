@@ -1,23 +1,22 @@
-// The long burn: with nothing near, point a space plane at a world, hold the throttle all the way open for three seconds, and it keeps getting faster. No button. Let go and it is over.
-// The moon and home really lie that far apart. To another world it is dark in between, as with the hyperdrive. main.js calls stepBurn() after the plane has moved, showBurn() and drawBurn() once per picture
+// The long burn: with nothing near, point a space plane at a world, hold the throttle all the way open for three seconds, and it is there five seconds later. No button. Let go early and it is over.
+// A moment later they fall towards it from far off, see come() in warp.js. main.js calls stepBurn() after the plane has moved, showBurn() and drawBurn() once per picture
 import * as THREE from 'three'
 import { scene, camera, W, H } from './render.js'
-import { MOON, aloft } from './lunar.js'
+import { aloft } from './lunar.js'
 import { world, WORLDS } from './worlds.js'
 import { planet, stuff } from './planet.js'
 import { sky } from './stars.js'
 import { career } from './career.js'
 import { nameOf, known } from './scan.js'
-import { warp, clear } from './warp.js'
+import { warp, clear, come } from './warp.js'
 import { Build } from './jet.js'
 import { hudParts, text, px, toScreen } from './hud.js'
 import { say, jolt, buzz } from './fx.js'
 import * as sfx from './audio.js'
 
-const HOLD = 3, LEAD = 5, OUT = 14, NEAR = Math.cos(.16), { clamp } = THREE.MathUtils // HOLD: seconds before it catches. LEAD: how long the world behind is still there. OUT: seconds of a trip that are not in the dark
-export const haste = { on: false, t: 0, lead: 0, u: 0, from: null, to: null, aim: null, dot: -1 } // t: how long it has been held. from, to: worlds, 0 for home. u: how much of the dark is done. aim: what the nose is nearest to
-const nose = new THREE.Vector3(), a = new THREE.Vector3(), far = i => Math.sqrt(i ? WORLDS[i].far : 1)
-export const lasts = (i, j) => 30 + 15 * Math.max(1, Math.abs(far(i) - far(j))) // seconds from one to the other
+const HOLD = 3, LEAD = 1.4, TRIP = 5, NEAR = Math.cos(.16), { clamp } = THREE.MathUtils // HOLD: seconds before it catches. TRIP: seconds from there to anywhere, however far. LEAD: how many of them are still at the old place
+export const haste = { on: false, t: 0, lead: 0, aim: null, dot: -1 } // t: how long it has been held. aim: what the nose is nearest to
+const nose = new THREE.Vector3(), a = new THREE.Vector3()
 // What there is to steer by. The other worlds hang where the star map has them; home and the moon are overhead for each other
 export function worlds(f, alone) {
   const l = [], up = aloft(f.pos.y), { dark } = planet, own = i => !career.on || sky.at || known(i).beacon // in career the first trip is by railgun, and the light left there shows the way back
@@ -28,8 +27,9 @@ export function worlds(f, alone) {
 // go: { dark(), arrive(to) } from warp's jump in main.js. alone: a room, where only the moon is shared
 let hum = 0
 export function stepBurn(dt, f, alive, alone, go) {
-  const b = haste, may = alive && !!f.spec.orbit && !warp.stage && clear(f) && f.throttle >= .95 && !(warp.to && warp.ready && warp.off > .9); b.aim = null; b.dot = -1
+  const b = haste, may = alive && !warp.held && !!f.spec.orbit && !warp.stage && clear(f) && f.throttle >= .95 && !(warp.to && warp.ready && warp.off > .9); b.aim = null; b.dot = -1
   if (alive && f.spec.orbit && f.space) { nose.set(0, 0, -1).applyQuaternion(f.q); for (const o of worlds(f, alone)) { const k = o.d.dot(nose); if (k > b.dot) { b.dot = k; b.aim = o } } }
+  if (f.throttle < .95 || b.dot < .9) warp.held = false // or a throttle left open would throw it straight on to whatever lies ahead
   if (!b.on) {
     b.t = may && b.dot > NEAR ? b.t + dt : 0; f.burn = Math.max(0, f.burn - dt * 1.2)
     if (b.t > .6) { jolt(b.t / HOLD * .25); if ((hum -= dt) <= 0) { hum = .24; sfx.beep(70 * 2 ** (b.t / HOLD * 1.6), .28, .04 + b.t / HOLD * .05) } }
@@ -37,11 +37,10 @@ export function stepBurn(dt, f, alive, alone, go) {
     Object.assign(b, { on: true, t: 0, lead: 0 }); f.kick = .9; sfx.ignite(); sfx.whoosh(); jolt(1); buzz(140, 1); say('LONG BURN')
   }
   if (!may || f.limit < 5000) { b.on = false; if (f.limit >= 5000) { sfx.drain(); buzz(40) } return } // let go, or there already
-  f.burn = Math.min(1, f.burn + dt / 4); jolt(.1); if (b.dot < .9 || typeof b.aim.i !== 'number') return
-  if (!planet.dark) { if ((b.lead += dt) < LEAD && f.pos.y - (aloft(f.pos.y) ? MOON : 0) < 240000) return; b.from = world.i; b.to = b.aim.i; b.u = 0; go.dark(); return }
-  if (b.to !== b.aim.i) { b.u = b.aim.i === b.from ? 1 - b.u : 0; if (b.aim.i === b.from) b.from = b.to; b.to = b.aim.i } // turned round, or thought better of it
-  b.u += dt * f.burn / (lasts(b.from ?? 0, b.to) - OUT); if (b.u < 1) return
-  go.arrive({ id: sky.at, i: b.to }); nose.set(0, 0, -1).applyQuaternion(f.q); f.pos.addScaledVector(nose, -45000); f.vel.copy(nose).multiplyScalar(f.speed = 30000); f.throttle = 1; b.on = false; b.from = null; say(b.aim.name); sfx.fanfare(); buzz(60, 1) // far out, so it grows from a ball while pace() slows them down
+  f.burn = Math.min(1, f.burn + dt / 2); jolt(.1); if (b.dot < .9 || !planet.dark && (b.lead += dt) < LEAD) return
+  const { i, name } = b.aim, moon = i === 'moon'; b.on = false; b.t = 0
+  if (moon || i === 'home') go.arrive({ id: sky.at, i: 0, moon }); else { go.dark(); go.arrive({ id: sky.at, i }) }
+  come(f, TRIP - b.lead); say(name); sfx.fanfare(); buzz(60, 1)
 }
 
 // What drifts about out there: stones, now and then a wreck, and once in a while something that blinks. shortcut: nothing to hit, it all keeps its distance
@@ -69,7 +68,7 @@ export function drawBurn(f, touch, shown, alone) {
   for (const o of worlds(f, alone)) {
     if (warp.to && warp.to.id === sky.at && warp.to.i === o.i) continue; a.copy(camera.position).addScaledVector(o.d, 900); const v = toScreen(a); a.applyMatrix4(camera.matrixWorldInverse); if (a.z > 0 || v.x < 4 || v.x > W - 4 || v.y < 4 || v.y > H - 4) continue
     const x = Math.round(v.x), y = Math.round(v.y), c = '#' + o.col.toString(16).padStart(6, '0'), on = b.aim?.i === o.i && b.dot > .9; px(x - k, y - k, 2 * k + 1, 2 * k + 1, '#fffdf5'); px(x - k, y, 2 * k + 1, k + 1, c); if (!on) continue
-    const r = 7 * k, part = b.on ? planet.dark ? b.u : 0 : b.t / HOLD; for (let i = 0; i < 24; i++) { const e = i / 24 * Math.PI * 2, lit = i / 24 < part; if (lit || b.dot > NEAR && i % 2) px(Math.round(x + Math.sin(e) * r), Math.round(y - Math.cos(e) * r), k, k, lit ? '#fffdf5' : '#e8b050') }
+    const r = 7 * k, part = b.on ? 1 : b.t / HOLD; for (let i = 0; i < 24; i++) { const e = i / 24 * Math.PI * 2, lit = i / 24 < part; if (lit || b.dot > NEAR && i % 2) px(Math.round(x + Math.sin(e) * r), Math.round(y - Math.cos(e) * r), k, k, lit ? '#fffdf5' : '#e8b050') }
     g.save(); g.translate(clamp(x, o.name.length * 2 * k + 3, W - o.name.length * 2 * k - 3), y + r + 4 * k); g.scale(k, k); text(o.name, 0, 0, '#e8b050', 1, true); g.restore()
   }
 }

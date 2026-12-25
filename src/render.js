@@ -128,7 +128,7 @@ export function aimSun(c, half = 420) { // half: how far the shadow map reaches,
 
 export const skyTime = { value: 0 }
 // What a far world looks like, shared by all that draws it. trip: 0 to 1, on the way there from the moon. on: it is there. folk: people live there. sea: how high it stands, how much it glows, time, how white the poles are. state: hollow or not, inside or not. thick: its air. See worlds.js
-export const far = { folk: { value: 0 }, seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
+export const far = { folk: { value: 0 }, seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, back: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
 // Everything that draws far ground is built for one world at a time, with its four grounds and its shape written in. For all fifteen at once Windows needs minutes, and Chrome gives up before that. No loops round land() or tone() either, for the same reason: lost.mjs watches both
 export const shapeOf = c => ({ SLOTS: `ivec4(${c.ground})`, SHAPE: (c.isles ? 2 : +!!c.hollow) + '.' })
 const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1]) : {},
@@ -137,7 +137,7 @@ const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1
   uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot }, ...far },
   fragmentShader: `varying vec3 d;uniform float time;${NOISE}${deep ? SKY.replace('/100800.', '/(100800.-52000.*smoothstep(300000.,420000.,p.y))') : SKY}${PITTED}${REGOLITH}${deep ? TERRAIN + GROUND + AIRY + GLOBE + HEAVENS + INSIDE + 'uniform float trip,on;' : 'uniform float on;uniform vec3 tint[4];'}
   void main(){
-    vec3 v=normalize(d),n=v,c=skyCol(v);${deep ? 'c=mix(c,vec3(.006,.005,.012),trip);' : ''}if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
+    vec3 v=normalize(d),n=v,c=on>.5?vec3(.006,.005,.012):skyCol(v);${deep ? 'c=mix(c,vec3(.006,.005,.012),trip);' : ''}if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=on>.5?1.:n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
     float open=E*max(1.,eye().y/100000.);
     if(night>.05&&open>.02){ // stars: one here and there in a grid, each about a pixel. Out there they show by day
       vec3 m=abs(n);vec2 g=(m.y>max(m.x,m.z)?n.xz/n.y:m.x>m.z?n.yz/n.x+7.:n.xy/n.z+3.)*85.;float h=hs(floor(g));
@@ -163,7 +163,7 @@ const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1
     if(mo>.9986&&E>0.&&away<.5)c=vn(n.xy*70.+3.)>.62?hex(0xc5cad6):hex(0xfffdf5);
     c=mix(c,hex(0xf5d6a1),smoothstep(.985,.9925,s)*.9*up2);
     ${deep ? 'if(on>.5)c*=mix(vec3(1.),sunTone.rgb,smoothstep(.98,.99,s));' : ''}if(s>.9938&&E>0.)c=n.y>.128||away>.5?hex(0xfffdf5)${deep ? '*mix(vec3(1.),sunTone.rgb,on)' : ''}:mix(hex(0xf9ecd0),hex(0xf5d6a1),step(.5,fract(n.y*85.))*.6);
-    ${deep ? `vec3 at=vec3(cameraPosition.x,cameraPosition.y-400000.,cameraPosition.z);
+    ${deep ? `vec3 at=vec3(cameraPosition.x,cameraPosition.y-400000.+back,cameraPosition.z);
     bool far_=on>.5&&on<1.5,in_=SHAPE>.5&&far_&&state.y>.5,deck=far_&&!in_&&slots.x==10&&at.y<0.,ball=far_&&!in_&&!deck,trip_=on<=.5&&trip>0.; // globe(), heavens() and inside() are called from one place each: every call written here is a whole copy for the browser to build
     if(ball||trip_)c=mix(c,globe(c,ball?v:vec3(v.x,-v.yz),ball?at:vec3(at.x,400000.-at.y,-at.z)),ball?1.:trip);
     if(deck)c=mix(airy(v),mist.rgb,min(1.,.3-at.y/300.)*step(-.9,v.y));
@@ -171,7 +171,7 @@ const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1
     if(in_&&SHAPE>1.5)c=mix(c,airy(v),veil(at.y+2200.,max(v.y,0.)));
     if(in_&&SHAPE>1.5||ball&&sunTone.a+light.y+twin.a+dye.a>0.)c=heavens(c,v,at,time);
     if(in_)c=inside(c,v,at,time);
-    if(on<=.5){c=moonball(c,v,at);}` : `if(cameraPosition.y>12000.){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);vec3 b=moonball(c,m?v:vec3(v.x,-v.yz),q);if(on>.5&&b!=c)b=mix(tint[0],tint[1],min(1.,dot(b,vec3(.6))));c=mix(c,b,smoothstep(12000.,30000.,cameraPosition.y));}`} // the moon you can fly to, or the world past it
+    if(on<=.5){c=moonball(c,v,at);}` : `if(cameraPosition.y>12000.&&on<1.5){bool m=moonside();vec3 q=vec3(cameraPosition.x,m?cameraPosition.y-400000.+back:500000.-cameraPosition.y,m?cameraPosition.z:-cameraPosition.z);vec3 b=moonball(c,m?v:vec3(v.x,-v.yz),q);if(on>.5&&b!=c)b=mix(tint[0],tint[1],min(1.,dot(b,vec3(.6))));c=mix(c,b,smoothstep(12000.,30000.,cameraPosition.y));}`} // the moon you can fly to, or the world past it
     gl_FragColor=vec4(bank(mix(c,skyCol(v),sky[12].z*.95*(1.-away)),v,3000.),1.);}`, // a storm hides the sun and everything else up there
 })
 const near_ = dome(false), deep_ = dome(true), sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 24, 16), near_)

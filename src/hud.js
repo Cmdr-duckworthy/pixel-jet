@@ -6,6 +6,7 @@ import { Vector3 } from 'three'
 import { W, H, camera } from './render.js'
 import { surface } from './world.js'
 import { strip, CARRIER } from './height.js'
+import { units } from './units.js'
 import { nearestDock } from './roads.js'
 import { threat } from './threat.js'
 import { heat } from './heat.js'
@@ -115,10 +116,10 @@ function plan(f, x, y) {
     disc(x + pass, y + pass, 3, pass ? INK : CREAM); line(x + pass, y + pass, x + pass, y - 14 + pass, pass ? INK : CREAM)
   }
 }
-const kmh = f => f.spec.ship ? String(Math.round(f.speed * .75)).padStart(2, '0') + ' KT' : String(Math.round(f.speed * 1.1)).padStart(2, '0') + ' KPH'
+const knots = f => String(Math.round(f.speed * (f.spec.ship ? .75 : .6))).padStart(2, '0') + ' KT'
 function drawTank(f, hd, touch) {
   g.save(); g.translate(safe.l, safe.t); if (touch) g.scale(2, 2)
-  if (touch) { big(kmh(f), 7, 7, CREAM); plan(f, 17, 34) } else { big(kmh(f), 10, 10, CREAM); text('HDG ' + String(hd).padStart(3, '0'), 10, 21, CREAM, 0, true); plan(f, 22, 44) }
+  if (touch) { big(knots(f), 7, 7, CREAM); plan(f, 17, 34) } else { big(knots(f), 10, 10, CREAM); text('HDG ' + String(hd).padStart(3, '0'), 10, 21, CREAM, 0, true); plan(f, 22, 44) }
   g.restore()
 }
 function drawSight(f, aim, hd) { // gunner's periscope
@@ -130,7 +131,7 @@ function drawSight(f, aim, hd) { // gunner's periscope
   const X = 320, Y = 180
   for (const s of [-1, 1]) { px(s < 0 ? X - 70 : X + 22, Y, 48, 1, INK); for (let i = 1; i < 5; i++) px(X + s * (22 + i * 11), Y - 3, 1, 7, INK) }
   for (let i = 1; i < 6; i++) px(X - 8 + i, Y + 12 + i * 11, 17 - i * 2, 1, INK); px(X, Y + 14, 1, 62, INK); px(X, Y, 1, 1, RED)
-  const m = String(Math.round(aim.distanceTo(f.pos))); big('RANGE ' + (aim.distanceTo(f.pos) > 1700 ? '----' : m.padStart(4, '0')), x0 + 54, 300, AMBER); big(kmh(f), x1 - 103, 300, AMBER); big(String(hd).padStart(3, '0'), 321, 42, AMBER, 1)
+  const m = String(Math.round(aim.distanceTo(f.pos))); big('RANGE ' + (aim.distanceTo(f.pos) > 1700 ? '----' : m.padStart(4, '0')), x0 + 54, 300, AMBER); big(knots(f), x1 - 103, 300, AMBER); big(String(hd).padStart(3, '0'), 321, 42, AMBER, 1)
   plan(f, 56, 182); g.restore()
 }
 function drawReel(inside, touch) { // beside the glass in the cockpit, top right outside. On phones it is twice the size, one row deep, top left in the cockpit, and is itself the swap control
@@ -192,7 +193,7 @@ function drawTargets(f, seeker, inside, t, dock) {
   if (front.on && front.goal && Math.hypot(front.goal.x - f.pos.x, front.goal.z - f.pos.z) > 260) marks.push([front.mark, front.goal.own > 0 ? '#7ce0cc' : AMBER])
   for (const [e, RED] of marks) {
     if (e.p === quest.mark.p && e !== quest.mark || e.small) continue // one marker is enough, and a ship's small guns are too many to point at
-    cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = (e.p.distanceTo(f.pos) / 1000).toFixed(1)
+    cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = units.far(e.p.distanceTo(f.pos))
     if (cs.z < 0 && e.quiet && q.x > 0 && q.x < W && q.y > 0 && q.y < H) continue // a ring shows itself
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20) && !under(q.x, q.y + 13, e.tag ? e.tag.length * 3 : 8)) {
       if (S.includes(e)) bracket(q, 9, Math.PI / 4, .5, RED)
@@ -240,12 +241,12 @@ const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL R
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock }) { // out: on a spacewalk
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
-  const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = (f.pos.y - (aloft(f.pos.y) ? MOON + (buried(f.pos.y) ? CAVE : 0) : 0)) * 3, quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = (f.pos.y - floor) * 3
+  const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = units.height(f.pos.y - (aloft(f.pos.y) ? MOON + (buried(f.pos.y) ? CAVE : 0) : 0)), quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = f.pos.y - floor
   const inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place
   if (inside && !f.tank) sweep(f, az, t)
   if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive && !f.spec.foot) drawTank(f, hd, touch) }
   else if (inside) {
-    const cab = cockpitOf(f), glass = cab.glass, low = f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5
+    const cab = cockpitOf(f), glass = cab.glass, low = f.vel.y < (f.gear ? -26 : -10) && agl / -f.vel.y < 2.5
     g.save(); g.translate(OX, OY); const project = p => { const q = toScreen(p); q.x -= OX; q.y -= OY; return q }, dirAt = (az, el) => project(ray(az, el))
     if (cab.figures !== false && !dark) { // heading tape
       for (let i = -34; i <= 34; i++) { const k = (hd + i + 360) % 360; if (k % 5 === 0) { px(320 + i * 2, 31, 1, k % 10 ? 2 : 4, GREEN); if (k % 10 === 0) text(pad(k / 10, 2), 321 + i * 2, 23, GREEN, 1, true) } }
@@ -268,17 +269,17 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
       g.restore()
       for (let i = -5; i <= 5; i++) { px(256 - (i % 5 ? 0 : 3), 143 + i * 7 + kt % 10 * .7, i % 5 ? 3 : 6, 1, GREEN); px(383, 143 + i * 7 + ft % 50 * .14, i % 5 ? 3 : 6, 1, GREEN) }
       const box = (x, w, s) => { px(x, 137, w, 13, 'rgba(17,15,28,.45)'); px(x, 137, w, 1, GREEN); px(x, 149, w, 1, GREEN); px(x, 137, 1, 13, GREEN); px(x + w - 1, 137, 1, 13, GREEN); big(s, x + 3, 140, GREEN, 0, false) }
-      box(234, 23, pad(kt, 3)); box(382, 28, pad(ft, 4)); big('KT', 235, 94); big('FT', 397, 94)
-      big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(agl, 1), 410 - (2 + pad(agl, 1).length) * 6, 190)
+      box(234, 23, pad(kt, 3)); box(382, 28, pad(ft, 4)); big('KT', 235, 94); big(units.tall, 397, 94)
+      big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(units.height(agl), 1), 410 - (2 + pad(units.height(agl), 1).length) * 6, 190)
       for (let i = 0; i < 6; i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
     }
     drawCockpit({ f, t, az, hd, kt, ft, blink, low, dark }, input); if (H - OY > 360) px(-OX, 360, W, H, cab.T.deep)
     g.restore(); g.restore()
   } else if (dark) {
   } else if (alive && touch) { // just the two numbers: the slider already shows the throttle
-    g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT' + quick, 7, 7, CREAM); big(pad(ft, 4) + ' FT', 7, 17, CREAM); g.restore()
+    g.save(); g.translate(safe.l, safe.t); g.scale(2, 2); big(pad(kt, 3) + ' KT' + quick, 7, 7, CREAM); big(pad(ft, 4) + ' ' + units.tall, 7, 17, CREAM); g.restore()
   } else if (alive) {
-    big(pad(kt, 3) + ' KT' + quick, 10, 10, CREAM); big(pad(ft, 4) + ' FT', 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
+    big(pad(kt, 3) + ' KT' + quick, 10, 10, CREAM); big(pad(ft, 4) + ' ' + units.tall, 10, 21, CREAM); text('G ' + f.g.toFixed(1), 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
   const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
@@ -288,7 +289,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     if (f.spec.rocket) { const y = touch ? safe.t + 56 : 66, x = touch ? safe.l + 84 : 10; if (!f.landed) { text('FUEL', x, y, f.fuel < .25 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, f.fuel * 40, 3, f.fuel < .25 ? RED : AMBER) } }
     else if (f.gauge) { const [name, v] = f.gauge, y = touch ? safe.t + 74 : 66, x = touch ? safe.l + 14 : 10; text(name, x, y, CREAM, 0, true); px(x + 20, y, 42, 5, INK); px(x + 21, y + 1, v * 40, 3, v > .95 && blink ? CREAM : AMBER) }
     if (f.spec.rocket || f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
-    else if (f.vel.y < (f.gear ? -26 : -10) && agl / 3 / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
+    else if (f.vel.y < (f.gear ? -26 : -10) && agl / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
   if (alive) { if (!dark) drawMinimap(f, inside, touch, t); if (!f.spec.rocket && !f.spec.foot) drawReel(inside, touch) }
   drawHeat(touch, t)

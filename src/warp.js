@@ -1,7 +1,7 @@
-// The hyperdrive: two rings that fold out of the space plane, a course set on the star map, and the way there. Point the nose at the star, hold the throttle open, and wait.
+// The hyperdrive: two rings that fold out of the space plane, or two fans out of the Shrike, a course set on the star map, and the way there. Point the nose at the star, hold the throttle open, and wait.
 // main.js calls stepWarp() instead of flying while warp.stage, and showWarp() and drawWarp() once per picture
 import * as THREE from 'three'
-import { scene, camera, NOISE, W, H } from './render.js'
+import { scene, camera, far, NOISE, W, H } from './render.js'
 import { MOON, aloft } from './lunar.js'
 import { world } from './worlds.js'
 import { planet } from './planet.js'
@@ -16,8 +16,8 @@ import { hudParts, text, line, px, disc, safe, toScreen, scale } from './hud.js'
 import { say, jolt, buzz, spark } from './fx.js'
 import * as sfx from './audio.js'
 
-const SPIN = 2.6, WAY = 5.4, SHUT = .8, NEAR = Math.cos(.11), WIDE = Math.cos(.2), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, and for the stars to close round. NEAR: how well it has to point, WIDE: the same from outside, where the nose is harder to judge
-export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, ready: false, seat: false, get lined() { return warp.off > (warp.seat ? NEAR : WIDE) } } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. seat: seen from the cockpit. They only come out while a jump charges up or is on
+const SPIN = 2.6, WAY = 5, SHUT = .8, IN = 2.4, WIDE = Math.cos(.2), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, for the stars to close round, and to come in at the other end. WIDE: how well it has to point
+export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, held: false, ready: false, seat: false, get lined() { return warp.off > WIDE } } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. held: just arrived, with the throttle still open, see stepBurn(). seat: seen from the cockpit. They only come out while a jump charges up or is on
 export const SHORT = .9, crude = f => f.spec.warp === 'short', hasDrive = f => !!f.spec.warp && (crude(f) || !career.on || career.data.drive > 3) // SHORT: how far a crude engine jumps, in cells. The rings do TANK
 export const within = (f, id) => id === sky.at || (crude(f) ? apart(sky.at, id) <= SHORT : been(id) || apart(sky.at, id) <= TANK * fuel())
 export const course = (id, i = 1) => { warp.to = id === null ? null : { id, i } }
@@ -44,10 +44,21 @@ export function stepWarp(dt, f, alive, go) {
   }
   w.t += dt; f.space = true; f.retro = 0; f.kick = Math.max(0, f.kick - dt); f.vel.copy(nose).multiplyScalar(1); f.speed = 0; jolt(rough ? .22 : .06)
   if (!w.moved && w.t > SHUT) { w.moved = true; go.dark() }
-  if (!held && w.t < WAY - SHUT) { w.stage = 0; w.spin = .4; if (!w.moved) go.dark(); say('BETWEEN THE STARS'); sfx.drain(); buzz(60); return true } // let go early: out in the dark, free to try again
-  if (w.t > WAY - SHUT && planet.dark) go.arrive(w.to)
+  if (!held && w.t < WAY - IN) { w.stage = 0; w.spin = .4; if (!w.moved) go.dark(); say('BETWEEN THE STARS'); sfx.drain(); buzz(60); return true } // let go early: out in the dark, free to try again
+  if (w.t > WAY - IN && planet.dark) { go.arrive(w.to); come(f, WAY - w.t) }
   if (w.t > WAY) { w.stage = w.spin = 0; w.to = null; sfx.fanfare(); buzz(60, 1) }
   return true
+}
+
+// Coming in from far away: the plane is where it is going already, but the sky draws the world as a dot and lets it grow. It falls nose first, as a world always lies straight below, and levels out at the end
+const FROM = 60, HIGHER = 30000, coming = { t: 0, long: 0, y: 0, off: 0, q: new THREE.Quaternion() }, DOWN = new THREE.Quaternion() // FROM: how many times further off it starts. HIGHER: what the plane itself still has to fall, so a station grows too
+export function come(f, long) { warp.held = true; Object.assign(coming, { t: 0, long, y: f.pos.y, off: aloft(f.pos.y) ? 60000 + f.pos.y - MOON : 900000 + f.pos.y }); coming.q.copy(f.q); stepCome(0, f) }
+export const stay = () => { coming.long = far.back.value = 0; warp.held = false } // whatever else happens to them on the way
+export function stepCome(dt, f) { // true while it does the flying
+  const c = coming; if (!c.long) return false
+  c.t += dt; const u = Math.min(1, c.t / c.long), k = (1 - u) ** 2; far.back.value = c.off * (FROM ** k - 1); f.pos.y = c.y + HIGHER * k * k
+  f.q.copy(c.q).multiply(DOWN.setFromAxisAngle(a.set(1, 0, 0), -(Math.PI / 2 + Math.asin(clamp(nose.set(0, 0, -1).applyQuaternion(c.q).y, -1, 1))) * (1 - smoothstep(u, .5, 1)))); f.flat.copy(f.q)
+  f.vel.copy(nose.set(0, 0, -1).applyQuaternion(f.q)).multiplyScalar(f.speed = 600 + 5400 * k); f.space = true; if (u === 1) coming.long = far.back.value = 0; return true
 }
 
 // The rings. Each has four arms that lie along inside the body, swing out like legs, and unfold three links to either side until the ends meet
@@ -61,9 +72,23 @@ const links = slot(N, link, mat), legs = slot(ARMS * 2, leg, mat), lights = slot
 const m = new THREE.Matrix4(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), p = new THREE.Vector3()
 const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16).scale(9.4, 9.4, 11), new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: run, vertexShader: 'varying vec3 n,e,o;void main(){o=normalize(position);n=normalMatrix*normal;vec4 q=modelViewMatrix*vec4(position,1.);e=-q.xyz;gl_Position=projectionMatrix*q;}',
   fragmentShader: `uniform float t,k;varying vec3 n,e,o;${NOISE}\nvoid main(){float rim=1.-abs(dot(normalize(n),normalize(e))),s=smoothstep(.55,1.,rim)*.75+step(.96,fract(o.z*3.-t))*.35;if(o.z>k*2.4-1.2||bayer(gl_FragCoord.xy)>s)discard;gl_FragColor=vec4(o.z<0.?hex(0xbfffe0):hex(0xff8a70),1.);}` })); bubble.visible = false; bubble.renderOrder = 2
-export function setupWarp(o) { o.add(links, legs, lights, bubble) }
-function pose() {
-  const out = warp.out, on = out > 0; links.visible = legs.visible = lights.visible = on; bubble.visible = warp.spin > .55 || !!warp.stage; if (!on) return
+// The Shrike has no rings: a door in each side lets out a stack of five blades, which swings round and spreads into a fan
+const FAN = 5, SHRIKE = 34, blade = new Build().slab([[0, -.3], [5.6, -.62], [6.5, -.2], [6.5, .2], [5.6, .62], [0, .3]], 0, .16, 0xc3c9cd, 0x949ca5).slab([[.8, -.12], [5.2, -.2], [5.2, .2], [.8, .12]], .03, .2, 0x222c52).slab([[5.5, -.66], [6.6, -.22], [6.6, .22], [5.5, .66], [5.8, 0]], 0, .2, 0x23242e).mesh().geometry.rotateX(Math.PI / 2)
+const hot = band.clone(); hot.uniforms = run; hot.fragmentShader = band.fragmentShader.replace('0x7fe8ff', '0xf0b0ff').replace('0x1c2850', '0x2a1c50').replace('0x34a0c0', '0x9a4ad0')
+const blades = slot(FAN * 2, blade, mat), edges = slot(FAN * 4, new THREE.PlaneGeometry(4.6, .44).translate(3.2, 0, 0), hot), B = new THREE.Matrix4(), M2 = new THREE.Matrix4()
+let ringed = null, fanned = null
+export function setupWarp(o, shrike) { ringed = o; fanned = shrike; o.add(links, legs, lights, bubble); shrike.add(blades, edges) }
+function spread(out) {
+  const swing = ease(clamp(out / .5, 0, 1)), open = ease(clamp((out - .4) / .6, 0, 1)); let n = 0, l = 0
+  for (const s of [1, -1]) for (let i = 0; i < FAN; i++) {
+    B.makeRotationY(-Math.PI / 2 - s * (-Math.PI / 2 + .3) * swing).setPosition(s * (1.7 + swing * .7), .1, -1.4 + swing * 2.2); m.makeRotationZ((i - (FAN - 1) / 2) * .46 * open).setPosition(0, 0, (i - 2) * .05); B.multiply(m); blades.setMatrixAt(n++, B)
+    for (const side of [-.26, .26]) edges.setMatrixAt(l++, m.copy(B).multiply(M2.makeRotationY(side > 0 ? 0 : Math.PI).setPosition(side > 0 ? 0 : 6.4, 0, side)))
+  }
+  blades.instanceMatrix.needsUpdate = edges.instanceMatrix.needsUpdate = true
+}
+function pose(f) {
+  const out = warp.out, fan = f.ride === SHRIKE, on = out > 0 && !fan; blades.visible = edges.visible = out > 0 && fan; if (blades.visible) spread(out); { const o = fan ? fanned : ringed; if (bubble.parent !== o) o.add(bubble) }
+  links.visible = legs.visible = lights.visible = on; bubble.visible = warp.spin > .55 || !!warp.stage; if (!on) return
   const swing = ease(clamp(out / .45, 0, 1)) * Math.PI / 2, fold = clamp((out - .38) / .62, 0, 1), L = 2.4 + (R - 2.4) * ease(clamp((out - .12) / .4, 0, 1)), fat = .16 + .74 * ease(fold); let n = 0, l = 0
   for (const z of [-2.5, 2.1]) for (let i = 0; i < ARMS; i++) {
     const g = (i + .5) / ARMS * Math.PI * 2, c = Math.cos(g), s = Math.sin(g), back = z < 0 ? 1 : -1; e1.set(c * Math.sin(swing), s * Math.sin(swing), back * Math.cos(swing)); e2.set(-s, c, 0); e3.crossVectors(e1, e2)
@@ -91,8 +116,8 @@ const veil = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 20), new THREE.Sh
     if(raw>.5&&g>=.05)q=q.r+q.g+q.b<.1?hex(0x241226):g>.4&&hs(vec2(floor(az*70.),floor(t*24.)))>.93?hex(0xfffdf5):q.b>q.r*1.2?hex(0xe89aae):hex(0xf0a050);if(abs(g-k*3.3)<.05&&k<1.)q=hex(0x7fe8ff);gl_FragColor=vec4(q,1.);}` }))
 veil.frustumCulled = false; veil.visible = false; veil.renderOrder = 1; scene.add(veil)
 export function showWarp(f, now, shown) {
-  const w = warp; run.t.value = now * (.4 + w.spin * 3) % 60; run.k.value = w.stage ? 1 : w.spin; pose(); veil.visible = shown && !!w.stage; if (!veil.visible) return
-  round.t.value = w.t; round.raw.value = +crude(f); round.k.value = Math.min(1, smoothstep(w.t, 0, SHUT), 1 - smoothstep(w.t, WAY - SHUT + .15, WAY)); round.ahead.value.set(0, 0, -1).applyQuaternion(f.q); round.side.value.set(1, 0, 0).applyQuaternion(f.q); veil.position.copy(camera.position)
+  const w = warp; run.t.value = now * (.4 + w.spin * 3) % 60; run.k.value = w.stage ? 1 : w.spin; pose(f); veil.visible = shown && !!w.stage; if (!veil.visible) return
+  round.t.value = w.t; round.raw.value = +crude(f); round.k.value = Math.min(1, smoothstep(w.t, 0, SHUT), 1 - smoothstep(w.t, WAY - IN + .15, WAY - IN + .15 + SHUT)); round.ahead.value.set(0, 0, -1).applyQuaternion(f.q); round.side.value.set(1, 0, 0).applyQuaternion(f.q); veil.position.copy(camera.position)
 }
 
 // Where to point, and how far the rings are up. No words but the name: a ring that fills says the rest
