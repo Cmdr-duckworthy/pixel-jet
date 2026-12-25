@@ -111,7 +111,7 @@ function lay(c) { // stands them up around the camera, only when it has got some
 const GRAINS = 320, dust = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ depthWrite: false, uniforms: { t: { value: 0 }, wind: { value: 0 }, ...far },
   vertexShader: `uniform float t,wind;varying float k;void main(){vec3 box=vec3(260.,150.,260.),q=position*box+vec3(-t*(6.+wind*120.),t*(5.+position.x*6.),-t*wind*70.);q=mod(q-cameraPosition+box*.5,box)-box*.5;float l=length(q);k=position.y;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*q,1.);gl_PointSize=l<14.||l>125.?0.:l<50.?2.:1.;}`,
   fragmentShader: `varying float k;uniform vec4 mist;void main(){gl_FragColor=vec4(mix(mist.rgb*1.25,vec3(.95,.9,.82),step(.8,k)),1.);}` }))
-dust.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: GRAINS * 3 }, (_, i) => hash(i, 7, 3)), 3)); dust.frustumCulled = false; dust.visible = false; scene.add(dust)
+dust.geometry.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: GRAINS * 3 }, (_, i) => hash(i, 7, 3)), 3)); dust.frustumCulled = false; dust.visible = false; dust.renderOrder = 1; scene.add(dust)
 
 const col = new THREE.Color(), mix = new THREE.Color(), mood = { c: new THREE.Color(0xcf9478), thick: 5, wind: .3 }
 export function dress(i) { // the sky and the ground of world i, before anybody gets there

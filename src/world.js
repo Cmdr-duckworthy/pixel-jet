@@ -1,7 +1,7 @@
 import { MOON, SPLIT, lunar } from './lunar.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { renderer, scene, DEEP, NOISE, skyTime, clock, skyUniform } from './render.js'
+import { renderer, canvas, scene, DEEP, NOISE, skyTime, clock, skyUniform, lights } from './render.js'
 import { season, setSeason } from './season.js'
 import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, VOLCANO, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
@@ -132,9 +132,30 @@ const trunk = () => tint(new THREE.CylinderGeometry(.5, .8, 6, 4, 1, true).toNon
 const flat = g => g.index ? g.toNonIndexed() : g
 // The shadows are drawn after three has listed what to draw, so the tree can be a plainer one for just that long
 const drawShadows = renderer.shadowMap.render; renderer.shadowMap.render = (...a) => {
-  if (!renderer.shadowMap.needsUpdate) return; const near = []; for (const c of chunks.values()) if (c.treeMesh?.geometry === treeGeo) near.push(c.treeMesh)
-  for (const m of near) m.geometry = treeShade; drawShadows.apply(renderer.shadowMap, a); for (const m of near) m.geometry = treeGeo
+  const map = renderer.shadowMap, { sun } = lights, { shadow } = sun, at = sun.target.position; if (!map.needsUpdate || !a[0].includes(sun)) return // the pictures of planes in the menus have no sun
+  // What trees and buildings cast hardly ever changes, so it is drawn into a map of its own, and only again when the light moves on or something in there does. Every picture starts from a copy and adds what moves
+  const casts = [], near = []; let now = 7; const mix = v => { now = Math.imul(now ^ v, 16777619) }
+  for (const c of chunks.values()) if (Math.hypot(c.x + SIZE / 2 - at.x, c.z + SIZE / 2 - at.z) < shadow.camera.right * 2 + SIZE) for (const m of [c.treeMesh, c.blockMesh]) if (m?.castShadow && m.visible) { casts.push(m); if (m.geometry === treeGeo) near.push(m); mix(m.id); mix(m.instanceMatrix.version); mix(+(m.geometry === treeGeo)) }
+  if (!casts.length) return drawShadows.apply(map, a)
+  for (const v of [at.x, at.y, at.z, shadow.camera.right, shadow.mapSize.x]) mix(v * 8)
+  const live = shadow.map, { clear } = renderer
+  if (now !== kept.now) {
+    kept.now = now; shadow.map = kept.map; land.children = casts
+    renderer.clear = () => { bare(shadow.map); clear.call(renderer, false, true, false) }
+    for (const m of near) m.geometry = treeShade; drawShadows.call(map, a[0], land, a[2]); renderer.clear = clear; for (const m of near) m.geometry = treeGeo
+    kept.map = shadow.map; shadow.map = live; map.needsUpdate = true; kept.drawn++
+  }
+  const gl = renderer.getContext(), buffer = t => renderer.properties.get(t).__webglFramebuffer, n = shadow.mapSize.x
+  renderer.clear = () => { bare(shadow.map); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, buffer(kept.map)); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, buffer(shadow.map)) } // three.js clears the map before it draws: here that is where the copy goes in
+  for (const m of casts) m.castShadow = false; drawShadows.apply(map, a); for (const m of casts) m.castShadow = true
+  renderer.clear = clear
 }
+const bared = new WeakSet(), bare = t => { // three.js gives a shadow map a colour picture that nobody looks at, 16 MB of it: gone. Its framebuffer is the one in use
+  const gl = renderer.getContext(), b = renderer.properties.get(t).__webglFramebuffer; if (bared.has(b)) return; bared.add(b)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.deleteTexture(renderer.properties.get(t.texture).__webglTexture)
+}
+export const kept = { map: null, now: 0, drawn: 0 }, land = new THREE.Object3D()
+canvas.addEventListener('webglcontextrestored', () => { kept.now = 0 })
 export const detail = { level: 0, trees: 1900, near: 620 } // lower levels draw fewer trees and shadows
 export function setDetail(l) {
   if (l > 3) return

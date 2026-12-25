@@ -2,7 +2,7 @@
 // A full-size quad inside the scene then colours them, breaks the edges into dither, and writes their distance, so jets, trails and smoke pass in front and behind like anything else.
 import * as THREE from 'three'
 import { HIGH } from './flight.js'
-import { scene, camera, renderer, clock, passes, skyUniform, NOISE, SKY, W, H } from './render.js'
+import { scene, camera, renderer, clock, passes, early, skyUniform, NOISE, SKY, W, H } from './render.js'
 
 export const sky = { marches: 0, drift: 0, flash: new THREE.Vector4(0, 0, 0, 0) } // drift: how far the wind has carried them; flash: where lightning is lighting them up, and how much
 const N = 32, SPAN = 8192 // SPAN: after this much drift everything repeats
@@ -130,6 +130,7 @@ const march = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMate
 }))
 march.frustumCulled = false
 const marchScene = new THREE.Scene().add(march)
+early.push(() => { renderer.setRenderTarget(small); renderer.compile(marchScene, camera); renderer.setRenderTarget(null) })
 const show = new THREE.Mesh(march.geometry, new THREE.ShaderMaterial({
   transparent: true, blending: THREE.NoBlending, vertexShader: RAY, uniforms: { ...shared, sky: skyUniform, t: { value: small.texture }, size: { value: new THREE.Vector2() }, deep: { value: new THREE.Vector2() }, ahead: { value: new THREE.Vector3() }, stale: { value: false }, then: { value: new THREE.Matrix4() } },
   fragmentShader: `varying vec3 ray;uniform sampler2D t;uniform vec2 size,deep;uniform vec3 ahead;uniform float storm;uniform vec4 flash;uniform bool stale;uniform mat4 then;${NOISE}${SKY}

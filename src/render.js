@@ -61,7 +61,8 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG\nuniform vec3 fogColor;uni
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 float fogD=length(vFogP);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,sky[5],smoothstep(300.,1900.,fogD)*.42); // violet air before the sky takes over
-gl_FragColor.rgb=bank(mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD)),vFogP/fogD,fogD);
+if(fogD>fogNear)gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD)); // what is close by need not know the sky
+gl_FragColor.rgb=bank(gl_FragColor.rgb,vFogP/fogD,fogD);
 #endif`
 
 // Sampled from the reference art, plus a few saturated leaf, sea and fire tones
@@ -73,11 +74,11 @@ c4402f d9542f 8f2a30 e08a35 d9a93c 7d8a4a 5a6b3f 3d5443 2e4a48 4fa0ae 7cc7c4 2f6
 fcc566 f8b552 f2a24c f6d08c eebb7a e8a566 dc9058
 5a7a40 6d8a45 7d9a4a a8a9b8 8fae56 e89aae f2bcc6 5fd8a0 3f9a80 2c5f62 6a4a9a 2f6ff0 6ab0ff`.split(/\s+/).map(h => [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)))
 const LUT = 48 // nearest-palette lookup cube, so the screen pass costs one texture read
-const cube = new Uint8Array(LUT ** 3 * 4)
+const cube = new Uint8Array(LUT ** 3 * 4), flat = new Float64Array(PALETTE.flat()) // one plain list: this runs 20 million times while the game starts
 for (let b = 0, n = 0; b < LUT; b++) for (let g = 0; g < LUT; g++) for (let r = 0; r < LUT; r++, n += 4) {
-  const k = 255 / (LUT - 1); let best = 1e9, o
-  for (const p of PALETTE) { const x = r * k - p[0], y = g * k - p[1], z = b * k - p[2], m = x * x + 1.6 * y * y + .8 * z * z; if (m < best) { best = m; o = p } }
-  cube.set(o, n); cube[n + 3] = 255
+  const k = 255 / (LUT - 1), R = r * k, G = g * k, B = b * k; let best = 1e9, o = 0
+  for (let i = 0; i < flat.length; i += 3) { const x = R - flat[i], y = G - flat[i + 1], z = B - flat[i + 2], m = x * x + 1.6 * y * y + .8 * z * z; if (m < best) { best = m; o = i } }
+  cube[n] = flat[o]; cube[n + 1] = flat[o + 1]; cube[n + 2] = flat[o + 2]; cube[n + 3] = 255
 }
 const lut = new THREE.Data3DTexture(cube, LUT, LUT, LUT); lut.needsUpdate = true
 
@@ -87,6 +88,11 @@ renderer.setPixelRatio(1)
 renderer.setSize(W, H, false)
 renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.BasicShadowMap
+renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id) // nearest first, so that a hill or a house hides what is behind it before that is painted. three.js sorts by material before it looks at the distance
+{ // colours written into the shaders are worked out here, once, and not by every browser that builds them
+  const gl = renderer.getContext(), source = gl.shaderSource
+  gl.shaderSource = (s, text) => source.call(gl, s, text.replace(/hex\(0x([0-9a-f]{6})\)/g, (_, h) => `vec3(${[0, 2, 4].map(i => ((parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2).toFixed(7))})`))
+}
 
 export const scene = new THREE.Scene()
 scene.updateMatrixWorld = force => { for (const o of scene.children) o.visible ? o.updateMatrixWorld(force) : o.updateWorldMatrix(false, false) } // parts of what is hidden can wait
@@ -121,7 +127,7 @@ export function setClock(t) {
 setClock(0)
 export function aimSun(c, half = 420) { // half: how far the shadow map reaches, small for close-ups
   const k = sun.shadow.camera; if (k.right !== half) { k.left = k.bottom = -half; k.right = k.top = half; k.updateProjectionMatrix() }
-  const s = half / 1024 * 16 // move in coarse steps so shadow edges do not crawl
+  const s = half / 13 // move in coarse steps so shadow edges do not crawl, and what the land casts can be kept in between, see world.js
   sun.target.position.set(Math.round(c.x / s) * s, Math.round(c.y / s) * s, Math.round(c.z / s) * s)
   sun.position.copy(sun.target.position).addScaledVector(SUN, 1300)
 }
@@ -132,8 +138,8 @@ export const far = { folk: { value: 0 }, seed: { value: 0 }, slots: { value: new
 // Everything that draws far ground is built for one world at a time, with its four grounds and its shape written in. For all fifteen at once Windows needs minutes, and Chrome gives up before that. No loops round land() or tone() either, for the same reason: lost.mjs watches both
 export const shapeOf = c => ({ SLOTS: `ivec4(${c.ground})`, SHAPE: (c.isles ? 2 : +!!c.hollow) + '.' })
 const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1]) : {},
-  side: THREE.BackSide, depthWrite: false, depthTest: false,
-  vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  side: THREE.BackSide, depthWrite: false, // as far away as can be, and drawn once the land is there: only what shows of it is worked out
+  vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
   uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot }, ...far },
   fragmentShader: `varying vec3 d;uniform float time;${NOISE}${deep ? SKY.replace('/100800.', '/(100800.-52000.*smoothstep(300000.,420000.,p.y))') : SKY}${PITTED}${REGOLITH}${deep ? TERRAIN + GROUND + AIRY + GLOBE + HEAVENS + INSIDE + 'uniform float trip,on;' : 'uniform float on;uniform vec3 tint[4];'}
   void main(){
@@ -192,11 +198,12 @@ export const isBuilt = m => !!renderer.properties.get(m).currentProgram?.isReady
 const ready = () => built ||= isBuilt(deep_)
 export const deepen = on => { if (on) warmDeep(); const m = on && ready() ? deep_ : near_; if (sky.material !== m) sky.material = m }
 // The graphics card let go of the game: every shader is gone. All are asked for again at once, and the game rests until they are there
-let gone = 0
+let gone = 0, first = true
+export const rest = () => { gone = performance.now() } // also right at the start: the menu can be used while the shaders are still being built, instead of everything standing still
 canvas.addEventListener('webglcontextlost', () => { gone = performance.now() })
 canvas.addEventListener('webglcontextrestored', () => { asked = built = false; warm() })
-export const resting = () => { if (!gone) return false; const s = (performance.now() - gone) / 1000; if (renderer.getContext().isContextLost() || s < 90 && !renderer.info.programs.every(p => p.isReady())) return true; gone = 0; window.note?.('picture back after ' + s.toFixed(1) + 's'); return false }
-sky.renderOrder = -10
+export const resting = () => { if (!gone) return false; const s = (performance.now() - gone) / 1000; if (renderer.getContext().isContextLost() || s < 90 && !renderer.info.programs.every(p => p.isReady())) return true; gone = 0; window.note?.((first ? 'first picture' : 'picture back') + ' after ' + s.toFixed(1) + 's'); first = false; return false }
+sky.renderOrder = .5 // after the world, before everything that is painted over it (1 and up)
 sky.frustumCulled = false
 scene.add(sky)
 
@@ -231,12 +238,14 @@ export function resize(w, h) {
 
 export const passes = [] // drawn before the picture itself, each given the level of detail
 export const stats = { calls: 0, triangles: 0 }
-export const warm = () => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null) } // build every shader up front, so the first explosion does not stutter
+export const warm = () => { renderer.setRenderTarget(target); renderer.compile(scene, camera); renderer.setRenderTarget(null); renderer.compile(postScene, camera); for (const f of early) f() } // build every shader up front, so the first explosion does not stutter
+export const early = [] // what else has shaders to build
 let odd = false
 export const shade = { on: false } // up in space only the station has shadows
 renderer.shadowMap.autoUpdate = false
 export function render(level = 0) { // level: detail, 0 is full
-  odd = !odd; renderer.shadowMap.needsUpdate = (camera.position.y < HIGH || shade.on) && (level < 1 || odd) // redrawing the shadows is about half of all the drawing, so phones do it every other frame
+  odd = !odd; renderer.shadowMap.needsUpdate = (camera.position.distanceTo(sun.target.position) < 2400 || shade.on) && // further away the haze has swallowed them
+    (level < 1 || odd) // redrawing the shadows is about half of all the drawing, so phones do it every other frame
   if (level > 1 && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; renderer.shadowMap.needsUpdate = true }
   sky.position.copy(camera.position)
   for (const p of passes) p(level)
