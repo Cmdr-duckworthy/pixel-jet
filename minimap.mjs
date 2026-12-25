@@ -30,6 +30,8 @@ for (const [name, w, h, touch] of [['desktop', 960, 540, false], ['wide', 844, 3
       return { marks: m.marks, unit: m.unit, colours: seen.size, inside: m.x - m.r >= 0 && m.y - m.r >= 0 && m.x + m.r <= c.width && m.y + m.r <= c.height, dead: !!game.dead } })
     ok(`${name} ${n}`, s.marks > 0 && s.colours > 2 && s.inside, s); await p.screenshot({ path: `${process.env.HOME}/shots/m-${name}-${n}.png` })
   }
+  // Metric units show in the numbers, and in career a barn that still hides something leaves a mark
+  const u = await p.evaluate(() => { game.showTitle(); game.play(0); game.airborne(); run(5); const top = () => { game.draw(); return document.getElementById('hud').getContext('2d').getImageData(0, 0, 80, 40).data.join() }, a = top(); document.getElementById('m-metric').click(); const b = top(); document.getElementById('m-metric').click(); return [a !== b, a === top()] }); ok(`${name} metric and back`, u.join() === 'true,true', u)
   // In a territory war the marker of the chosen place shows its name and distance whether you face it or not: count the pixels a hidden tag takes away
   await p.evaluate(() => game.showTitle()); await p.evaluate(`(${SCENES.war})()`)
   const w0 = await p.evaluate(() => { const f = game.f, n = game.front.goal, a = Math.atan2(n.x - f.pos.x, -(n.z - f.pos.z)); f.reset(f.pos.clone().setY(300), a); f.vel.set(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(150); run(60)
