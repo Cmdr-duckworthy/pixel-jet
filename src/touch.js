@@ -1,11 +1,12 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
-import { career, next, CHAPTERS } from './career.js'
+import { career, next, planeOf, CHAPTERS } from './career.js'
 import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
 import { seasonCode } from './season.js'
 import { turnSeason } from './world.js'
 import { front } from './frontline.js'
 import { units } from './units.js'
+import { ROSTER } from './roster.js'
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 export const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
@@ -101,11 +102,14 @@ export function tab(k, own) { // own: they pressed it themselves, so the war map
 }
 export function setupTitle({ courses, play, preview, dress, name, icons, net, join, leave, swap }) {
   room = net; pixelName = name
+  for (const p of ROSTER) { // each at the end of its own part of the list
+    const l = [...$('g-tabs').children].find(b => b.textContent === (p.barn ? 'Found' : p.tab)).dataset; $('t-pick').querySelector(`[value="${l.rides.split(' ').pop()}"]`).parentElement.insertAdjacentHTML('afterend', `<label${p.barn ? ' class="old"' : ''}><input type="radio" name="pick" value="${p.ride}"><canvas aria-hidden="true"></canvas><span><b>${p.name}</b>${p.about.map(s => `<small>${s}</small>`).join('')}</span></label>`); l.rides += ' ' + p.ride
+  }
   const page = $('title'), home = $('t-home'), races = $('t-races'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
   // The vehicle page. From the main menu the choice also parks outside; from the pause menu nothing changes until Fly it
   let swapping = false
   const tabs = [...$('g-tabs').children].map(b => [b, b.dataset.rides.split(' ').map(Number)]), at = () => rides.find(r => r.checked) ?? rides[0], there = r => getComputedStyle(r.parentElement).display !== 'none'
-  const found = () => { for (const r of rides) r.parentElement.classList.toggle('got', !!saved.tally?.['old' + { 32: 'G', 33: 'H' }[r.value] ?? 'ABCDEF'[r.value - 23]]); if (there(at()) || !at().parentElement.matches('.old')) return; rides[0].checked = true; opts.ride = saved.ride = 0 } // the planes from the barns, once they have been flown home
+  const found = () => { for (const r of rides) r.parentElement.classList.toggle('got', !!saved.tally?.['old' + ({ 32: 'G', 33: 'H' }[r.value] ?? 'ABCDEFIJKL'[planeOf(+r.value)?.old])]); if (there(at()) || !at().parentElement.matches('.old')) return; rides[0].checked = true; opts.ride = saved.ride = 0 } // the planes from the barns, once they have been flown home
   const mark = () => { found(); const [n, ...about] = at().parentElement.querySelectorAll('b,small'); $('g-name').textContent = n.textContent; $('g-about').textContent = about.map(s => s.textContent).join('\n'); for (const [b, l] of tabs) { const on = l.includes(+at().value); b.classList.toggle('on', on); b.ariaPressed = on; b.hidden = !rides.some(r => l.includes(+r.value) && there(r)) } }
   for (const [b, l] of tabs) b.onclick = () => { const r = rides.find(r => l.includes(+r.value) && there(r)); r.checked = true; r.onchange(); if (!shop.hidden) return; r.focus({ preventScroll: true }); r.parentElement.scrollIntoView({ block: 'start' }) }
   const show = on => { if (on) { if (!garage.open) garage.showModal(); mark(); at().parentElement.scrollIntoView({ block: 'nearest' }) } else { swapping = false; pick.hidden = shop.hidden = true; if (garage.open) garage.close() } }

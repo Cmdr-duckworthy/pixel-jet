@@ -1,6 +1,7 @@
 // One cockpit per plane, each after the real one: the Su-27, the Gripen, the F-22, the F-35B, the SR-72 after the SR-71 and X-15, the Ag Cat, the P-51, the B-25, the A-10, the C-130J.
 // An instrument draws its face once, into the frame, and returns what moves. Everything sits in the 640x360 art; an upright phone shows about x 140 to 500 of it.
 import { units } from './units.js'
+import { ROSTER } from './roster.js'
 import { aloft, lunar } from './lunar.js'
 import { world } from './worlds.js'
 import { nameOf } from './scan.js'
@@ -281,5 +282,6 @@ COCKPITS[24] = { ...COCKPITS[7], T: { panel: '#a8382c', edge: '#d9482f', deep: '
 COCKPITS[25] = { ...COCKPITS[8], T: { panel: '#242a2c', edge: '#7f9a78', deep: '#1b201e', label: '#d8e4d0' } }
 COCKPITS[26] = { ...COCKPITS[9], T: { panel: '#39403c', edge: '#7d8878', deep: '#20261f', label: '#d8d2a0' } }
 COCKPITS[27] = { ...COCKPITS[8], T: { panel: '#2b2c36', edge: '#6f8290', deep: '#1b1b24', label: '#e8d8a0' } }
+for (const { ride, like, panel } of ROSTER) COCKPITS[ride] = { ...COCKPITS[like], T: { ...COCKPITS[like].T, panel } } // each at the dials of the plane it is most like
 COCKPITS[28] = { ...COCKPITS[10], T: { panel: '#4a4f45', edge: '#7a8270', deep: '#23261f', label: '#e0d8a8' } }
 COCKPITS[19] = { ...COCKPITS[13], T: { panel: '#c9c4b0', edge: '#f3e4cf', deep: '#2f6a6e', label: '#110f1c' } } // the Albatross borrows the cargo plane's dials, in white

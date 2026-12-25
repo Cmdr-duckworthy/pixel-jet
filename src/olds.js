@@ -1,12 +1,12 @@
 // The six old planes that wait under a sheet in a barn, after the real ones' sizes: Camel, Gee Bee R-1, Spitfire, P-38, Vampire and Ho 229.
 import { Build, pivot, propeller, missileMesh, strut } from './jet.js'
 
-const flip = (o, s) => o.map(([x, z]) => [x * s, z]), INK = 0x303048, STEEL = 0x8a8894, GLASS = 0x9fc4cc, DEEP = 0x4d7792
-const lean = k => ([x, y, z]) => [x, y + Math.abs(x) * k, z], fin = (y0 = 0, x0 = 0) => ([a, x, z]) => [x + x0, y0 + a, z]
-const disc = (b, x, y, z, r, cols, map) => cols.forEach((c, i) => b.slab(Array.from({ length: 10 }, (_, k) => [x + Math.cos(k * .6283) * r * (1 - i / cols.length), z + Math.sin(k * .6283) * r * (1 - i / cols.length)]), y + i * .01, .03, c, c, map)) // a round marking on a wing
-const arms = (list, k = .75) => [-1, 1].flatMap(s => list.map(([x, y, z]) => { const m = missileMesh(); m.scale.setScalar(k); m.position.set(s * x, y, z); return m }))
-const mirror = one => [-1, 1].forEach(one)
-const flap = (surf, mat, s, o, y, c, d, how, map, at) => surf.push({ m: pivot(new Build().slab(flip(o, s), y, .1, c, d, map).mesh(mat), 0, at[0], at[1]), ...how })
+export const flip = (o, s) => o.map(([x, z]) => [x * s, z]), INK = 0x303048, STEEL = 0x8a8894, GLASS = 0x9fc4cc, DEEP = 0x4d7792
+export const lean = k => ([x, y, z]) => [x, y + Math.abs(x) * k, z], fin = (y0 = 0, x0 = 0) => ([a, x, z]) => [x + x0, y0 + a, z]
+export const disc = (b, x, y, z, r, cols, map) => cols.forEach((c, i) => b.slab(Array.from({ length: 10 }, (_, k) => [x + Math.cos(k * .6283) * r * (1 - i / cols.length), z + Math.sin(k * .6283) * r * (1 - i / cols.length)]), y + i * .01, .03, c, c, map)) // a round marking on a wing
+export const arms = (list, k = .75) => [-1, 1].flatMap(s => list.map(([x, y, z]) => { const m = missileMesh(); m.scale.setScalar(k); m.position.set(s * x, y, z); return m }))
+export const mirror = one => [-1, 1].forEach(one)
+export const flap = (surf, mat, s, o, y, c, d, how, map, at) => surf.push({ m: pivot(new Build().slab(flip(o, s), y, .1, c, d, map).mesh(mat), 0, at[0], at[1]), ...how })
 
 export function camel(mat) {
   const LIT = 0x8a8a4c, MID = 0x6f6c3c, LOW = 0xe6d8b4, RED = 0xd9482f, surf = [], up = lean(.02), down = lean(.075)

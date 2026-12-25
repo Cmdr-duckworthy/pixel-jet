@@ -3,6 +3,7 @@
 import { hash } from './height.js'
 import { HOMES as WORLDS } from './worlds.js'
 import { system, isStar, star, isPlace, starOf, worldOf, habitable } from './stars.js'
+import { ROSTER } from './roster.js'
 import { KINDS, PLACES, TOP, build, balance, save } from './modules.js'
 
 // The planes for sale, cheapest work first. says and mood: what Otis thinks of them. rate: what a flight in one usually brings in. extra: not on the way to anywhere, only nice to have
@@ -39,15 +40,15 @@ export const PLANES = [
   { ride: 33, name: 'Stray', job: 'Only one ever built', space: true, cost: 400000, rate: 200000, extra: true, stray: true, open: c => c.strays.l.length > 0, says: 'NO MAKER. NO PLATE. SOMEBODY LOVED IT, THOUGH.', mood: 'smug' }, // any of them, see strays.js
 ]
 // Old planes out of a barn, see barns.js. Three parts from three kinds of job, and then the price for the rest. Not in the hangar until one stands at home
-export const FIRST = 23, OLD = [
+export const OLD = [
   { name: 'Camel', job: 'Biplane, snaps right', cost: 6000, rate: 900, says: 'SHE TURNS RIGHT LIKE A SLAMMED DOOR. LEFT TAKES A LETTER IN ADVANCE.', mood: 'smug' },
   { name: 'Gee Bee', job: 'Very fast, bites', cost: 15000, rate: 1400, says: 'AN ENGINE WITH A SEAT ON THE BACK. DO NOT PULL HARD WHEN SHE IS SLOW.', mood: 'worried' },
   { name: 'Spitfire', job: 'Smoothest turns', cost: 24000, rate: 2600, says: 'I HAVE TO GO AND LOOK AT SOMETHING OVER THERE. DUST. IN BOTH EYES.', mood: 'happy' },
   { name: 'P-38', job: 'Guns in the nose', cost: 40000, rate: 6500, says: 'TWO TAILS. TWO ENGINES. ALL HER GUNS IN A ROW DOWN THE MIDDLE.', mood: 'happy' },
   { name: 'Vampire', job: 'Light jet, quick roll', cost: 70000, rate: 14000, says: 'HALF OF HER IS PLYWOOD. THE OTHER HALF IS SCREAMING.', mood: 'smug' },
   { name: 'Ho 229', job: 'Hard to spot, spins', cost: 140000, rate: 26000, says: 'SOMEBODY FORGOT THE REST OF IT. KEEP HER FAST OR SHE LETS GO.', mood: 'worried' },
-].map((p, i) => ({ ...p, ride: FIRST + i, old: i, extra: true, open: c => c.barn.p[i] > 1 }))
-PLANES.push(...OLD)
+].map((p, i) => ({ ...p, ride: 23 + i })).concat(ROSTER.filter(p => p.barn)).map((p, i) => ({ ...p, old: i, extra: true, open: c => c.barn.p[i] > 1 })) // only ever grows at the end
+PLANES.push(...ROSTER.filter(p => !p.barn), ...OLD)
 function part(kind) { // whoever paid throws in a part for the first old plane that has none from that kind of job yet
   const { p, k } = career.data.barn, n = Object.keys(JOBS).indexOf(kind), i = p.findIndex((v, i) => v > 1 && v < 5 && !k[i].includes(n)); career.part = i < 0 ? '' : OLD[i].name; if (i >= 0) { k[i].push(n); p[i]++; return }
   const s = career.data.strays.l.find(s => s.k.length < 3 && !s.k.includes(n)); if (s) { s.k.push(n); career.part = 'Stray' }
@@ -112,6 +113,8 @@ export const JOBS = { // only ever grows at the end: the parts of old planes cou
 // What has come of the visitors, see visitors.js: m meetings, w words known, parts, cross, signs seen, danced with, gave: things given, to: the star they drew, moth: how many attacks are over, end: 1 the Queen is dead, 2 she has a star of her own. Null if it cannot be
 export const visitor = o => { const c = { m: 0, w: 0, parts: 0, cross: 0, signs: 0, danced: 0, gave: 0, to: 0, moth: 0, end: 0, ...plain(o) ? o : {} }; return num(c.m, 0, 9999) && num(c.w, 0, 511) && num(c.parts, 0, 999) && num(c.cross, 0, 9) && num(c.signs, 0, 7) && num(c.danced, 0, 3) && num(c.gave, 0, 9999) && num(c.to, -5e5, 5e5) && isStar(c.to) && num(c.moth, 0, 3) && num(c.end, 0, 2) ? { m: c.m, w: c.w, parts: c.parts, cross: c.cross, signs: c.signs, danced: c.danced, gave: c.gave, to: c.to, moth: c.moth, end: c.end } : null }
 const goodStrays = (s, own) => plain(s) && Array.isArray(s.l) && s.l.length <= 90 && num(s.at, 0, Math.max(0, s.l.length - 1)) && new Set(s.l.map(e => e?.id)).size === s.l.length && s.l.every(e => plain(e) && num(e.id, -5e5, 5e5) && e.id && isStar(e.id) && num(e.done, 0, 1) && Array.isArray(e.k) && e.k.length < 4 && e.k.every(n => num(n, 0, 63))) && own === !!s.l[s.at]?.done && { at: s.at, l: s.l.map(e => ({ id: e.id, k: [...e.k], done: e.done })) }
+// The thirty of roster.js do what the plane they are like does, and those for space what the Peregrine does
+for (const l of new Set(Object.values(JOBS).map(j => j.rides))) for (const p of ROSTER) if (l.includes(p.space ? 22 : p.like)) l.push(p.ride)
 export const fresh = () => ({ v: 5, barn: { s: 0, p: OLD.map(() => 0), k: OLD.map(() => []) }, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, sys: {}, drive: 0,  worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
 let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
@@ -228,7 +231,7 @@ export function clean(c) {
     for (const [k, w] of Object.entries(c.worlds ?? {})) if (!one(k, w, worlds)) return null
     const sys = {}; if (!plain(c.sys ?? {}) || Object.keys(c.sys ?? {}).length > MOST || !num(c.drive ?? 0, 0, 4)) return null
     for (const [id, s] of Object.entries(c.sys ?? {})) { if (!/^-?[0-9]{1,6}$/.test(id) || !isStar(+id) || !plain(s) || !num(s.n, 0, 1e6) || !num(s.left, 0, 1e6) || !plain(s.worlds)) return null; sys[+id] = { n: s.n, left: s.left, worlds: {} }; for (const [k, w] of Object.entries(s.worlds)) if (!(+id && +k < system(+id).length) || !one(k, w, sys[+id].worlds)) return null }
-    const { s = 0, p = OLD.map(() => 0), k = OLD.map(() => []) } = c.barn ?? {}; if (!num(s, 0, 65535) || !Array.isArray(p) || p.length !== OLD.length || !p.every(n => num(n, 0, 6)) || !Array.isArray(k) || k.length !== OLD.length || !k.every(l => Array.isArray(l) && l.length < 4 && l.every(n => num(n, 0, 63)))) return null
+    let { s = 0, p = OLD.map(() => 0), k = OLD.map(() => []) } = c.barn ?? {}; if (p.length === 6 && k.length === 6) { p = [...p, 0, 0, 0, 0]; k = [...k, [], [], [], []] } if (!num(s, 0, 65535) || !Array.isArray(p) || p.length !== OLD.length || !p.every(n => num(n, 0, 6)) || !Array.isArray(k) || k.length !== OLD.length || !k.every(l => Array.isArray(l) && l.length < 4 && l.every(n => num(n, 0, 63)))) return null
     const yards = goodYards(c.yards ?? {}); if (!yards) return null; const alien = visitor(c.alien ?? {}); if (!alien) return null; const strays = goodStrays(c.strays ?? { at: 0, l: [] }, c.own.includes(33)); if (!strays) return null
     return { v: 5, barn: { s, p: [...p], k: k.map(l => [...l]) }, yards, alien, strays, sys, drive: c.drive ?? 0, worlds, finds: [...finds], up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
   } catch { return null }
@@ -264,7 +267,7 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
     })) o.sys[id] = s
   }
   if (!more()) return o // a code from before the barns
-  if (d(+!!c.barn.s, 2)) { o.barn.s = d(c.barn.s, 65536); o.barn.p = OLD.map((_, i) => d(c.barn.p[i], 7)); o.barn.k = o.barn.p.map((n, i) => n > 2 ? list(c.barn.k[i], v => d(v, 64)) : []) }
+  if (d(+!!c.barn.s, 2)) { o.barn.s = d(c.barn.s, 65536); o.barn.p = OLD.map((_, i) => i < 6 ? d(c.barn.p[i], 7) : 0); o.barn.k = o.barn.p.map((n, i) => n > 2 ? list(c.barn.k[i], v => d(v, 64)) : []) }
   if (!more()) return o // a code from before the station yard
   for (const i of PLACES) { const l = c.yards[i] ?? []; const n = list(l, v => d(v, TOP)); if (n.length) o.yards[i] = n }
   if (!more()) return o // a code from before the visitors
@@ -280,6 +283,11 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
   const last = d(c.own.includes(34) ? c.at === 34 ? 2 : 1 : 0, 3); if (last) o.own.push(34); if (last > 1) o.at = 34
   if (!more()) return o // a code from before the Tu-95V
   const bear = d(c.own.includes(35) ? c.at === 35 ? 2 : 1 : 0, 3); if (bear) o.own.push(35); if (bear > 1) o.at = 35
+  if (!more()) return o // a code from before the thirty
+  if (d(+(c.own.some(r => r > 35) || c.barn.p.slice(6).some(Boolean)), 2)) {
+    o.own.push(...some(ROSTER.map(p => p.ride), r => c.own.includes(r))); const n = d(c.at > 35 ? c.at - 35 : 0, 64); if (n) o.at = 35 + n
+    for (const { old: i } of OLD.slice(6)) { o.barn.p[i] = d(c.barn.p[i], 7); if (o.barn.p[i] > 2) o.barn.k[i] = list(c.barn.k[i], v => d(v, 64)) }
+  }
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }

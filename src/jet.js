@@ -6,6 +6,8 @@ import { shrike, SHRIKE } from './shrike.js'
 import { tupolev, BEAR } from './tupolev.js'
 import { guestShip, PAPER } from './paper.js'
 import { strayShape, strayTones, strayGear } from './strayplan.js'
+import { ROSTER } from './roster.js'
+import { make, tones as colours, legs } from './thirty.js'
 import { camel, geebee, spitfire, forktail, vampire, horten } from './olds.js'
 
 // Paint jobs: `skin` holds where a panel is on the vehicle, and w which part it is: 2 bodywork, 3 fins and tips. Anything without it keeps its own colour
@@ -638,7 +640,7 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   23: [[0x8a8a4c, 0x6f6c3c, 0xe6d8b4], [0x34507a]], 24: [[0xf4f1e4, 0xcfc8bc], [0xd9482f, 0xa8382c]], 25: [[0x7f8a56, 0x7d5f42, 0xb6d2d2], [0xb6e0d8]], 26: [[0xc6ccd2, 0x98a0aa, 0x848c98], [0xd9482f, 0xb83a2e]], 27: [[0xb8c4c4, 0x8d9a9e, 0x6f8290], [0xe8b050]], 28: [[0x6f7a5c, 0x59624c, 0x9db4b8], [0xe8b050]], 29: [[0xd8dccf, 0xa3ab9a], [0x6fae4a]], 30: [[0xe8dcc0, 0xb9a680], [0x3f9a98]], 31: [[0xd9733c, 0xa84e2e], [0xf0b850]], 32: [PAPER, []], 34: SHRIKE, 35: BEAR, get 33() { return strayTones() },
 }
 const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine, 23: camel, 24: geebee, 25: spitfire, 26: forktail, 27: vampire, 28: horten, 29: cricket, 30: lantern, 31: salamander, 32: guestShip, 33: strayShape, 34: shrike, 35: tupolev }
-// Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
+// Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches, where its top is]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
   1: [[0, -4.4, .25, .15, 0, .14], [.6, 1.3, .36, .24, .6]], // splayed out from a narrow body
@@ -673,6 +675,7 @@ const GEAR = {
   31: [[0, -3.8, .34, .24, 0, .2], [2, 1.4, .46, .34, .1]],
   32: [], get 33() { return strayGear() },
 }
+for (const { ride, name } of ROSTER) { SHAPES[ride] = make(name); TONES[ride] = colours(name); GEAR[ride] = legs(name) }
 // Vapour: in a hard pull the air over the wing roots and the back goes white and tears off behind. One small dithered mesh, only drawn while it shows.
 // It leaves the ink outline's marks in the picture alone, or every speck of it would get a black edge
 const puffs = new THREE.BufferGeometry()
@@ -694,15 +697,16 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
   const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : makeMat(0xffffff), { body, surf, pylons, flames: F, swing = 0, low = -.03, prop: P = [], rotors = [], crew } = SHAPES[kind](m), props = [P].flat(), o = new THREE.Group()
   const flames = F.map(([x, z, k, wide = 1, tall = 1, y = low]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), JETS[kind].plum ? plumMat : flameMat); o.position.set(x, y, z); o.userData.y = y; return o })
   o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...props.map(p => p.m), ...rotors.map(r => r.m), ...crew ? [crew.head] : [], ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
-  const brakes = JETS[kind].orbit ? [-1, 1].map(s => { const l = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 8).scale(1, 1, 7).translate(0, 0, 1.6), ionMat); l.position.set(s * .32, -.08, -7.7); l.rotation.y = Math.PI + s * -.22; l.visible = false; return l }) : [] // fire forwards out of the nose
+  const sums = o.updateMatrixWorld; o.updateMatrixWorld = function (force) { if (this.visible) sums.call(this, force) } // sixty planes nobody sees cost nothing
+  const brakes = JETS[kind].orbit ? [-1, 1].map(s => { const l = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 8).scale(1, 1, 7).translate(0, 0, 1.6), ionMat); l.position.set(s * .32, -.08, JETS[kind].bow ?? -7.7); l.rotation.y = Math.PI + s * -.22; l.visible = false; return l }) : [] // fire forwards out of the nose
   if (brakes.length) o.add(...brakes)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
   rails.forEach(m => { m.home = m.position.clone() })
   const { stand } = JETS[kind], gear = new Build()
-  for (const [x, z, r, w, lean = 0, twin = 0, tandem = 0, drop = 0] of GEAR[kind]) for (const s of x ? [-1, 1] : [1]) {
-    const top = z > 3 ? .1 : -.1, axle = r - stand - drop, foot = x + lean, wheel = (x, z, r, w, c, side) => gear.slab(Array.from({ length: 8 }, (_, i) => [axle + Math.sin(i * Math.PI / 4) * r, z + Math.cos(i * Math.PI / 4) * r]), s * x, w, c, side, ([x, y, z]) => [y, x, z])
+  for (const [x, z, r, w, lean = 0, twin = 0, tandem = 0, drop = 0, top = z > 3 ? .1 : -.1] of GEAR[kind]) for (const s of x ? [-1, 1] : [1]) {
+    const axle = r - stand - drop, foot = x + lean, wheel = (x, z, r, w, c, side) => gear.slab(Array.from({ length: 8 }, (_, i) => [axle + Math.sin(i * Math.PI / 4) * r, z + Math.cos(i * Math.PI / 4) * r]), s * x, w, c, side, ([x, y, z]) => [y, x, z])
     gear.slab([[-.12, -.12], [.12, -.12], [.12, .12], [-.12, .12]], (top + axle) / 2, top - axle, LIT, MID, ([a, y, b]) => [s * (x + a + lean * (top - y) / (top - axle)), y, z + b])
-      .slab([[-.35, z - .3], [-.35, z + .5], [axle + r * .7, z + .4], [axle + r * .7, z - .2]], s * (x + (x ? .3 : .26)), .07, LIT, MID, ([x, y, z]) => [y, x, z]) // door
+      .slab([[Math.min(-.35, top - .1), z - .3], [Math.min(-.35, top - .1), z + .5], [axle + r * .7, z + .4], [axle + r * .7, z - .2]], s * (x + (x ? .3 : .26)), .07, LIT, MID, ([x, y, z]) => [y, x, z]) // door
     for (const dx of twin ? [-twin, twin] : [0]) for (const dz of tandem ? [-tandem, tandem] : [0]) { wheel(foot + dx, z + dz, r, w, 0x242133, 0x303048); wheel(foot + dx, z + dz, r * .45, w + .06, MID, LIT) }
   }
   const mist = JETS[kind].vector && !foe ? cloud() : null; if (mist) { mist.visible = false; mist.renderOrder = 3; o.add(mist) }

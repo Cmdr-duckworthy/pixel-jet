@@ -2,6 +2,7 @@ import { Vector3, Quaternion, Matrix4, Euler } from 'three'
 import { CARRIER, deck, deckNear } from './height.js'
 import { MOON, aloft } from './lunar.js'
 import { world } from './worlds.js'
+import { ROSTER } from './roster.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
 export const TICK = 1 / 60, G = 20
 export const HIGH = 4700 // from here up the ground is only part of the sky (render.js), so the world below can stand still
@@ -72,6 +73,7 @@ export const JETS = {
   // plum: burns purple. guard: hull points its shield holds, instead of 60
   34: { stand: 1.7, thrust: 5.5, roll: 2.5, pitch: 2, vector: 1, slick: .05, hyper: 2600, corner: 380, orbit: true, drift: true, nimble: 2.6, agile: 2.4, cruise: 380, warp: true, power: 5, gatling: true, plum: true, guard: 400, tip: [5.75, .1, 4.3] }, // Shrike
   35: { stand: 1.75, thrust: 1.15, roll: .8, slow: .8, prop: true, steady: 2, power: 2, tip: [10.4, .1, 2.8] }, // Tu-95V
+  ...Object.fromEntries(ROSTER.map(p => [p.ride, p.spec])),
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then

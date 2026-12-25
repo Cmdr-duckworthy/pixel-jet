@@ -9,7 +9,7 @@ import { hash, height } from './height.js'
 import { sites } from './farms.js'
 import { pointsNear, grade } from './roads.js'
 import { country } from './country.js'
-import { career, write, OLD, FIRST, planeOf } from './career.js'
+import { career, write, OLD, planeOf } from './career.js'
 import { PAINTS, worn, feat } from './looks.js'
 import { ROOMS } from './foot.js'
 import { say, puff, fire, buzz, jolt } from './fx.js'
@@ -47,30 +47,30 @@ export const barns = { farmAt, FARMS, here: null, open: 0, which: -1, out: -1, b
 const opened = new Set(), torn = new THREE.Mesh(new THREE.BoxGeometry(1.5, .08, 1.1).translate(.75, 0, 0), paint); { const n = torn.geometry.attributes.position.count; torn.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(.35), 3)) }
 let rides = [], shown = null, pull = 0, cough = 9
 export const setupBarns = list => { rides = list }
-export const old = i => i >= FIRST && i < FIRST + OLD.length, broken = i => career.on && old(i) && !career.data.own.includes(i)
+export const old = i => OLD.some(p => p.ride === i), broken = i => career.on && old(i) && !career.data.own.includes(i)
 const RUST = [{ c: [0x9a6a48, 0x6b4a3a, 0x5a4a48], kind: 7 }, { c: [0xc5cad0, 0x9aa1aa, 0x8a8f98] }, { c: [0x9aa468, 0x838d58, 0xa8583c] }]
-export function lookOf(i) { const n = career.on && old(i) ? career.data.barn.p[i - FIRST] : 6; return n < 6 && !career.data.own.includes(i) ? RUST[n < 3 ? 0 : n < 5 ? 1 : 2] : PAINTS[worn()[0]] }
+export function lookOf(i) { const n = career.on && old(i) ? career.data.barn.p[planeOf(i).old] : 6; return n < 6 && !career.data.own.includes(i) ? RUST[n < 3 ? 0 : n < 5 ? 1 : 2] : PAINTS[worn()[0]] }
 const local = (f, [x, , z]) => Math.hypot(f.pos.x - g.position.x - x, f.pos.z - g.position.z - z)
 export function chore(f) { // what the job button does in and at a barn, on foot
   const b = barns, w = b.which, { barn } = career.data ?? {}; if (!b.here) return null
   if (!opened.has(b.here.k)) return local(f, [0, 0, 18]) < 7 && b.here.flat ? { say: 'Open', go() { opened.add(b.here.k); sfx.ratchet(); buzz(40); if (w < 0) say('JUST HAY') } } : null
   if (w < 0) return null
-  if (!barn.p[w]) return local(f, [0, 0, 0]) < 8 ? { say: 'Pull the sheet', go() { barn.p[w] = 1; write(); pull = .01; b.bits = 0; sfx.whoosh(); buzz(60, 1); jolt(.3); for (let i = 0; i < 14; i++) puff(g.position.x + (Math.random() - .5) * 9, g.position.y + 1 + Math.random() * 2, g.position.z + (Math.random() - .5) * 9, 2.4, 1.4, 0xc4aa80, 1); say(planeOf(FIRST + w).name.toUpperCase()) } } : null
+  if (!barn.p[w]) return local(f, [0, 0, 0]) < 8 ? { say: 'Pull the sheet', go() { barn.p[w] = 1; write(); pull = .01; b.bits = 0; sfx.whoosh(); buzz(60, 1); jolt(.3); for (let i = 0; i < 14; i++) puff(g.position.x + (Math.random() - .5) * 9, g.position.y + 1 + Math.random() * 2, g.position.z + (Math.random() - .5) * 9, 2.4, 1.4, 0xc4aa80, 1); say(OLD[w].name.toUpperCase()) } } : null
   const i = BITS.findIndex((o, n) => !(b.bits >> n & 1) && local(f, o.p) < 3.6); if (i >= 0) return { say: 'Take it', go() { b.bits |= 1 << i; sfx.clunk(); say(BITS[i].name) } }
   if (local(f, [0, 0, 0]) > 7) return null
   if (b.bits < 7) return { say: 'Look at it', go() { say(['NEEDS WIRE', 'NEEDS FUEL', 'NEEDS GLUE'].filter((_, n) => !(b.bits >> n & 1))[0]) } }
-  return { say: 'Fly it', go() { const { x, z } = b.here.farm, X = x + 8, Z = z + 48; b.out = w; cough = 7; sfx.ratchet(); b.ride(FIRST + w, new THREE.Vector3(X, surface(X, Z), Z), Math.PI / 2); say('GET IT HOME') } }
+  return { say: 'Fly it', go() { const { x, z } = b.here.farm, X = x + 8, Z = z + 48; b.out = w; cough = 7; sfx.ratchet(); b.ride(OLD[w].ride, new THREE.Vector3(X, surface(X, Z), Z), Math.PI / 2); say('GET IT HOME') } }
 }
-export const lost = () => { if (barns.out < 0) return; rides[FIRST + barns.out].f.sick = false; barns.out = -1; barns.bits = 0; torn.removeFromParent() } // crashed, or left behind: it is back under its roof
+export const lost = () => { if (barns.out < 0) return; rides[OLD[barns.out].ride].f.sick = false; barns.out = -1; barns.bits = 0; torn.removeFromParent() } // crashed, or left behind: it is back under its roof
 export function stepBarns(dt, f, alive, atHome) {
   const b = barns, walk = !!f.spec.foot; country.still = career.on ? places().filter((_, i) => career.data.barn.p[i] < 2).map(p => p.k) : []; country.walk = walk
-  if (b.out >= 0 && f.ride === FIRST + b.out) {
+  if (b.out >= 0 && f.ride === OLD[b.out].ride) {
     f.sick = true; const o = rides[f.ride].model.o; if (torn.parent !== o) { torn.position.set(1.6, .25, .2); o.add(torn) } torn.rotation.z = .3 + Math.min(1, f.speed / 40) * (.35 + Math.sin(performance.now() * .031) * .4)
     if (alive && !f.landed) {
       if ((cough -= dt) < 0) { cough = 7 + Math.random() * 9; if (f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) > 60) { f.strike(1 + Math.random() * 1.2); sfx.dry(); buzz(60, .7) } }
       if (Math.random() < (f.cut > 0 ? .8 : .12)) puff(f.pos.x, f.pos.y + .4, f.pos.z, 1.6, 1.3, f.cut > 0 ? 0x4a4258 : 0x8b8396)
     }
-    if (atHome) { const w = b.out; career.data.barn.p[w] = 2; feat('old' + 'ABCDEF'[w]); write(); lost(); sfx.fanfare(); buzz(90, 1); say('OTIS IS SPEECHLESS'); return 'found' }
+    if (atHome) { const w = b.out; career.data.barn.p[w] = 2; feat('old' + 'ABCDEFIJKL'[w]); write(); lost(); sfx.fanfare(); buzz(90, 1); say('OTIS IS SPEECHLESS'); return 'found' }
   } else if (b.out >= 0 && !walk) lost()
 }
 export function drawBarns(f, dt) { // the barn close by takes the place of the plain one
@@ -80,7 +80,7 @@ export function drawBarns(f, dt) { // the barn close by takes the place of the p
   b.which = career.on ? places().findIndex((p, i) => 'f' + p.k === at.k && career.data.barn.p[i] < 2 && b.out !== i) : -1
   const open = opened.has(at.k); b.open = Math.max(0, Math.min(1, b.open + (open ? dt : -dt) / 1.1)); ROOMS[at.k].door = b.open > .9 ? 4.2 : 0; for (const o of doors) o.position.x = o.userData.s * (2 + b.open * 3.9)
   const n = b.which >= 0 ? career.data.barn.p[b.which] : -1; if (pull) pull = Math.min(1, pull + dt / .8)
-  cloth.visible = n === 0 || pull > 0 && pull < 1; cloth.position.set(0, 1.6 + pull * 2, -pull * 7); cloth.scale.set(1, 1 - pull * .8, 1); BITS.forEach((o, i) => { o.o.visible = n === 1 && !(b.bits >> i & 1) }); put(n === 1 ? FIRST + b.which : null, at)
+  cloth.visible = n === 0 || pull > 0 && pull < 1; cloth.position.set(0, 1.6 + pull * 2, -pull * 7); cloth.scale.set(1, 1 - pull * .8, 1); BITS.forEach((o, i) => { o.o.visible = n === 1 && !(b.bits >> i & 1) }); put(n === 1 ? OLD[b.which].ride : null, at)
 }
 function put(i, at) { if (shown !== null && shown !== i) rides[shown].model.o.visible = false; shown = i; if (i === null) return; const { model: m, f } = rides[i]; coat(m, RUST[0]); m.o.visible = true; m.o.position.set(at.x, at.y + f.spec.stand + .1, at.z); m.o.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI); m.park(true) }
 export const hideBarns = () => { g.visible = false; country.own = null; put(null) }
