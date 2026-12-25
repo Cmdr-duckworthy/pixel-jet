@@ -5,7 +5,7 @@ import { camera, W, H } from './render.js'
 import { MOON, LUNE, aloft } from './lunar.js'
 import { world, WORLDS, HOMECARD, MOONCARD } from './worlds.js'
 import { sky, star, placeOf, starOf, worldOf } from './stars.js'
-import { career, write, towns, keepTowns, names, setName, yards, MOST } from './career.js'
+import { career, write, towns, keepTowns, names, setName, yards, MOST, PLAIN } from './career.js'
 import { gun } from './railgun.js'
 import { planet } from './planet.js'
 import { hudParts, text, line, px, disc, safe, toScreen } from './hud.js'
@@ -18,7 +18,9 @@ const BALL = 900000, free = {}, away = {}, GREEN = '#86f0a8', CREAM = '#f3e4cf',
 export const trip = id => (career.on ? career.data.sys : away)[id] ??= { n: 0, left: 0, worlds: {} } // another star: how often they have been, how many jobs they had flown when they left, and its worlds
 export const been = id => !id || !!(career.on ? career.data.sys : away)[id]?.n || !career.on && [towns(), yards()].some(o => Object.keys(o).some(p => starOf(+p) === id)) // where something of theirs stands they have been
 export const known = (i = world.i, id = sky.at) => !career.on && towns()[placeOf(id, i)] || ((id ? trip(id).worlds : career.on ? career.data.worlds : free)[i] ??= { name: !career.on && names()[placeOf(id, i)] || '', scan: 0, odd: false, beacon: null })
-export const nameOf = i => known(i).name || 'A NEW WORLD'
+export const nameOf = (i = world.i) => { // new only until they have looked at it, been there or settled it
+  const k = known(i); return k.name || !career.on && names()[placeOf(sky.at, i)] || (k.scan || k.odd || k.beacon || k.col ? sky.at ? `${star(sky.at).name} ${i}` : PLAIN[i].toUpperCase() : 'A NEW WORLD')
+}
 export const placeName = p => p === 0 ? 'HOME' : p === 5 ? 'MOON' : known(worldOf(p), starOf(p)).name || (starOf(p) ? star(starOf(p)).name + ' ' + worldOf(p) : 'A NEW WORLD') // of a station, see placeOf()
 // Leaving one star for another. What was settled there goes on growing while they fly elsewhere, by jobs and never by the clock
 export function reached(id) {
