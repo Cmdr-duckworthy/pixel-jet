@@ -984,7 +984,9 @@ const live = document.getElementById('g-live')
 function spin() { // the vehicle page's one live model. What is behind the page waits
   const r = RIDES[titleUi.chosen()], now = performance.now() / 1000; if (r !== ride) { r.f.throttle = 0; r.f.gear = 1; r.model.pose(r.f, STILL, 9, now, 0, 0) } turntable(r.model.o, live, .6 + now * .5)
 }
+let splash = document.getElementById('splash') // the loading screen, until there is a first picture
 export function draw() {
+  if (splash) { splash.remove(); splash = null }
   if (garage.open) { spin(); if (title || !net.on) return } else if (menu.open && menu.dataset.at === 'ride' && !title) turntable(ride.model.o, document.getElementById('r-live'), .6 + performance.now() / 2000)
   showPad(f, !front.on)
   if (tape.on) { placeTape(); luna.drawMoon(); planet.drawPlanet(t); drawStrange(t); aimSun(tape.eye); render(detail.level); return }
@@ -1030,10 +1032,8 @@ function holdMouse() { const now = roaming(); if (now !== roamed) { roamed = now
 screen.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && !mouseIn() && roaming()) takeMouse() })
 document.addEventListener('mousemove', e => { if (!mouseIn()) return; if (walk.on) { orbit.x -= e.movementX * .004; orbit.y = THREE.MathUtils.clamp(orbit.y + e.movementY * .0035, -1.5, 1.1); orbit.idle = 0 } else turnGun(e.movementX * .0026, -e.movementY * .0022) })
 
-let splash = document.getElementById('splash')
 function loop(now) {
   requestAnimationFrame(loop); holdMouse()
-  if (splash && !resting()) { draw(); splash.remove(); splash = null }
   if (!game.auto) return
   if (resting()) { last = now; return }
   pollGamepad(padHooks); drawCheats(now)
