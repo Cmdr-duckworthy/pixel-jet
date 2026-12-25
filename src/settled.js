@@ -9,13 +9,14 @@ import { hash, noise } from './height.js'
 import { planet, stuff, forget } from './planet.js'
 import { block, light } from './station.js'
 import { place, lived } from './colony.js'
+import { hereHeld } from './corvus.js'
 import { sky } from './stars.js'
 
 const CELL = 2400, LOT = 36, SEEN = 2900, { floor, hypot, abs, max, min, PI } = Math
 const WALLS = [0xcf8f78, 0xe3cdbb, 0xb36852, 0xd8b888, 0xf3e4e0, 0x9fb0b8], CROPS = [0x5fc987, 0x3f9a60, 0x86c070, 0xe8b050, 0x6f4c38], ROAD = 0x55505e, LINE = 0xe3cdbb
 let key = '', keep = [], spots = new Map(), ways = new Map(), shown = new Map()
 const seed = () => world.card.seed + 90
-export const settled = () => !!world.i && !world.card.gas && lived()
+export const settled = () => !!world.i && !world.card.gas && (lived() || hereHeld())
 
 // One town at most in each square: [x, z, radius]. It keeps away from the first colony and from whatever else already stands there
 export function townIn(i, k) {

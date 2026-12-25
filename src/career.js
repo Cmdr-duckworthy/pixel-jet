@@ -112,15 +112,17 @@ export const JOBS = { // only ever grows at the end: the parts of old planes cou
 // barn: s: which barns, 0 until it is drawn. p for each old plane: 0 under its sheet, 1 without it, 2 at home, up to 5 with each part, 6 done. k: which kinds of job the parts came from
 // What has come of the visitors, see visitors.js: m meetings, w words known, parts, cross, signs seen, danced with, gave: things given, to: the star they drew, moth: how many attacks are over, end: 1 the Queen is dead, 2 she has a star of her own. Null if it cannot be
 export const visitor = o => { const c = { m: 0, w: 0, parts: 0, cross: 0, signs: 0, danced: 0, gave: 0, to: 0, moth: 0, end: 0, ...plain(o) ? o : {} }; return num(c.m, 0, 9999) && num(c.w, 0, 511) && num(c.parts, 0, 999) && num(c.cross, 0, 9) && num(c.signs, 0, 7) && num(c.danced, 0, 3) && num(c.gave, 0, 9999) && num(c.to, -5e5, 5e5) && isStar(c.to) && num(c.moth, 0, 3) && num(c.end, 0, 2) ? { m: c.m, w: c.w, parts: c.parts, cross: c.cross, signs: c.signs, danced: c.danced, gave: c.gave, to: c.to, moth: c.moth, end: c.end } : null }
+// What the other company has, see corvus.js. own: its worlds by place, to: the one it is after, left: jobs until it lands there, wait: jobs until it looks again, back: how many the player took from it
+export const rivals = o => { const { own = [], to = 0, left = 0, wait = 2, back = 0 } = plain(o) ? o : {}; return Array.isArray(own) && own.length <= 24 && new Set(own).size === own.length && own.every(isPlace) && (to === 0 || isPlace(to)) && num(left, 0, 9) && num(wait, -99, 99) && num(back, 0, 9999) ? { own: [...own], to, left, wait, back } : null }
 const goodStrays = (s, own) => plain(s) && Array.isArray(s.l) && s.l.length <= 90 && num(s.at, 0, Math.max(0, s.l.length - 1)) && new Set(s.l.map(e => e?.id)).size === s.l.length && s.l.every(e => plain(e) && num(e.id, -5e5, 5e5) && e.id && isStar(e.id) && num(e.done, 0, 1) && Array.isArray(e.k) && e.k.length < 4 && e.k.every(n => num(n, 0, 63))) && own === !!s.l[s.at]?.done && { at: s.at, l: s.l.map(e => ({ id: e.id, k: [...e.k], done: e.done })) }
 // The thirty of roster.js and the Tu-95V do what the plane they are like does, and those for space what the Peregrine does
 for (const l of new Set(Object.values(JOBS).map(j => j.rides))) for (const p of [...ROSTER, { ride: 35, like: 9 }]) if (l.includes(p.space ? 22 : p.like)) l.push(p.ride)
-export const fresh = () => ({ v: 5, barn: { s: 0, p: OLD.map(() => 0), k: OLD.map(() => []) }, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, sys: {}, drive: 0,  worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
+export const fresh = () => ({ v: 5, barn: { s: 0, p: OLD.map(() => 0), k: OLD.map(() => []) }, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, corvus: rivals({}), sys: {}, drive: 0, worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
 let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
 export const career = { part: '', on: false, job: null, sent: null, over: false, data: null, paid: 0, wages: 0, bill: 0 }
 export const task = () => career.on ? career.job : career.sent // sent: in free flight, the colony ship they are flying with, written like a job
-export function bind(saved, save) { store = saved; keep = save; if (saved.yards) saved.yards = goodYards(saved.yards) ?? {}; if (saved.towns) saved.towns = goodTowns(saved.towns); career.data = saved.career === undefined ? null : clean(saved.career); return career.data }
+export function bind(saved, save) { store = saved; keep = save; if (saved.yards) saved.yards = goodYards(saved.yards) ?? {}; if (saved.towns) saved.towns = goodTowns(saved.towns); if (saved.corvus) saved.corvus = rivals(saved.corvus) ?? rivals({}); career.data = saved.career === undefined ? null : clean(saved.career); return career.data }
 export const yards = () => career.on ? career.data.yards : store.yards ?? {} // the stations they build, see modules.js. In free flight they are kept beside the career
 export function setYard(i, list) { const y = { ...yards(), [i]: list }; if (!list.length) delete y[i]; if (career.on) { career.data.yards = y; write() } else { store.yards = y; keep() } }
 const NONE = Object.freeze({}); export const towns = () => store.towns ?? NONE // the colonies of free flight, by place: each is what known() gives for that world
@@ -181,9 +183,9 @@ export function recall(who) { const h = career.data.hire[who]; if (h) { h.back =
 // A job is over. share: how much of it was done, extra: on top for doing it well. A day goes by either way
 export function settle(won, share = 1, extra = 0) {
   const c = career.data, j = career.job; if (!j || career.over) return 0
-  career.over = true; c.day++; career.wages = 0; career.part = ''; if (won) part(j.kind)
+  career.over = true; c.day++; career.wages = 0; career.part = career.news = ''; if (won) part(j.kind)
   for (const [who, h] of Object.entries(c.hire)) { if (won && !h.back) career.wages += Math.round(planeOf(h.ride).rate / 50) * 10; if (h.back) delete c.hire[who] }
-  if (won) lift(c)
+  if (won) lift(c); const tell = career.passed?.(); if (tell) career.news ||= tell
   career.paid = won ? Math.round(j.pay * share * (1 + extra) / 10) * 10 : 0; if (won) c.flights++; pay(career.paid + career.wages); return career.paid
 }
 // What the player's own stations do for every flight that ends well: they pay, one module that waits on the ground goes up, telescopes look at the least known world. Returns nothing: wages has the money, news the words
@@ -232,22 +234,23 @@ export function clean(c) {
     const sys = {}; if (!plain(c.sys ?? {}) || Object.keys(c.sys ?? {}).length > MOST || !num(c.drive ?? 0, 0, 4)) return null
     for (const [id, s] of Object.entries(c.sys ?? {})) { if (!/^-?[0-9]{1,6}$/.test(id) || !isStar(+id) || !plain(s) || !num(s.n, 0, 1e6) || !num(s.left, 0, 1e6) || !plain(s.worlds)) return null; sys[+id] = { n: s.n, left: s.left, worlds: {} }; for (const [k, w] of Object.entries(s.worlds)) if (!(+id && +k < system(+id).length) || !one(k, w, sys[+id].worlds)) return null }
     let { s = 0, p = OLD.map(() => 0), k = OLD.map(() => []) } = c.barn ?? {}; if (p.length === 6 && k.length === 6) { p = [...p, 0, 0, 0, 0]; k = [...k, [], [], [], []] } if (!num(s, 0, 65535) || !Array.isArray(p) || p.length !== OLD.length || !p.every(n => num(n, 0, 6)) || !Array.isArray(k) || k.length !== OLD.length || !k.every(l => Array.isArray(l) && l.length < 4 && l.every(n => num(n, 0, 63)))) return null
-    const yards = goodYards(c.yards ?? {}); if (!yards) return null; const alien = visitor(c.alien ?? {}); if (!alien) return null; const strays = goodStrays(c.strays ?? { at: 0, l: [] }, c.own.includes(33)); if (!strays) return null
-    return { v: 5, barn: { s, p: [...p], k: k.map(l => [...l]) }, yards, alien, strays, sys, drive: c.drive ?? 0, worlds, finds: [...finds], up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
+    const yards = goodYards(c.yards ?? {}); if (!yards) return null; const alien = visitor(c.alien ?? {}); if (!alien) return null; const strays = goodStrays(c.strays ?? { at: 0, l: [] }, c.own.includes(33)); if (!strays) return null; const corvus = rivals(c.corvus ?? {}); if (!corvus) return null
+    return { v: 5, barn: { s, p: [...p], k: k.map(l => [...l]) }, yards, alien, strays, corvus, sys, drive: c.drive ?? 0, worlds, finds: [...finds], up: c.up ?? 0, moon: c.moon ?? 0, spot: [...c.spot ?? [0, 0]], cash: c.cash, ch: c.ch, day: c.day, flights: c.flights, at: c.at, own: [...c.own], log, met, seen: [...c.seen], hire }
   } catch { return null }
 }
 // The save as a short code to keep somewhere else, with a few letters in it that give a typing mistake away
 const sum = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36) }
 // Everything worth keeping, as few letters as it takes: every value is a digit of one big number, each with its own radix. What only looks nice stays behind: landings, wins and patches in the logbook, and hours are kept roughly.
 // The lists only ever grow at the end, or old codes come back wrong
-export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight drive vale-rings otis-rings june-stars kestrel-stars toby-stars otis-peregrine otis-barn june-barn otis-found vale-guests otis-guests june-guests otis-tyre june-moths vale-queen otis-queen vale-star'.split(' ')
+export const TOLD = 'arrival bought vale rival crash toby-hello otis-landing kestrel-hello june-tidy toby-grey magpie-hello june-company finch-hello vale-first otis-booster toby-sky kestrel-halo vale-soil vale-spot otis-mule toby-moon kestrel-gun vale-red toby-red june-name otis-albatross otis-shelf kestrel-red otis-shed toby-dust kestrel-tickets june-jet field toby-tents vale-ship june-hall kestrel-ship toby-safe toby-sore finch-stays otis-wren kestrel-second vale-ice vale-lava vale-gas toby-ring otis-heron finch-freight drive vale-rings otis-rings june-stars kestrel-stars toby-stars otis-peregrine otis-barn june-barn otis-found vale-guests otis-guests june-guests otis-tyre june-moths vale-queen otis-queen vale-star kestrel-corvus toby-corvus vale-corvus'.split(' ')
 export const MET = ['june', 'otis', 'toby', 'kestrel', 'magpie', 'finch', 'vale'], ABC = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', LETTERS = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
 // The one description of a code, for both ways: d(value, radix) writes the value down, or hands back the one that was there
+const max0 = n => Math.max(0, n)
 function layout(d, c, more = () => true) { // more: whether an old code has already come to its end
   const int = v => { const l = d(v ? 32 - Math.clz32(v) : 0, 32); return l && 2 ** (l - 1) + d(v - 2 ** (l - 1), 2 ** (l - 1)) }, far = v => { const s = d(+(v < 0), 2); return int(Math.round(Math.abs(v) / 4)) * (s ? -4 : 4) }
   const list = (l, one) => { const n = d(l.length, 128), out = []; for (let i = 0; i < n; i++) out.push(one(l[i])); return out }
   const some = (all, has) => { const n = d(all.findLastIndex(has) + 1, 128); return Array.from({ length: n }, (_, i) => d(+has(all[i]), 2) ? all[i] : 0).filter(Boolean) }
-  const o = { v: 5, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, sys: {}, drive: 0, cash: int(c.cash), ch: d(c.ch - 1, 8) + 1, day: int(c.day), flights: int(c.flights), up: d(c.up, 16), moon: d(c.moon, 16), at: d(c.at < 32 ? c.at : 7, 32) }
+  const o = { v: 5, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, corvus: rivals({}), sys: {}, drive: 0, cash: int(c.cash), ch: d(c.ch - 1, 8) + 1, day: int(c.day), flights: int(c.flights), up: d(c.up, 16), moon: d(c.moon, 16), at: d(c.at < 32 ? c.at : 7, 32) }
   o.spot = d(+c.spot.some(Boolean), 2) ? c.spot.map(far) : [0, 0]
   o.own = list(c.own.filter(r => r < 32), r => d(r, 32)); o.log = {}; for (const r of o.own) { const k = d(c.log[r]?.h >= 60 ? Math.min(63, 1 + Math.round(Math.log(c.log[r].h / 60) / .15)) : 0, 64); if (k) o.log[r] = { h: Math.round(60 * Math.exp((k - 1) * .15)), land: 0, kill: 0, patch: [] } }
   o.met = {}; for (const w of some(MET, w => c.met[w] !== undefined)) o.met[w] = d((c.met[w] ?? 0) + 9, 19) - 9
@@ -288,6 +291,8 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
     o.own.push(...some(ROSTER.map(p => p.ride), r => c.own.includes(r))); const n = d(c.at > 35 ? c.at - 35 : 0, 64); if (n) o.at = 35 + n
     for (const { old: i } of OLD.slice(6)) { o.barn.p[i] = d(c.barn.p[i], 7); if (o.barn.p[i] > 2) o.barn.k[i] = list(c.barn.k[i], v => d(v, 64)) }
   }
+  if (!more()) return o // a code from before Corvus
+  if (d(+!!(c.corvus.own.length || c.corvus.to || c.corvus.back), 2)) { const r = c.corvus; o.corvus = { own: list(r.own, (v = 0) => int(v)), to: int(r.to), left: d(r.left, 10), wait: d(max0(r.wait), 100), back: int(r.back) } }
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }

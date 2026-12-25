@@ -9,6 +9,7 @@ import { quest } from './quests.js'
 import { MOON, aloft, lunar } from './lunar.js'
 import { world } from './worlds.js'
 import { sky, placeOf } from './stars.js'
+import { corvus } from './corvus.js'
 import { warp, course } from './warp.js'
 import { rail, railLong } from './moonbase.js'
 import { station, onStrip, hull, light, block, BLACK } from './station.js'
@@ -62,7 +63,7 @@ export const boarding = {
 // The way there: from the moon's railgun to the light in three and a half minutes, slower once it is hurt.
 // stage 0: on its sled, 1: down the rail, 2: on the way down, 3: landing. harm: what each drum went through, 0 to 3
 const TRIP = 210, RAIDERS = 6
-export const convoy = { stage: 0, t: 0, u: 0, harm: [0, 0, 0], p: show.p, v: V(), share: 1 , mother: null }
+export const convoy = { stage: 0, t: 0, u: 0, harm: [0, 0, 0], p: show.p, v: V(), share: 1, mother: null, get to() { return goal() } } // to: where it is going
 const c = convoy, second = () => task()?.kind === 'second', settling = () => task()?.kind === 'settle', there = () => sky.at === goal().star && world.i === goal().w && !warp.stage, target = V(), from = V(), whole = () => 1 - (c.harm[0] + c.harm[1] + c.harm[2]) / 9
 export const share = () => .4 + .6 * whole() // of the pay
 function trail(u, out) { const p = place(); target.set(p.x + SHIP_AT.x, MOON + p.y + low(SHIP_AT.x, SHIP_AT.z) + 900, p.z + SHIP_AT.z); out.lerpVectors(from, target, u); const side = Math.sin(u * Math.PI); out.x += side * 2600; out.z += side * 1500; return out } // a wide arc: from the side it looks like a road
@@ -97,9 +98,9 @@ function clear() { wing.forEach(r => { take(r); r.o.visible = false }); doors.fo
 function reset() { clear(); Object.assign(c, { stage: 0, t: 0, u: 0 }); c.harm = [0, 0, 0]; show.mode = ''; show.sled = false; tell = '' }
 export const escort = {
   limit: 1e6, late: '', get call() { return settling() ? 'A WHOLE SHIP OF PEOPLE WHO WANT A DIFFERENT SUN. SHE HAS HER OWN RINGS. YOU GO FIRST' : second() ? 'MY SHIP. MY RULES. RULE ONE: SHOOT THE OTHERS' : 'FOUR HUNDRED PEOPLE AND ONE GOAT. YOU GO WHEN I GO. THE RAILGUN PLEASE' },
-  find(f) { reset(); if (!settling()) return first(f); course(goal().star, goal().w); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'UP', p: mark } },
+  find(f) { reset(); corvus.first = false; if (!settling()) return first(f); course(goal().star, goal().w); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'UP', p: mark } },
   step(dt, t, f, on, left, alive) {
-    const m = quest.mark; m.small = false; if (tell) { const s = tell; tell = ''; return { say: s } }
+    const m = quest.mark; m.small = false; if (corvus.first) { corvus.first = false; return { lost: 'THEY WERE DOWN BEFORE US. WE ARE COMING HOME' } } if (tell) { const s = tell; tell = ''; return { say: s } }
     if (c.stage === 4) return haul.on ? undefined : { won: whole() > .97 ? 'NOT ONE LIGHT WENT OUT. I AM NOT CRYING. IT IS THE DUST' : whole() > .6 ? 'WE ARE DOWN. A BIT DARK IN THERE BUT EVERYONE IS WALKING' : 'WE ARE LATE AND WE ARE GRUMPY AND WE ARE HERE' }
     if (c.stage < 2 && settling()) { const { star, w } = goal(); if (!warp.to && !warp.stage && !there()) course(star, w); m.small = f.space; m.tag = 'UP'; mark.copy(f.pos).setY(f.pos.y + 3000); return } // from there the rings show the way
     if (c.stage < 2) { if (!world.i) toGun(f); return }

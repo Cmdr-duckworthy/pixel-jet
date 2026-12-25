@@ -1,7 +1,7 @@
 // The star map on the pause page. Two pictures of the same thing: every star around, and the worlds round one of them. touch.js opens it, main.js calls stepChart() while it shows.
 // A new star has to be within one tank of where the player is. Any star they have been to can always be reached, home most of all
 import { career, towns, away as lent, settled, waiting, hire, spare, planeOf, called, JOBS, GOODS, MAKES, FROM, LOADS } from './career.js'
-import { at, star, system, near, apart, isStar, idOf, starOf, habitable, sky, TANK } from './stars.js'
+import { at, star, system, near, apart, isStar, idOf, starOf, placeOf, habitable, sky, TANK } from './stars.js'
 import { fuel } from './yard.js'
 import { mine as theirs } from './visitors.js'
 import { WORDS } from './words.js'
@@ -10,11 +10,12 @@ import { world } from './worlds.js'
 import { planet } from './planet.js'
 import { card, ball } from './railcard.js'
 import { warp, course, hasDrive, crude, within, SHORT } from './warp.js'
+import { books, held, toll } from './corvus.js'
 import { hudParts, px, disc, line, text } from './hud.js'
 import { still } from './talk.js'
 import * as sfx from './audio.js'
 
-const $ = id => document.getElementById(id), GREEN = '#86f0a8', AMBER = '#ffd070', CREAM = '#f3e4cf', GREY = '#a5a3b8', DIM = '#55597a', INK = '#110f1c', { max, min, round, floor, cos, sin, hypot, PI } = Math
+const $ = id => document.getElementById(id), GREEN = '#86f0a8', AMBER = '#ffd070', CREAM = '#f3e4cf', GREY = '#a5a3b8', DIM = '#55597a', RUST = '#e0603a', INK = '#110f1c', { max, min, round, floor, cos, sin, hypot, PI } = Math
 const title = s => s.toLowerCase().split(' ').map(w => w && w[0].toUpperCase() + w.slice(1)).join(' '), HANDS = ['magpie', 'finch']
 // home, then each world's: how wide, how high, where on it
 const ORBITS = [[34, 21, 3.6], [57, 36, .7], [79, 50, 5.3], [101, 63, 2.3], [122, 76, 3.75]], RISK = ['None. June would tell you', 'Meteor showers', 'A low roof, and ice hanging from it', 'Lava, and smoke you cannot see through', 'Too deep, and the hull gives in']
@@ -36,6 +37,7 @@ const specks = () => { for (let i = 0; i < 90; i++) px((i * 97 - (c.stars ? roun
 const frame = (x, y, r) => { for (const a of [-1, 1]) for (const b of [-1, 1]) { px(x + a * r - (a > 0 ? 3 : 0), y + b * r, 4, 1, AMBER); px(x + a * r, y + b * r - (b > 0 ? 3 : 0), 1, 4, AMBER) } }
 const you = (x, y) => { for (let n = 0; n < 3; n++) px(x - 2 + n, y + n, 5 - n * 2, 1, GREEN) }
 const folk = id => !career.on ? Object.keys(towns()).filter(p => starOf(+p) === id).length : id ? Object.values(been(id) ? trip(id).worlds : {}).filter(w => w.col > 3).length : [1, 2, 3, 4].filter(i => settled(i)).length + 1
+const dots = (x, y, r, col) => { for (let n = 0; n < 24; n += 2) px(round(x + sin(n / 12 * PI) * r), round(y + cos(n / 12 * PI) * r), 1, 1, col) }, theirsAt = id => books().own.some(p => starOf(p) === id)
 function drawStars() {
   const ids = around(), old = ids.filter(been), [hx, hy] = spot(sky.at), R = (short() ? SHORT : TANK * fuel()) * c.z
   for (let i = 0; i < 90; i++) if (i % 3) px(round(hx + cos(i / 45 * PI) * R), round(hy + sin(i / 45 * PI) * R), 1, 1, '#3f8a62') // what one tank reaches
@@ -44,6 +46,7 @@ function drawStars() {
   for (const id of ids) {
     const [x, y] = spot(id), s = star(id)
     if (been(id)) { disc(x, y, 5, id ? INK : '#8b8396'); disc(x, y, 4, id ? s.sun.map : '#fffdf5'); px(x - 2, y - 2, 2, 1, '#fffdf5'); if (s.twin) { disc(x + 6, y - 4, 2, s.sun.map) } if (folk(id)) for (let n = 0; n < 20; n++) px(round(x + sin(n / 10 * PI) * 8), round(y + cos(n / 10 * PI) * 8), 1, 1, GREEN); if (c.z > 20 || id === c.id) text(s.name, x + 1, y + 11, id === c.id ? CREAM : GREY, 1, true) } else { const ok = reach(id); for (let n = 0; n < 12; n += 2) px(round(x + sin(n / 6 * PI) * 4), round(y + cos(n / 6 * PI) * 4), 1, 1, ok ? GREY : DIM); if (ok) text('?', x - 1, y - 2, CREAM); else px(x, y, 1, 1, GREY) }
+    if (theirsAt(id)) dots(x, y, 10, RUST); if (id && books().to && starOf(books().to) === id && (still.matches || c.t % 1 < .6)) dots(x, y, 12, RUST)
     if (id && id === theirs().to && !been(id)) for (let n = 0; n < 16; n++) px(round(x + sin(n / 8 * PI + c.t * .4) * 9), round(y + cos(n / 8 * PI + c.t * .4) * 9), 1, 1, '#' + WORDS[n % 8].c.toString(16).padStart(6, '0')) // the one they drew
     if (id === c.id) frame(x, y, 11); if (id === sky.at) you(x, y - 16)
   }
@@ -56,6 +59,7 @@ function drawWorlds() {
   if (!c.id && career.on) { for (let i = 1; i < 5; i++) if (settled(i) && settled(FROM[i])) way(FROM[i], i, '#3f8a62'); for (const h of Object.values(career.data.hire)) if (h.to) way(0, h.to, GREEN, !h.back) } // goods that go round by themselves, and your own pilots
   for (const i of list()) {
     const [x, y] = orbit(i), n = i && known(i, c.id); ball(x, y, i, !i || n.scan > 0, i ? system(c.id)[i] : undefined); if (n?.beacon && c.t % 1.6 < .8) px(x - 1, y - 13, 2, 2, AMBER); if ((c.id || !career.on) && n?.col > 3) for (let q = 0; q < 24; q += 2) px(round(x + sin(q / 12 * PI) * 12), round(y + cos(q / 12 * PI) * 12), 1, 1, GREEN)
+    if (c.id && i) { const p = placeOf(c.id, i); if (held(p)) dots(x, y, 12, RUST); else if (books().to === p && (still.matches || c.t % 1 < .6)) dots(x, y, 14, RUST) }
     if (!c.id && i && i === card.course || warp.to?.id === c.id && warp.to.i === i) { line(x, y - 24, x, y - 17, GREEN); you(x, y - 18) } else if (c.id === sky.at && i === world.i && (i || !planet.dark)) you(x, y - 19)
     if (i === c.i) frame(x, y, 13)
   }
@@ -72,13 +76,13 @@ function rows() {
     const t = c.id ? trip(c.id) : null, l = Object.values(t?.worlds ?? {}), here = c.id === sky.at, gone = career.on && t && !here ? career.data.flights - t.left : 0, free = c.id ? waiting().filter(w => w.star === c.id).length : 0
     return [title(s.name), [['Sun', s.sun.name + (s.twin ? ', and a second one' : '')], ['Been there', c.id ? t.n === 1 ? 'Once' : t.n + ' times' : 'You live here'], ['Worlds', c.id ? `${system(c.id).length - 1}, ${l.filter(w => w.scan).length} looked at` : 'Four, and a moon'], ...career.on ? [['Colonies', String(folk(c.id) - !c.id || 'None')], ['While you were away', here ? 'You are here' : !gone ? 'Nothing yet' : l.some(w => w.col > 3) ? `${gone} jobs, and ${min(12, Math.ceil(gone / 2))} new houses` : `${gone} jobs. Nobody noticed`], ['Waiting for you', !c.id ? 'June. The kettle is on' : free ? `${free} light${free > 1 ? 's' : ''}, and nobody there` : l.some(w => w.col > 3) ? 'People who know your name' : 'A world without a light']] : []]]
   }
-  const i = c.i, n = i ? known(i, c.id) : null, C = c.id ? system(c.id)[i] : null, all = c.id || i === 1 ? 8 : 4, col = n?.col ?? 0, step = !i ? 'Harrow Field' : col >= all ? 'People live there' : !n.scan ? 'Nobody has looked yet' : !n.beacon ? 'No light there yet' : !career.on ? 'Your light, blinking' : col ? `${GOODS[col - 1] ?? 'The big ship'}, step ${col} of ${all}` : 'A light, and nobody'
-  return [word(i), [['Colony', step], ...c.id ? n.scan ? C.rows.slice(0, 3).map(([a, b]) => [title(a), b[0] + b.slice(1).toLowerCase()]) : [['Shape', '???']] : career.on ? [['Makes', !i ? 'Food, mostly' : n.scan ? title(MAKES[i]) : '???'], ['Wants', !i ? 'New ground' : n.scan ? `${title(MAKES[FROM[i]])}, from ${known(FROM[i], 0).scan ? called(FROM[i]) : 'somewhere else'}` : '???']] : [], ['Danger', !i || n.scan ? c.id ? C.risk : RISK[i] : '???']]]
+  const i = c.i, n = i ? known(i, c.id) : null, C = c.id ? system(c.id)[i] : null, all = c.id || i === 1 ? 8 : 4, col = n?.col ?? 0, at = c.id && i ? placeOf(c.id, i) : 0, step = !i ? 'Harrow Field' : held(at) ? 'Corvus, and a fleet over it' : at && books().to === at ? career.on ? `Corvus lands in ${books().left} job${books().left > 1 ? 's' : ''}` : 'Corvus is on the way' : col >= all ? 'People live there' : !n.scan ? 'Nobody has looked yet' : !n.beacon ? 'No light there yet' : !career.on ? 'Your light, blinking' : col ? `${GOODS[col - 1] ?? 'The big ship'}, step ${col} of ${all}` : 'A light, and nobody'
+  return [word(i), [['Colony', step], ...held(at) && career.on ? [['Your pilots', `Bring in ${round(toll() * 100)}% of it`]] : [], ...c.id ? n.scan ? C.rows.slice(0, 3).map(([a, b]) => [title(a), b[0] + b.slice(1).toLowerCase()]) : [['Shape', '???']] : career.on ? [['Makes', !i ? 'Food, mostly' : n.scan ? title(MAKES[i]) : '???'], ['Wants', !i ? 'New ground' : n.scan ? `${title(MAKES[FROM[i]])}, from ${known(FROM[i], 0).scan ? called(FROM[i]) : 'somewhere else'}` : '???']] : [], ['Danger', !i || n.scan ? c.id ? C.risk : RISK[i] : '???']]]
 }
 // The colony ship: what the button says, and whether it can go. A career has its own story for the first one, and wants a light there and a plane for it
 function send() {
   const n = known(c.i, c.id), way = JOBS[c.id ? 'settle' : 'convoy'].rides
-  return n.col > 3 ? 'People live there' : !habitable(c.id, c.i) ? 'Nobody could live there' : career.on && !n.beacon ? 'Needs your light there' : career.on && !way.some(r => career.data.own.includes(r) && !lent(r)) ? 'Needs a space plane' : c.id && !drive() ? 'Needs the hyperdrive' : c.id && !career.on && !within({ spec: { warp: true } }, c.id) ? 'Too far' : career.job || career.sent || go.busy?.() ? 'Not right now' : ''
+  return n.col > 3 ? 'People live there' : held(placeOf(c.id, c.i)) ? 'Corvus holds it' : !habitable(c.id, c.i) ? 'Nobody could live there' : career.on && !n.beacon ? 'Needs your light there' : career.on && !way.some(r => career.data.own.includes(r) && !lent(r)) ? 'Needs a space plane' : c.id && !drive() ? 'Needs the hyperdrive' : c.id && !career.on && !within({ spec: { warp: true } }, c.id) ? 'Too far' : career.job || career.sent || go.busy?.() ? 'Not right now' : ''
 }
 const pilot = () => HANDS.find(w => career.data?.met[w] !== undefined && !career.data.hire[w])
 function show() {
