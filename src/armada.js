@@ -76,7 +76,7 @@ function lose(S) {
   const long = S.K.long, big = S.kind === 'flagship'; bang(S.p.clone(), big ? 190 : long * .45, false); S.pops = big ? 16 : 7; S.pop = .1; jolt(big ? 1.4 : .7)
   if (S.side < 0) { A.left--; say(A.left ? `${S.kind.toUpperCase()} DESTROYED. ${A.left} LEFT` : 'THE LAST ONE IS GONE') } else say(`WE LOST A ${S.kind.toUpperCase()}`)
 }
-function shoot(from, to, side, hit) { const d = from.distanceTo(to), i = bolts.length < 64 ? bolts.length : -1; if (i < 0) return; const v = to.clone().sub(from).normalize(), r = new THREE.Quaternion().setFromRotationMatrix(look.lookAt(O, v, UP)); for (let k = 0; k < 3 && bolts.length < 64; k++) bolts.push({ p: from.clone().addScaledVector(v, -k * 45).add(s1.set(R(3), R(3), R(3))), v, left: d + k * 45, side, hit: k ? null : hit, r }) // three in a row, and the first one counts }
+function shoot(from, to, side, hit) { const d = from.distanceTo(to), i = bolts.length < 64 ? bolts.length : -1; if (i < 0) return; const v = to.clone().sub(from).normalize(), r = new THREE.Quaternion().setFromRotationMatrix(look.lookAt(O, v, UP)); for (let k = 0; k < 3 && bolts.length < 64; k++) bolts.push({ p: from.clone().addScaledVector(v, -k * 45).add(s1.set(R(3), R(3), R(3))), v, left: d + k * 45, side, hit: k ? null : hit, r }) } // three in a row, and the first one counts
 export function stepArmada(dt, f, alive) {
   if (!A.on) return; A.t += dt; place(); const live = A.ships.filter(S => !S.dead), foesLeft = live.filter(S => S.side < 0), ours = live.filter(S => S.side > 0)
   for (const S of A.ships) if (S.pops > 0 && (S.pop -= dt) <= 0) { S.pop = .16 + random() * .25; S.pops--; at(S, [R(S.K.long * .06), R(8), R(S.K.long * .45)], a); bang(a.clone(), S.K.long * (.08 + random() * .1), false) }

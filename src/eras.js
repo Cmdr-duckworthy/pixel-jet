@@ -70,7 +70,7 @@ function enter(f, kind, how) {
 }
 function raider(f, kind) { // one that has somewhere to be
   const { m } = era, e = enter(f, kind, 'raid'); if (!e) return; const [x, z, up] = m.from, k = seen++; e.p.set(x + R(300), 0, z + R(300)); e.p.y = Math.max(0, ground(e.p.x, e.p.z)) + up + k % 3 * 40; e.d.subVectors(mark.p, e.p).normalize(); e.up.copy(UP)
-  e.full = e.hp = m.hull; e.size = m.big ?? 1; e.raid = { off: 0, gap: 2 }
+  e.full = e.hp = m.hull; e.size = m.big ?? 1; e.raid = { off: 0, gap: 2 }; return e
 }
 function raid(e, dt, f, alive) { // straight in, let go, climb away, come round again
   const { m } = era, r = e.raid, v = 190 * slow(e.make[1]); r.off -= dt; to.subVectors(mark.p, e.p); const far = Math.hypot(to.x, to.z)
@@ -95,7 +95,7 @@ export function stepEra(dt, f, alive) {
     const busy = era.units.filter(u => u.how !== 'guard').length, kind = m.foe?.[seen % m.foe.length]
     if (left > 0 && busy < m.once) {
       next = busy ? 1.2 : 2.5
-      if (m.kind === 'guard') { raider(f, kind); left-- }
+      if (m.kind === 'guard') { if (raider(f, kind)) left-- /* else none is free while the last ones still fall */ }
       else if (m.kind === 'tanks') { ghost.pos.set(m.site[0] + R(250), 0, m.site[1] + R(250)); ghost.pos.y = Math.max(0, surface(ghost.pos.x, ghost.pos.z)) + 8; ghost.q.setFromAxisAngle(UP, Math.random() * 6.283); const e = spawnTank(ghost, 200); if (e) { e.war = true; era.units.push({ e, how: 'tank' }); left-- } }
       else if (m.kind === 'duel' || m.kind === 'escort') { const e = enter(air ? { ...ghost, pos: air.p, q: turn.setFromAxisAngle(UP, Math.random() * 6.283), mount: ghost } : f, kind, 'duel'); if (e) { left--; seen++; if (air) { e.prey = friendly(seen % 3); e.full = e.hp = 16 } } }
     }
