@@ -5,7 +5,7 @@ import { camera, W, H } from './render.js'
 import { MOON, LUNE, aloft } from './lunar.js'
 import { world, WORLDS, HOMECARD, MOONCARD } from './worlds.js'
 import { sky, star, placeOf, starOf, worldOf } from './stars.js'
-import { career, write, towns, keepTowns, yards, MOST } from './career.js'
+import { career, write, towns, keepTowns, names, setName, yards, MOST } from './career.js'
 import { gun } from './railgun.js'
 import { planet } from './planet.js'
 import { hudParts, text, line, px, disc, safe, toScreen } from './hud.js'
@@ -14,10 +14,10 @@ import { quest } from './quests.js'
 import * as sfx from './audio.js'
 
 const BALL = 900000, free = {}, away = {}, GREEN = '#86f0a8', CREAM = '#f3e4cf', AMBER = '#e8b050', GREY = '#a5a3b8', { min, max, sqrt, round, floor } = Math
-// name: what the player calls it. scan: how many rows are filled, 0 to 7. odd: they have landed. beacon: where they left a light. Free flight keeps it only until the page closes, but for the worlds with a colony (towns)
+// name: what the player calls it. scan: how many rows are filled, 0 to 7. odd: they have landed. beacon: where they left a light. Free flight keeps only the name once the page closes (names), but for the worlds with a colony (towns)
 export const trip = id => (career.on ? career.data.sys : away)[id] ??= { n: 0, left: 0, worlds: {} } // another star: how often they have been, how many jobs they had flown when they left, and its worlds
 export const been = id => !id || !!(career.on ? career.data.sys : away)[id]?.n || !career.on && [towns(), yards()].some(o => Object.keys(o).some(p => starOf(+p) === id)) // where something of theirs stands they have been
-export const known = (i = world.i, id = sky.at) => !career.on && towns()[placeOf(id, i)] || ((id ? trip(id).worlds : career.on ? career.data.worlds : free)[i] ??= { name: '', scan: 0, odd: false, beacon: null })
+export const known = (i = world.i, id = sky.at) => !career.on && towns()[placeOf(id, i)] || ((id ? trip(id).worlds : career.on ? career.data.worlds : free)[i] ??= { name: !career.on && names()[placeOf(id, i)] || '', scan: 0, odd: false, beacon: null })
 export const nameOf = i => known(i).name || 'A NEW WORLD'
 export const placeName = p => p === 0 ? 'HOME' : p === 5 ? 'MOON' : known(worldOf(p), starOf(p)).name || (starOf(p) ? star(starOf(p)).name + ' ' + worldOf(p) : 'A NEW WORLD') // of a station, see placeOf()
 // Leaving one star for another. What was settled there goes on growing while they fly elsewhere, by jobs and never by the clock
@@ -29,8 +29,8 @@ export function reached(id) {
 }
 gun.name = nameOf
 export const learn = () => career.on ? write() : keepTowns()
-export const canName = () => !!world.i && !gun.on && known().scan > 6 && !known().name
-export function nameIt(s) { const n = String(s).toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/ +/g, ' ').trim().slice(0, 12); if (!n) return false; known().name = n; learn(); say(n); sfx.fanfare(); return true }
+export const canName = () => !!world.i && !gun.on && (known().scan > 6 || known().odd) && !known().name
+export function nameIt(s, p = placeOf(sky.at, world.i)) { const n = String(s).toUpperCase().replace(/[^A-Z0-9 ]/g, '').replace(/ +/g, ' ').trim().slice(0, 12); if (!n) return false; known(worldOf(p), starOf(p)).name = n; if (!career.on) setName(p, n); learn(); say(n); sfx.fanfare(); return true }
 
 const which = y => aloft(y) ? world.i || -1 : y > 125000 ? -2 : 0, KNOWN = { scan: 7, odd: true } // -1: the moon, -2: home, seen from past the station
 const s = { held: false, close: 0, part: 0, out: 0, show: 0, t: 0, was: 0 }, look = new Vector3(), at = new Vector3(), spotted = {} // close: how far the brackets are in. out: how far the line and the card are. show: seconds the card stays once it is looked away from

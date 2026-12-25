@@ -1,0 +1,20 @@
+// Naming worlds: on the ground without a full card, from the star map, again, and after the page was closed. node names.mjs
+import * as C from './src/career.js'
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)) }
+ok('names nobody could give are left out', JSON.stringify(C.goodNames({ 1: 'RUST', 2: '<b>', 6: 'X', 3: 5, 4: '' })) === '{"1":"RUST"}' && JSON.stringify(C.goodNames('x')) === '{}')
+const src = (await import('fs')).readFileSync('planet.mjs', 'utf8'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b)), { chromium } = (await import('module')).createRequire('/opt/node-tools/')('playwright')
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), open = new Function('b', 'ok', cut('const open = async', 'const shot =') + '; return open')(b, ok)
+const HELP = () => { window.look = (id, i) => { game.act('KeyP'); document.querySelector('[data-tab=map]').click(); Object.assign(game.chart, { stars: true, id, i }); document.getElementById('s-level').click(); const e = document.getElementById('s-name'); return e.offsetParent ? e.textContent : '' } }
+for (const [kind, o] of [['computer', {}], ['phone', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }], ['phone upright', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
+  const p = await open(o), g = (f, a) => p.evaluate(f, a); await g(HELP); let r
+  r = await g(() => { game.travel(0, 1); game.known(1).beacon = [300, -400]; put(320, 2, -420, 0); const said = []; for (let i = 0; i < 900; i++) { steps(1, 'KeyQ'); const s = game.fx.news.text; if (said.at(-1) !== s) said.push(s) } return { said, odd: game.known(1).odd, scan: game.known(1).scan, landed: game.f.landed } })
+  ok(kind + ': landed, without a full card', r.odd && r.landed && r.scan < 7, r); if (kind === 'computer') ok('it says which key', r.said.includes('H TO NAME THIS WORLD'), r.said)
+  await g(() => game.act('KeyH')); await p.fill('#o-call', 'my rock'); await p.click('[data-do=call]'); ok(kind + ': H names it', await g(() => game.known(1).name === 'MY ROCK' && !game.office.open), await g(() => game.known(1)))
+  r = await g(() => [look(0, 2), look(0, 1)]); ok(kind + ': the map offers it for worlds that were seen', r.join() === ',Rename', r); await p.screenshot({ path: `/root/shots/names-map-${kind.replace(' ', '-')}.png` })
+  r = await g(() => { const o = document.getElementById('menu').getBoundingClientRect(); return [...document.querySelectorAll('#s-do button')].filter(e => e.offsetParent).filter(e => { const q = e.getBoundingClientRect(); return q.height < 33 || q.bottom > o.bottom || q.right > o.right }).map(e => e.id) }); ok(kind + ': the buttons fit', !r.length, r)
+  await p.click('#s-name'); ok(kind + ': with the old name in the box', await p.inputValue('#o-call') === 'MY ROCK'); await p.screenshot({ path: `/root/shots/names-${kind.replace(' ', '-')}.png` })
+  await p.fill('#o-call', 'Dave 2'); await p.click('[data-do=call]'); r = await g(() => [game.known(1).name, document.getElementById('menu').open, document.getElementById('s-facts').textContent.slice(0, 6)]); ok(kind + ': and back on the map, renamed', r.join() === 'DAVE 2,true,Dave 2', r)
+  await g(() => { document.getElementById('menu').close(); const id = window.S = game.stars.near(0).find(i => i); game.travel(id, 1); game.known().scan = 1; look(id, 1) }); await p.click('#s-name'); await p.click('#office .names button'); r = await g(() => [game.known(1, S).name, document.getElementById('s-facts').textContent, S]); ok(kind + ': another star, one of its own names', r[0] && r[1].toUpperCase().startsWith(r[0]), r)
+  await p.reload({ timeout: 90000 }); await p.waitForFunction(() => window.game); r = await g(([S, n]) => [game.known(1, 0).name, game.known(1, S).name === n], [r[2], r[0]]); ok(kind + ': both are kept', r.join() === 'DAVE 2,true', r); await p.close()
+}
+await b.close(); console.log('failures', bad); process.exit(bad ? 1 : 0)

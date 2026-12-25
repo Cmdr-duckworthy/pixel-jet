@@ -1,7 +1,7 @@
 // Corvus, the other company that settles planets. It picks a good one near the player's, and whoever lands people there first keeps it. A world of theirs has a small fleet over it: beat that and the world changes hands.
 // They also go after what the player carries between worlds. main.js calls stepCorvus() once per step, career.js pass() after every job; in free flight a while of flying counts as one.
 import { Vector3 } from 'three'
-import { career, towns, setTown, write, pay, rivals } from './career.js'
+import { career, towns, names, setTown, write, pay, rivals } from './career.js'
 import { saved, save } from './touch.js'
 import { known } from './scan.js'
 import { sky, star, system, near, apart, habitable, landing, placeOf, starOf, worldOf } from './stars.js'
@@ -23,7 +23,7 @@ export const corvus = { first: false, fight: 0, race: null, raid: null, clock: 0
 export const books = () => career.on ? career.data.corvus : saved.corvus ??= rivals({})
 const keep = () => career.on ? write() : save()
 export const held = p => !!p && (career.on ? career.data.corvus : saved.corvus)?.own.includes(p), hereHeld = () => !!world.i && !!sky.at && held(placeOf(sky.at, world.i))
-export const callIt = p => (career.on ? career.data.sys[starOf(p)]?.worlds[worldOf(p)]?.name : towns()[p]?.name) || `${star(starOf(p)).name} ${worldOf(p)}`
+export const callIt = p => (career.on ? career.data.sys[starOf(p)]?.worlds[worldOf(p)]?.name : towns()[p]?.name || names()[p]) || `${star(starOf(p)).name} ${worldOf(p)}`
 const mine = p => (career.on ? career.data.sys[starOf(p)]?.worlds[worldOf(p)] : towns()[p])?.col > 3
 const awake = () => career.on ? career.data.drive > 3 : Object.keys(towns()).length > 0 // nobody races a player who has not started
 const homes = () => career.on ? Object.keys(career.data.sys).map(Number) : Object.keys(towns()).map(p => starOf(+p))

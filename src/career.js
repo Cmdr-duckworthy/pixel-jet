@@ -122,11 +122,13 @@ let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
 export const career = { part: '', on: false, job: null, sent: null, over: false, data: null, paid: 0, wages: 0, bill: 0 }
 export const task = () => career.on ? career.job : career.sent // sent: in free flight, the colony ship they are flying with, written like a job
-export function bind(saved, save) { store = saved; keep = save; if (saved.yards) saved.yards = goodYards(saved.yards) ?? {}; if (saved.towns) saved.towns = goodTowns(saved.towns); if (saved.corvus) saved.corvus = rivals(saved.corvus) ?? rivals({}); career.data = saved.career === undefined ? null : clean(saved.career); return career.data }
+export function bind(saved, save) { store = saved; keep = save; if (saved.yards) saved.yards = goodYards(saved.yards) ?? {}; if (saved.towns) saved.towns = goodTowns(saved.towns); if (saved.names) saved.names = goodNames(saved.names); if (saved.corvus) saved.corvus = rivals(saved.corvus) ?? rivals({}); career.data = saved.career === undefined ? null : clean(saved.career); return career.data }
 export const yards = () => career.on ? career.data.yards : store.yards ?? {} // the stations they build, see modules.js. In free flight they are kept beside the career
 export function setYard(i, list) { const y = { ...yards(), [i]: list }; if (!list.length) delete y[i]; if (career.on) { career.data.yards = y; write() } else { store.yards = y; keep() } }
 const NONE = Object.freeze({}); export const towns = () => store.towns ?? NONE // the colonies of free flight, by place: each is what known() gives for that world
 export function setTown(p, w) { (store.towns ??= {})[p] = w; keep() }
+export const names = () => store.names ?? NONE // what the worlds of free flight are called, by place
+export function setName(p, n) { (store.names ??= {})[p] = n; keep() }
 export const keepTowns = () => { if (store.towns) keep() }
 export const write = () => { if (career.data) { store.career = career.data; keep() } }
 export function begin() { career.data = fresh(); write() }
@@ -218,6 +220,7 @@ const num = (v, a, b, whole = true) => typeof v === 'number' && Number.isFinite(
 const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o)
 export function goodYards(o) { const out = {}; if (!plain(o)) return null; for (const [i, l] of Object.entries(o)) { if (!PLACES.includes(+i) && !isPlace(+i) || !build(l)) return null; if (l.length) out[+i] = [...l] } return out } // stations by place, or null if nobody could have built one of them
 export const farYards = o => Object.keys(o).map(Number).filter(i => i > 5) // the ones at other stars
+export const goodNames = o => Object.fromEntries((plain(o) ? Object.entries(o) : []).filter(([p, n]) => (+p > 0 && +p < 5 || isPlace(+p)) && typeof n === 'string' && /^[A-Z0-9 ]{1,12}$/.test(n)))
 export function goodTowns(o) { const out = {}, l = {}; if (plain(o)) for (const [p, w] of Object.entries(o)) if ((+p > 0 && +p < 5 || isPlace(+p)) && one(String(worldOf(+p)), w, l)) out[+p] = l[worldOf(+p)]; return out } // whatever cannot be is left out
 const one = (k, w, worlds) => { if (!/^[1-9][0-9]?$/.test(k) || !plain(w) || typeof w.name !== 'string' || !/^[A-Z0-9 ]{0,12}$/.test(w.name) || !num(w.scan, 0, 7) || w.beacon !== null && !(Array.isArray(w.beacon) && w.beacon.length === 2 && w.beacon.every(n => num(n, -2e6, 2e6))) || !num(w.col ?? 0, 0, 8) || !num(w.hurt ?? 0, 0, 63) || !num(w.town ?? 0, 0, 1e4) || w.col && !w.beacon) return false; worlds[k] = { name: w.name, scan: w.scan, odd: !!w.odd, beacon: w.beacon && [...w.beacon] }; if (w.col) Object.assign(worlds[k], { col: w.col, hurt: w.hurt ?? 0, town: w.town ?? 0 }); return true } // col, hurt, town: see colony.js
 export function clean(c) {

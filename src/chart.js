@@ -76,7 +76,7 @@ function rows() {
     const t = c.id ? trip(c.id) : null, l = Object.values(t?.worlds ?? {}), here = c.id === sky.at, gone = career.on && t && !here ? career.data.flights - t.left : 0, free = c.id ? waiting().filter(w => w.star === c.id).length : 0
     return [title(s.name), [['Sun', s.sun.name + (s.twin ? ', and a second one' : '')], ['Been there', c.id ? t.n === 1 ? 'Once' : t.n + ' times' : 'You live here'], ['Worlds', c.id ? `${system(c.id).length - 1}, ${l.filter(w => w.scan).length} looked at` : 'Four, and a moon'], ...career.on ? [['Colonies', String(folk(c.id) - !c.id || 'None')], ['While you were away', here ? 'You are here' : !gone ? 'Nothing yet' : l.some(w => w.col > 3) ? `${gone} jobs, and ${min(12, Math.ceil(gone / 2))} new houses` : `${gone} jobs. Nobody noticed`], ['Waiting for you', !c.id ? 'June. The kettle is on' : free ? `${free} light${free > 1 ? 's' : ''}, and nobody there` : l.some(w => w.col > 3) ? 'People who know your name' : 'A world without a light']] : []]]
   }
-  const i = c.i, n = i ? known(i, c.id) : null, C = c.id ? system(c.id)[i] : null, all = c.id || i === 1 ? 8 : 4, col = n?.col ?? 0, at = c.id && i ? placeOf(c.id, i) : 0, step = !i ? 'Harrow Field' : held(at) ? 'Corvus, and a fleet over it' : at && books().to === at ? career.on ? `Corvus lands in ${books().left} job${books().left > 1 ? 's' : ''}` : 'Corvus is on the way' : col >= all ? 'People live there' : !n.scan ? 'Nobody has looked yet' : !n.beacon ? 'No light there yet' : !career.on ? 'Your light, blinking' : col ? `${GOODS[col - 1] ?? 'The big ship'}, step ${col} of ${all}` : 'A light, and nobody'
+  const i = c.i, n = i ? known(i, c.id) : null, C = c.id ? system(c.id)[i] : null, all = c.id || i === 1 ? 8 : 4, col = n?.col ?? 0, at = c.id && i ? placeOf(c.id, i) : 0, step = !i ? 'Harrow Field' : held(at) ? 'Corvus, and a fleet over it' : at && books().to === at ? career.on ? `Corvus lands in ${books().left} job${books().left > 1 ? 's' : ''}` : 'Corvus is on the way' : col >= all ? 'People live there' : !n.scan && !n.odd && !n.name ? 'Nobody has looked yet' : !n.beacon ? 'No light there yet' : !career.on ? 'Your light, blinking' : col ? `${GOODS[col - 1] ?? 'The big ship'}, step ${col} of ${all}` : 'A light, and nobody'
   return [word(i), [['Colony', step], ...held(at) && career.on ? [['Your pilots', `Bring in ${round(toll() * 100)}% of it`]] : [], ...c.id ? n.scan ? C.rows.slice(0, 3).map(([a, b]) => [title(a), b[0] + b.slice(1).toLowerCase()]) : [['Shape', '???']] : career.on ? [['Makes', !i ? 'Food, mostly' : n.scan ? title(MAKES[i]) : '???'], ['Wants', !i ? 'New ground' : n.scan ? `${title(MAKES[FROM[i]])}, from ${known(FROM[i], 0).scan ? called(FROM[i]) : 'somewhere else'}` : '???']] : [], ['Danger', !i || n.scan ? c.id ? C.risk : RISK[i] : '???']]]
 }
 // The colony ship: what the button says, and whether it can go. A career has its own story for the first one, and wants a light there and a plane for it
@@ -92,6 +92,7 @@ function show() {
   lev.hidden = !been(c.id) && c.stars; lev.textContent = c.stars ? 'See its worlds' : 'All stars'
   if (c.stars || away) { main.textContent = set ? 'Course is set' : here ? 'You are here' : !drive() ? 'Needs the hyperdrive' : !reach(c.id) ? 'Too far' : c.stars ? been(c.id) ? 'Jump back' : 'Jump' : 'Jump there'; main.disabled = !alone || !drive() || !reach(c.id) || here && !set || !c.stars && !c.id && !sky.at } else { main.textContent = c.i && card.course === c.i ? 'Course is set' : c.i ? 'Set course' : 'No course'; main.disabled = !far() || !alone }
   const q = $('s-send'); q.hidden = c.stars || !c.i || career.on && !settled(1); if (!q.hidden) { const no = send(); q.textContent = no || 'Send colony ship'; q.disabled = !!no || !alone }
+  const w = !c.stars && c.i ? known(c.i, c.id) : null, b = $('s-name'); b.hidden = !(w?.scan || w?.odd || w?.name); if (w) b.textContent = w.name ? 'Rename' : 'Name it'
   r.hidden = c.stars || !!c.id || !career.on; r.disabled = !(c.i && !c.id && career.on && settled(c.i) && pilot() && spare().some(p => planeOf(p).space)); r.title = r.disabled ? 'Needs people there, a free pilot and a space plane to spare' : ''
 }
 function set() {
@@ -110,7 +111,7 @@ export function moveChart(b) { // 12 up, 13 down, 14 left, 15 right: on to the n
   if (best !== null) { choose(best); const [u, v] = at(best), X = W / 2 / c.z - .8, Y = H / 2 / c.z - .8; c.x = min(u + X, max(u - X, c.x)); c.y = min(v + Y, max(v - Y, c.y)) } return true
 }
 export const zoomChart = n => { c.z = min(70, max(9, c.z * n)) }
-export function setupChart(hooks) { // hooks: { ship(), route(world), send(star, world), busy() }
+export function setupChart(hooks) { // hooks: { ship(), route(world), send(star, world), name(place, then), busy() }
   go = hooks; const s = $('s-sky'), fingers = new Map(); let moved = 0, wide = 0
   const place = e => { const r = s.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k] }
   s.onpointerdown = e => { s.setPointerCapture(e.pointerId); fingers.set(e.pointerId, place(e)); if (fingers.size === 1) moved = 0; else moved = 99; wide = 0 }
@@ -118,7 +119,7 @@ export function setupChart(hooks) { // hooks: { ship(), route(world), send(star,
     if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (wide) zoomChart(d / wide); wide = d } else { moved += hypot(now[0] - was[0], now[1] - was[1]); if (moved > 4) { c.x -= (now[0] - was[0]) / c.z; c.y -= (now[1] - was[1]) / c.z } } }
   s.onpointerup = e => { if (fingers.delete(e.pointerId) && moved <= 4) pick(...place(e)) }; s.onpointercancel = e => fingers.delete(e.pointerId)
   s.onwheel = e => { e.preventDefault(); if (c.stars) zoomChart(e.deltaY < 0 ? 1.15 : 1 / 1.15) }; s.onclick = e => { if (!e.detail) ($('s-go').disabled ? $('s-level') : $('s-go')).focus({ focusVisible: true }) } /* from the map on to its buttons */; s.onkeydown = e => { if (e.key === '+' || e.key === '=') zoomChart(1.2); if (e.key === '-') zoomChart(1 / 1.2) }
-  $('s-go').onclick = set; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-send').onclick = () => hooks.send(c.id, c.i); $('s-route').onclick = () => hooks.route(c.i, pilot())
+  $('s-go').onclick = set; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-send').onclick = () => hooks.send(c.id, c.i); $('s-name').onclick = () => hooks.name(placeOf(c.id, c.i), () => { show(); $('s-name').focus({ focusVisible: false }) }); $('s-route').onclick = () => hooks.route(c.i, pilot())
   $('s-list').onclick = e => { const b = e.target.closest('button'); if (!b) return; c.i = +b.dataset.world; sfx.notch(); say(''); show(); $('s-list').querySelector(`[data-world="${c.i}"]`).focus({ focusVisible: false }) }
 }
 let wait = 0
