@@ -71,6 +71,7 @@ export const JETS = {
   33: { stand: 1.7, thrust: 2, slick: .2, hyper: 600, orbit: true, nimble: 1, cruise: 260, drift: false, vector: 0, tip: [4.7, 0, 2] }, // a Stray: strays.js fills this in
   // plum: burns purple. guard: hull points its shield holds, instead of 60
   34: { stand: 1.7, thrust: 5.5, roll: 2.5, pitch: 2, vector: 1, slick: .05, hyper: 2600, corner: 380, orbit: true, drift: true, nimble: 2.6, agile: 2.4, cruise: 380, warp: true, power: 5, gatling: true, plum: true, guard: 400, tip: [5.75, .1, 4.3] }, // Shrike
+  35: { stand: 1.75, thrust: 1.15, roll: .8, slow: .8, prop: true, steady: 2, power: 2, tip: [10.4, .1, 2.8] }, // Tu-95V
 }
 export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how steeply it climbs or dives, at full stick
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then

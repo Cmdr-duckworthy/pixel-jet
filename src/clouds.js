@@ -34,6 +34,9 @@ const cloudy = ({ x, y, z }) => { // coarse and generous: is there cloud about h
 }
 const hole = (p, wide, k) => { const h = { a: p.clone(), b: p.clone(), ta: now, tb: now, wide, k }; holes.push(h); if (holes.length > 90) holes.shift(); return h }
 export const punchHole = (p, r) => { if (cloudy(p)) hole(step.copy(p).setX(p.x + sky.drift), 25 + r * 2, null) }
+export function holdHole(h, p, wide) { // the Tsar Bomba keeps the sky open round its cloud. h: what the last call gave back
+  const i = holes.indexOf(h); if (i >= 0) holes.splice(i, 1); h = hole(step.copy(p).setX(p.x + sky.drift), wide, null); h.ta = h.tb = now - .25; return h // past its opening, so that it is as wide as it says
+}
 export function stepHoles(dt, planes) { // planes: everyone in the air, { k, p }
   now += dt; while (holes.length && now - holes[0].tb > LIFE) holes.shift()
   for (const { k, p } of planes) {
@@ -54,7 +57,7 @@ function seen() { // hands the holes in view to the shader, newest first, and sa
     const h = holes[i], w = t => h.wide * (1 - (now - t) / LIFE) * (h.k === null ? Math.min(1, (now - t) / .25) : 1), a = w(h.ta), b = w(h.tb), r = Math.max(a, b) * 1.7
     if (r < 2) continue
     const da = from.copy(h.a).setX(h.a.x - sky.drift).sub(camera.position).dot(ahead), db = from.copy(h.b).setX(h.b.x - sky.drift).sub(camera.position).dot(ahead)
-    if (Math.max(da, db) < 30 - r || Math.min(da, db) > 2700) continue
+    if (Math.max(da, db) < 30 - r || Math.min(da, db) > 2700 + r) continue
     ha[n].set(h.a.x - sky.drift, h.a.y, h.a.z, a); hb[n++].set(h.b.x - sky.drift, h.b.y, h.b.z, b)
   }
   return n

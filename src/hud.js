@@ -14,7 +14,7 @@ import { quest } from './quests.js'
 import { race } from './races.js'
 import { drawMinimap } from './minimap.js'
 import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
-import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW } from './fx.js'
+import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW, glare } from './fx.js'
 
 const hud = document.getElementById('hud')
 let g = hud.getContext('2d')
@@ -104,6 +104,7 @@ const ICON = [
   ['++     ++    ++ ', '  ##  +  ##  +  ', ' + #####  ##### ', '#######=+#####=+', ' + #####  ##### ', '  ##  +  ##  +  ', '++     ++    ++ '], // a dozen darts
   ['##   ===== =====', ' ##             ', '  ##++++++++++++', '####============', '  ##++++++++++++', ' ##             ', '##   ===== ====='], // lances of light
   ['     ======     ', '  ===      ===  ', ' ==  ++++++  == ', '==  ++    ++  ==', ' ==  ++++++  == ', '  ===      ===  ', '     ======     '], // a hole
+  ['     ######     ', '   ##++++++##   ', '  ##++++++++##  ', '    ########    ', '      ####      ', '      ####      ', '   ==########== '], // a mushroom cloud
 ]
 const TIP = [AMBER, RED, '#9eb6bc', '#a8c078', '#7fe8ff']
 // Little plan of the hull with the turret on it, so you can tell which way you are facing
@@ -151,7 +152,7 @@ function drawReel(inside, touch) { // beside the glass in the cockpit, top right
     if (s < .45) continue
     ICON[AMMO[n].icon].forEach((row, r) => runs(16, i => row[i] !== ' ' && row[i], (i, w, c) => px(x + 6 + i, Y + (r - 3) * s, w, 1, c === '+' ? TIP[AMMO[n].tip] : c === '=' ? AMBER : s > .9 ? CREAM : LABEL)))
     if (s > .75) big(AMMO[n].name, x + 28, Y - 3, s > .9 ? CREAM : EDGE, 0, false)
-    if (s > .9) for (let i = 0; i < 6; i++) px(x + 68 + i % 6 * 4 + 1, Y - 3, 2, 7, i < missileCount() ? TIP[AMMO[n].tip] : INK)
+    if (s > .9) for (let i = 0; i < (AMMO[n].one ? 1 : 6); i++) px(x + 68 + i % 6 * 4 + 1, Y - 3, 2, 7, i < missileCount() ? TIP[AMMO[n].tip] : INK)
   }
   for (const X of [x, x + w - 3]) for (let i = 0; i < 6; i++) { const Y = y + ((i * 9 - reel.pos * 26) % 54 + 54) % 54 - 4; px(X, Y, 3, 4, '#a5a3b8') } // sprocket teeth
   g.restore()
@@ -271,7 +272,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
       const box = (x, w, s) => { px(x, 137, w, 13, 'rgba(17,15,28,.45)'); px(x, 137, w, 1, GREEN); px(x, 149, w, 1, GREEN); px(x, 137, 1, 13, GREEN); px(x + w - 1, 137, 1, 13, GREEN); big(s, x + 3, 140, GREEN, 0, false) }
       box(234, 23, pad(kt, 3)); box(382, 28, pad(ft, 4)); big('KT', 235, 94); big(units.tall, 397, 94)
       big('G ' + f.g.toFixed(1), 235, 190); big('T ' + pad(f.throttle * 100, 2), 235, 200, f.throttle > .75 ? AMBER : GREEN); big('R ' + pad(units.height(agl), 1), 410 - (2 + pad(units.height(agl), 1).length) * 6, 190)
-      for (let i = 0; i < 6; i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
+      for (let i = 0; i < (AMMO[sel].one ? 1 : 6); i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
     }
     drawCockpit({ f, t, az, hd, kt, ft, blink, low, dark }, input); if (H - OY > 360) px(-OX, 360, W, H, cab.T.deep)
     g.restore(); g.restore()
@@ -295,6 +296,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   drawHeat(touch, t)
   if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text(f.spec.foot ? 'YOU' : 'HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
+  if (glare.k > .01) { g.fillStyle = `rgba(255,253,245,${glare.k})`; g.fillRect(0, 0, W, H) }
   if (player.flash > 0) for (let i = 0; i < 14 * player.flash; i++) { g.fillStyle = `rgba(217,84,47,${.5 * player.flash * (1 - i / 14)})`; g.fillRect(i, i, W - 2 * i, 1); g.fillRect(i, H - 1 - i, W - 2 * i, 1); g.fillRect(i, i, 1, H - 2 * i); g.fillRect(W - 1 - i, i, 1, H - 2 * i) }
   if (going) { big('EJECT', mid, top, blink ? RED : '#ffe9a0', 1); if (!touch) text(controller ? controller[0] === 'P' ? 'CROSS' : 'A' : 'SPACE', mid, top + 11, CREAM, 1, true) }
   if (news.t > 0 && (news.t < 1.6 || blink)) big(news.text, mid + (touch && W < H && quest.stage ? 40 : 0), top + 16, AMBER, 1)

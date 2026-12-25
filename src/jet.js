@@ -3,6 +3,7 @@ import { scene, NOISE } from './render.js'
 import { JETS, DT, EDGE, burn, vapour } from './flight.js'
 import { cricket, lantern, salamander } from './trio.js'
 import { shrike, SHRIKE } from './shrike.js'
+import { tupolev, BEAR } from './tupolev.js'
 import { guestShip, PAPER } from './paper.js'
 import { strayShape, strayTones, strayGear } from './strayplan.js'
 import { camel, geebee, spitfire, forktail, vampire, horten } from './olds.js'
@@ -634,9 +635,9 @@ const TONES = { // hull and accent colours of each, for the paint jobs
   4: [[0xb9c0c9, 0x8a93a1, 0x596173], [0xd3d8dd]], 5: [[0x9aa3ab, 0x747d8b, 0x4b5265], [0xbcc3c6]], 6: [[0x343640, 0x2a2c36, 0x20212a], [0x787c8a]],
   7: [[0xf0b850, 0xd0922f, 0x9a6428, 0xffe0a0], [0xd9482f, 0xa8382c]], 8: [[0x8a9460, 0x68724a, 0xb4bcc0], [0xd9482f, 0xb83a2e]],
   9: [[0xd8b888, 0xb08e64, 0x8fb0bc], [0x3d7f7c]], 10: [[0xa6acaf, 0x7f878e, 0x656d77], [0xc6cac6]], 12: [[0xf4f1e4, 0xcfcdd0, 0x9a9fae], [0xe0592f, 0xb0402a]], 14: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 15: [[0xf4f2ee, 0xcdd0d9], [0x1f2028]], 13: [[0x8c9a6c, 0x6c7a52, 0xb4bcc0], [0xe8b050]], 16: [[0xf4f1e4, 0xd8d2c4], [0x3f6fa0, 0x30567e]], 17: [[0xf0b850, 0xd0922f, 0xb87a2c], [0xd9482f, 0xa8382c]], 19: [[0xf4f1e4, 0xd8d2c4, 0xb9b0a8], [0x7cc7c4]], 18: [[0xe8963c, 0xb8682c], [0xf0c860]], 20: [[0xf4f2ee, 0xcdd0d9], [0xd9542f]], 22: [[0xb6ccc6, 0x7fa09e], [0xd9a93c]], 21: [[0xf0e2c8, 0xcdb79c], [0x3f8f96]],
-  23: [[0x8a8a4c, 0x6f6c3c, 0xe6d8b4], [0x34507a]], 24: [[0xf4f1e4, 0xcfc8bc], [0xd9482f, 0xa8382c]], 25: [[0x7f8a56, 0x7d5f42, 0xb6d2d2], [0xb6e0d8]], 26: [[0xc6ccd2, 0x98a0aa, 0x848c98], [0xd9482f, 0xb83a2e]], 27: [[0xb8c4c4, 0x8d9a9e, 0x6f8290], [0xe8b050]], 28: [[0x6f7a5c, 0x59624c, 0x9db4b8], [0xe8b050]], 29: [[0xd8dccf, 0xa3ab9a], [0x6fae4a]], 30: [[0xe8dcc0, 0xb9a680], [0x3f9a98]], 31: [[0xd9733c, 0xa84e2e], [0xf0b850]], 32: [PAPER, []], 34: SHRIKE, get 33() { return strayTones() },
+  23: [[0x8a8a4c, 0x6f6c3c, 0xe6d8b4], [0x34507a]], 24: [[0xf4f1e4, 0xcfc8bc], [0xd9482f, 0xa8382c]], 25: [[0x7f8a56, 0x7d5f42, 0xb6d2d2], [0xb6e0d8]], 26: [[0xc6ccd2, 0x98a0aa, 0x848c98], [0xd9482f, 0xb83a2e]], 27: [[0xb8c4c4, 0x8d9a9e, 0x6f8290], [0xe8b050]], 28: [[0x6f7a5c, 0x59624c, 0x9db4b8], [0xe8b050]], 29: [[0xd8dccf, 0xa3ab9a], [0x6fae4a]], 30: [[0xe8dcc0, 0xb9a680], [0x3f9a98]], 31: [[0xd9733c, 0xa84e2e], [0xf0b850]], 32: [PAPER, []], 34: SHRIKE, 35: BEAR, get 33() { return strayTones() },
 }
-const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine, 23: camel, 24: geebee, 25: spitfire, 26: forktail, 27: vampire, 28: horten, 29: cricket, 30: lantern, 31: salamander, 32: guestShip, 33: strayShape, 34: shrike }
+const SHAPES = { 0: fighter, 1: delta, 4: raptor, 5: lightning, 6: comet, 7: duster, 8: warbird, 9: gunship, 10: warthog, 12: jayhawk, 13: hercules, 14: starling, 15: rocket, 16: beaver, 17: scooper, 18: tug, 19: albatross, 20: wren, 21: heron, 22: peregrine, 23: camel, 24: geebee, 25: spitfire, 26: forktail, 27: vampire, 28: horten, 29: cricket, 30: lantern, 31: salamander, 32: guestShip, 33: strayShape, 34: shrike, 35: tupolev }
 // Landing gear, nose first, mirrored if off the middle: [x, z, wheel radius, wheel width, how far it splays, half the gap of a pair side by side, of a pair in line, how much further down it reaches]
 const GEAR = {
   0: [[0, -3.3, .27, .16, 0, .15], [1.1, 1.3, .4, .28]], // under the engines
@@ -656,6 +657,7 @@ const GEAR = {
   19: [[0, -.9, .2, .12, 0, 0, 0, -.14], [.2, 3.1, .12, .08, 0, 0, 0, .3]],
   18: [[0, -5.4, .34, .22, 0, .2], [1.7, 3.4, .44, .32, .1]],
   21: [[0, -7.4, .3, .2, 0, .4], [2.6, 4.4, .46, .3, .1, 0, .46]],
+  35: [[0, -7.6, .3, .18, 0, .15], [2.76, -.3, .4, .22, 0, .2, .42]], // four wheels a side, under the inner engines
   34: [[0, -5, .28, .18, 0, .15], [1.7, 1.9, .42, .3, .1]],
   22: [[0, -3.4, .26, .16, 0, .14], [1.3, 2.4, .4, .28]],
   20: [[0, -3, .22, .14, 0, .12], [.7, 1.6, .28, .2, .4]],
@@ -719,7 +721,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
       m.visible = loaded[i] && u < .98; m.material = TIPS[sel]; m.position.copy(m.home); m.position.z += u * u * 5; m.position.y -= u * 1.2
     })
     const g = JETS[kind].fixed ? 1 : f.wet ? 0 : f.gear; wheels.visible = g > 0; wheels.scale.y = g // folds up into the belly
-    for (const p of props) if (p.blur.visible && !(f.cut > 0)) p.m.rotation.z = -t * (f.throttle > .02 || f.speed > 30 ? 23 : 5)
+    for (const p of props) if (p.blur.visible && !(f.cut > 0)) p.m.rotation.z = (p.way ?? 1) * -t * (f.throttle > .02 || f.speed > 30 ? 23 : 5)
     for (const r of rotors) r.m.rotation[r.k] = (r.m.rotation[r.k] + DT * r.v * (cold ? 0 : f.landed ? f.throttle > .02 ? .5 : .3 : 1)) % (Math.PI * 2)
     if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = l.userData.y - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
     const power = Math.max(burn(f), (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4

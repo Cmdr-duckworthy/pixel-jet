@@ -487,13 +487,15 @@ export function swapWorld(w) { // another world with other damage, from packWorl
 }
 const shaped = (x, z) => grade(pointsNear(Math.floor(x / SIZE), Math.floor(z / SIZE)), x, z, height(x, z)) // the untouched ground, with its roads
 // Anything bigger than this is taken a chunk at a time, one each step from the middle outwards, so that a phone never has to do it all at once
-const HUGE = 120, due = []
+// The very biggest (over 600) also waits for the shockwave to get there
+export const SHOCK = 430
+const HUGE = 120, due = []; let now = 0
 export function blast(p, r, onFall, only) {
   if (r > HUGE && !only) {
     const at = { x: p.x, y: p.y, z: p.z }, R = r * 1.4, all = []; life.roads.hit(at, r)
     for (let x = Math.floor((p.x - R) / SIZE); x <= Math.floor((p.x + R) / SIZE); x++) for (let z = Math.floor((p.z - R) / SIZE); z <= Math.floor((p.z + R) / SIZE); z++) all.push([x, z])
     const far = ([x, z]) => Math.hypot((x + .5) * SIZE - p.x, (z + .5) * SIZE - p.z); all.sort((a, b) => far(a) - far(b))
-    for (const [x, z] of all) { const k = key(x, z), go = (f, c) => c && blast(at, r, f, c); if (chunks.has(k)) due.push(() => chunks.has(k) ? go(onFall, chunks.get(k)) : wait(k, () => go(quiet, chunks.get(k)))); else wait(k, () => go(quiet, chunks.get(k))) }
+    for (const [x, z] of all) { const k = key(x, z), go = (f, c) => c && blast(at, r, f, c); if (chunks.has(k)) due.push({ at: r > 600 ? now + Math.max(0, far([x, z]) - SIZE / 2) / SHOCK : 0, go: () => chunks.has(k) ? go(onFall, chunks.get(k)) : wait(k, () => go(quiet, chunks.get(k))) }); else wait(k, () => go(quiet, chunks.get(k))) }
     return
   }
   const near = only ? [only] : []
@@ -517,7 +519,7 @@ export function blast(p, r, onFall, only) {
       }
       if (lost.length) killBlock({ c, b, n: lost }, onFall, false, { x: p.x, y: p.y, z: p.z })
     }
-    c.trees.forEach((t, i) => { const d = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z); if (d < r * (r > HUGE ? 1.35 : 1.9)) fellTree({ c, i }, t.x - p.x, t.z - p.z, .02 + d / 260) }) // flattened as the shockwave gets there
+    c.trees.forEach((t, i) => { const d = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z); if (d < r * (r > HUGE ? 1.35 : 1.9)) fellTree({ c, i }, t.x - p.x, t.z - p.z, .02 + (r > 600 ? Math.random() * .8 : d / 260)) }) // flattened as the shockwave gets there
   }
 }
 
@@ -526,7 +528,7 @@ for (let z = -RADIUS; z <= RADIUS; z++) for (let x = -RADIUS; x <= RADIUS; x++) 
 ring.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))
 
 export function updateWorld(p, dt, budget = 1) {
-  due.shift()?.()
+  now += dt; if (due[0]?.at <= now) due.shift().go()
   time.value += dt; blockMat.emissiveIntensity = 1 + clock.dark * 1.6
   const cx = Math.floor(p.x / SIZE), cz = Math.floor(p.z / SIZE)
   const here = key(cx, cz)
