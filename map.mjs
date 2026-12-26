@@ -35,7 +35,12 @@ for (const [kind, w, h, touch] of [['pc', 1280, 720, false], ['side', 844, 390, 
     r = await g(HOLD, [ride, -.3, .8, true, touch]); ok(`${kind} ${ride}: with the switch on it comes back`, Math.abs(r[1]) < .15 && r[2] > -.16, r)
   }
   await g(() => { if ($('m-auto').checked) $('m-auto').click() })
-  if (touch) { r = await g(() => { const f = game.f, out = []; for (const y of [500, 300]) { f.reset(V(900, y, 4000), 0); f.away = 0; f.q.setFromAxisAngle(V(1, 0, 0), -.4); f.vel.set(0, 0, -200).applyAxisAngle(V(1, 0, 0), -.4); for (let i = 0; i < 500; i++) game.step(); out.push(!!game.dead, Math.round(f.pos.y)) } return out }); ok('side: let go in a dive, a phone still does not fly into the ground', !r[0] && !r[2], r) }
+  if (touch) { // near the ground: only with the switch on does it pull up by itself, and even then a thumb pushed down gets the nose further down
+    const LOW = ([auto, ride, y, h, push, n]) => { if (window.R !== ride) game.setRide(window.R = ride); game.airborne(); const f = game.f; game.levelling.on = auto; f.reset(V(1800, h, 900), 0); f.away = 0; f.throttle = .6; f.q.setFromAxisAngle(V(1, 0, 0), y); f.vel.set(0, 0, -150).applyAxisAngle(V(1, 0, 0), y); game.pad.y = push; let least = 0, low = 1e9; for (let i = 0; i < n && low > 4; i++) { game.step(); least = Math.min(least, f.vel.y / f.speed); low = Math.min(low, f.pos.y) } game.pad.y = 0; return [low <= 4, +least.toFixed(2), Math.round(low)] }
+    for (const ride of [0, 22]) { r = await g(LOW, [false, ride, -.4, 300, 0, 500]); ok(`${kind} ${ride}: off, nothing pulls it out of a dive`, r[0], r); r = await g(LOW, [true, ride, -.4, 300, 0, 500]); ok(`${kind} ${ride}: on, it comes out by itself`, !r[0], r)
+      r = await g(LOW, [true, ride, 0, 60, 1, 60]); ok(`${kind} ${ride}: on, a push still gets the nose down low over the sea`, !r[0] && r[1] < -.18, r); r = await g(LOW, [true, ride, 0, 60, 1, 600]); ok(`${kind} ${ride}: on, and it stays out of the sea`, !r[0], r) }
+    await g(() => { game.levelling.on = false })
+  }
   const DOWN = ride => { game.setRide(ride); game.airborne(); const f = game.f, a = []; game.pad.on = false; for (const k of ['KeyS', 'KeyW']) { f.reset(V(900, 2000, 4000), 0); f.away = 0; f.vel.set(0, 0, -300); f.throttle = .7; game.keys.add(k); for (let i = 0; i < 60; i++) game.step(); game.keys.delete(k); a.push(Math.round(Math.asin(f.vel.y / f.vel.length()) * 57)) } return a }
   for (const ride of [22, 34]) { r = await g(DOWN, ride); ok(`${kind} ${ride}: pushes as hard as it pulls`, Math.min(...r) < -34 && Math.max(...r) > 30, r) }
   // The glass

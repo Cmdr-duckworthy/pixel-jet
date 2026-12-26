@@ -852,21 +852,22 @@ function flyTo(x, y) {
   looping = y > .92 && !f.spec.steady && !f.spec.orbit && !f.spec.hyper && f.away <= 0 && (looping && (body.y < .5 || Math.abs(go.y) > .3) || body.y > 0 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) > Math.max(330 * k, v * v / 90))
   if (looping) { held = 0; input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop, where there is room for one. The space plane and the SR-72 just climb
   const free = !levelling.on && !f.spec.steady && !f.wheels && f.away <= 0 && !photo.on
-  if (free && !x && !y && !tooLow(0)) { held = clamp(go.y, -.5, .5); under = false; return } // let go: it stays as it is, see flight.js
+  if (free && !x && !y) { held = clamp(go.y, -.5, .5); under = false; return } // let go: it stays as it is, see flight.js
   held = f.wheels ? 0 : y ? clamp(go.y, -.5, .5) : free && Math.abs(held) > NEAR ? held : held * Math.exp(-DT / 3) // drifts back to level over a few seconds
   let climb = y > 0 ? y * .95 : y * .85 || held
   if (!y && f.away > 0) climb = .22
-  // Never flown into the ground: level off just above it, or settle gently once the wheels are down. Rolled past the vertical it needs longer to come round
+  // With auto levelling it is never flown into the ground: it levels off just above it, and pushing down puts that off as long as there is room. Off, only the wheels still settle gently. Rolled past the vertical it needs longer to come round
+  const safe = watched(), near = f.wheels || race.active || y >= 0 || go.y < -.3 ? 1 : 1 - .45 * clamp(-y * 1.5, 0, 1) * Math.min(1, (150 / v) ** 4) * clamp((f.pos.y - lowest(f.pos.x, f.pos.z)) / 40, 0, 1)
   const slow = f.wheels ? 1.2 : 1.6 + clamp(Math.abs(f.bank) - .9, 0, 1.6) * .5
-  for (const s of f.spec.steady ? [1, 1.8, 3.5, 5] : race.active ? [.4, 1.2] : [.5, slow, 2.4]) { const need = (lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s) + (f.spec.steady ? 10 : 1.5) * !f.wheels - f.pos.y) / (v * s); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
-  if (!f.wheels && !race.active && go.y < 0 && f.pos.y - Math.max(...[0, .6, 1.7].map(s => lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s))) < v * v / 85 / k / Math.min(1, f.spec.pitch) * (1 - Math.sqrt(1 - go.y * go.y)) - (.4 + Math.max(0, Math.abs(f.bank) - 1) * .4) * v * go.y) climb = Math.max(climb, 0) // the faster the dive, the more room it takes to pull out
+  if (safe) for (const s of f.spec.steady ? [1, 1.8, 3.5, 5] : race.active ? [.4, 1.2] : [.5, slow, 2.4]) { const n = s * near, need = (lowest(f.pos.x + f.vel.x * n, f.pos.z + f.vel.z * n) + (f.spec.steady ? 10 : 1.5) * !f.wheels - f.pos.y) / (v * n); if (s < 2 || need > 0) climb = Math.max(climb, Math.min(need, .85)) }
+  if (safe && !f.wheels && !race.active && go.y < 0 && f.pos.y - Math.max(...[0, .6, 1.7].map(s => lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s))) < v * v / 85 / k / Math.min(1, f.spec.pitch) * (1 - Math.sqrt(1 - go.y * go.y)) - (.4 + Math.max(0, Math.abs(f.bank) - 1) * .4) * v * go.y) climb = Math.max(climb, 0) // the faster the dive, the more room it takes to pull out
   if (f.spec.steady) { input.roll = x; input.pitch = clamp(climb / CLIMB, -1, 1); return }
   // The pull wanted, in g: sideways for the turn, upwards to reach that climb or dive on top of holding the jet up.
   // Then roll until the canopy faces it and pull: down and to the side goes over past the vertical instead of pushing the nose down
   const most = clamp(.0068 * air * air * k / G * (1 + .7 * sweet(air)), 1.2, Math.max((6.5 + 3 * sweet(air)) * k, v * (f.spec.nimble ?? 0) * .7 / G)), turn = x * Math.abs(x) ** .3 * most // small pushes already turn
   let lift = Math.sqrt(Math.max(0, 1 - go.y * go.y)) + clamp((climb - go.y) * 12, -most, most)
   under = lift < 0 && (under || Math.abs(x) > .3 || go.y > .8)
-  if (under) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
+  if (under && safe) lift = Math.max(lift, -most * clamp((f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) - 90) / 170, 0, 1)) // low down there is no room to go past the vertical
   if (lift < 0 && !under) { input.load = lift; input.roll = clamp((x * .8 - f.bank) * 2.5, -1, 1); return } // straight down: ease the nose over with the wings level
   const want = way.copy(side).multiplyScalar(turn).addScaledVector(over, lift), right = off.set(1, 0, 0).applyQuaternion(f.q), err = Math.atan2(want.dot(right), want.dot(body))
   input.roll = clamp(err * 2.5, -1, 1); input.load = want.length() * Math.max(0, Math.cos(err))
@@ -874,10 +875,11 @@ function flyTo(x, y) {
 // From the pilot's seat the thumb works like the stick in a real jet: sideways rolls for as long as it is held, up pulls and down pushes whichever way up you are.
 // Let go near level and the wings settle; let go further over, or upside down, and it stays there. Low down, or with the wheels out, flyTo takes over
 let saving = 0 // seconds left of flyTo keeping the jet off the ground
-const roof = new THREE.Vector3()
+const roof = new THREE.Vector3(), watched = () => levelling.on || f.wheels || f.away > 0 || photo.on
 function tooLow(y) { // Room it takes to come round from here: roll upright, then pull out of the dive. Rising ground ahead counts as well
   const v = Math.max(f.speed, 40 * f.spec.slow), climb = f.vel.y / v, over = Math.abs(f.bank)
   const c = Math.min(climb, 0) + Math.min(roof.set(0, 1, 0).applyQuaternion(f.q).y, 0) * Math.max(y, 0) * .4, drop = v * v / 85 / f.spec.slow * (1 - Math.sqrt(Math.max(0, 1 - c * c))) - (over / 2.4 + .4) * v * c, at = [0, .6, 1.7].map(s => lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s))
+  if (!watched()) return false
   if (f.pos.y - Math.max(...at) < drop + (saving > 0 ? 60 : 30) || climb < (at[2] - f.pos.y) / v / 1.7) saving = .6; else saving -= DT
   return saving > 0
 }
@@ -893,7 +895,7 @@ function flySeat(x, y) {
       return
     }
   }
-  flyTo(x, saving > 0 ? THREE.MathUtils.clamp(y, climb < -.25 ? .2 : -1, .9) : y)
+  flyTo(x, saving > 0 ? THREE.MathUtils.clamp(y, climb < (y < 0 ? -.35 : -.25) ? .2 : -1, .9) : y)
 }
 const port = { p: new THREE.Vector3(), tag: '' }
 function haven() { // where the space plane can put down up here
