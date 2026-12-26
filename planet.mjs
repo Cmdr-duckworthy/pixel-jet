@@ -24,7 +24,7 @@ const open = async (o = {}, career) => {
   }, career); return p
 }
 const enter = p => p.evaluate(async () => {
-  game.auto = false; document.getElementById('t-career').click(); const go = document.querySelector('[data-do=start]') ?? [...document.querySelectorAll('button')].find(e => /continue/i.test(e.textContent)); go?.click()
+  game.auto = false; game.saved.career ? game.logbook() : document.getElementById('t-career').click(); const go = document.querySelector('[data-do=start]') ?? [...document.querySelectorAll('button')].find(e => /continue/i.test(e.textContent)); go?.click()
   for (let i = 0; i < 90 && game.story.open; i++) { document.getElementById('c-a').click(); await new Promise(r => setTimeout(r, 190)) } document.getElementById('office').close()
 })
 const shot = (p, n) => p.screenshot({ path: `/root/shots/c-w5-${n}.png` })

@@ -3,6 +3,7 @@
 import { hash } from './height.js'
 import { HOMES as WORLDS } from './worlds.js'
 import { system, isStar, star, isPlace, starOf, worldOf, habitable } from './stars.js'
+import { start, tidy } from './saves.js'
 import { ROSTER } from './roster.js'
 import { KINDS, PLACES, TOP, build, balance, save } from './modules.js'
 
@@ -122,7 +123,7 @@ let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
 export const career = { part: '', on: false, job: null, sent: null, over: false, data: null, paid: 0, wages: 0, bill: 0 }
 export const task = () => career.on ? career.job : career.sent // sent: in free flight, the colony ship they are flying with, written like a job
-export function bind(saved, save) { store = saved; keep = save; if (saved.yards) saved.yards = goodYards(saved.yards) ?? {}; if (saved.towns) saved.towns = goodTowns(saved.towns); if (saved.names) saved.names = goodNames(saved.names); if (saved.corvus) saved.corvus = rivals(saved.corvus) ?? rivals({}); career.data = saved.career === undefined ? null : clean(saved.career); return career.data }
+export function bind(saved, save) { store = saved; keep = save; if (saved.yards) saved.yards = goodYards(saved.yards) ?? {}; if (saved.towns) saved.towns = goodTowns(saved.towns); if (saved.names) saved.names = goodNames(saved.names); if (saved.corvus) saved.corvus = rivals(saved.corvus) ?? rivals({}); career.data = saved.career === undefined ? null : clean(saved.career); tidy(saved); return career.data }
 export const yards = () => career.on ? career.data.yards : store.yards ?? {} // the stations they build, see modules.js. In free flight they are kept beside the career
 export function setYard(i, list) { const y = { ...yards(), [i]: list }; if (!list.length) delete y[i]; if (career.on) { career.data.yards = y; write() } else { store.yards = y; keep() } }
 const NONE = Object.freeze({}); export const towns = () => store.towns ?? NONE // the colonies of free flight, by place: each is what known() gives for that world
@@ -131,7 +132,7 @@ export const names = () => store.names ?? NONE // what the worlds of free flight
 export function setName(p, n) { (store.names ??= {})[p] = n; keep() }
 export const keepTowns = () => { if (store.towns) keep() }
 export const write = () => { if (career.data) { store.career = career.data; keep() } }
-export function begin() { career.data = fresh(); write() }
+export function begin(c = fresh()) { start(store, 'career'); career.data = c; write() } // the one before it stays under Load game
 
 export function pay(n) { career.data.cash += Math.round(n); write() }
 export function spend(n) { if (n > career.data.cash) return false; career.data.cash -= n; write(); return true }
@@ -312,4 +313,4 @@ export function unpack(text) {
     const none = { ...fresh(), log: {}, own: [], finds: [], seen: [] }, c = layout((_, r) => { const v = Number(n % BigInt(r)); n /= BigInt(r); return v }, none, () => n > 1n); return n === 1n ? clean(c) : null
   } catch { return null }
 }
-export function restore(c) { career.data = c; write() }
+export const restore = c => begin(c)

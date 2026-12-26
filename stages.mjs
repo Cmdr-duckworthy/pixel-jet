@@ -38,7 +38,7 @@ const parts = [
   },
   async () => {
     const p = await page(), g = (f, a) => p.evaluate(f, a); await g(() => enter()); await g(() => { on(2); job('build'); lift(); run(60) }); const up = await g(() => game.career.data.up); await p.reload()
-    ok('it counts before the scene is over', up === 3 && await p.evaluate(() => { game.auto = false; document.getElementById('t-career').click(); const c = game.career.data; [...document.querySelectorAll('#office button')].find(b => b.textContent === 'Continue').click(); document.getElementById('office').close(); game.flyJob({ kind: 'sat', at: {}, ride: 15, pay: 1, title: 'x', who: 'vale' }); for (let i = 0; i < 5; i++) game.step(); return c.up + ' ' + game.halo.station.built }) === '3 2', up)
+    ok('it counts before the scene is over', up === 3 && await p.evaluate(() => { game.auto = false; game.logbook(); const c = game.career.data; [...document.querySelectorAll('#office button')].find(b => b.textContent === 'Continue').click(); document.getElementById('office').close(); game.flyJob({ kind: 'sat', at: {}, ride: 15, pay: 1, title: 'x', who: 'vale' }); for (let i = 0; i < 5; i++) game.step(); return c.up + ' ' + game.halo.station.built }) === '3 2', up)
   },
   async () => {
     const p = await page(), g = (f, a) => p.evaluate(f, a); await g(() => enter())

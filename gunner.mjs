@@ -7,7 +7,7 @@ const p = await (await b.newContext({ viewport: { width: 960, height: 540 } })).
 p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && !/vibrate/.test(m.text()) && ok('no console error', false, m.text().slice(0, 300)))
 await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true }); await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
 const shot = async n => { await g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/g-${n}.png` }) }
-await p.click('#t-start'); await p.locator('[name=pick][value="9"]').check({ force: true }); await shot('park')
+await p.click('#t-make'); await p.click('#t-start'); await p.locator('[name=pick][value="9"]').check({ force: true }); await shot('park')
 await g(() => { game.play(9); game.auto = false; game.quest.hold = true; game.weather.hold = 0
   window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }; window.key = c => { for (const k of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(k, { code: c })) }
   window.air = (y = 200) => { game.setRide(9); game.f.reset(game.f.pos.clone().set(1800, 0, 900), -.3); game.updateWorld(game.f.pos, 0, 999); game.f.pos.y = game.floor() + y; game.f.throttle = .6; game.fx.rearm(); run(30) }

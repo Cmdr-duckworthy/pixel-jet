@@ -72,7 +72,7 @@ export class Room extends DurableObject {
 
 // Accounts: one Durable Object per player, found by a scrambled form of the number Google gives them. No name, address or picture is ever kept, only the save, and a fingerprint of each device's key.
 const CLIENT = '663002666394-i4slhehrfg1ndno796rr5pnk92e6bhe5.apps.googleusercontent.com' // public, it is in the page as well
-const MOST = 60000, OLD = 30 * 864e5, SOON = 5 * 60e3, PARTS = ['career', 'war', 'paint', 'trail', 'tally', 'best', 'race', 'rival', 'name', 'parts', 'yards', 'towns', 'names', 'corvus', 'eras'] // letters in a save, how long the other save is kept, how long a pairing code lasts, what a save may hold
+const MOST = 600000, OLD = 30 * 864e5, SOON = 5 * 60e3, PARTS = ['career', 'war', 'paint', 'trail', 'tally', 'best', 'race', 'rival', 'name', 'parts', 'yards', 'towns', 'names', 'corvus', 'eras', 'games', 'cur'] // letters in a save, how long the other save is kept, how long a pairing code lasts, what a save may hold
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), text = b => new TextDecoder().decode(b)
 const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('')
 const print = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))), b => b.toString(16).padStart(2, '0')).join('')
@@ -118,7 +118,8 @@ export class Account extends DurableObject {
     if (what === 'gone') { await s.deleteAll(); await s.deleteAlarm(); return [200, {}] }
     if (what !== 'put') return [404, {}]
     const now = await this.state(); if (m.base !== now.n) return [409, now] // another device was first
-    await s.put('save', { n: now.n + 1, data: m.data, at: Date.now() }); if (m.old !== undefined) { await s.put('old', { data: m.old, at: Date.now() }); await s.setAlarm(Date.now() + OLD) }
+    let { data } = m; if (now.data) { const had = JSON.parse(now.data), has = JSON.parse(data); if (had.games && !has.games) data = JSON.stringify({ ...has, games: had.games, cur: had.cur }) } // a page from before there were several games does not know about the others
+    await s.put('save', { n: now.n + 1, data, at: Date.now() }); if (m.old !== undefined) { await s.put('old', { data: m.old, at: Date.now() }); await s.setAlarm(Date.now() + OLD) }
     return [200, { n: now.n + 1 }]
   }
   // The same kind of object under the name of a pairing code: it knows for a few minutes which account made it, once

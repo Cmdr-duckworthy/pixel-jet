@@ -9,7 +9,7 @@ p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 300)))
 await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
 const shot = async n => writeFileSync(`${process.env.HOME}/shots/j-${n}.png`, Buffer.from((await g(() => { game.draw(); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; for (const i of ['gl', 'hud']) x.drawImage(document.getElementById(i), 0, 0, 1280, 720); return c.toDataURL().split(',')[1] })), 'base64'))
-for (const i of [4, 5, 6]) { await p.click(i === 4 ? '#t-start' : 'body', { force: true }).catch(() => {}); await p.locator(`[name=pick][value="${i}"]`).check({ force: true }); await shot('park' + i) }
+for (const i of [4, 5, 6]) { if (i === 4) await p.click('#t-make'); await p.click(i === 4 ? '#t-start' : 'body', { force: true }).catch(() => {}); await p.locator(`[name=pick][value="${i}"]`).check({ force: true }); await shot('park' + i) }
 await g(() => { game.weather.hold = 0; game.play(4); game.auto = false; game.setHeat(0)
   window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
   window.key = c => { dispatchEvent(new KeyboardEvent('keydown', { code: c, cancelable: true })); dispatchEvent(new KeyboardEvent('keyup', { code: c })) }
@@ -36,7 +36,7 @@ await g(() => { game.cockpit = true; run(60) }); await shot('fastseat')
 // Phone: the hover button, and the stick while hovering
 {
   const c = await b.newContext({ viewport: { width: 874, height: 402 }, hasTouch: true, isMobile: true }), q = await c.newPage(); q.on('pageerror', e => ok('no page error', false, e.message)); await q.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true }); await q.goto(`file://${process.env.HOME}/jet/dist/index.html`)
-  await q.tap('#t-start'); await q.screenshot({ path: process.env.HOME + '/shots/j-phonepick.png' }); await q.locator('[name=pick][value="5"]').scrollIntoViewIfNeeded(); await q.locator('#t-pick label:has([value="5"])').tap(); await q.tap('#t-play'); await q.evaluate(() => { game.auto = false; for (let i = 0; i < 5; i++) game.step(); game.draw() })
+  await q.tap('#t-make'); await q.tap('#t-start'); await q.screenshot({ path: process.env.HOME + '/shots/j-phonepick.png' }); await q.locator('[name=pick][value="5"]').scrollIntoViewIfNeeded(); await q.locator('#t-pick label:has([value="5"])').tap(); await q.tap('#t-play'); await q.evaluate(() => { game.auto = false; for (let i = 0; i < 5; i++) game.step(); game.draw() })
   ok('Lift off button', (await q.textContent('#b-hover')) === 'Lift off'); await q.tap('#b-hover'); await q.evaluate(() => { for (let i = 0; i < 180; i++) game.step(); game.draw() }); ok('phone lifts off', ...await q.evaluate(() => [game.f.hover && game.f.pos.y - game.floor() > 12, game.f.pos.y - game.floor()])); await q.screenshot({ path: process.env.HOME + '/shots/j-phone.png' })
   ok('stick up goes forwards', ...await q.evaluate(() => { game.pad.y = -1; for (let i = 0; i < 90; i++) game.step(); const s = game.f.speed; game.pad.y = 0; return [s > 25 && !game.dead, s] })); await q.tap('#b-hover'); ok('flies on by itself', ...await q.evaluate(() => { for (let i = 0; i < 500; i++) game.step(); return [!game.dead && !game.f.hovering && game.f.speed > 100, game.f.speed] }))
   // The same button for every plane with something of its own to do

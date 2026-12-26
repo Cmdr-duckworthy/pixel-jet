@@ -8,7 +8,7 @@ const open = async (o = {}) => {
   await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true }); await p.goto('file:///root/jet/dist/index.html', { timeout: 90000 }); await enter(p); return p
 }
 const enter = p => p.evaluate(async () => {
-  game.auto = false; document.getElementById('t-career').click(); const go = document.querySelector('[data-do=start]') ?? [...document.querySelectorAll('button')].find(e => /continue/i.test(e.textContent)); go?.click()
+  game.auto = false; game.saved.career ? game.logbook() : document.getElementById('t-career').click(); const go = document.querySelector('[data-do=start]') ?? [...document.querySelectorAll('button')].find(e => /continue/i.test(e.textContent)); go?.click()
   for (let i = 0; i < 90 && game.story.open; i++) { document.getElementById('c-a').click(); await new Promise(r => setTimeout(r, 190)) } document.getElementById('office').close()
   window.steps = n => { for (let i = 0; i < n; i++) game.step() }
   window.up = (x = 100, z = 300) => { const f = game.f; f.landed = false; f.reset(f.pos.clone().set(x, 400000 + 420 + game.lunar(x, z), z), 0); f.vel.set(0, 0, -100); f.speed = 100; f.throttle = .1; steps(6) }

@@ -73,7 +73,7 @@ async function tilt() { // landscape, top of phone to the left: beta 0, gamma -6
   await hold({ beta: 25, gamma: -60 }, 90); const r = await d.g('game.f.bank'); await hold({ beta: -25, gamma: -60 }, 90); const l = await d.g('game.f.bank'); ok('tilts bank opposite ways', r * l < -.1, `${r.toFixed(2)} ${l.toFixed(2)}`)
   ok('right edge down banks right', r > 0)
   await hold({ beta: 0, gamma: -80 }, 40); ok('top towards you lifts nose', await d.g('game.f.vel.y') > 10, (await d.g('game.f.vel.y')).toFixed(0)); await hold({ beta: 0, gamma: -40 }, 40); ok('top away drops nose', await d.g('game.f.vel.y') < -10, await d.g('[game.f.vel.y, window.ori.gamma, game.input.pitch]'))
-  await d.p.reload(); await d.p.waitForTimeout(900); await d.p.tap('#t-start'); await d.p.tap('#t-play'); await d.p.waitForTimeout(700); ok('tilt remembered after reload', await d.g('game.pad.tilting'))
+  await d.p.reload(); await d.p.waitForTimeout(900); await d.p.tap('#t-make'); await d.p.tap('#t-start'); await d.p.tap('#t-play'); await d.p.waitForTimeout(700); ok('tilt remembered after reload', await d.g('game.pad.tilting'))
 }
 async function notch() { // the safe areas of an iPhone 16 Pro, on its side and upright
   for (const [w, h, i] of [[874, 402, [0, 62, 21, 62]], [402, 874, [62, 0, 34, 0]], [750, 330, [0, 59, 21, 59]]]) { const d = await phone(w, h), cdp = await d.p.context().newCDPSession(d.p)

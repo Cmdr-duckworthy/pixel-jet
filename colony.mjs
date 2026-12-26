@@ -21,7 +21,7 @@ const open = async (o = {}, career) => {
   }, career); return p
 }
 const enter = p => p.evaluate(async () => {
-  game.auto = false; document.getElementById('t-career').click(); const go = document.querySelector('[data-do=start]') ?? [...document.querySelectorAll('button')].find(e => /continue/i.test(e.textContent)); go?.click()
+  game.auto = false; game.saved.career ? game.logbook() : document.getElementById('t-career').click(); const go = document.querySelector('[data-do=start]') ?? [...document.querySelectorAll('button')].find(e => /continue/i.test(e.textContent)); go?.click()
   for (let i = 0; i < 90 && game.story.open; i++) { document.getElementById('c-a').click(); await new Promise(r => setTimeout(r, 190)) } document.getElementById('office').close()
 })
 const start = async (col, o = {}, more = {}) => { const p = await open(o, true); await p.evaluate(([col, more]) => { rich({ ch: 6, own: [7, 8, 12, 13, 10, 1, 15, 14, 18, 19, 20], worlds: { 1: { name: 'RUST', scan: 7, odd: true, beacon: [300, -400], col, ...more } } }); calm(); game.setHeat(0)

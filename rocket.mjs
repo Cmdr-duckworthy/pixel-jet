@@ -10,7 +10,7 @@ p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 300))); p.on(
 await p.addInitScript(() => { window.requestAnimationFrame = () => 1 })
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
 const shot = async n => { if (phone) { await g(() => game.draw()); return p.screenshot({ path: `${process.env.HOME}/shots/r-p-${n}.png` }) } writeFileSync(`${process.env.HOME}/shots/r-${n}.png`, Buffer.from((await g(() => { game.draw(); const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; for (const i of ['gl', 'hud']) x.drawImage(document.getElementById(i), 0, 0, 1280, 720); return c.toDataURL().split(',')[1] })), 'base64')) }
-if (!phone) { await p.click('#t-start'); await p.click('#t-pick label:has([value="15"])'); await shot('menu'); await p.click('#t-back') }
+if (!phone) { await p.click('#t-make'); await p.click('#t-start'); await p.click('#t-pick label:has([value="15"])'); await shot('menu'); await p.click('#t-back') }
 await g(phone => {
   game.play(15); game.auto = false; game.setHeat(0); game.weather.hold = 0; game.quest.hold = true; game.turnSeason(3)
   const clamp = (x, m = 1) => Math.max(-m, Math.min(m, x))

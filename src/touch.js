@@ -8,6 +8,7 @@ import { turnSeason, detail, setDetail } from './world.js'
 import { front } from './frontline.js'
 import { units } from './units.js'
 import { ROSTER } from './roster.js'
+import { list, start, load as loadGame, drop, tidy, MOST } from './saves.js'
 const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const load = () => { try { return JSON.parse(localStorage.getItem('pixel-jet')) ?? {} } catch { return {} } }
 export const saved = load(), save = () => { try { localStorage.setItem('pixel-jet', JSON.stringify(saved)) } catch {} }
@@ -108,12 +109,12 @@ export function tab(k, own) { // own: they pressed it themselves, so the war map
   if (k === 'ride') { const r = $('t-pick').querySelector(`[value="${career.on ? career.data.at : opts.ride}"]`).parentElement; const [n, ...about] = r.querySelectorAll('b,small'); $('r-name').textContent = n.textContent; $('r-about').textContent = about.map(s => s.textContent).join('\n') }
   if (k === 'career') { const c = career.data, p = c && next(c); $('k-name').textContent = c ? `${c.ch}. ${CHAPTERS[c.ch - 1]}` : 'Harrow Field'; $('k-about').textContent = !c ? 'An airfield that needs a pilot. Start with a crop duster, end up at another star.' : `Day ${c.day}, ${c.flights} job${c.flights === 1 ? '' : 's'} flown\n${c.cash.toLocaleString('en')} credits${p ? `\nNext: ${p.name}, ${c.cash >= p.cost ? 'you can buy it' : (p.cost - c.cash).toLocaleString('en') + ' to go'}` : ''}${career.on ? `\nJob: ${career.job?.title ?? 'none, pick one at the field'}` : ''}`; $('k-go').textContent = career.on ? career.job ? 'Job board, drop the job' : 'Job board' : c ? 'Go to Harrow Field' : 'Start a career' }
 }
-export function setupTitle({ mission, missions, icon, courses, play, preview, dress, name, icons, net, join, leave, swap }) {
+export function setupTitle({ newest, opened, onward, mission, missions, icon, courses, play, preview, dress, name, icons, net, join, leave, swap }) {
   room = net; pixelName = name
   for (const p of ROSTER) { // each at the end of its own part of the list
     const l = [...$('g-tabs').children].find(b => b.textContent === (p.barn ? 'Found' : p.tab)).dataset; $('t-pick').querySelector(`[value="${l.rides.split(' ').pop()}"]`).parentElement.insertAdjacentHTML('afterend', `<label${p.barn ? ' class="old"' : ''}><input type="radio" name="pick" value="${p.ride}"><canvas aria-hidden="true"></canvas><span><b>${p.name}</b>${p.about.map(s => `<small>${s}</small>`).join('')}</span></label>`); l.rides += ' ' + p.ride
   }
-  const page = $('title'), home = $('t-home'), races = $('t-races'), eras = $('t-eras'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
+  const page = $('title'), home = $('t-home'), saves = $('t-saves'), make = $('t-new'), first = () => $($('t-go').hidden ? 't-make' : 't-go'), races = $('t-races'), eras = $('t-eras'), pick = $('t-pick'), friends = $('t-friends'), code = $('t-code'), say = s => { $('t-status').textContent = s }, rides = [...pick.querySelectorAll('[name=pick]')]
   // The vehicle page. From the main menu the choice also parks outside; from the pause menu nothing changes until Fly it
   let swapping = false
   const tabs = [...$('g-tabs').children].map(b => [b, b.dataset.rides.split(' ').map(Number)]), at = () => rides.find(r => r.checked) ?? rides[0], there = r => getComputedStyle(r.parentElement).display !== 'none'
@@ -125,7 +126,7 @@ export function setupTitle({ mission, missions, icon, courses, play, preview, dr
   $('m-ride').onclick = () => { swapping = true; garage.classList.remove('racing', 'earthly'); for (const r of rides) r.checked = +r.value === opts.ride; $('t-legend').textContent = 'Change vehicle'; $('t-share').hidden = true; pick.hidden = false; shop.hidden = true; show(true); at().focus({ focusVisible: false }) }
   garage.oncancel = e => { e.preventDefault(); shop.hidden ? $('t-back').onclick() : visit(false) }
   name($('g-title'), 'VEHICLES')
-  const step = (picking, quiet) => { friends.hidden = races.hidden = eras.hidden = true; home.hidden = picking; if (picking) { pick.hidden = false; shop.hidden = true } page.classList.toggle('picking', picking); show(picking); (picking ? rides.find(r => r.checked) : $(quiet ? 't-career' : 't-start')).focus(quiet ? { focusVisible: false } : {}) }
+  const step = (picking, quiet) => { friends.hidden = races.hidden = eras.hidden = saves.hidden = make.hidden = true; home.hidden = picking; if (!picking) offer(); if (picking) { pick.hidden = false; shop.hidden = true } page.classList.toggle('picking', picking); show(picking); (picking ? rides.find(r => r.checked) : first()).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name'))
   for (const r of rides) r.onchange = () => { if (!swapping) { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() } mark() }
   // Paint shop: every look can be tried on the vehicle outside; only the earned ones stay on
@@ -138,8 +139,8 @@ export function setupTitle({ mission, missions, icon, courses, play, preview, dr
   }
   const visit = (on, k = 0) => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(k ? TRAILS : PAINTS, worn()[k]); (on ? shop.querySelectorAll(':checked')[k] : $('t-paint')).focus() }
   $('t-paint').onclick = () => visit(true); $('t-trail').onclick = () => visit(true, 1); shop.onsubmit = e => { e.preventDefault(); visit(false) }
-  const choose = (run, c = -1, w = false) => { endless = run; course = c; fight = w; roomUi(); garage.classList.toggle('racing', c >= 0); garage.classList.toggle('earthly', run || w || c >= 0); if ((run || w || c >= 0) && opts.ride === 15) { rides[0].checked = true; rides[0].onchange() } if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
-  $('t-start').onclick = () => choose(false); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
+  const choose = (run, c = -1, w = false, make = false) => { making = make; endless = run; course = c; fight = w; roomUi(); garage.classList.toggle('racing', c >= 0); garage.classList.toggle('earthly', run || w || c >= 0); if ((run || w || c >= 0) && opts.ride === 15) { rides[0].checked = true; rides[0].onchange() } if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
+  $('t-start').onclick = () => choose(false, -1, false, true); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
   // Air races: a course, then a jet
   $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
   races.onsubmit = e => { e.preventDefault(); choose(false, +races.querySelector(':checked').value) }; $('t-races-back').onclick = () => step(false)
@@ -150,10 +151,25 @@ export function setupTitle({ mission, missions, icon, courses, play, preview, dr
     l.forEach((m, i) => { $('t-era' + i).textContent = m.best ? 'Best ' + clockOf(m.best) : '' }); home.hidden = true; eras.hidden = false; const r = list.querySelectorAll('input')[at]; r.checked = true; r.focus({ focusVisible: false }); r.parentElement.scrollIntoView({ block: 'nearest' })
   }
   eras.onsubmit = e => { e.preventDefault(); mission(+eras.querySelector(':checked').value) }; $('t-eras-back').onclick = () => step(false)
+  // Every career and free flight there is, see saves.js. The one loaded last is a press away, whichever device that was on
+  let making = false, all = [], sure = false
+  const offer = () => { all = list(saved); $('t-go').hidden = $('t-load').hidden = !all.length }, count = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`
+  const about = g => { const d = g.data ?? {}, n = Object.values(d.towns ?? {}).filter(w => w.col > 3).length, y = Object.keys(d.yards ?? {}).length + (d.parts ?? 0); return g.kind === 'career' ? [`Career, day ${d.day ?? 1}`, `${(d.cash ?? 0).toLocaleString('en')} credits, ${count(d.own?.length ?? 1, 'plane')}`] : ['Free flight', [n && count(n, 'colony').replace('colonys', 'colonies'), y && count(y, 'station'), g.ride !== undefined && rides.find(r => +r.value === g.ride)?.parentElement.querySelector('b').textContent].filter(Boolean).join(', ') || 'Nothing built yet'] }
+  const turn = g => { loadGame(saved, g.id); if (g.ride !== undefined) opts.ride = saved.ride = g.ride; save(); opened(); if (g.kind === 'career') return onward(); making = endless = fight = false; course = -1; play(opts.ride) }
+  $('t-go').onclick = async () => { const b = $('t-go'); if (b.ariaBusy === 'true') return; b.ariaBusy = 'true'; b.textContent = 'Loading...'; const go = await newest(); b.ariaBusy = 'false'; b.textContent = 'Continue'; offer(); if (go && !home.hidden && !page.hidden && !document.querySelector('dialog[open]') && all[0]) turn(all[0]) }
+  $('t-make').onclick = () => { const no = all.length >= MOST; home.hidden = true; make.hidden = false; $('t-career').disabled = $('t-start').disabled = no; $('t-full').textContent = no ? `You have ${MOST} saves. Delete one under Load game first.` : ''; $(no ? 't-new-back' : 't-career').focus({ focusVisible: false }) }
+  const shelf = () => { sure = false; $('t-drop').textContent = 'Delete' }
+  const lay = () => { offer(); shelf(); if (!all.length) return step(false); const l = saves.querySelector('fieldset'); l.querySelectorAll('label').forEach(e => e.remove())
+    for (const g of all) { const [name, what] = about(g); l.insertAdjacentHTML('beforeend', `<label><input type="radio" name="save" value="${g.id}"><span><b>${name}</b><small>${what}</small><small>${g.at > 9 ? 'Loaded ' + new Date(g.at).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''}</small></span></label>`) }
+    for (const r of l.querySelectorAll('input')) r.onchange = shelf; home.hidden = true; saves.hidden = false; const r = l.querySelector('input'); r.checked = true; r.focus({ focusVisible: false }) }
+  const picked = () => all.find(g => g.id === saves.querySelector(':checked')?.value)
+  $('t-load').onclick = lay; saves.onsubmit = e => { e.preventDefault(); const g = picked(); if (g) turn(g) }; $('t-saves-back').onclick = $('t-new-back').onclick = () => step(false)
+  $('t-drop').onclick = () => { if (!sure) { sure = true; $('t-drop').textContent = 'Really?'; return } const g = picked(); if (g) { drop(saved, g.id); save(); opened() } lay() }
   const back = () => { if (swapping) return show(false); if (net.on) leave(); step(false) }
   $('t-back').onclick = $('t-home-again').onclick = back
   // Rooms: make one or type a friend's code, then pick a vehicle
-  const meet = () => { endless = fight = false; course = -1; garage.classList.remove('racing', 'earthly'); home.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
+  const keepRide = () => { const g = tidy(saved).games[saved.cur.free]; if (g && !career.on && !net.on) g.ride = opts.ride }
+  const meet = () => { making = endless = fight = false; course = -1; garage.classList.remove('racing', 'earthly'); home.hidden = true; friends.hidden = false; say(''); $('t-name-in').value = saved.name ?? ''; $('t-police').checked = saved.police ?? true; $('t-pvp').checked = saved.pvp ?? true; $('t-waves').checked = !!saved.waves; $('t-waves').onchange(); (code.value ? $('t-join') : $('t-create')).focus() }
   const enter = async c => {
     saved.name = $('t-name-in').value.trim(); saved.police = $('t-police').checked; saved.pvp = $('t-pvp').checked; saved.waves = $('t-waves').checked; save(); say(c ? 'Joining...' : 'Making a room...'); $('t-create').disabled = $('t-join').disabled = true
     try { await join(saved.name, c, saved); if (friends.hidden) return leave(); step(true); $('t-share').hidden = false } catch (e) { say(e.message) } finally { $('t-create').disabled = $('t-join').disabled = false }
@@ -167,9 +183,9 @@ export function setupTitle({ mission, missions, icon, courses, play, preview, dr
   for (const id of ['t-share', 'm-share']) $(id).onclick = e => copy(e.currentTarget)
   $('t-settings').onclick = () => openMenu()
   addEventListener('keydown', e => { if (e.code === 'Escape' && !page.hidden && !menu.open && !garage.open && !$('album').open && !$('account').open && home.hidden) back() })
-  pick.onsubmit = e => { e.preventDefault(); if (swapping) { opts.ride = saved.ride = +at().value; save(); garage.classList.remove('still'); menu.classList.add('still'); show(false); menu.close(); return swap(opts.ride) } play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course, fight && !net.on) }
+  pick.onsubmit = e => { e.preventDefault(); if (swapping) { opts.ride = saved.ride = +at().value; keepRide(); save(); garage.classList.remove('still'); menu.classList.add('still'); show(false); menu.close(); return swap(opts.ride) } if (!net.on && !endless && !fight && course < 0) { if (making) { start(saved, 'free'); opened() } keepRide(); save() } making = false; play(opts.ride, net.on ? net.endless : endless, net.on ? -1 : course, fight && !net.on) }
   return {
-    chosen: () => +at().value,
+    offer, chosen: () => +at().value,
     show() { page.hidden = false; dress(...worn()); document.body.classList.add('title'); for (const r of rides) r.checked = +r.value === opts.ride; step(false, true); $('t-share').hidden = true; const c = location.hash.slice(1).toUpperCase(); if (net.available && /^[A-Z2-9]{5}$/.test(c)) { code.value = c; history.replaceState(null, '', location.pathname + location.search); meet() } },
     hide() { show(false); page.hidden = true; dress(...worn()); document.body.classList.remove('title'); document.activeElement?.blur() },
   }

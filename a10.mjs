@@ -7,7 +7,7 @@ const p = await (await b.newContext({ viewport: { width: 960, height: 540 } })).
 p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && !/vibrate/.test(m.text()) && ok('no console error', false, m.text().slice(0, 300)))
 await p.addInitScript(() => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true }); await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
 const shot = async n => { await g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/a10-${n}.png` }) }
-await p.click('#t-start'); await p.locator('[name=pick][value="10"]').check({ force: true }); await shot('park')
+await p.click('#t-make'); await p.click('#t-start'); await p.locator('[name=pick][value="10"]').check({ force: true }); await shot('park')
 await g(() => { game.play(10); game.auto = false; game.quest.hold = true; game.weather.hold = 0
   window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) }
   window.air = (ride, y = 200) => { game.setRide(ride); game.f.reset(game.f.pos.clone().set(1800, 0, 900), -.3); game.updateWorld(game.f.pos, 0, 999); game.f.pos.y = game.floor() + y; game.fx.rearm(); run(30) }

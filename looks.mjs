@@ -7,7 +7,7 @@ async function open(w, h, touch, save) {
   const p = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: !!touch, isMobile: !!touch })).newPage(); p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 400))); p.on('console', m => m.type() === 'error' && !/vibrate/.test(m.text()) && ok('no console error', false, m.text().slice(0, 600)))
   await p.addInitScript(s => { window.requestAnimationFrame = () => 1; document.hasFocus = () => true; if (s && !localStorage['pixel-jet']) localStorage['pixel-jet'] = s; window.run = (n, ...k) => { k.forEach(x => game.keys.add(x)); for (let i = 0; i < n; i++) game.step(); k.forEach(x => game.keys.delete(x)) } }, save && JSON.stringify(save))
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(200); p.g = (f, a) => p.evaluate(f, a); p.shot = async n => { await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/l-${n}.png` }) }
-  p.shop = async () => { await p.click('#t-start'); await p.click('#t-paint') }; return p
+  p.shop = async () => { await p.click('#t-make'); await p.click('#t-start'); await p.click('#t-paint') }; return p
 }
 const all = { tally: { kill: 99, tank: 99, deck: 9, ship: 9, block: 9e4, roll: 99, mult: 25, boss: 9, score: 9e6, land: 9, train: 9, wave: 20, car: 99, quest: 9, bolt: 1, flee: 5, combo: 9e5, points: 9e7, gap: 99, guest: 1 } }
 const kind = p => p.g(() => game.model.material.coat.kind.value)
@@ -24,10 +24,10 @@ const kind = p => p.g(() => game.model.material.coat.kind.value)
   await p.click('#t-done'); for (const r of [1, 2, 3, 4, 5, 6]) { await p.locator(`#t-pick label:has([value="${r}"])`).click(); await p.click('#t-paint'); for (const i of [3, 8, 14, 16]) { await p.locator('[name=paint]').nth(i).click({ force: true }); await p.g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/l-r${r}p${i}.png`, clip: { x: 520, y: 220, width: 760, height: 420 } }) } await p.click('#t-done') }
   await p.locator('#t-pick label').nth(0).click(); await p.click('#t-play'); await p.g(() => { game.auto = false })
   await p.close() }
-for (const i of [3, 7, 8, 9, 10, 11]) { const p = await open(960, 540, false, { ...all, trail: i, paint: { 3: 3, 7: 2, 8: 15, 9: 14, 10: 16, 11: 17 }[i] }); await p.click('#t-start'); await p.click('#t-play'); await p.g(() => { game.auto = false; game.airborne(); run(60); run(50, 'KeyD', 'KeyS') }); await p.shot('t' + i); await p.close() }
+for (const i of [3, 7, 8, 9, 10, 11]) { const p = await open(960, 540, false, { ...all, trail: i, paint: { 3: 3, 7: 2, 8: 15, 9: 14, 10: 16, 11: 17 }[i] }); await p.click('#t-make'); await p.click('#t-start'); await p.click('#t-play'); await p.g(() => { game.auto = false; game.airborne(); run(60); run(50, 'KeyD', 'KeyS') }); await p.shot('t' + i); await p.close() }
 for (const [w, h] of [[667, 320], [874, 402], [402, 874], [360, 640], [1024, 768]]) { const p = await open(w, h, true); await p.shop(); await p.shot(`shop-${w}x${h}`)
   const r = await p.g(() => ({ sheet: document.querySelector('#t-shop').getBoundingClientRect().toJSON(), h: innerHeight, w: innerWidth })); ok(`shop fits ${w}x${h}`, r.sheet.top >= 0 && r.sheet.bottom <= r.h && r.sheet.right <= r.w, [r.sheet.top, r.sheet.bottom, r.h]); await p.click('#t-done'); await p.shot(`pick-${w}x${h}`); await p.close() }
-{ const p = await open(1280, 720); await p.click('#t-start'); await p.click('#t-play') // how the newer ones are earned
+{ const p = await open(1280, 720); await p.click('#t-make'); await p.click('#t-start'); await p.click('#t-play') // how the newer ones are earned
   const n = k => p.g(k => { run(1); return game.tally()[k] ?? 0 }, k), put = () => p.g(() => { game.auto = false; game.weather.hold = 0; game.f.reset(game.f.pos.clone().set(100, 900, -1300), 0); game.updateWorld(game.f.pos, 0, 999); run(2) })
   await put(); await p.g(() => { game.setHeat(3); game.setHeat(0) }); ok('stars that are simply gone do not count', await n('flee') === 0)
   await p.g(() => { game.setHeat(3); for (let i = 0; i < 90 && game.heat.stars; i++) { game.f.reset(game.f.pos.clone().set(9000, 700, 9000), 0); for (const e of game.fx.foes) e.eye = false; run(60) } }); ok('shaking off three stars does, and gives the trail', await n('flee') === 3 && await p.g(() => !game.heat.stars))

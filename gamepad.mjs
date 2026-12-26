@@ -17,7 +17,7 @@ async function check(id, label, old) {
   if (old) await p.addInitScript(() => { const F = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function () { F.call(this) } }) // Chrome before 145 ignores focusVisible
   await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
   if (old) { // started with the mouse, then picked up the controller
-    await p.click('#t-start'); await p.click('#t-play')
+    await p.click('#t-make'); await p.click('#t-start'); await p.click('#t-play')
     const r = await p.evaluate(() => { plugged = true; run(2); tap(9); const seen = () => { const e = document.activeElement; return getComputedStyle(e.closest('label') ?? e).outlineStyle === 'solid' }, r = [seen()]; for (let i = 0; i < 9; i++) { tap(13); r.push(seen()) } return [menu.open && !document.activeElement.matches(':focus-visible'), ...r] })
     ok(label + ' highlight shows in the pause menu', r.every(Boolean), r.join()); return p.close()
   }
