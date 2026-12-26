@@ -3,7 +3,7 @@
 import { hash, noise, ss } from './height.js'
 
 // What the ground can be. Each: how high it is at a place, and the same again for the shader. s: the seed. Colours are in GROUND below, by the same number
-const LANDS = {
+export const LANDS = {
   1: { name: 'TABLE ROCKS', js(x, z, s) { const t = noise(x / 1700, z / 1700, s + 3) * .7 + noise(x / 560, z / 560, s + 4) * .3, low = 1 - ss(.5, .53, t) // steps of rock, and canyons cut between them
     return (1 - low) * 140 + ss(.58, .605, t) * 110 + ss(.67, .69, t) * 90 - low * ss(.05, .018, Math.abs(noise(x / 4200, z / 4200, s + 5) - .5)) * 320 },
   glsl: 'float t=en(p/1700.,s+3)*.7+en(p/560.,s+4)*.3,low=1.-ss(.5,.53,t);return (1.-low)*140.+ss(.58,.605,t)*110.+ss(.67,.69,t)*90.-low*ss(.05,.018,abs(en(p/4200.,s+5)-.5))*320.;' },

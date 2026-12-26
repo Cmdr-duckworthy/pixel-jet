@@ -1,5 +1,6 @@
 // Phone controls: stick, buttons, throttle, menu and tilt steering. The game reads `pad` each step.
 import { real } from './harm.js'
+import { levelling } from './flight.js'
 import { career, next, planeOf, CHAPTERS } from './career.js'
 import { chaff } from './fx.js'
 import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
@@ -259,6 +260,7 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   detail.calm = $('m-calm').checked = !!saved.calm; $('m-calm').onchange = e => { detail.calm = saved.calm = e.target.checked; save() }
   detail.saver = $('m-saver').checked = !!saved.saver; $('m-saver').onchange = e => { detail.saver = saved.saver = e.target.checked; save(); setDetail(pad.on ? 1 : 0) }
   real.on = $('m-real').checked = saved.real !== false; $('m-real').onchange = e => { real.on = saved.real = e.target.checked; save() }
+  levelling.on = $('m-auto').checked = !!saved.auto; $('m-auto').onchange = e => { levelling.on = saved.auto = e.target.checked; save() }
   units.metric = $('m-metric').checked = !!saved.metric; $('m-metric').onchange = e => { units.metric = saved.metric = e.target.checked; save() }
   $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }
   for (const el of document.querySelectorAll('[name=season]')) { el.checked = el.value === (saved.season ?? 'date'); el.onchange = () => { saved.season = el.value; save(); turnSeason(seasonCode(saved.season)) } }

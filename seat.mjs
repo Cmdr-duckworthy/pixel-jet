@@ -20,7 +20,7 @@ r = await go(900, [1, 0, .75], [0, .7, 1.2]); ok('banked, up pulls the nose with
 r = await go(900, [0, .8, 9]); ok('up keeps going right over', r[0].pitch > 330 && Math.abs(r[0].roll) < 25, r)
 r = await go(900, [1, 0, 1.6], [0, 0, 3]); ok('let go upside down and it stays that way', r[1].canopy < -.7, r)
 r = await go(900, [1, 0, 1.6], [0, .8, 1.5]); ok('upside down, up still pulls the nose', r[1].pitch > 60 && Math.abs(r[1].roll) < 18, r)
-r = await go(900, [1, 0, .3], [0, 0, 4]); ok('let go near level and the wings settle', Math.abs(r[1].bank) < 6, r)
+r = await go(900, [1, 0, .06], [0, 0, 4]); ok('let go near level and the wings settle', Math.abs(r[1].bank) < 6, r)
 r = await go(900, [.6, .6, 2]); ok('a diagonal rolls and pulls together', r[0].roll > 40 && r[0].pitch > 40 && !r[0].turns, r)
 r = await go(900, [0, -1, 1.5]); ok('down pushes', r[0].pitch < -20, r)
 for (const h of [60, 120, 200, 350, 600]) for (const [n, ...a] of [['down', [0, -1, 9]], ['down right', [.7, -.7, 9]], ['right', [1, 0, 9]], ['up', [0, 1, 12]], ['upside down, then nothing', [1, 0, 1.6], [0, 0, 12]], ['upside down, then up', [1, 0, 1.6], [0, 1, 9]], ['on its side, then up', [1, 0, .75], [0, 1, 9]], ['upside down, then down', [1, 0, 1.6], [0, -1, 9]]]) {

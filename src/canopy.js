@@ -21,9 +21,11 @@ const cracks = sheet((g, n) => { // stars in the glass, never in the middle wher
     for (const r of [5, 11]) for (let k = 0; k < r * 5; k++) if (rnd(k + r + i * 7) > .45) { g.fillStyle = 'rgba(203,219,229,.7)'; g.fillRect(Math.round(X + Math.cos(k / r / 5 * 6.283) * r), Math.round(Y + Math.sin(k / r / 5 * 6.283) * r), 1, 1) }
   }
 })
+let hot = 0, was = 0 // how warm the glass is from the air rushing past, 0 to 1. It takes most of a minute to cool
 export function drawCanopy(g, f, t) {
   if (f.spec.foot) return
-  const y = f.pos.y, home = !aloft(y), cold = home ? ease(y, 1700, 4300) * (1 - ease(y, 9000, 15000)) : 0
+  const y = f.pos.y, home = !aloft(y); hot = Math.max(y > 15000 ? 1 : ease(f.speed, 300, 520), hot - Math.min(1, Math.max(0, t - was)) / 50); was = t // from about Mach 1.4 to 2.4, and always on the way in from space
+  const cold = home ? ease(y, 1700, 4300) * (1 - ease(y, 9000, 15000)) * (1 - ease(hot, 0, .7)) : 0
   if (cold > .05) g.drawImage(frost(Math.ceil(cold * 6)), 0, 0)
   const rain = home && !season.snow && y < 900 ? ease(clock.storm, .25, .8) : 0
   if (rain) for (let i = 0, n = Math.ceil(rain * (detail.saver ? 22 : 46)); i < n; i++) { // standing still a drop runs down, in flight it is blown back from the middle

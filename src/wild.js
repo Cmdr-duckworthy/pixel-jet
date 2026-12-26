@@ -12,20 +12,29 @@ const offCarrier = (x, z, d) => Math.hypot(x - CARRIER.x, z - CARRIER.z) > d
 
 // Each square of the map may get one of a kind for each stretch of time, somewhere it fits. Worked out once, then only the closest matters
 function patches(EVERY, CELL, seed, chance, fits, drift) {
-  let was = '', list = []
-  return (now, p) => {
-    const n = Math.floor(now / EVERY), a = Math.floor(p.x / CELL), b = Math.floor(p.z / CELL), t = now - n * EVERY, key = n + ',' + a + ',' + b
-    if (key !== was) {
-      was = key; list = []; const k = n % 9973, odds = chance(n * EVERY)
-      for (let i = a - 1; i < a + 2; i++) for (let j = b - 1; j < b + 2; j++) if (hash(i, j, k + seed) < odds) for (let m = 0; m < 6; m++) {
-        const x = (i + hash(i * 7 + m, j, k + seed + 1)) * CELL, z = (j + hash(i, j * 7 + m, k + seed + 2)) * CELL, w = hash(i, j, k + seed + 3) * 6.283, vx = Math.sin(w) * drift, vz = Math.cos(w) * drift
-        if ([0, .5, 1].every(u => fits(x + vx * EVERY * u, z + vz * EVERY * u))) { list.push({ x, z, vx, vz, id: hash(i, j, k + seed + 4) }); break }
-      }
+  let was = '', list = [], then = -1, odds = 0; const known = new Map()
+  const one = (n, i, j) => { // the one of this square, if it has any
+    if (n !== then) { then = n; known.clear(); odds = chance(n * EVERY) }
+    const id = i + ',' + j, k = n % 9973; if (known.has(id)) return known.get(id); let o = null
+    if (hash(i, j, k + seed) < odds) for (let m = 0; m < 6 && !o; m++) {
+      const x = (i + hash(i * 7 + m, j, k + seed + 1)) * CELL, z = (j + hash(i, j * 7 + m, k + seed + 2)) * CELL, w = hash(i, j, k + seed + 3) * 6.283, vx = Math.sin(w) * drift, vz = Math.cos(w) * drift
+      if ([0, .5, 1].every(u => fits(x + vx * EVERY * u, z + vz * EVERY * u))) o = { x, z, vx, vz, id: hash(i, j, k + seed + 4) }
     }
+    known.set(id, o); return o
+  }
+  const nearest = (now, p) => {
+    const n = Math.floor(now / EVERY), a = Math.floor(p.x / CELL), b = Math.floor(p.z / CELL), t = now - n * EVERY, key = n + ',' + a + ',' + b
+    if (key !== was) { was = key; list = []; for (let i = a - 1; i < a + 2; i++) for (let j = b - 1; j < b + 2; j++) { const o = one(n, i, j); if (o) list.push(o) } }
     let best = null, d = 1e9
     for (const o of list) { const e = Math.hypot(o.x + o.vx * t - p.x, o.z + o.vz * t - p.z); if (e < d) { d = e; best = o } }
     return best && { x: best.x + best.vx * t, z: best.z + best.vz * t, id: best.id, t, d }
   }
+  nearest.within = (now, x0, z0, x1, z1) => { // all of them on a piece of the map
+    const n = Math.floor(now / EVERY), t = now - n * EVERY, out = [], far = drift * EVERY
+    for (let i = Math.floor((x0 - far) / CELL); i <= (x1 + far) / CELL; i++) for (let j = Math.floor((z0 - far) / CELL); j <= (z1 + far) / CELL; j++) { const o = one(n, i, j); if (o) { const x = o.x + o.vx * t, z = o.z + o.vz * t; if (x > x0 && x < x1 && z > z0 && z < z1) out.push({ x, z, t }) } }
+    return out
+  }
+  return nearest
 }
 export const spoutAt = patches(300, 4200, 500, t => [40, 150, 260].some(s => stormAt(t + s) > .5) ? .45 : .12, (x, z) => height(x, z) < -8 && offCarrier(x, z, 800), 5)
 export const fogAt = patches(480, 3600, 600, () => .3, (x, z) => height(x, z) < 45 && baseDist(x, z) > 1100 && offCarrier(x, z, 1200), 1.5) // never over an airstrip or the carrier

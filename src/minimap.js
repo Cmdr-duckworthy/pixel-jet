@@ -14,15 +14,16 @@ import { race } from './races.js'
 import { COURSES } from './racemap.js'
 import { era } from './eras.js'
 import { front } from './frontline.js'
-import { career } from './career.js'
+import { career, marksAt } from './career.js'
 import { barns } from './barns.js'
 import { base } from './front.js'
 import { threat } from './threat.js'
 import { heat } from './heat.js'
 import { station } from './station.js'
 import { orbiters } from './orbiters.js'
-import { world } from './worlds.js'
+import { world, DEEP } from './worlds.js'
 import { known } from './scan.js'
+import { placeOf, sky } from './stars.js'
 import { MOON, aloft, lunar } from './lunar.js'
 
 const R = 33, D = R * 2 + 1, O = R + 3, M = 128, BUDGET = 260, INK = '#110f1c', EDGE = '#55597a', CREAM = '#fffdf5', RED = '#ff6a4a', BLUE = '#8fb4ff', AMBER = '#ffd070', TEAL = '#7ce0cc', GREEN = '#86f0a8'
@@ -33,15 +34,16 @@ export const minimap = { x: 0, y: 0, r: O, unit: 60, marks: 0 } // unit: how far
 let there = 0, moon = false, soon = false, next = 0, turn = 0, list = null, at = ''
 
 const wanted = f => aloft(f.pos.y) ? f.pos.y - MOON > 9000 ? 5 : f.pos.y - MOON > 2500 ? 3 : 2 : f.pos.y > 40000 ? 5 : f.pos.y > HIGH * 2 ? 4 : f.pos.y > HIGH || f.speed > 700 ? 3 : f.tank && !f.spec.ship ? 0 : f.spec.heli || f.speed < 110 ? 1 : 2
-function cell(x, z, u) { // the colour of one cell; true in `soon` when its roads are not known yet
-  if (moon && world.i) { soon = false; const h = lunar(x, z), l = Math.max(-1, Math.min(1, (lunar(x + u, z + u) - h) / u * 4)), k = 1 - l * .4, c = world.card.map[h < -90 ? 0 : h < 40 ? 1 : h < 130 ? 2 : 3]; return rgb(...c.map(v => Math.max(20, Math.min(255, v * k)))) }
+export const shade = (x, z, u, high) => { moon = high; return cell(x, z, u, true) } // for the planet map. Without the roads, which are only known close by
+function cell(x, z, u, bare) { // the colour of one cell; true in `soon` when its roads are not known yet
+  if (moon && world.i) { soon = false; const h = lunar(x, z) - (world.card.hollow ? DEEP : 0), l = Math.max(-1, Math.min(1, (lunar(x + u, z + u) - (world.card.hollow ? DEEP : 0) - h) / u * 4)), k = 1 - l * .4, c = world.card.map[h < -90 ? 0 : h < 40 ? 1 : h < 130 ? 2 : 3]; return rgb(...c.map(v => Math.max(20, Math.min(255, v * k)))) }
   if (moon) { soon = false; if (Math.abs(x) < Math.max(45, u * .6) && Math.abs(z) < 700) return rgb(48, 44, 66); const l = Math.max(-1, Math.min(1, (lunar(x + u, z + u) - lunar(x, z)) / u * 4)); return rgb(146 - l * 60, 144 - l * 60, 154 - l * 56) } // lit from the side
   if (deck(x, z)) return rgb(74, 74, 98)
   const h = u < 200 ? height(x, z) : (fbm(x / 2600, z / 2600, 1, u < 500 ? 3 : 2) - .42) * 220; soon = false // from space only the broad lie of the land, or it would be nothing but specks
   if (u < 100) {
     if (baseDist(x, z) === 0 && Math.abs(x - strip(x, z).x) < Math.max(20, u * .6)) return rgb(48, 44, 66)
     if (railNear(x, z)?.d < Math.max(7, u * .5)) return rgb(214, 200, 190)
-    if (h > -6) { const i = Math.floor(x / SIZE), k = Math.floor(z / SIZE), key = i + ',' + k; soon = !chunks.has(key); if (!soon) { if (at !== key) { at = key; list = pointsNear(i, k) } if (clear(list, x, z) < Math.max(9, u * .45)) return rgb(92, 80, 104) } }
+    if (h > -6 && !bare) { const i = Math.floor(x / SIZE), k = Math.floor(z / SIZE), key = i + ',' + k; soon = !chunks.has(key); if (!soon) { if (at !== key) { at = key; list = pointsNear(i, k) } if (clear(list, x, z) < Math.max(9, u * .45)) return rgb(92, 80, 104) } }
   }
   if (h < -14) return rgb(52, 84, 124); if (h < 0) return rgb(84, 130, 158); if (cityDist(x, z) < CITY.r) return (Math.floor(x / 66) + Math.floor(z / 66)) % 2 ? rgb(168, 156, 166) : rgb(142, 132, 150)
   return h < 5 ? rgb(226, 196, 144) : h < 34 ? rgb(118, 148, 78) : h < 80 ? rgb(92, 124, 72) : h < 170 ? rgb(116, 110, 92) : h < 330 ? rgb(124, 108, 128) : rgb(214, 206, 216)
@@ -59,7 +61,7 @@ const rim = document.createElement('canvas'), full = O + 1, size = full * 2 + 1;
 function metal() { // the ring round it, drawn once
   rim.width = rim.height = size; const live = hudParts.swap(rim.getContext('2d')); disc(full, full, full, INK); disc(full, full, O, EDGE); disc(full, full, O - 1, INK); hudParts.g.globalCompositeOperation = 'destination-out'; disc(full, full, R, INK); hudParts.swap(live)
 }
-const v = new Vector3(), HERE = { x: 0, z: 0 } // the moon base, or the light on a far world
+const v = new Vector3(), MARK = { x: 0, z: 0 }, HERE = { x: 0, z: 0 } // the moon base, or the light on a far world
 function paint(f, t, m) {
   const step = wanted(f), u = STEPS[step]; if (u !== minimap.unit || moon !== aloft(f.pos.y) || there !== world.i) { moon = aloft(f.pos.y); there = world.i; minimap.unit = u; kept.fill(1e9); at = '' }
   v.set(0, 0, -1).applyQuaternion(f.q); if (f.tank) turn = f.tYaw; else if (Math.hypot(v.x, v.z) > .25) turn = Math.atan2(v.x, -v.z) // a tank's map turns with its turret, like the picture. Straight up or down says nothing about the way ahead
@@ -76,6 +78,7 @@ function paint(f, t, m) {
   if (moon) { const b = world.i ? known().beacon : [0, 0]; if (b) { HERE.x = b[0]; HERE.z = b[1]; put(HERE, roof(TEAL), true, 1e9) } } else if (f.spec.ship) put(nearestDock(Math.floor(f.pos.x / SIZE), Math.floor(f.pos.z / SIZE)).pier, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9); else { const h = front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); put(h, roof(player.hp < LOW ? GREEN : CREAM), true, 1e9) }
   if (!f.tank && !moon) put(CARRIER, roof(BLUE), false)
   if (career.on && !moon && !front.on) barns.places().forEach((p, i) => career.data.barn.p[i] < 2 && barns.out !== i && put(p, (x, y) => { px(x - 3, y - 4, 7, 9, INK); text('?', x - 1, y - 2, AMBER) }, true, 4)) // a rumour of something in a barn, from a few map widths away
+  if (!front.on && !era.on && !race.active) for (const [x, z] of marksAt(moon ? world.i ? placeOf(sky.at, world.i) : 5 : 0)) { MARK.x = x; MARK.z = z; put(MARK, gem('#ff8fc8'), true, 1e9) } // the player's own, from the planet map
   if (f.falling) put(f.home, ring(AMBER), true, 1e9)
   if (f.spec.orbit && !moon && f.pos.y > HIGH) for (const s of orbiters.up) put(s.p, dot(TEAL), true, 1e9)
   if (f.spec.orbit && !moon && station.built) put(station.p, roof(TEAL), true, 1e9)

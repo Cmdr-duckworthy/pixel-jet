@@ -19,6 +19,7 @@ await g(() => {
   window.home = best.b; const t = best.b; game.f.reset(new V(t.x, 210, t.z + 1500), 0); game.updateWorld(game.f.pos, 0, 999); game.fx.explode(new V(t.x + 200, 5, t.z + 60), 50); run(2100, i => { if (i % 400 === 0) { game.f.pos.y = Math.max(game.f.pos.y, 210) } if (i === 300) { window.before = world();  } })
   game.f.reset(new V(t.x + 30, 190, t.z + 1500), 0); game.updateWorld(game.f.pos, 0, 999); path.length = 0; window.foe = game.spawn(game.f, 300); game.callWing(game.f)
   window.whole = [world(), alive()]
+  game.levelling.on = true // nobody is at the stick
   run(1500, i => {
     if (i === 60) game.keys.add('Space'); if (i === 110) game.keys.delete('Space'); if (i === 200) game.f.startBarrel(1)
     if (i === 300) game.fx.explode(new V(t.x + 5, t.y + 30, t.z + 5), 60); if (i === 330) { game.aim.set(t.x + 150, 5, t.z + 100); game.fx.fireMissile(game.f.mount, game.aim, null) }

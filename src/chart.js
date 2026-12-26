@@ -1,4 +1,4 @@
-// The star map on the pause page. Two pictures of the same thing: every star around, and the worlds round one of them. touch.js opens it, main.js calls stepChart() while it shows.
+// The map on the pause page. Three pictures: the ground of the planet below, which is landmap.js, every star around, and the worlds round one of them. touch.js opens it, main.js calls stepChart() while it shows.
 // A new star has to be within one tank of where the player is. Any star they have been to can always be reached, home most of all
 import { career, towns, away as lent, settled, waiting, hire, spare, planeOf, called, JOBS, GOODS, MAKES, FROM, LOADS } from './career.js'
 import { at, star, system, near, apart, isStar, idOf, starOf, placeOf, habitable, sky, TANK } from './stars.js'
@@ -13,6 +13,7 @@ import { warp, course, hasDrive, crude, within, SHORT } from './warp.js'
 import { books, held, toll } from './corvus.js'
 import { hudParts, px, disc, line, text } from './hud.js'
 import { still } from './talk.js'
+import { landed, openLand, drawLand, pickLand, moveLand, dragLand, zoomLand, landRows, markWord, toggleMark } from './landmap.js'
 import * as sfx from './audio.js'
 
 const $ = id => document.getElementById(id), GREEN = '#86f0a8', AMBER = '#ffd070', CREAM = '#f3e4cf', GREY = '#a5a3b8', DIM = '#55597a', RUST = '#e0603a', INK = '#110f1c', { max, min, round, floor, cos, sin, hypot, PI } = Math
@@ -21,12 +22,12 @@ const title = s => s.toLowerCase().split(' ').map(w => w && w[0].toUpperCase() +
 const ORBITS = [[34, 21, 3.6], [57, 36, .7], [79, 50, 5.3], [101, 63, 2.3], [122, 76, 3.75]], RISK = ['None. June would tell you', 'Meteor showers', 'A low roof, and ice hanging from it', 'Lava, and smoke you cannot see through', 'Too deep, and the hull gives in']
 import { chart } from './touch.js'
 export { chart }
-Object.assign(chart, { stars: true, id: 0, i: 0, x: 0, y: 0, z: 30, t: 0, open: openChart, move: moveChart, zoom: n => zoomChart(n) }) // stars: which of the two pictures. id: the star that is picked, i: the world. x, y, z: what the star picture is looking at, and how many dots to a cell
+Object.assign(chart, { land: false, stars: true, id: 0, i: 0, x: 0, y: 0, z: 30, t: 0, open: openChart, move: moveChart, zoom: n => zoomChart(n) }) // land: the ground, not the sky. stars: which of the two pictures of the sky. id: the star that is picked, i: the world. x, y, z: what the star picture is looking at, and how many dots to a cell
 const c = chart; let W = 1, H = 1, k = 2, go = {}, alone = true
 const far = () => !career.on || career.data.moon === LOADS.length, drive = () => !career.on || career.data.drive > 3
 const word = (i, id = c.id) => id ? known(i, id).name ? title(known(i, id).name) : known(i, id).scan ? 'Unnamed' : '???' : i ? known(i, 0).name ? title(known(i, 0).name) : known(i, 0).scan ? career.on ? title(called(i)) : 'Unnamed' : '???' : 'Home'
 const short = () => crude(go.ship()), reach = id => within(go.ship(), id) || !short() && (been(id) || apart(sky.at, id) <= TANK * fuel()), list = () => c.id ? system(c.id).map((_, i) => i).slice(1) : ORBITS.map((_, i) => i)
-export function openChart() { c.on = true; c.stars = drive(); c.id = sky.at; c.i = sky.at ? world.i || 1 : 0; [c.x, c.y] = at(sky.at); show(); say('') }
+export function openChart() { c.on = true; c.stars = drive(); c.id = sky.at; c.i = sky.at ? world.i || 1 : 0; [c.x, c.y] = at(sky.at); c.land = landed(go.ship()); openLand(go.ship()); show(); say('') }
 const say = s => { $('s-note').textContent = s }
 
 // Where things are on the picture
@@ -66,11 +67,13 @@ function drawWorlds() {
 }
 function draw() {
   const v = $('s-view'), r = v.parentElement.getBoundingClientRect(); if (r.width < 9) return; k = r.width > 640 ? 3 : 2; const w = max(120, round(r.width / k)), h = max(90, round(r.height / k)); if (w !== v.width || h !== v.height) { v.width = w; v.height = h } W = w; H = h
-  const was = hudParts.swap(v.getContext('2d')); px(0, 0, W, H, INK); specks(); if (c.stars) drawStars(); else drawWorlds(); hudParts.swap(was)
+  if (c.land && !landed(go.ship())) { c.land = false; show() }
+  const g = v.getContext('2d'), was = hudParts.swap(g); px(0, 0, W, H, INK); if (c.land) drawLand(W, H, g, still.matches ? 0 : c.t); else if (specks(), c.stars) drawStars(); else drawWorlds(); hudParts.swap(was)
 }
 
 // What is known about the one that is picked, and what can be done about it
 function rows() {
+  if (c.land) return landRows()
   if (c.stars) {
     const s = star(c.id), old = been(c.id); if (!old) return ['???', [['Sun', reach(c.id) ? s.sun.name : '???'], ['Been there', 'Never'], ['Worlds', '???'], ['Distance', reach(c.id) ? short() ? 'One short jump' : 'One tank' : 'Too far for ' + (short() ? 'a short jump' : 'one tank')]]]
     const t = c.id ? trip(c.id) : null, l = Object.values(t?.worlds ?? {}), here = c.id === sky.at, gone = career.on && t && !here ? career.data.flights - t.left : 0, free = c.id ? waiting().filter(w => w.star === c.id).length : 0
@@ -88,6 +91,8 @@ const pilot = () => HANDS.find(w => career.data?.met[w] !== undefined && !career
 function show() {
   const [head, l] = rows(), main = $('s-go'), lev = $('s-level'), r = $('s-route'), here = c.stars ? c.id === sky.at : c.id === sky.at && c.i === world.i, away = c.id || sky.at, set = warp.to && warp.to.id === c.id && (c.stars || warp.to.i === c.i)
   $('s-facts').innerHTML = `<dt class="big">${head}</dt>` + l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')
+  const ground = $('s-land'), mark = $('s-mark'); ground.hidden = !landed(go.ship()); ground.textContent = c.land ? 'Star map' : 'Planet map'; mark.hidden = !c.land; main.hidden = c.land; $('s-sky').ariaLabel = c.land ? 'Planet map. The arrow keys move the place that is picked' : 'Star map. The arrow keys go from star to star'
+  if (c.land) { mark.textContent = markWord(); mark.disabled = mark.textContent[0] === 'N'; for (const k of ['s-list', 's-level', 's-send', 's-name', 's-route']) $(k).hidden = true; return }
   $('s-list').hidden = c.stars; if (!c.stars) $('s-list').innerHTML = list().map(i => `<button data-world="${i}" aria-pressed="${i === c.i}">${word(i)}</button>`).join('')
   lev.hidden = !been(c.id) && c.stars; lev.textContent = c.stars ? 'See its worlds' : 'All stars'
   if (c.stars || away) { main.textContent = set ? 'Course is set' : here ? 'You are here' : !drive() ? 'Needs the hyperdrive' : !reach(c.id) ? 'Too far' : c.stars ? been(c.id) ? 'Jump back' : 'Jump' : 'Jump there'; main.disabled = !alone || !drive() || !reach(c.id) || here && !set || !c.stars && !c.id && !sky.at } else { main.textContent = c.i && card.course === c.i ? 'Course is set' : c.i ? 'Set course' : 'No course'; main.disabled = !far() || !alone }
@@ -103,23 +108,25 @@ function set() {
 }
 const choose = id => { if (id === c.id && c.stars) return; c.id = id; c.i = id ? 1 : 0; sfx.notch(); say(''); show() }
 function pick(x, y) { // a tap: whatever is nearest to it
+  if (c.land) { pickLand(x, y); sfx.notch(); return show() }
   if (c.stars) { const l = around().map(id => [hypot(spot(id)[0] - x, spot(id)[1] - y), id]).sort((a, b) => a[0] - b[0])[0]; if (l && l[0] < 16) choose(l[1]) } else { const l = list().map(i => [hypot(orbit(i)[0] - x, orbit(i)[1] - y), i]).sort((a, b) => a[0] - b[0])[0]; if (l && l[0] < 26) { c.i = l[1]; sfx.notch(); say(''); show() } }
 }
 export function moveChart(b) { // 12 up, 13 down, 14 left, 15 right: on to the nearest one that way. False if there is none
+  if (c.land) { moveLand(...[[0, -1], [0, 1], [-1, 0], [1, 0]][b - 12]); sfx.notch(); show(); return true }
   if (!c.stars) { if (b < 14) return false; const l = list(), n = l.indexOf(c.i) + (b > 14 ? 1 : -1); if (!l[n] && l[n] !== 0) return false; c.i = l[n]; sfx.notch(); show(); return true }
   const [dx, dy] = [[0, -1], [0, 1], [-1, 0], [1, 0]][b - 12], [x, y] = at(c.id); let best = null, m = 1e9; for (const id of near(c.id, 2.6)) { const [u, v] = at(id), on = (u - x) * dx + (v - y) * dy, off = Math.abs((u - x) * dy) + Math.abs((v - y) * dx); if (on > .2 && on > off * .8 && on + off * 1.6 < m) { m = on + off * 1.6; best = id } }
   if (best !== null) { choose(best); const [u, v] = at(best), X = W / 2 / c.z - .8, Y = H / 2 / c.z - .8; c.x = min(u + X, max(u - X, c.x)); c.y = min(v + Y, max(v - Y, c.y)) } return true
 }
-export const zoomChart = n => { c.z = min(70, max(9, c.z * n)) }
+export const zoomChart = n => { if (c.land) return zoomLand(n); c.z = min(70, max(9, c.z * n)) }
 export function setupChart(hooks) { // hooks: { ship(), route(world), send(star, world), name(place, then), busy() }
   go = hooks; const s = $('s-sky'), fingers = new Map(); let moved = 0, wide = 0
   const place = e => { const r = s.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k] }
   s.onpointerdown = e => { s.setPointerCapture(e.pointerId); fingers.set(e.pointerId, place(e)); if (fingers.size === 1) moved = 0; else moved = 99; wide = 0 }
-  s.onpointermove = e => { const was = fingers.get(e.pointerId); if (!was) return; const now = place(e); fingers.set(e.pointerId, now); if (!c.stars) return
-    if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (wide) zoomChart(d / wide); wide = d } else { moved += hypot(now[0] - was[0], now[1] - was[1]); if (moved > 4) { c.x -= (now[0] - was[0]) / c.z; c.y -= (now[1] - was[1]) / c.z } } }
+  s.onpointermove = e => { const was = fingers.get(e.pointerId); if (!was) return; const now = place(e); fingers.set(e.pointerId, now); if (!c.stars && !c.land) return
+    if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (wide) zoomChart(d / wide); wide = d } else { moved += hypot(now[0] - was[0], now[1] - was[1]); if (moved > 4) if (c.land) dragLand(now[0] - was[0], now[1] - was[1]); else { c.x -= (now[0] - was[0]) / c.z; c.y -= (now[1] - was[1]) / c.z } } }
   s.onpointerup = e => { if (fingers.delete(e.pointerId) && moved <= 4) pick(...place(e)) }; s.onpointercancel = e => fingers.delete(e.pointerId)
-  s.onwheel = e => { e.preventDefault(); if (c.stars) zoomChart(e.deltaY < 0 ? 1.15 : 1 / 1.15) }; s.onclick = e => { if (!e.detail) ($('s-go').disabled ? $('s-level') : $('s-go')).focus({ focusVisible: true }) } /* from the map on to its buttons */; s.onkeydown = e => { if (e.key === '+' || e.key === '=') zoomChart(1.2); if (e.key === '-') zoomChart(1 / 1.2) }
-  $('s-go').onclick = set; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-send').onclick = () => hooks.send(c.id, c.i); $('s-name').onclick = () => hooks.name(placeOf(c.id, c.i), () => { show(); $('s-name').focus({ focusVisible: false }) }); $('s-route').onclick = () => hooks.route(c.i, pilot())
+  s.onwheel = e => { e.preventDefault(); if (c.stars || c.land) zoomChart(e.deltaY < 0 ? 1.15 : 1 / 1.15) }; s.onclick = e => { if (!e.detail) (c.land ? $('s-mark') : $('s-go').disabled ? $('s-level') : $('s-go')).focus({ focusVisible: true }) } /* from the map on to its buttons */; s.onkeydown = e => { if (e.key === '+' || e.key === '=') zoomChart(1.2); if (e.key === '-') zoomChart(1 / 1.2) }
+  $('s-go').onclick = set; $('s-land').onclick = () => { c.land = !c.land; say(''); show() }; $('s-mark').onclick = () => { toggleMark(); sfx.clunk(); show() }; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-send').onclick = () => hooks.send(c.id, c.i); $('s-name').onclick = () => hooks.name(placeOf(c.id, c.i), () => { show(); $('s-name').focus({ focusVisible: false }) }); $('s-route').onclick = () => hooks.route(c.i, pilot())
   $('s-list').onclick = e => { const b = e.target.closest('button'); if (!b) return; c.i = +b.dataset.world; sfx.notch(); say(''); show(); $('s-list').querySelector(`[data-world="${c.i}"]`).focus({ focusVisible: false }) }
 }
 let wait = 0

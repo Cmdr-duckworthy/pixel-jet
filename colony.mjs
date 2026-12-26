@@ -82,7 +82,7 @@ if (want(3)) for (const [name, o] of PHONES) {
 if (want(4)) {
   ok('people can live on the red world and in the ice moon, not on lava or in clouds', [1, 2, 3, 4].map(i => habitable(0, i)).join() === 'true,true,false,false')
   const all = near(0).flatMap(id => system(id).map((c, i) => [id, i]).slice(1)), [S, W] = all.find(([id, i]) => habitable(id, i)), dead = all.find(([id, i]) => !habitable(id, i)), HELP = () => {
-    const $ = i => document.getElementById(i); window.look = (id, i) => { game.openMenu('map'); const c = game.chart; c.stars = false; c.id = id; c.i = i; $('s-level').click(); $('s-level').click(); const b = $('s-send'); return b.hidden ? 'hidden' : (b.disabled ? 'no: ' : '') + b.textContent }
+    const $ = i => document.getElementById(i); window.look = (id, i) => { game.openMenu('map'); const c = game.chart; c.land = c.stars = false; c.id = id; c.i = i; $('s-level').click(); $('s-level').click(); const b = $('s-send'); return b.hidden ? 'hidden' : (b.disabled ? 'no: ' : '') + b.textContent }
     window.lands = () => { const c = game.convoy; c.u = .9999; steps(5); let k = 0; while (game.raise.n && k++ < 4000) steps(1); return game.raise.n }
     window.jumps = () => { const f = game.f; f.reset(V(0, 150000, 0), 0); f.wheels = f.landed = false; f.throttle = .5; steps(170); let k = 0; while (game.warp.to && k++ < 900) { if (!game.warp.stage) { f.q.setFromUnitVectors(V(0, 0, -1), game.heading()); f.throttle = 1 } steps(1) } steps(20) }
   }

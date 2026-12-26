@@ -22,7 +22,7 @@ async function touch() {
   const d = await phone(844, 390)
   await d.p.screenshot({ path: S + 'p-start.png' })
   await d.p.touchscreen.tap(400, 150); await d.p.waitForTimeout(500); const z = await d.g('game.f.pos.z'); await d.p.waitForTimeout(500); ok('flies on', await d.g('game.f.pos.z') < z)
-  await d.g('game.auto=false; game.orbit.x=game.orbit.y=0')
+  await d.g('game.auto=false; game.levelling.on=true; game.orbit.x=game.orbit.y=0')
   ok('starts pointing', await d.g('game.pad.point'))
   await pull(d, 45, 0); await d.down(2, await d.at('#b-guns')); await run(d, 90)
   const bank = await d.g('game.f.bank'), y0 = await d.g('game.f.pos.y'), h0 = await d.g('Math.atan2(game.f.vel.x,-game.f.vel.z)'); ok('stick banks while guns fire', bank > .6 && bank < 1.52 && await d.g("game.keys.has('Space')"), bank.toFixed(2))

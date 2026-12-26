@@ -29,6 +29,7 @@ for (const [ride, T] of [[0, .55], [0, 1], [1, 1], [6, 1]]) for (const h of T < 
 ok('ground protection checked', true)
 // A small push already turns, and letting go keeps the climb or dive for a moment before it drifts back to level
 { const r = await p.evaluate(() => fly(0, .3, 0, 0, 3)); ok('a small push turns', Math.asin(r.x) > .35, (Math.asin(r.x) * 57.3 | 0) + ' deg in 3 s') }
+await p.evaluate(() => { game.levelling.on = true }) // map.mjs has the other way
 for (const y of [.45, -.45]) {
   const r = await p.evaluate(y => { fly(0, 0, y, 0, 2); const a = [], f = game.f; for (const n of [0, 60, 540]) { for (let i = 0; i < n; i++) game.step(); a.push(+(f.vel.y / f.speed).toFixed(2)) } return a }, y)
   ok(`let go at ${y}: holds, then levels`, r[1] / r[0] > .55 && Math.abs(r[2]) < .06, r.join(' '))

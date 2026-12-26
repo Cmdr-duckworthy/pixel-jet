@@ -1,7 +1,7 @@
 // Every game somebody has started. One career and one free flight at a time are the ones in use, and lie open in the save as they always have: `career`, and FREE for free flight.
 // games: all of them by id, { kind, at, ride?, data? }, where only those put away have data. cur: the id of the one in use of each kind. at: when it was last loaded.
 // Only works on the object it is given, so account.js can use it on a save from elsewhere. Afterwards the game has to bind() again, see career.js
-export const MOST = 12, FREE = ['towns', 'names', 'yards', 'corvus', 'parts'] // MOST: the menu offers no new one beyond that
+export const MOST = 12, FREE = ['towns', 'names', 'yards', 'corvus', 'parts', 'marks'] // MOST: the menu offers no new one beyond that
 const some = { corvus: c => c.own?.length || c.to || c.back, parts: n => n > 0 }, full = (s, k) => s[k] !== undefined && s[k] !== null && (some[k] ?? (o => Object.keys(o).length))(s[k])
 const take = (s, kind) => kind === 'career' ? s.career ?? undefined : Object.fromEntries(FREE.filter(k => full(s, k)).map(k => [k, s[k]]))
 const lay = (s, kind, data) => { for (const k of kind === 'career' ? ['career'] : FREE) { const v = kind === 'career' ? data : data?.[k]; if (v === undefined) delete s[k]; else s[k] = v } }

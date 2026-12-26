@@ -6,6 +6,8 @@ import { ROSTER } from './roster.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
 export const TICK = 1 / 60, G = 20
 export const HIGH = 4700 // from here up the ground is only part of the sky (render.js), so the world below can stand still
+export const NEAR = .09 // about 5 degrees: this close to level it settles by itself, further off it stays as it was left. With auto levelling on it always comes back
+export const levelling = { on: true } // the switch, set by touch.js. On for whoever only imports this
 export let DT = TICK // shorter in slow motion, so it stays smooth
 export const setStep = d => { DT = d }
 export const EDGE = 20000 // and from here up the space plane's thruster takes over from its engines
@@ -93,7 +95,7 @@ export class Flight {
   mount = this // guns and missiles fire along the airframe
   constructor(spec) { this.spec = { thrust: 1, roll: 1, pitch: 1, slow: 1, stand: 1.6, wide: 1.5, len: 1.4, ...spec }; this.reset(new Vector3(0, 230, 1000), 0) }
   reset(pos, heading) {
-    this.leap = this.falls = this.sunk = this.push = this.belly = false; this.pulling = 1; this.charge = this.crouch = this.burst = 0
+    this.poise = null; this.leap = this.falls = this.sunk = this.push = this.belly = false; this.pulling = 1; this.charge = this.crouch = this.burst = 0
     this.pos.copy(pos); this.burn = 0 // how far the long burn is up, see burn.js
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
@@ -164,7 +166,7 @@ export class Flight {
       }
     } else {
       this.pr += (pitch * 1.3 * agile - this.pr) * s; this.yr += (yaw * .9 * agile - this.yr) * s
-      this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw || this.spec.any ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
+      this.rr += ((this.barrel ? this.barrelDir * 2 * Math.PI / ROLL_T : roll ? roll * 3 : pitch || yaw || this.spec.any || !levelling.on && Math.abs(this.bank) > NEAR ? 0 : clamp(-this.bank * .7, -.8, .8) * (1 - f.y * f.y)) - this.rr) * (this.barrel ? 1 : s)
       axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize(); this.flat.copy(this.q)
     }
     this.was.copy(this.q)
@@ -181,6 +183,7 @@ export class Flight {
   }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
   step({ pitch, roll, yaw, throttle, load: want, steer }) {
+    const { poise: before } = this; this.poise = null
     if (this.spec.hop && !this.leap && this.throttle < .05 && throttle <= 0 && !(this.away > 0) && (this.pos.y < EDGE || aloft(this.pos.y) && this.pos.y < MOON + 3500)) this.leap = this.falls = true // no wings: with the engine shut there is nothing to hold it up
     if (this.leap) return this.spring({ roll, yaw, throttle, steer }); this.crouch *= .9
     if (this.hovering) return this.float({ pitch, roll, yaw, throttle })
@@ -203,9 +206,10 @@ export class Flight {
     const { hyper } = this.spec, power = 45 * this.spec.thrust * this.spec.slow * (thin < 1 ? hyper ? (.35 + .3 * ease((high - 2900) / 8000)) * ease((60000 - high) / 20000) : .35 * thin : Math.min(1, air + 0.2)) * (this.harm ? 1 - this.harm.engine ** 1.5 * .8 - (this.harm.engine === 1) * .2 : 1)
     const { corner = 0 } = this.spec, dogfight = corner && 1 - ease((high - 3500) / 5000), brisk = dogfight ? hyper + (corner - hyper) * dogfight : hyper // up where nobody fights it is let loose, or it would take minutes to get to space
     const x = (aoa + A0) / A_STALL
-    const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -0.6)
+    const push = (this.spec.agile ?? 1) > 1.4 ? 2 : 1 // the best fighters push nearly as hard as they pull
+    const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -.6 * push)
     const { vector = 0, slick = 1, nimble = 0, glide = 1 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40), dogfight * ease((a - 50) / 25) * ease((corner + 70 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
-    let lift = clamp(k * cl * (nimble ? 1.35 : 1), -5 * G, Math.max((9 + 3 * edge - 2.6 * ease((a - 175) / 60)) * G * slow * (nimble ? 1.25 : 1), a * nimble))
+    let lift = clamp(k * cl * (nimble ? 1.35 : 1), push > 1 ? -Math.max(9 * G, a * nimble * .8) : -5 * G, Math.max((9 + 3 * edge - 2.6 * ease((a - 175) / 60)) * G * slow * (nimble ? 1.25 : 1), a * nimble))
     this.bank = Math.atan2(-r.y, u.y)
     // Throttle shut and the stick all the way back for a moment: the nozzles take over from the wings and the nose keeps coming round.
     // flip: how far they have. loose: how far the nose is away from the flight path. Let go with power on and it flies off where it points, without power the nose sinks back
@@ -220,25 +224,25 @@ export class Flight {
     const { whip = this.real && !this.spec.steady && !vector && !this.spec.orbit && !this.spec.stovl ? 82 : 0, gyro = 0 } = this.spec; this.strain = x > .85 && a < whip && !this.wheels && this.spun <= 0 && this.away <= 0 ? this.strain + DT : 0; if (this.strain > .4) { this.spun = this.spec.spin ?? 1.3; this.spunDir = (h ? h.wing[1] - h.wing[0] : 0) || (roll < 0 ? -1 : 1); this.spunDir = Math.sign(this.spunDir) }
     if (this.spun > 0) { this.spun = this.real && pitch > .5 ? Math.max(this.spun - DT, .25) : this.spun - DT; lift *= .3 } // and goes on for as long as the stick is held back
     this.stalled = (a < V_STALL || x > 1.15) && nozzles < .5
-    const auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw
+    const { steady } = this.spec, auth = clamp(a / (95 - 25 * vector), 0.2, 1), handsOff = !pitch && !roll && !yaw, left = this.poise = !levelling.on && !steady && handsOff && want === undefined && !(this.away > 0 || this.barrel > 0) ? before ?? { nose: f.y, bank: this.bank } : null // left: how it was when the stick was let go
 
     const path = (lift - W * u.y) / (this.kick > 0 ? Math.max(v, 95) : v) // how fast the flight path itself is pitching
-    const { steady } = this.spec
     let pr
     if (pitch && !steady) {
-      pr = pitch * (pitch > 0 ? 1.5 + edge * .7 : 1.1) * auth * this.spec.pitch
-      pr = clamp(pr, path - 6 * (aoa + 0.14), path + 6 * (0.27 * this.spec.pitch - aoa))
+      pr = pitch * (pitch > 0 || push > 1 ? 1.5 + edge * .7 : 1.1) * auth * this.spec.pitch
+      pr = clamp(pr, path - 6 * (aoa + .14 * push), path + 6 * (0.27 * this.spec.pitch - aoa))
     } else {
       // Hold altitude through a bank, then ease the flight path level.
       let n = u.y > 0.3 ? 1 / u.y : u.y
       if (steady) n = clamp(1 + (n - 1) * .4 + clamp(((this.away > 0 ? .22 : pitch ? pitch * CLIMB : glide < 1 ? -.07 * ease((88 - a) / 18) : 0) - this.vel.y / v) * 4, -1.5, 3), -.5, steady) // the side of the hull holds up part of it in a bank
       else if (want !== undefined) n = want
-      else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * 4, -1.5, 3) // climbs out by itself after a takeoff
-      pr = path + 4 * (clamp(n * W / k * A_STALL - A0, want === undefined ? -0.1 : -0.17, 0.24) - aoa)
+      else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : 0) - this.vel.y / v) * (left ? Math.max(10, v / 12) : 4), -1.5, 3) // climbs out by itself after a takeoff
+      pr = path + 4 * (clamp((n - (nimble && want === undefined ? .26 : 0)) * W / k * A_STALL - A0, want === undefined ? -0.1 : -.17 * push, 0.24) - aoa)
+      if (!levelling.on && !steady && want === undefined && !(this.away > 0) && Math.abs(this.vel.y / v) > NEAR * .8) pr = u.y > .3 ? W * ((1 - f.y * f.y) / u.y - u.y) / v + (left ? (left.nose - f.y) * 1.5 : 0) : 0 // the nose stays where it was put, through a turn as well
     }
     if (a < V_STALL && !this.kick) pr -= (1 - a / V_STALL) * 2.5
     if (nozzles) pr += ((pitch > .1 ? pitch * 2.7 * ease((2.8 - round) / .4) : pitch < -.1 ? pitch * 2 : ease((this.throttle - .2) / .3) * 1.1 - 1.1) - pr) * nozzles
-    let rr = roll ? roll * 3.3 * auth * this.spec.roll * (1 + gyro * Math.sign(roll)) : handsOff ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : 0
+    let rr = roll ? roll * 3.3 * auth * this.spec.roll * (1 + gyro * Math.sign(roll)) : handsOff && (levelling.on || Math.abs(this.bank) < NEAR) ? clamp(-this.bank * 0.7, -0.8, 0.8) * (1 - loose) : left && Math.abs(left.bank) < 1.3 ? clamp(left.bank - this.bank, -.5, .5) * (1 - loose) : 0
     if (steady) rr = clamp((roll * BANK - this.bank) * 1.5, -.8, .8) * auth * (this.real ? .75 : 1)
     let yr = yaw * 0.5 * auth + clamp(slip, -0.5, 0.5) * 2.5 * (1 - loose)
     if (h) { // with the wheels out it steadies, so it can be brought home
