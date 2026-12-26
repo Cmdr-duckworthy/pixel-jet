@@ -295,11 +295,13 @@ function layout(d, c, more = () => true) { // more: whether an old code has alre
   const bear = d(c.own.includes(35) ? c.at === 35 ? 2 : 1 : 0, 3); if (bear) o.own.push(35); if (bear > 1) o.at = 35
   if (!more()) return o // a code from before the thirty
   if (d(+(c.own.some(r => r > 35) || c.barn.p.slice(6).some(Boolean)), 2)) {
-    o.own.push(...some(ROSTER.map(p => p.ride), r => c.own.includes(r))); const n = d(c.at > 35 ? c.at - 35 : 0, 64); if (n) o.at = 35 + n
+    o.own.push(...some(ROSTER.slice(0, 30).map(p => p.ride), r => c.own.includes(r))); const n = d(c.at > 35 ? c.at - 35 : 0, 64); if (n) o.at = 35 + n
     for (const { old: i } of OLD.slice(6)) { o.barn.p[i] = d(c.barn.p[i], 7); if (o.barn.p[i] > 2) o.barn.k[i] = list(c.barn.k[i], v => d(v, 64)) }
   }
   if (!more()) return o // a code from before Corvus
   if (d(+!!(c.corvus.own.length || c.corvus.to || c.corvus.back), 2)) { const r = c.corvus; o.corvus = { own: list(r.own, (v = 0) => int(v)), to: int(r.to), left: d(r.left, 10), wait: d(max0(r.wait), 100), back: int(r.back) } }
+  if (!more()) return o // a code from before the Halcyon
+  if (d(+c.own.includes(66), 2)) o.own.push(66)
   return o
 }
 const check = n => { let h = 7n; for (; n; n /= 256n) h = (h * 31n + n % 256n) % 4093n; return h }

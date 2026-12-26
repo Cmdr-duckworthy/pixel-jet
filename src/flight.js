@@ -43,6 +43,7 @@ const iq = new Quaternion(), dq = new Quaternion(), axis = new Vector3(), look =
 // tug: carries things on two arms, see tow.js
 // glide: how much of the usual drag its long wings have
 // stovl: can hover; slick: how little of the drag is left once it is really fast; cruise: the speed it holds in photo mode in a room, when nobody flies it; stand: how high it sits on its wheels
+// car: on the ground it drives, see drive(). Its wheels only come out to land
 // gyro: the spinning engine's push: rolls that much quicker to the right and slower to the left. whip: pull hard while the wings feel less than this speed and it lets go and spins, for spin seconds
 export const JETS = {
   0: { stand: 1.6, tip: [4.75, -.05, 3.6] }, 1: { stand: 1.7, thrust: 1.3, roll: 1.25, pitch: .8, tip: [4.5, 0, 4.2] },
@@ -114,10 +115,11 @@ export class Flight {
   startBarrel(dir) { if (!this.spec.steady && this.barrel <= 0 && !this.landed && !this.hovering) { this.barrel = ROLL_T; this.barrelDir = dir } }
   // Hovering: held up by the lift fan instead of the wings, from the switch until there is enough speed to fly again
   get hovering() { return !this.landed && (this.hover || this.fan > 0 && this.speed < 95) }
+  get driving() { return this.landed && !!this.spec.car }
   toggleHover() {
     if (!this.spec.stovl) return false
     this.hover = this.landed || !this.hover
-    if (this.landed) { this.landed = false; this.fan = 1; this.rise = 2; this.pos.y += .5; this.vel.y = 4 } // straight up
+    if (this.landed) { this.landed = false; this.fan = 1; this.rise = this.spec.car ? .6 : 2; this.pos.y += .5; this.vel.y = 4 } // straight up
     else if (!this.hover) this.throttle = 1
     this.barrel = 0; return true
   }
@@ -308,7 +310,8 @@ export class Flight {
     if (this.spec.hop) return this.light(ground)
     if (this.sunk || this.harm?.stuck) { this.wheels = false; this.gear = 0; return false }
     const { pos, vel } = this, bed = ground(pos.x, pos.z); this.wet = bed < 0 && !!this.spec.float; const y = this.spec.float ? Math.max(bed, 0) : bed, up = pos.y - this.spec.stand - y, v = this.speed / this.spec.slow, dry = y > 1 || this.spec.float, sea = !dry && deckNear(pos.x, pos.z), high = sea ? up + y - CARRIER.y : up // over water they come down for the carrier
-    if (this.wheels ? high > 85 || (!dry && !sea) || (v > 140 && this.throttle > .3) : high < 60 && (dry || sea) && vel.y < 5 && (v < 125 || (this.throttle < .25 && v < 175))) this.wheels = !this.wheels
+    if (this.spec.car) this.wheels = (dry || sea) && (this.wheels ? vel.y < 2 : vel.y < -2 && (this.hovering || this.throttle < .25))
+    else if (this.wheels ? high > 85 || (!dry && !sea) || (v > 140 && this.throttle > .3) : high < 60 && (dry || sea) && vel.y < 5 && (v < 125 || (this.throttle < .25 && v < 175))) this.wheels = !this.wheels
     this.gear = clamp(this.gear + (this.wheels ? 2 : -2) * DT, 0, 1)
     if (this.gear < 1) return false
     const there = ground(pos.x + vel.x * .1, pos.z + vel.z * .1), climb = ((this.spec.float ? Math.max(there, 0) : there) - y) * 10, sink = climb - vel.y // how fast the ground is coming up
@@ -352,9 +355,25 @@ export class Flight {
     f.set(sin, (at(0, 5) - at(0, -5)) / 10, -cos).normalize(); r.set(cos, (at(3, 0) - at(-3, 0)) / 6 - (this.swing ?? 0) * .08, sin).normalize(); u.crossVectors(r, f).normalize(); r.crossVectors(f, u); this.q.slerp(iq.setFromRotationMatrix(look.makeBasis(r, u, f.negate())), 1 - Math.exp(-10 * DT))
     Object.assign(this, { speed: this.v, g: 1, aoa: 0, bank: 0, stalled: false, pr: 0, rr: 0, yr: 0, wheels: false, gear: 0 })
   }
+  // A car: forwards and back with the stick or the throttle. Off an edge or into the sea it takes itself up and hovers
+  drive({ pitch, roll, yaw, throttle }, ground) {
+    const { pos, vel } = this, dead = this.cut > 0; if (dead) this.power(0)
+    const was = this.v, gas = dead ? 0 : clamp((was > .5 ? throttle : Math.max(throttle, 0)) - pitch, -1, 1), way = Math.sign(was); this.wheel = (this.wheel ?? 0) + (clamp(roll + yaw, -1, 1) - (this.wheel ?? 0)) * (1 - Math.exp(-9 * DT))
+    if (gas && gas * was >= 0) this.v += gas * (gas > 0 ? 30 * (1 - was / 80) : 18 * (1 + was / 16)) * DT
+    else { this.v -= way * (gas ? 60 : 9) * DT; if (this.v * way < 0) this.v = 0 }
+    if (!dead) this.throttle += (Math.max(gas, 0) * .7 - this.throttle) * .15
+    const a = this.heading += this.wheel * way * Math.min(Math.abs(this.v) / 8, 1.9 / (1 + Math.abs(this.v) / 45)) * DT, sin = Math.sin(a), cos = Math.cos(a), low = pos.y - this.spec.stand
+    pos.x += sin * this.v * DT; pos.z -= cos * this.v * DT; vel.set(sin * this.v, 0, -cos * this.v); this.fan = Math.max(0, this.fan - DT); this.gear = Math.min(1, this.gear + 2 * DT)
+    const here = ground(pos.x, pos.z); Object.assign(this, { speed: Math.abs(this.v), g: 1, aoa: 0, bank: 0, stalled: false, pr: 0, rr: 0, yr: 0 })
+    if (low - here > 3 || here < .5) { Object.assign(this, { landed: false, wheels: false, hover: true, fan: 1, rise: .3 }); return }
+    const at = (r, n) => here + clamp(ground(pos.x + cos * r + sin * n, pos.z + sin * r - cos * n) - here, -1.6, 1.6) // a wall next to it is no slope
+    f.set(sin, (at(0, 2) - at(0, -2)) / 4, -cos).normalize(); r.set(cos, (at(1.3, 0) - at(-1.3, 0)) / 2.6, sin).normalize(); u.crossVectors(r, f).normalize(); r.crossVectors(f, u); this.q.slerp(iq.setFromRotationMatrix(look.makeBasis(r, u, f.negate())), 1 - Math.exp(-12 * DT))
+    const y = here + this.spec.stand; pos.y += (y - pos.y) * (y > pos.y ? 1 : .6)
+  }
   // Rolling on the wheels: throttle up to go, right down to brake, pull back to lift off
   taxi({ pitch, roll, yaw, throttle }, bare) {
     if (this.belly) return this.slide(roll, bare)
+    if (this.spec.car) return this.drive({ pitch, roll, yaw, throttle }, bare)
     if (this.spec.float) this.wet = bare(this.pos.x, this.pos.z) < 0
     const ground = this.spec.float ? (x, z) => Math.max(bare(x, z), 0) : bare
     if (this.spec.hop) return this.squat({ roll, yaw, throttle }, ground)
