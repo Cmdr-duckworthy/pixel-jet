@@ -6,7 +6,7 @@ let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n,
 const p = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage(); p.on('pageerror', e => ok('no page error', false, e.message))
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(500)
 await p.evaluate(() => {
-  game.play(0); game.auto = false
+  game.play(0); game.auto = false; game.levelling.on = true // map.mjs has the other way
   // Fly for a while with the thumb held and see where the jet moved to on a camera that stays where it was
   window.fly = (ride, x, y, bank, secs, h = 900) => {
     if (game.f.spec !== window.last) { game.setRide(ride); window.last = game.f.spec }
@@ -29,7 +29,6 @@ for (const [ride, T] of [[0, .55], [0, 1], [1, 1], [6, 1]]) for (const h of T < 
 ok('ground protection checked', true)
 // A small push already turns, and letting go keeps the climb or dive for a moment before it drifts back to level
 { const r = await p.evaluate(() => fly(0, .3, 0, 0, 3)); ok('a small push turns', Math.asin(r.x) > .35, (Math.asin(r.x) * 57.3 | 0) + ' deg in 3 s') }
-await p.evaluate(() => { game.levelling.on = true }) // map.mjs has the other way
 for (const y of [.45, -.45]) {
   const r = await p.evaluate(y => { fly(0, 0, y, 0, 2); const a = [], f = game.f; for (const n of [0, 60, 540]) { for (let i = 0; i < n; i++) game.step(); a.push(+(f.vel.y / f.speed).toFixed(2)) } return a }, y)
   ok(`let go at ${y}: holds, then levels`, r[1] / r[0] > .55 && Math.abs(r[2]) < .06, r.join(' '))

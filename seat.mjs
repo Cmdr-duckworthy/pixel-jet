@@ -6,7 +6,7 @@ let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n,
 const p = await (await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage(); p.on('pageerror', e => ok('no page error', false, e.message))
 await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForTimeout(500)
 await p.evaluate(() => {
-  game.play(0); game.auto = false; const f0 = () => game.f
+  game.play(0); game.auto = false; game.levelling.on = true; const f0 = () => game.f
   window.start = (h = 900) => { game.airborne(); const f = f0(); f.reset(f.pos.clone().set(1800, h, 1500), 0); game.pad.x = game.pad.y = 0; game.cockpit = true; for (let i = 0; i < 40; i++) game.step(); window.up = f.pos.clone() }
   // Holds the thumb (x right, y up) and adds up what the pilot feels: roll to the right and nose up, in degrees, and how often the roll changed its mind
   window.hold = (x, y, secs) => { const f = f0(), r = { roll: 0, pitch: 0, turns: 0, least: 9, low: 1e9 }; let last = 0; game.pad.x = x; game.pad.y = -y
