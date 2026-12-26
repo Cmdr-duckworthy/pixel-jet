@@ -302,18 +302,28 @@ const SHAPE = {
     for (const x of [-1.2, 0, 1.2]) k.b.loft([[5.7, .3, .5, -.1], [6.9, .44, .64, -.24]], LINE, INK, x).loft([[6.88, .36, .56, -.16], [6.94, .36, .56, -.16]], HOLE, HOLE, x)
     return k.end([[.4, -.8, 0], [.8, -.8, 0], [1.2, -.8, 0]], [-1.2, 0, 1.2].map(x => [x, 6.8, .95, 1, 1, .2]), {}, HID)
   },
-  Halcyon(mat, T) { // a round little coupe in a kingfisher's colours: a pod over each wheel, a glass dome, and two tail fins that lean out
-    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0xaef4ff
-    k.hull([[-3.3, .5, .02, -.4], [-3, .86, .26, -.52], [-2, 1.12, .44, -.56], [-.6, 1.2, .54, -.56], [1.4, 1.2, .56, -.56], [2.6, .98, .46, -.5], [3.3, .54, .22, -.3]]).hull([[-3.05, .9, -.08, -.24], [-2, 1.17, .02, -.18], [1.4, 1.25, .04, -.18], [2.7, 1, .06, -.14]], CREAM)
-      .hull([[-3.4, .42, -.04, -.32], [-3.2, .56, .02, -.36]], INK).hull([[-1.7, .3, .56, .3], [-1.1, .7, 1.02, .4], [-.3, .82, 1.32, .4], [.6, .8, 1.3, .4], [1.4, .56, .96, .4], [1.9, .26, .6, .4]], GLASS, DEEP).hull([[.1, .84, 1.35, .4], [.32, .84, 1.35, .4]], CREAM)
-    for (const z of [-2, 2]) k.hull([[z - 1.05, .16, .1, -.3], [z - .7, .36, .34, -.44], [z, .42, .46, -.4], [z + .7, .36, .36, -.44], [z + 1.15, .14, .12, -.26]], T[0], T[1], 1.24)
-    k.hull([[-3.08, .2, .16, -.14], [-2.94, .24, .2, -.18]], 0xffe9a0, 0xffe9a0, 1.24).hull([[3.08, .16, .16, -.12], [3.2, .12, .12, -.1]], RED, RED, 1.24).fin([[0, 1.5], [1.05, 2.7], [1.05, 3.3], [0, 3.1]], { x: 1.24, tilt: .5, y: .25, h: .12 }).fin([[.8, 2.42], [1.07, 2.7], [1.07, 3.34], [.8, 3.26]], { x: 1.24, tilt: .5, y: .25, h: .16, top: CREAM, bot: CREAM }).pipe(3.5, .2, -.06, .38, .5)
+  Halcyon(mat, T) { // a sharp little wedge of the 1980s, though no real one: a flat nose with its lights popped up, a cabin of straight panes, slats over the back window, a stripe down each side and two short fins
+    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0xaef4ff, side = ([a, t, z]) => [t, a, z], O = T[2]
+    const wedge = (o, w, top, bot = top) => k.b.slab(o, 0, w * 2, top, bot, side) // an outline of [height, z], as wide as it says
+    const cabin = (z, y, w, c) => { // from [front, front of the roof, back of the roof, back], [below, above], [half width below, above], [screen, sides, roof, back]
+      const P = s => [[s * w[0], y[0], z[0]], [s * w[1], y[1], z[1]], [s * w[1], y[1], z[2]], [s * w[0], y[0], z[3]]], [l, r] = [P(-1), P(1)]
+      k.b.poly(l, c[1]).poly(r, c[1]).poly([l[0], r[0], r[1], l[1]], c[0]).poly([l[1], r[1], r[2], l[2]], c[2]).poly([l[2], r[2], r[3], l[3]], c[3]) }
+    wedge([[-.5, -3.1], [-.3, -3.55], [-.12, -3.5], [.28, -1.1], [.42, 1.2], [.4, 3.2], [.24, 3.4], [-.4, 3.3], [-.5, 2.9]], 1.3, T[0], T[1])
+    wedge([[-.52, -3.15], [-.36, -3.6], [-.26, -3.6], [-.26, 3.42], [-.52, 3.3]], 1.33, INK)
+    wedge([[-.1, -3.3], [.02, -3.1], [.02, 3.38], [-.1, 3.38]], 1.32, O).slab([[-.5, -3.35], [.5, -3.35], [.36, -1.2], [-.36, -1.2]], 0, .03, CREAM, CREAM, ([x, y, z]) => [x, y + .1 + (z + 3.5) * .167 - .2, z])
+    cabin([-1.35, -.35, .75, 2.5], [.24, 1.02], [1.16, .78], [DEEP, GLASS, T[0], INK]); cabin([-1.1, -.42, .1, .3], [.3, .98], [1.2, .81], [DEEP, GLASS, T[0], T[0]])
+    for (const z of [.95, 1.3, 1.65, 2]) k.b.slab([[-.8, z], [.8, z], [.86, z + .2], [-.86, z + .2]], 1.06 - (z - .75) * .43, .06, T[0], T[1])
     mirror(s => {
-      const wing = new Build().slab(flip([[0, -.7], [2.1, .1], [2.1, .75], [0, .8]], s), 0, .12, T[0], T[2]).slab(flip([[1.8, 0], [2.14, .1], [2.14, .8], [1.8, .8]], s), 0, .16, CREAM).mesh(mat); wing.position.set(s * 1.15, -.24, .1)
+      k.b.slab(flip([[.62, -2.75], [1.12, -2.75], [1.12, -2.3], [.62, -2.3]], s), .16, .22, T[0], T[1]).slab(flip([[.66, -2.8], [1.08, -2.8], [1.08, -2.74], [.66, -2.74]], s), .17, .16, 0xffe9a0).slab(flip([[.5, 3.36], [1.2, 3.36], [1.2, 3.46], [.5, 3.46]], s), .2, .16, RED)
+      for (const z of [-2, 2]) k.b.slab([[-.5, z - .6], [-.1, z - .56], [.06, z - .3], [.06, z + .3], [-.1, z + .56], [-.5, z + .6]], s * 1.33, .04, INK, INK, side)
+    })
+    k.fin([[0, 2.3], [.5, 2.95], [.5, 3.45], [0, 3.35]], { x: 1.14, tilt: .35, y: .36, h: .1 }).fin([[.36, 2.78], [.52, 2.95], [.52, 3.48], [.36, 3.44]], { x: 1.14, tilt: .35, y: .36, h: .14, top: CREAM, bot: CREAM }).pipe(3.6, .16, -.12, .38, .4)
+    mirror(s => {
+      const wing = new Build().slab(flip([[0, -.7], [2.1, .1], [2.1, .75], [0, .8]], s), 0, .12, T[0], T[2]).slab(flip([[1.8, 0], [2.14, .1], [2.14, .8], [1.8, .8]], s), 0, .16, CREAM).mesh(mat); wing.position.set(s * 1.2, -.24, .1)
       k.surf.push({ m: wing, move: f => { wing.scale.x = Math.max(.02, 1 - (f.gear ?? 1)) } }) // out as the wheels go in
       for (const z of [-2, 2]) {
         const wheel = new Build(), ring = (r, w, c) => wheel.slab(Array.from({ length: 10 }, (_, i) => [Math.sin(i * .6283) * r, Math.cos(i * .6283) * r]), 0, w, c, c, ([x, y, z]) => [y, x, z]); ring(.45, .3, 0x242133); ring(.27, .34, CREAM); ring(.1, .38, T[2])
-        const m = wheel.mesh(mat), glow = new Build().slab(Array.from({ length: 8 }, (_, i) => [Math.sin(i * .7854) * .52, Math.cos(i * .7854) * .52]), 0, .08, GLOW).mesh(mat); m.rotation.order = 'YXZ'; m.position.set(s * 1.26, -.5, z); glow.position.set(s * 1.24, -.5, z); glow.visible = false; let turned = 0
+        const m = wheel.mesh(mat), glow = new Build().slab(Array.from({ length: 8 }, (_, i) => [Math.sin(i * .7854) * .52, Math.cos(i * .7854) * .52]), 0, .08, GLOW).mesh(mat); m.rotation.order = 'YXZ'; m.position.set(s * 1.24, -.5, z); glow.position.set(s * .95, -.56, z); glow.visible = false; let turned = 0
         k.surf.push({ m, move: f => { const g = f.gear ?? 1; m.position.y = -.5 + (1 - g) * .52; m.scale.setScalar(.6 + g * .4); turned -= (f.landed ? f.v ?? 0 : 0) * DT / .45; m.rotation.set(turned % 6.2832, z < 0 ? -(f.wheel ?? 0) * .45 : 0, 0) } }, { m: glow, move: f => { glow.visible = !(f.gear > .4) && f.fan > .1 } })
       }
     })
