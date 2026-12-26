@@ -43,7 +43,7 @@ async function keys() {
   await p.click('#t-settings'); ok('settings open without in-game items', await p.locator('#m-sound').isVisible() && !await p.locator('#m-restart').isVisible() && !await p.locator('#m-ride').isVisible()); await p.screenshot({ path: S + 'settings.png' })
   await p.click('#m-close'); await p.click('#t-make'); await p.click('#t-start'); await p.locator('#t-pick label').nth(0).click(); await p.click('#t-play')
   ok('mouse starts the twin jet', await g(() => !game.title && !game.f.tank && game.f.landed && game.f.speed === 0))
-  ok('engines lit, standing on the wheels', await g(() => { game.step(); let gear = 0, cold = 0; game.jet.traverse(o => { if (o.userData.gear && o.visible) gear++; if (o.material?.isShaderMaterial && !o.visible) cold++ }); return gear === 1 && !cold }))
+  ok('engines lit, standing on the wheels', await g(() => { game.step(); let gear = 0, cold = 0; game.jet.traverse(o => { if (o.userData.gear && o.visible) gear++; if (o.material?.isShaderMaterial && !o.material.uniforms.k && !o.visible) cold++ /* k: the vapour, unseen until a hard turn */ }); return gear === 1 && !cold }))
   await p.reload(); ok('last vehicle is picked next time', await p.locator('[name=pick]').nth(0).isChecked())
 }
 async function pad() {
