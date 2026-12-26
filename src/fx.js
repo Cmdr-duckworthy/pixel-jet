@@ -170,7 +170,7 @@ export function shards(b, vel) { // glass out of every side of a building
 const few = n => Math.ceil(n * (1 - detail.level * .2)) // less of everything on a slow device
 export const glare = { k: 0 } // how white the screen is from the flash of the Tsar Bomba
 const VAST = 600 // a blast bigger than this is the Tsar Bomba's, see tsar.js
-const embers = [] // burning ground left by explosions
+export const embers = [] // burning ground left by explosions
 export let shake = 0
 export const jolt = n => { shake = Math.max(shake, n) }
 export const guest = { p: null, hit: 0 } // a visitor's ship, which is nobody's enemy: it only wants to know that it was shot at
@@ -537,25 +537,40 @@ export function stepTrail(o, look, f, on, cam = ear) { // a friend's: only made 
 }
 export function dropTrail(o) { for (const r of o.ribbons ?? []) { r.o.removeFromParent(); r.o.geometry.dispose(); r.o.material.dispose() } o.ribbons = null }
 function stepRibbons(f, alive, cam, ribbons, look, pull = alive && !f.landed && f.pos.y < 4e4 ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0) {
-  const plain = look.name === 'Vapour', cols = tints(look), end = ribbons !== tip && f.spec?.tip; laid++
+  const plain = look.name === 'Vapour', { high } = look, cols = tints(look), end = ribbons !== tip && !high && f.spec?.tip, still = high && look.wait; laid++
   if (end) ribbons.forEach((r, i) => r.at.set(i ? end[0] : -end[0], end[1], end[2]))
   for (const r of ribbons) {
-    const LEN = r.pts.length, head = r.pts.pop(); r.pts.unshift(head)
+    const LEN = r.pts.length, head = still ? r.pts[0] : r.pts.pop(); if (!still) r.pts.unshift(head)
     head.p.copy(r.at).applyQuaternion(f.q).add(f.pos); head.a = pull; head.n = Math.floor(laid / 3)
     if (!(r.o.visible = r.pts.some(p => p.a > 0))) continue
     const pa = r.o.geometry.attributes.position, ca = r.o.geometry.attributes.color
     for (let i = 0; i < LEN; i++) {
       const e = r.pts[i], n = r.pts[Math.min(i + 1, LEN - 1)], b = r.pts[Math.max(i - 1, 0)], t = i / LEN
       v.subVectors(b.p, n.p); w.subVectors(cam, e.p); v.cross(w)
-      const l = v.length(); v.multiplyScalar(l > 1e-4 ? (plain ? .13 + t * .3 : .26 + t * .5) * r.wide / l : 0)
+      const l = v.length(); v.multiplyScalar(l > 1e-4 ? (high ? .5 + t * 2.6 : plain ? .13 + t * .3 : .26 + t * .5) * r.wide / l : 0)
       pa.setXYZ(i * 2, e.p.x + v.x, e.p.y + v.y, e.p.z + v.z); pa.setXYZ(i * 2 + 1, e.p.x - v.x, e.p.y - v.y, e.p.z - v.z)
-      const a = e.a * (1 - t) ** 1.2 * .85; const k = cols[look.fire ? Math.min(cols.length - 1, i >> 2) : e.n % cols.length]
+      const a = e.a * (1 - t) ** 1.2 * .85 * (high ? Math.min(1, i / 2) : 1); const k = cols[look.fire ? Math.min(cols.length - 1, i >> 2) : e.n % cols.length]
       ca.setXYZW(i * 2, k.r, k.g, k.b, a); ca.setXYZW(i * 2 + 1, k.r, k.g, k.b, a)
     }
     pa.needsUpdate = ca.needsUpdate = true
   }
 }
-export function clearRibbons() { for (const r of [...ribbons, ...tip]) for (const p of r.pts) p.a = 0 }
+// High up, where it is cold, every engine leaves a long white line that takes a while to fade. A new point every seventh step is enough for something so long, and in between the newest one follows the jet
+const COLD = 950, white = new THREE.Color(), LINE = { name: 'High', high: true, c: [0xffffff] }, lines = Array.from({ length: 4 }, () => ({ of: null, r: null, n: 0, last: new THREE.Vector3() }))
+export const highAir = (p, v) => p.y > COLD && p.y < HIGH && v.lengthSq() > 8100
+function stepHigh(me, cam) {
+  const up = [...(me && highAir(me.pos, me.vel) ? [me] : []), ...(detail.saver ? [] : foes.filter(e => !e.ground && e.hp > 0 && e.o && highAir(e.p, e.v)))].slice(0, lines.length)
+  for (const l of lines) if (l.of && !up.includes(l.of) && !l.r[0].pts.some(p => p.a > 0)) l.of = null
+  for (const o of up) if (!lines.some(l => l.of === o)) { const l = lines.find(l => !l.of); if (l) { l.of = o; l.r ??= pair(100, [1.2, 0, 7]); l.last.copy(o.pos ?? o.p) } }
+  tints(LINE)[0].copy(white.setScalar(.35 + .65 * clock.dim))
+  lines.forEach((l, i) => {
+    if (!l.of) return; LINE.wait = (l.n = (l.n + 1) % 7) !== 0
+    const p = l.of.pos ?? l.of.p; if (l.last.distanceTo(p) > 60 + (l.of.vel ?? l.of.v).length() * .3) for (const r of l.r) for (const e of r.pts) e.a = 0; l.last.copy(p)
+    stepRibbons({ pos: p, q: l.of.q ?? l.of.o.quaternion }, true, cam, l.r, LINE, up.includes(l.of) ? .9 : 0)
+  })
+}
+export const highLines = () => lines.filter(l => l.of).length
+export function clearRibbons() { for (const l of lines) for (const r of l.r ?? []) for (const p of r.pts) p.a = 0; for (const r of [...ribbons, ...tip]) for (const p of r.pts) p.a = 0 }
 
 // The black box plays in the real world: whatever is in the air waits, and what the replay stirred up is gone afterwards
 export function clearAir() { hooks.settle?.(); flare.fill(0); heart.w = held.t = 0; for (const p of [chunksPool, glow, puffs, tower]) for (const e of p.v) e.life = 0; for (const e of shots) e.life = 0; for (const e of shells) e.o.visible = false; embers.length = 0; clearRubble(); clearRibbons(); shake = 0 }
@@ -634,9 +649,11 @@ export function stepFx(dt, f, alive, firing, cam, gun = f.mount) {
   for (let i = embers.length; i--;) {
     const e = embers[i]; e.t -= dt; if (e.t <= 0) { embers.splice(i, 1); continue }
     if (e.big && Math.random() < few(4) * .035) puffs.add(e.p.x + R(8), e.p.y + 10, e.p.z + R(8), 6 + R(1.5), 22 + R(4), 4 + R(1.5), { size: 7 * e.big, end: 26 * Math.min(1.6, e.big), life: 8 + Math.random() * 3, color: Math.random() < .5 ? 0x4a4258 : 0x5a5070, drag: .06, spin: 0 }) // a column the wind leans over, seen from far off
+    if (!detail.saver && Math.random() < .12) glow.add(e.p.x + R(14), e.p.y + 4, e.p.z + R(14), 5 + R(6), 13 + R(5), 3 + R(6), { size: .5 + Math.random() * .5, life: 2.5 + Math.random() * 2, color: Math.random() < .5 ? 0xf08a50 : 0xffe9a0, drag: .25 }) // sparks the wind carries off
     if (Math.random() < .22) fire(e.p.x + R(12), e.p.y + 2, e.p.z + R(12), 3, 3.5, .7)
     if (Math.random() < .3) smoke(e.p.x + R(8), e.p.y + 6, e.p.z + R(8), 6, 4.5, 0x5a5070, 16)
   }
   stepRubble(dt); stepFling(dt, smoke); stepWaves(dt); stepWear(dt, smoke, fire)
   chunksPool.step(dt, cam); glow.step(dt, cam); puffs.step(dt, cam); tower.step(dt, cam); hooks.cloud?.(dt, cam); stepRibbons(f, alive && !f.tank, cam, ribbons, wearing.trail); stepRibbons(f, alive, cam, tip, VAPOUR, alive && !f.tank && cam.distanceTo(f.pos) > 5 ? vapour(f) : 0) // not from the seat, they would run through the pilot's head
+  stepHigh(alive && !f.tank && !f.spec.prop && !f.spec.rocket ? f : null, cam)
 }

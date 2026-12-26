@@ -1,0 +1,30 @@
+// Air and depth: what the shaders are told, what is on the glass, trails high up, tyre smoke, and that power saver turns the costly part off. Run after npx vite build
+import { createRequire } from 'module'
+const { chromium } = createRequire('/opt/node-tools/')('playwright')
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, x); if (!v) fail++ }
+const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.on('pageerror', e => ok('no page error', false, e.message)); p.on('console', m => m.type() === 'error' && ok('no console error', false, m.text().slice(0, 600)))
+await p.addInitScript(() => { window.requestAnimationFrame = f => { window.next = f; return 1 } })
+await p.goto(`file://${process.env.HOME}/jet/dist/index.html`, { timeout: 90000 }); await p.waitForTimeout(1500)
+await p.evaluate(() => { game.auto = false; game.play(0); game.airborne(); game.weather.hold = 0; game.quest.hold = true; game.turnSeason(4)
+  window.run = (n, k) => { k && game.keys.add(k); for (let i = 0; i < n; i++) game.step(); k && game.keys.delete(k) }
+  window.at = (x, y, z, h, c) => { const v = () => game.f.pos.clone().set(x, y, z); game.setClock(c); game.f.reset(v(), h); run(120); game.f.reset(v(), h); game.f.throttle = .6; game.setClock(c); run(20); game.draw() }
+  window.hud = () => { const c = document.getElementById('hud'), d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height * .6)).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n } })
+const g = f => p.evaluate(f), shot = n => p.screenshot({ path: `${process.env.HOME}/shots/air-${n}.png` })
+ok('by day the clouds throw shadows, with no mist and no shafts', await g(() => { at(100, 220, -1300, 0, 600); return game.mood[1] > .4 && game.mood[4] < .001 && game.shaft.z === 0 }))
+ok('at dawn mist lies in the low places', await g(() => { at(0, 140, 1400, 0, 525); return game.mood[4] > .01 })); await shot('dawn')
+ok('the jet cuts through it when it is low', await g(() => { at(0, 50, 1500, 0, 525); run(60); game.draw(); return game.mood[11] > 0 && Math.hypot(...game.mood.slice(12, 15)) > .9 })); await shot('cut')
+ok('a low sun throws shafts', await g(() => { at(100, 120, 500, -.53, 60); return game.shaft.z > .1 })); await shot('sun')
+await g(() => { at(2600, 40, 3000, -.53, 340); game.fx.explode(game.f.pos.clone().set(2300, 20, 2400), 60, false); run(3); game.draw() }); await shot('sea')
+ok('hot air behind the burner', await g(() => { at(0, 300, 0, 0, 600); game.f.throttle = 1; run(30); game.draw(); return game.heatAir[0].w > 1 }))
+const high = await g(() => { at(0, 600, 0, 0, 600); run(60); const a = game.fx.highLines(); at(0, 2500, 0, 0, 600); run(120); game.draw(); return [a, game.fx.highLines()] }); ok('long white lines high up, none low down', high[0] === 0 && high[1] === 1, high); await shot('high')
+const wet = await g(() => { at(100, 170, -2000, 0, 600); game.soaked.k = 0; game.weather.hold = 1; let i = 0; while (game.soaked.k < 1 && i++ < 60) { run(60); game.f.pos.set(100, 170, -2000); game.draw() } game.weather.hold = 0; const full = i; game.f.pos.set(100, 170, -2000); run(60); game.draw(); return [full, game.mood[5]] }); ok('a storm soaks the streets in about half a minute', wet[0] > 20 && wet[0] < 45 && wet[1] > .9, wet); await shot('wet')
+const glass = await g(() => { game.act('KeyC'); at(0, 300, 0, 0, 600); run(60); game.draw(); const plain = hud(); game.weather.hold = 1; run(30); game.draw(); const rain = hud(); game.weather.hold = 0; run(30); game.fx.player.hp = 25; game.draw(); const crack = hud(); game.fx.player.hp = 100; at(0, 4300, 0, 0, 600); const frost = hud(); return [plain, rain, crack, frost] })
+ok('rain, cracks and frost on the glass', glass.slice(1).every(n => n > glass[0] + 30), glass); await shot('frost')
+await g(() => { game.act('KeyC'); at(0, 300, 0, 0, 600) })
+const down = await g(() => { const f = game.f; f.reset(f.pos.clone().set(0, 24, -60), 0); f.vel.set(0, -5, -80); f.speed = 80; f.throttle = 0; f.wheels = true; f.gear = 1; let i = 0, n = 0; while (!f.landed && i++ < 400) { n = game.fx.spraying(); game.step() } game.draw(); return [f.landed && f.pos.y < 25, f.speed | 0, game.fx.spraying() - n, f.pos.y] }); ok('tyre smoke on touching down', down[0] && down[1] > 45 && down[2] > 8, down); await shot('touch')
+const set = (id, on) => p.evaluate(([id, on]) => { const e = document.getElementById(id); e.checked = on; e.onchange({ target: e }) }, [id, on])
+await set('m-saver', true); ok('power saver: no shadows, mist, shafts, shimmer or lights on the water', await g(() => { const off = () => game.mood[1] + game.mood[4] + game.mood[6] + game.shaft.z + game.heatAir[0].w + game.heatAir[1].w === 0; at(100, 120, 500, -.53, 60); const a = off(); at(0, 140, 1400, 0, 525); return a && off() })); await set('m-saver', false)
+await set('m-calm', true); ok('calmer effects: nothing shimmers', await g(() => { at(0, 300, 0, 0, 600); return game.heatAir[0].w === 0 })); await set('m-calm', false)
+ok('late pictures: the costly three go first, shadows stay', await g(() => { game.detail.level = 2; at(100, 120, 500, -.53, 60); const r = game.shaft.z + game.heatAir[0].w + game.mood[6] === 0 && game.mood[1] > 0; game.detail.level = 0; return r }))
+console.log('failures', fail); await b.close()

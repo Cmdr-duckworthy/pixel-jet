@@ -84,7 +84,8 @@ export const BANK = 1, CLIMB = .42 // how far a steady plane leans, and how stee
 // What the engine is really giving: the burner lights at once for a kick, wherever the lever is by then
 export const burn = f => f.kick > 0 ? 1 : f.throttle
 // 0 to 1, how hard the pull is for the air around it to turn to mist: a tight turn, or the nose swung off the flight path
-export const vapour = f => f.barrel > 0 || f.landed || !f.spec?.vector ? 0 : clamp(Math.max((f.g - 5) / 4, f.flip ?? 0, f.loose ?? 0), 0, 1) * clamp(((f.vel?.length() ?? 0) - 20) / 40, 0, 1)
+// Every jet draws wisps in a firm turn and a thick cloud in a hard one
+export const vapour = f => f.barrel > 0 || f.landed || !f.spec || f.spec.prop || f.spec.rocket || f.spec.ship || f.spec.foot ? 0 : clamp(Math.max((f.g - (f.spec.vector ? 5 : 4)) / 4, f.flip ?? 0, f.loose ?? 0), 0, 1) * clamp(((f.vel?.length() ?? 0) - 20) / 40, 0, 1)
 const angles = new Euler(0, 0, 0, 'YXZ')
 
 export class Flight {

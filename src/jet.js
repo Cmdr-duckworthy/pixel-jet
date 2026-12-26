@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { scene, NOISE } from './render.js'
+import { scene, clock, NOISE } from './render.js'
 import { JETS, DT, EDGE, burn, vapour } from './flight.js'
 import { cricket, lantern, salamander } from './trio.js'
 import { shrike, SHRIKE } from './shrike.js'
@@ -30,11 +30,11 @@ const PATTERN = `
 #endif
 `
 export const makeMat = color => {
-  const u = { kind: { value: -1 }, lit: { value: 1 }, paintA: { value: new THREE.Color() }, paintB: { value: new THREE.Color() }, paintC: { value: new THREE.Color() } }
+  const u = { hot: { value: 0 }, kind: { value: -1 }, lit: { value: 1 }, paintA: { value: new THREE.Color() }, paintB: { value: new THREE.Color() }, paintC: { value: new THREE.Color() } }
   const mat = new THREE.MeshLambertMaterial({ color,vertexColors: true, side: THREE.DoubleSide, flatShading: true, emissive: 0x34344a })
   mat.coat = u
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skin;varying vec4 vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin=skin;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSkin;uniform float kind,lit;uniform vec3 paintA,paintB,paintC;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>' + PATTERN).replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // marks pixels for the ink outline') }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSkin;uniform float hot,kind,lit;uniform vec3 paintA,paintB,paintC;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>' + PATTERN + '\nif(hot>0.)totalEmissiveRadiance+=vec3(1.,.36,.09)*hot*smoothstep(1.,6.,vSkin.z);').replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // marks pixels for the ink outline') }
   return mat
 }
 const mat = makeMat(0xffffff)
@@ -142,11 +142,11 @@ function fighter(mat) {
   return { body, surf, pylons, flames: [[-.76, 5.35, .85], [.76, 5.35, .85]], low: -.17 }
 }
 // Exhaust: white core, gold sheath, orange tail that breaks into dither
-const flameMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xffe9a0', '0xf08a50')), ionMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xcbe8ff', '0x4f8cff')), plumMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xffb8f0', '0xa858f0')) // blue for the space thruster, purple for the Shrike everywhere
-function flame(core, sheath, tail) { return {
-  vertexShader: 'varying vec3 n,e;varying float k;void main(){k=position.z;vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
-  fragmentShader: `varying vec3 n,e;varying float k;${NOISE}
-  void main(){float f=abs(dot(normalize(n),normalize(e)))-k*.12;if(bayer(gl_FragCoord.xy)>(3.6-k)*.75)discard;
+const flameMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xffe9a0', '0xf08a50', true)), ionMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xcbe8ff', '0x4f8cff')), plumMat = new THREE.ShaderMaterial(flame('0xfffdf5', '0xffb8f0', '0xa858f0')) // blue for the space thruster, purple for the Shrike everywhere
+function flame(core, sheath, tail, air) { return { // air: a burner in air, with a row of shock diamonds. The flame grows wider as the burner opens, see pose(), and that is how it knows
+  vertexShader: 'varying vec3 n,e;varying float k,ab;void main(){k=position.z;ab=smoothstep(.85,1.03,length(modelMatrix[0].xyz));vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
+  fragmentShader: `varying vec3 n,e;varying float k,ab;${NOISE}
+  void main(){float f=abs(dot(normalize(n),normalize(e)))-k*.12;${air ? 'if(k>.2)f+=ab*(.62-1.5*abs(fract(k*1.05)-.5))*(1.-k*.16);' : ''}if(bayer(gl_FragCoord.xy)>(3.6-k)*.75)discard;
   gl_FragColor=vec4(f>.52?hex(${core}):f>.22?hex(${sheath}):hex(${tail}),1.);}`,
 } }
 // Gripen: after a three-view drawing. One engine, box intakes beside the seat with the canards on their shoulders, a notch in the wing's front edge and rails on the tips.
@@ -709,7 +709,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
       .slab([[Math.min(-.35, top - .1), z - .3], [Math.min(-.35, top - .1), z + .5], [axle + r * .7, z + .4], [axle + r * .7, z - .2]], s * (x + (x ? .3 : .26)), .07, LIT, MID, ([x, y, z]) => [y, x, z]) // door
     for (const dx of twin ? [-twin, twin] : [0]) for (const dz of tandem ? [-tandem, tandem] : [0]) { wheel(foot + dx, z + dz, r, w, 0x242133, 0x303048); wheel(foot + dx, z + dz, r * .45, w + .06, MID, LIT) }
   }
-  const mist = JETS[kind].vector && !foe ? cloud() : null; if (mist) { mist.visible = false; mist.renderOrder = 3; o.add(mist) }
+  const mist = !JETS[kind].prop && !JETS[kind].rocket && !foe ? cloud() : null; if (mist) { mist.visible = false; mist.renderOrder = 3; o.add(mist) }
   const wheels = gear.mesh(m); wheels.userData.gear = true; wheels.visible = false; o.add(wheels)
   let cold = false
   const park = on => { cold = on; for (const l of flames) l.visible = !on; for (const p of props) { p.blur.visible = !on; p.m.rotation.z = .4 } } // parked: engines cold
@@ -730,6 +730,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = l.userData.y - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
     const power = Math.max(burn(f), (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
     for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
+    m.coat.hot.value = cold || f.cut > 0 ? 0 : ab * clock.dark * (.55 + .12 * Math.sin(t * 31)) // the burner lights the tail at night
     const space = JETS[kind].orbit && f.pos.y > EDGE && !f.landed
     if (JETS[kind].rocket) for (const l of flames) { l.visible = power > .02; l.scale.multiplyScalar(f.left ? .55 : 1); l.scale.z *= 6 }
     if (JETS[kind].orbit) for (const l of flames) { l.material = JETS[kind].plum ? plumMat : space ? ionMat : flameMat; if (space) l.scale.multiply(LONGER).multiplyScalar(f.throttle < .03 && !(f.kick > 0) ? .3 : 1) }

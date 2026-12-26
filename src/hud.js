@@ -15,6 +15,7 @@ import { heat } from './heat.js'
 import { quest } from './quests.js'
 import { race } from './races.js'
 import { drawMinimap } from './minimap.js'
+import { drawCanopy } from './canopy.js'
 import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
 import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW, glare } from './fx.js'
 
@@ -251,6 +252,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   if (inside && !f.tank) sweep(f, az, t)
   if (f.tank) { if (inside) drawSight(f, aim, hd); else if (alive && !f.spec.foot) drawTank(f, hd, touch) }
   else if (inside) {
+    drawCanopy(g, f, t)
     const cab = cockpitOf(f), glass = cab.glass, low = f.vel.y < (f.gear ? -26 : -10) && agl / -f.vel.y < 2.5
     g.save(); g.translate(OX, OY); const project = p => { const q = toScreen(p); q.x -= OX; q.y -= OY; return q }, dirAt = (az, el) => project(ray(az, el))
     if (cab.figures !== false && !dark) { // heading tape

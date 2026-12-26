@@ -2,7 +2,7 @@
 // A full-size quad inside the scene then colours them, breaks the edges into dither, and writes their distance, so jets, trails and smoke pass in front and behind like anything else.
 import * as THREE from 'three'
 import { HIGH } from './flight.js'
-import { scene, camera, renderer, clock, passes, early, skyUniform, NOISE, SKY, W, H } from './render.js'
+import { scene, camera, renderer, clock, cover, passes, early, skyUniform, NOISE, SKY, W, H } from './render.js'
 
 export const sky = { marches: 0, drift: 0, flash: new THREE.Vector4(0, 0, 0, 0) } // drift: how far the wind has carried them; flash: where lightning is lighting them up, and how much
 const N = 32, SPAN = 8192 // SPAN: after this much drift everything repeats
@@ -22,12 +22,18 @@ const a = cells(4, 1), b = cells(8, 2), c = cells(13, 3), data = new Uint8Array(
 for (let z = 0, i = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, w = z / N; data[i++] = 255 * (a(u, v, w) * .65 + b(u, v, w) * .35); data[i++] = 255 * (b(u, w, v) * .45 + c(u, v, w) * .55) }
 const noise = new THREE.Data3DTexture(data, N, N, N); Object.assign(noise, { format: THREE.RGFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, needsUpdate: true })
 
+{ // the same two looks at the noise as in puff() below, as one flat picture: the shadows the clouds throw
+  const at = (x, y, z) => { const f = [x, y, z].map(k => k * N - .5); let s = 0; for (let i = 0; i < 8; i++) { const c = f.map((k, n) => Math.floor(k) + (i >> n & 1)), w = f.reduce((a, k, n) => a * (1 - Math.abs(k - c[n])), 1); s += w * data[((c[0] & N - 1) + (c[1] & N - 1) * N + (c[2] & N - 1) * N * N) * 2] } return s }
+  for (let j = 0, n = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const x = (i + .5) / 128, z = (j + .5) / 128; cover.image.data[n++] = (at(x * 2, .37, z * 2) + at(x + .5, .71, z) * .6) / 1.6 }
+  cover.needsUpdate = true
+}
+
 // Holes: a jet leaves a tunnel, an explosion a round gap, and both close over by themselves. Each is a straight piece with a width at either end that shrinks with age, so a level flight of any length is a single piece.
 // Kept in the clouds' own drifting space, made only inside a cloud, and only those in view are drawn, so clear sky costs nothing.
 const HOLES = 20, LIFE = 10, WIDE = 44
 export const holes = []
 const trails = new Map(), step = new THREE.Vector3(), go = new THREE.Vector3(), chord = new THREE.Vector3(); let now = 0
-const cloudy = ({ x, y, z }) => { // coarse and generous: is there cloud about here?
+export const cloudy = ({ x, y, z }) => { // coarse and generous: is there cloud about here?
   if (y < 430 - clock.storm * 60 || y > 800 + clock.storm * 320) return false
   const at = (size, off, row) => data[((Math.floor(((x + sky.drift) / size + off) * N) & N - 1) + row * N + (Math.floor(z / size * N) & N - 1) * N * N) * 2] / 255
   return at(4096, 0, 11) + at(8192, .5, 22) * .6 > .66 - clock.storm * .22

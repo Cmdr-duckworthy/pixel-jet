@@ -31,13 +31,23 @@ const skyNow = new Float32Array(57) // the ten colours above, then the sun's dir
 for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.sky = { value: skyNow } // every fogged material shares this one array
 export const flare = new Float32Array(8) // the light of two explosions: x, y, z and how far each reaches, 0 when there is none. Set by fx.js
 THREE.ShaderLib.lambert.uniforms.flare = { value: flare }
-THREE.ShaderChunk.lights_lambert_pars_fragment += `\nuniform vec4 flare[2];
+THREE.ShaderChunk.lights_lambert_pars_fragment += `\nuniform vec4 flare[2],mood[4];uniform sampler2D cover;
 vec3 flared(vec4 f,vec3 at,vec3 n){vec3 l=(viewMatrix*vec4(f.xyz,1.)).xyz-at;float d=length(l),k=1.-d/f.w;return k<=0.?vec3(0.):vec3(1.,.42,.14)*k*k*min(3.,f.w/d)*min(4.,f.w*.045)*(dot(n,l/d)*.5+.5);}`
 THREE.ShaderChunk.lights_fragment_end += `\n#ifdef LAMBERT
+#ifdef USE_FOG
+if(mood[0].y>0.){vec3 at=cameraPosition+vFogP;if(at.y<430.)reflectedLight.directDiffuse*=1.-mood[0].y*smoothstep(mood[0].z,mood[0].w,texture2D(cover,(at.xz+vec2(${(SUN.x / SUN.y).toFixed(4)},${(SUN.z / SUN.y).toFixed(4)})*(560.-at.y)+vec2(mood[0].x,0.))/8192.).r);}
+#endif
 if(flare[0].w>0.)reflectedLight.directDiffuse+=flared(flare[0],-vViewPosition,normal)*diffuseColor.rgb;
 if(flare[1].w>0.)reflectedLight.directDiffuse+=flared(flare[1],-vViewPosition,normal)*diffuseColor.rgb;
 #endif
 `
+// The mood of the air and the land, shared by all lit things and set by air.js. Four each: cloud shadows (how far the clouds have drifted, how dark, where a cloud begins and is whole),
+// [mist in the low places, how wet the streets are, lights on the water], where the jet cuts through the mist (x, y, z, how far behind it), and which way it flies
+export const mood = new Float32Array(16)
+THREE.ShaderLib.lambert.uniforms.mood = { value: mood }
+export const cover = new THREE.DataTexture(new Uint8Array(128 * 128), 128, 128, THREE.RedFormat); cover.wrapS = cover.wrapT = THREE.RepeatWrapping; cover.minFilter = cover.magFilter = THREE.LinearFilter // where the clouds are, from above; filled in by clouds.js
+cover.clone = () => cover // three.js would hand every material a copy of its own
+THREE.ShaderLib.lambert.uniforms.cover = { value: cover }
 export const skyUniform = { value: skyNow }
 export const FOG = 125 // how high a fog bank reaches
 // Sky colour doubles as fog colour, so terrain melts into the sky behind it.
@@ -71,6 +81,14 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 float fogD=length(vFogP);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,sky[5],smoothstep(300.,1900.,fogD)*.42); // violet air before the sky takes over
 if(fogD>fogNear)gl_FragColor.rgb=mix(gl_FragColor.rgb,skyCol(vFogP/fogD),smoothstep(fogNear,fogFar,fogD)); // what is close by need not know the sky
+#ifdef LAMBERT
+if(mood[1].x>0.){ // mist that lies in the low places: thinner with every bit of height, summed along the way to here
+  float a=cameraPosition.y/24.,b=a+vFogP.y/24.,d=b-a,sum=(abs(d)<.01?exp(-a):(exp(-a)-exp(-b))/d)*fogD*smoothstep(0.,420.,fogD);
+  if(sum>.5){vec3 at=cameraPosition+vFogP,o=at-mood[2].xyz;sum*=(at.y<.5?.4:1.)*(.75+.45*sin(at.x*.011+at.z*.004)*sin(at.z*.013-at.x*.003));
+    if(mood[2].w>0.){float back=clamp(-dot(o,mood[3].xyz),0.,mood[2].w);sum*=mix(smoothstep(12.,46.,length((o+mood[3].xyz*back).xz)),1.,back/mood[2].w);} // where a low jet has just been it is gone
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,pow(mix(sky[0],sky[6],.6),vec3(2.2)),1.-exp(-sum*mood[1].x));}
+}
+#endif
 gl_FragColor.rgb=bank(gl_FragColor.rgb,vFogP/fogD,fogD);
 #endif`
 
@@ -219,19 +237,27 @@ scene.add(sky)
 const target = new THREE.WebGLRenderTarget(W, H, {
   type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
 })
+export const heat = [0, 0].map(() => new THREE.Vector4()), shaft = new THREE.Vector4() // on the screen, set by air.js: hot air (x, y, how wide, how many pixels it bends) and the low sun (x, y, how strong)
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
   uniforms: {
     t: { value: target.texture },
-    lut: { value: lut },
+    lut: { value: lut }, time: skyTime, heat: { value: heat }, shaft: { value: shaft },
   },
   vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `precision highp sampler3D;uniform sampler2D t;uniform sampler3D lut;${NOISE}
+  fragmentShader: `precision highp sampler3D;uniform sampler2D t;uniform sampler3D lut;uniform float time;uniform vec4 heat[2],shaft;${NOISE}
+  vec2 bend(vec4 h){vec2 d=(gl_FragCoord.xy-h.xy)/h.z;float k=1.-dot(d,d);return k>0.?h.w*k*vec2(sin(gl_FragCoord.y*.7+time*23.)+sin(gl_FragCoord.y*.31-time*17.),.6*sin(gl_FragCoord.x*.6+time*19.)):vec2(0.);}
   float jet(ivec2 p){return step(abs(texelFetch(t,clamp(p,ivec2(0),textureSize(t,0)-1),0).a-.5),.02);} // jet and missiles write alpha .5
   void main(){
     ivec2 p=ivec2(gl_FragCoord.xy);
+    if(heat[0].w+heat[1].w>0.){vec2 o=vec2(0.);if(heat[0].w>0.)o+=bend(heat[0]);if(heat[1].w>0.)o+=bend(heat[1]);if(o!=vec2(0.)&&jet(p)<.5){ivec2 q=clamp(p+ivec2(floor(o+.5)),ivec2(0),textureSize(t,0)-1);if(jet(q)<.5)p=q;}}
     vec3 c=pow(clamp(texelFetch(t,p,0).rgb,0.,1.),vec3(1./2.2));
-    if(jet(p)<.5&&jet(p+ivec2(1,0))+jet(p-ivec2(1,0))+jet(p+ivec2(0,1))+jet(p-ivec2(0,1))>0.)c=vec3(.08,.07,.13);
+    if(shaft.z>0.){ // the low sun: how much of the bright sky round it this ray gets past the hills, the houses and the clouds
+      vec2 s=gl_FragCoord.xy-shaft.xy;float l=length(s),open=0.;s/=max(l,1.);
+      if(l<460.){for(int i=0;i<6;i++){float r=(float(i)+bayer(gl_FragCoord.xy))*13.;vec3 x=texelFetch(t,clamp(ivec2(shaft.xy+s*r),ivec2(0),textureSize(t,0)-1),0).rgb;open+=smoothstep(.45,.8,dot(x,vec3(.3,.6,.1)));}
+        c+=vec3(1.,.72,.4)*shaft.z*open/6.*(1.-l/460.)*smoothstep(8.,70.,l);}
+    }
+    p=ivec2(gl_FragCoord.xy);if(jet(p)<.5&&jet(p+ivec2(1,0))+jet(p-ivec2(1,0))+jet(p+ivec2(0,1))+jet(p-ivec2(0,1))>0.)c=vec3(.08,.07,.13);
     c+=(bayer(gl_FragCoord.xy)-.5)*.034;
     gl_FragColor=vec4(texelFetch(lut,ivec3(clamp(c,0.,1.)*${LUT - 1}.+.5),0).rgb,1.);
   }`,

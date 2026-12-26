@@ -187,7 +187,7 @@ console.log('kick ok')
 {
   const most = (n, i, throttle = .55) => { const f = new Flight(JETS[n]); f.pos.y = 700; f.throttle = throttle; let k = 0; for (let t = 0; t < 90; t++) { f.step({ ...idle, ...i }); k = Math.max(k, vapour(f)) } return k }
   for (const n of [4, 5]) assert(most(n, {}) === 0 && most(n, { pitch: .3 }) < .3 && most(n, { pitch: 1 }) > .6 && most(n, { pitch: 1, throttle: -1 }, 0) > .6, `vapour ${n}`)
-  assert(most(0, { pitch: 1 }) === 0 && vapour({ g: 9, vel: new Vector3(0, 0, -200) }) === 0, 'only those two'); console.log('vapour ok')
+  assert(most(0, { pitch: .3 }) < .4 && most(0, { pitch: 1 }) > .6 && most(8, { pitch: 1 }) === 0 && vapour({ g: 9, vel: new Vector3(0, 0, -200) }) === 0, 'every jet, and only jets'); console.log('vapour ok')
 }
 
 // Throttle shut with the nose held up after a flip: it falls, it does not hang there. Power, or the F-35B's hover, catches it

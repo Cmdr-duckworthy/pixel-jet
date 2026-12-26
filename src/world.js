@@ -16,13 +16,17 @@ export const gust = { value: [new THREE.Vector4(), new THREE.Vector4()] } // whe
 const time = skyTime, M = N1 + 2, at2 = (i, j) => (j + 1) * M + i + 1 // height grid has a one-vertex border for smooth normals
 const GLSL = NOISE + `
 vec3 leafCol(float h){vec3 c=mix(hex(0x5a6b3f),hex(0xc08a30),smoothstep(.24,.36,h));c=mix(c,hex(0xcc622c),smoothstep(.42,.52,h));return mix(c,hex(0xb0382e),smoothstep(.58,.7,h));}`
+const STREAK = `
+float streak(vec2 p,vec2 to,float wide){ // light from over there on the water here: only between it and whoever looks, broken into columns
+  vec2 e=cameraPosition.xz,a=to-e;float l=length(a);a/=l;vec2 o=p-e;float near=dot(o,a),far=l-near,side=(o.x*a.y-o.y*a.x)*l/max(near,1.),s=abs(side);
+  return near<0.||far<0.||s>wide?0.:smoothstep(wide,wide*.5,s)*smoothstep(wide+1500.,wide*.8,far)*step(.5,hs(vec2(floor(side/(l*.012)),floor(to.x))));}`
 
 function patch(mat, colour, attr = '') {
   mat.onBeforeCompile = s => {
     s.uniforms.time = time
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;${attr && 'attribute vec4 extra;varying vec4 vE;varying vec3 vN;'}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec4 wp4=vec4(position,1.);\n#ifdef USE_INSTANCING\nwp4=instanceMatrix*wp4;\n#endif\nvW=(modelMatrix*wp4).xyz;${attr && 'vE=extra;vN=normal;transformed.y*=1.-smoothstep(2250.,2750.,length(vW.xz-cameraPosition.xz));'}`)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float time;varying vec3 vW;${attr && 'varying vec4 vE;varying vec3 vN;'}${GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float time;varying vec3 vW;${attr && 'varying vec4 vE;varying vec3 vN;'}${GLSL}`).replace('void main() {', `${attr && STREAK}\nvoid main() {`)
       .replace('#include <color_fragment>', colour)
   }
   return mat
@@ -49,6 +53,12 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     if(tw>.993-.5*path-.06*smoothstep(4.,0.,deep))c=mix(hex(0xdbe4ee),hex(0xffe9c0),path);
     float foam=sin(-h*3.2-time*1.1+brush*7.);
     if(h>-.5-brush*.6||(h>-2.6&&foam>.93))c=hex(0xf9f4f3);
+    if(mood[1].z>0.){ // the moon, the towns and any fire, drawn out over the water in broken streaks
+      float wave=step(.5,vn(vec2(dot(p.xz,vec2(.86,-.5))/14.,dot(p.xz,vec2(.5,.86))/(lod*3.))+time*.5));vec3 l=hex(0x8f95ab)*path*wave;
+      ${CITIES.map(c => `l+=hex(0xe08a35)*streak(p.xz,vec2(${c.x}.,${c.z}.),${c.r}.)*wave;`).join('')}
+      totalEmissiveRadiance+=l*sky[12].x*mood[1].z;
+      for(int i=0;i<2;i++)if(flare[i].w>0.)totalEmissiveRadiance+=vec3(1.,.42,.14)*streak(p.xz,flare[i].xz,flare[i].w*.12)*wave*mood[1].z;
+    }
   }else{
   float a=hs(floor(p.xz/2.)),b=vn(p.xz/38.),g=(a-.5)*far,dab=vn(p.xz/vec2(9.,15.)+p.y/11.);
   float fo=vE.x+g*.05;
@@ -70,6 +80,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   if(sky[13].z>0.)wood=mix(mix(hex(0x4d6340),hex(0x7d9a4a),smoothstep(.25,.75,hue)),hex(0xf2bcc6),sky[13].y*smoothstep(.56,.62,hue));
   if(sky[13].x>0.)wood=mix(hex(0x5f5562),hex(0x3d5443),smoothstep(.4,.6,hue));
   wood=mix(wood*.42,mix(wood,hex(0x4a3b53),.45-.33*sky[13].z),smoothstep(1300.,200.,dist))*(.65+.7*clump);
+  c*=1.-.25*smoothstep(.34,.49,fo); // the edge of a wood stands in its own shade
   c=mix(c,wood,smoothstep(.47,.51,fo));
   // Violet rock in broad brush strokes
   float stroke=vn(vec2(p.x/40.+p.y/18.,p.z/40.-p.y/30.))*.6+vn(vec2(p.x/13.-p.y/7.,p.z/13.+p.y/9.))*.4;
@@ -86,10 +97,12 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     float lie=smoothstep(.8,.9,up+(stroke-.5)*.25)*smoothstep(4.,9.,h+dab*3.)*(1.-.45*smoothstep(.47,.51,fo)*(1.-clump*.5));
     c=mix(c,mix(hex(0xcbd5db),hex(0xf9f4f3),smoothstep(.3,.55,b*.6+dab*.4))*(1.+g*.06),lie*.93);
   }
+  float slick=0.;
   float cd=${CITIES.reduce((s, c) => { const d = `length(p.xz-vec2(${c.x}.,${c.z}.))`; return s ? `min(${s},${d})` : d }, '')};
   if(cd<${CITY.r + 40}.&&h>4.){
-    vec2 l=mod(p.xz,60.);bool rx=l.x<13.,rz=l.y<13.;
+    vec2 l=mod(p.xz,60.);bool rx=l.x<13.,rz=l.y<13.;slick=rx||rz?1.:.5;
     c=mix(hex(0xa89aa8)*(1.+g*.2),hex(0xf3f0f2),sky[13].x*smoothstep(.25,.45,b*.5+dab*.5));
+    c*=1.-.38*smoothstep(0.,11.,min(min(l.x-13.,60.-l.x),min(l.y-13.,60.-l.y))); // darker where the walls stand
     if(sky[12].x>0.){ // street lamps, at every other crossing and half way along
       vec2 q=mod(p.xz-6.5+15.,30.)-15.;float d=length(q);
       if(rx||rz)totalEmissiveRadiance+=hex(0xe08a35)*sky[12].x*(d<max(1.3,dist*.004)?1.6:.5*exp(-d*.16));
@@ -99,7 +112,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   }
   vec2 r=mod(p.xz-vec2(${BASE.x}.,${BASE.z}.)+${SPAN / 2}.,${SPAN}.)-${SPAN / 2}.;
   if(abs(r.y)<520.&&r.x>-40.&&r.x<215.&&h>8.){
-    float x=abs(r.x);
+    float x=abs(r.x);slick=x<24.||r.x>=62.&&r.x<200.?1.:0.;
     if(x<24.&&abs(r.y)<480.){c=hex(0x4e4a66)*(1.+g*.2);
       if(x>22.||(x<.9&&fract(r.y/36.)<.55))c=hex(0xf9f4f3);
       if(abs(r.y)>440.&&abs(r.y)<470.&&x<19.&&fract(x/5.)<.5)c=hex(0xf9f4f3);}
@@ -112,6 +125,10 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     if(abs(y-482.)<w*1.3&&x<23.&&abs(mod(x,5.)-2.5)<max(1.,w*.7))l=hex(0x7cc7c4);
     if(y>500.&&abs(mod(y,48.)-24.)<w*1.5&&x<w+step(mod(y,144.),48.)*9.)l=hex(0xfffdf5);
     totalEmissiveRadiance+=l*sky[12].x*(1.-clamp(vE.y,0.,1.))*1.5;
+  }
+  if(mood[1].y>0.){ // after rain: darker everywhere, and paved ground shines with the sky and the lamps in its puddles
+    float wet=mood[1].y,low=1.-abs(view.y)/dist,pool=slick*(.25+.75*smoothstep(.38,.62,vn(p.xz/13.)));c*=1.-wet*(.12+.4*slick);
+    c=mix(c,pow(mix(sky[0],sky[2],.6),vec3(2.2))*.75,wet*pool*low*low*.8);totalEmissiveRadiance*=1.+wet*slick*(.4+low*.8);
   }
   c=mix(c,hex(0x33283f)*(1.+g),clamp(vE.y,0.,1.)*.85);
   float pit=smoothstep(1.,1.5,vE.y+(b-.5)*.5); // burn over 1: the Tsar Bomba's pit, where nothing of what was there is left: churned earth, glassy black at the bottom
@@ -130,6 +147,7 @@ const blob = (r, y, x, z, sq, k) => { // lumpy canopy with smooth normals
 }
 const trunk = () => tint(new THREE.CylinderGeometry(.5, .8, 6, 4, 1, true).toNonIndexed().translate(0, 3, 0), 0x5b393f)
 const flat = g => g.index ? g.toNonIndexed() : g
+const deepen = g => { const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const k = .66 + .42 * clamp((p.getY(i) - 1) / 9, 0, 1); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k) } return g } // dark underneath, where a crown shades itself
 // The shadows are drawn after three has listed what to draw, so the tree can be a plainer one for just that long
 const drawShadows = renderer.shadowMap.render; renderer.shadowMap.render = (...a) => {
   const map = renderer.shadowMap, { sun } = lights, { shadow } = sun, at = sun.target.position; if (!map.needsUpdate || !a[0].includes(sun)) return // the pictures of planes in the menus have no sun
@@ -164,9 +182,9 @@ export function setDetail(l) {
   for (const c of chunks.values()) shade(c)
 }
 const shade = c => { if (c.treeMesh) c.treeMesh.castShadow = detail.level < 2; if (c.blockMesh) c.blockMesh.castShadow = detail.level < 3 }
-const farTree = new THREE.SphereGeometry(6, 5, 3).scale(1.1, .95, 1.1).translate(1, 5.6, 0); tint(farTree, 0xffffff)
+const farTree = new THREE.SphereGeometry(6, 5, 3).scale(1.1, .95, 1.1).translate(1, 5.6, 0); deepen(tint(farTree, 0xffffff))
 const treeShade = mergeGeometries([[5.4, 5.8, 0, 0], [3.6, 4.5, 4, 1.4]].map(([r, y, x, z]) => new THREE.SphereGeometry(r, 5, 4).scale(1, .88, 1).translate(x, y, z))) // what a near tree's shadow is made of: just inside the leaves, half the work
-const treeGeo = mergeGeometries([trunk(), flat(blob(5.8, 6, 0, 0, .88, 1)), flat(blob(3.9, 4.6, 4, 1.4, .85, 2))])
+const treeGeo = deepen(mergeGeometries([trunk(), flat(blob(5.8, 6, 0, 0, .88, 1)), flat(blob(3.9, 4.6, 4, 1.4, .85, 2))]))
 // Leaf dabs and a warm rim, both by world position, so crowns look painted rather than faceted
 const treeMat = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), `#include <color_fragment>
   float leafy=vn(vW.xz/1.5+vW.y/1.3)*.6+vn(vW.xz/.6-vW.y/.7)*.4;
@@ -326,7 +344,8 @@ function placeTree(c, i, fall = 0) {
 }
 const q2 = new THREE.Quaternion()
 
-const tintBlock = (c, b, n) => c.blockMesh.setColorAt(b.base + n, col.set(b.tone).multiplyScalar(.92 + hash(b.base + n, c.cx, c.cz) * .12))
+// The lowest floors get less of the sky, and more floors do where taller houses stand round about (hemmed: how many)
+const tintBlock = (c, b, n) => c.blockMesh.setColorAt(b.base + n, col.set(b.tone).multiplyScalar((.92 + hash(b.base + n, c.cx, c.cz) * .12) * (1 - .3 * Math.exp(-Math.floor(n / b.nx / b.nz) / (.7 + b.hemmed * .5)))))
 function placeBlock(c, b, n) {
   const i = n % b.nx, j = Math.floor(n / b.nx) % b.nz, k = Math.floor(n / b.nx / b.nz), v = c.edit?.blocks.get(b.base + n)
   // Dead ground-floor blocks stay as low, scorched rubble.
@@ -387,6 +406,7 @@ function build(cx, cz) {
   for (const [x, z, nx, nz, ny, tone] of AIRBASE) if (Math.floor((s.x + x) / SIZE) === cx && Math.floor((s.z + z) / SIZE) === cz) add(s.x + x, s.z + z, nx, nz, ny, tone)
   for (const h of hamlet(cx, cz)?.houses ?? []) add(h.x, h.z, 1, 1, 1, h.tone)
   if (n) {
+    for (const b of c.buildings) b.hemmed = c.buildings.filter(o => o !== b && o.ny > b.ny && Math.abs(o.x - b.x) < 75 && Math.abs(o.z - b.z) < 75).length
     c.blockMesh = new THREE.InstancedMesh(blockGeo, blockMat, n); c.blockMesh.castShadow = c.blockMesh.receiveShadow = true; c.blockMesh.customDepthMaterial = DEEP
     for (const b of c.buildings) for (let i = 0, t = b.nx * b.nz * b.ny; i < t; i++) {
       tintBlock(c, b, i); placeBlock(c, b, i); if (c.edit?.blocks.has(b.base + i)) b.alive--

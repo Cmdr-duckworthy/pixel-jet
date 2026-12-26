@@ -139,6 +139,7 @@ export const dry = () => hit({ vol: .22, dur: .04, f0: 2600, f1: 1400, type: 'ba
 export const ratchet = () => { hit({ vol: .5, dur: .035, f0: 4200, f1: 1800, type: 'bandpass', q: 3 }); hit({ vol: .3, dur: .05, f0: 900, f1: 400, type: 'bandpass', q: 4 }) }
 export const creak = k => { hit({ vol: .22 + .3 * k, dur: .3, f0: 190 + Math.random() * 90, f1: 120, type: 'bandpass', q: 14, attack: .05 }); hit({ vol: .2 * k, dur: .16, f0: 620, f1: 480, type: 'bandpass', q: 18, attack: .03, wait: .1 }) } // the frame, bending
 export const clunk = () => { hit({ vol: .65, dur: .13, f0: 1500, f1: 160, thump: 150 }); hit({ vol: .35, dur: .05, f0: 3600, f1: 2200, type: 'bandpass', q: 6 }) }
+export const chirp = () => { for (const [vol, wait] of [[.6, 0], [.45, .09]]) hit({ vol, wait, dur: .2, f0: 3400, f1: 1500, type: 'bandpass', q: 8, attack: .01 }) } // tyres that were standing still meet the runway
 export const foeGun = p => every('foeGun', .07) && hit({ p, vol: .4, dur: .09, f0: 2200, f1: 380, thump: 130, range: 300 })
 export const struck = () => hit({ vol: .8, dur: .2, f0: 2400, f1: 180, thump: 110 })
 export const whoosh = () => hit({ vol: .55, dur: .45, f0: 500, f1: 2600, type: 'bandpass', q: .9, attack: .16 })
