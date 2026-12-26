@@ -7,8 +7,15 @@ export const COURSES = [
 // Straight tunnels [x, z, height of the middle] from end to end, BORE is their radius
 export const BORES = [{ a: [-3625, 2829, 160], b: [-2920, 3305, 160] }, { a: [-6698, 768, 130], b: [-6440, 1395, 130] }], BORE = 42
 for (const t of BORES) { const x = t.b[0] - t.a[0], z = t.b[1] - t.a[1]; t.len = Math.hypot(x, z); t.dx = x / t.len; t.dz = z / t.len }
+// What the drill laser has dug, see drill.js: { a, b, d: from one end to the other and which way [x, y, z], len, r, ends: 1 when a is closed and round, 2 when b is }
+export const digs = []
 // Height of a tunnel's floor at a point inside it, or undefined. pad: how much wider to look, for steering towards a mouth
 export function bored(x, y, z, pad = 0) {
+  for (const { a, d, len, r, ends } of digs) {
+    const X = x - a[0], Y = y - a[1], Z = z - a[2], s = X * d[0] + Y * d[1] + Z * d[2]; if (s < (ends & 1 ? -r : 0) || s > len + (ends & 2 ? r : 0)) continue
+    const k = Math.max(0, Math.min(len, s)), v = [X - d[0] * k, Y - d[1] * k, Z - d[2] * k], l = v[0] ** 2 + v[1] ** 2 + v[2] ** 2; if (l >= (r + pad) ** 2) continue
+    const A = 1 - d[1] ** 2, B = v[1], C = Math.min(l, r * r * .98) - r * r; return y - (A < .02 ? 200 : (B + Math.sqrt(Math.max(0, B * B - A * C))) / A) // straight down from here to the wall
+  }
   if (x > -2800 || z < 700 || z > 3400) return
   for (const t of BORES) {
     const p = x - t.a[0], q = z - t.a[1], s = p * t.dx + q * t.dz; if (s < 0 || s > t.len) continue

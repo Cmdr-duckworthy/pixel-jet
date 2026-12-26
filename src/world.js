@@ -7,7 +7,7 @@ import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITI
 import { life, lifeAt } from './life.js'
 import { railNear } from './rail.js'
 import { sites, planted, cleared } from './farms.js'
-import { BORES, BORE, bored } from './racemap.js'
+import { BORES, BORE, bored, digs } from './racemap.js'
 import { hamlet, pointsNear, grade, clear, ready } from './roads.js'
 
 export const SIZE = 480, CELL = 16, N = SIZE / CELL, N1 = N + 1, RADIUS = 6
@@ -240,6 +240,20 @@ const key = (cx, cz) => cx + ',' + cz
 // Only the few chunks with a tunnel's mouth in them pay for looking whether a pixel is inside it
 const holed = groundMat.clone(), mouth = BORES.map(t => `{vec3 q=vW-vec3(${[t.a[0], t.a[2], t.a[1]].map(v => v.toFixed(1))}),d=vec3(${t.dx.toFixed(5)},0.,${t.dz.toFixed(5)});float s=dot(q,d);if(s>0.&&s<${t.len.toFixed(1)}&&length(q-d*s)<${(BORE - .5).toFixed(1)})discard;}`).join('')
 holed.onBeforeCompile = s => { groundMat.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('vec3 p=vW,', mouth + 'vec3 p=vW,') }; holed.customProgramCacheKey = () => 'holed'
+// And for the mouths of whatever the drill laser dug: ground and rock are left out inside any of them
+const DIG = { dN: { value: 0 }, dA: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, dB: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) } }, dugIn = new Set()
+export const hollow = (s, code) => { Object.assign(s.uniforms, DIG); return `uniform int dN;uniform vec4 dA[16],dB[16];
+bool hollow(vec3 p){for(int i=0;i<16;i++){if(i>=dN)break;vec3 q=p-dA[i].xyz,d=dB[i].xyz-dA[i].xyz;float l=length(d),s=dot(q,d)/l,e=dB[i].w;if(s<0.&&mod(e,2.)<.5||s>l&&e<1.5)continue;if(length(q-d/l*clamp(s,0.,l))<dA[i].w*.94)return true;}return false;}
+` + code }
+const dug = groundMat.clone(); dug.onBeforeCompile = s => { holed.onBeforeCompile(s); s.fragmentShader = hollow(s, s.fragmentShader).replace('vec3 p=vW,', 'if(hollow(vW))discard;vec3 p=vW,') }; dug.customProgramCacheKey = () => 'dug'
+export const hot = (x, z) => near(Math.floor(x / SIZE), Math.floor(z / SIZE)) // the volcano's own ground
+export function dig() { // digs has changed
+  DIG.dN.value = digs.length; digs.forEach((t, i) => { DIG.dA.value[i].set(...t.a, t.r); DIG.dB.value[i].set(...t.b, t.ends) }); const was = new Set(dugIn); dugIn.clear()
+  for (const t of digs) for (let s = -t.r; s <= t.len + t.r; s += t.r) for (const i of [-1, 1]) for (const j of [-1, 1]) dugIn.add(key(Math.floor((t.a[0] + t.d[0] * s + i * t.r) / SIZE), Math.floor((t.a[2] + t.d[2] * s + j * t.r) / SIZE)))
+  for (const k of new Set([...was, ...dugIn])) { const c = chunks.get(k); if (c) c.ground.material = coat(k, c.cx, c.cz) }
+}
+let caveIn = () => {}; export const dugUp = f => { caveIn = f }
+const coat = (k, cx, cz) => near(cx, cz) && !mouths.has(k) ? burnt : dugIn.has(k) ? dug : mouths.has(k) ? holed : groundMat
 // The same for the volcano: ash, a lake of lava and the streams that run down when it erupts
 export const lava = { value: new THREE.Vector2() } // how far the streams have come, 0 to 1, and how hot they are; set by volcano.js
 const burnt = groundMat.clone(), near = (x, z) => Math.hypot((x + .5) * SIZE - VOLCANO.x, (z + .5) * SIZE - VOLCANO.z) < VOLCANO.r + 340
@@ -335,7 +349,7 @@ function build(cx, cz) {
   c.edit?.craters.forEach(e => dent(c, e))
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('extra', new THREE.BufferAttribute(c.extra, 4)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N1 * N1 * 3), 3)); g.setIndex(groundIdx)
-  c.ground = new THREE.Mesh(g, mouths.has(k) ? holed : near(cx, cz) ? burnt : groundMat); c.ground.receiveShadow = true; refreshGround(c); g.computeBoundingSphere()
+  c.ground = new THREE.Mesh(g, coat(k, cx, cz)); c.ground.receiveShadow = true; refreshGround(c); g.computeBoundingSphere()
   c.group = new THREE.Group(); c.group.position.set(c.x, 0, c.z); c.group.add(c.ground)
   chunks.set(k, c)
 
@@ -413,7 +427,7 @@ export function blockAt(x, y, z) {
 }
 export function treeAt(x, y, z, pad = 0) {
   const c = chunkAt(x, z); if (!c) return null
-  for (let i = 0; i < c.trees.length; i++) { const t = c.trees[i], r = 4.6 * t.s + pad; if (Math.abs(x - t.x) < r && Math.abs(z - t.z) < r && y < t.y + 11 * t.s + pad && !c.edit?.trees.has(i)) return { c, i, t } }
+  for (let i = 0; i < c.trees.length; i++) { const t = c.trees[i], r = 4.6 * t.s + pad; if (Math.abs(x - t.x) < r && Math.abs(z - t.z) < r && y > t.y - 8 && y < t.y + 11 * t.s + pad && !c.edit?.trees.has(i)) return { c, i, t } }
   return null
 }
 export const solid = (x, y, z) => y < surface(x, z, y) || !!blockAt(x, y, z) || !!lifeAt(x, y, z)
@@ -491,7 +505,7 @@ export function smashWindows(p, r, shards) { // every building this close loses 
 // Damage to ground that is not loaded waits for it
 const later = new Map(), quiet = () => {}
 const wait = (k, f) => { if (!later.has(k)) later.set(k, []); later.get(k).push(f) }
-export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); due.length = falling.length = journal.length = pits.length = 0; life.roads.reset() }
+export function resetWorld() { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); caveIn(); dig(); due.length = falling.length = journal.length = pits.length = 0; life.roads.reset() }
 export function redo(e, onFall) { // a block or tree another player destroyed: ['b', cx, cz, block, whole building] or ['t', cx, cz, tree, direction]
   if (e[0] === 'v') return fillCrater(e[1], e[2]) // ['v', x, z]: a crater filled in
   const [kind, cx, cz, n, a] = e, k = key(cx, cz), c = chunks.get(k); if (!c) return wait(k, () => redo(e, quiet))

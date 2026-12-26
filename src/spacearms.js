@@ -17,7 +17,7 @@ const make = () => { const o = new THREE.Mesh(tube, new THREE.ShaderMaterial({ s
   vertexShader: 'varying vec3 n,e;varying float z;void main(){z=position.z;vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-m.xyz;gl_Position=projectionMatrix*m;}',
   fragmentShader: `uniform float k;varying vec3 n,e;varying float z;${NOISE}\nvoid main(){float f=abs(dot(normalize(n),normalize(e)));if(bayer(gl_FragCoord.xy)>k*(.35+f))discard;gl_FragColor=vec4(f>.62?hex(0xfffdf5):f>.3?hex(0xcbe8ff):hex(0x4f8cff),1.);}` })); o.frustumCulled = false; o.visible = false; o.renderOrder = 2; scene.add(o); return o }
 const lances = [], holes = [], fire = (f, A, ghost) => { let b = beams.find(b => b.t <= 0); if (!b) beams.push(b = { o: make() }); Object.assign(b, { f, A, ghost, t: A.beam, tick: 0, len: REACH, to: null, x: 0 }); return b }
-hooks.beam = (f, A, ghost) => { if (A.lance) return lances.push({ f, A, ghost, n: A.lance, t: 0, had: new Set() }); fire(f, A, ghost); sfx.beam(ghost ? f.pos : null); if (!ghost) { buzz(120, .8); jolt(.5) } }
+hooks.beam = (f, A, ghost) => { if (A.bore) hooks.bore(f, A, ghost); if (A.lance) return lances.push({ f, A, ghost, n: A.lance, t: 0, had: new Set() }); fire(f, A, ghost); sfx.beam(ghost ? f.pos : null); if (!ghost) { buzz(120, .8); jolt(.5) } }
 hooks.orbital = (f, A) => { // out of sight in a moment, down there seconds later
   say('BOMB AWAY'); falls.push({ x: f.pos.x + f.vel.x * .3, z: f.pos.z + f.vel.z * .3, t: 3 + Math.min(5, f.pos.y / 20000), A })
 }

@@ -335,7 +335,7 @@ export function felled(h, p, dir) {
 }
 
 // Missiles
-// Three racks of six, the last one special to the vehicle. Swapping turns a sprung reel and takes a moment, and nothing fires until it clunks home.
+// Up to four racks of six, the last ones special to the vehicle. Swapping turns a sprung reel and takes a moment, and nothing fires until it clunks home.
 // tip: colour, icon: picture on the reel, help: how far off the nose (radians) a shot may be and still bend towards an enemy, hit: hull a direct hit takes
 const ARMS = [
   { name: 'HOMING', r: 54, tip: 0, icon: 0, hit: 40, light: true },
@@ -365,18 +365,19 @@ const ARMS = [
   { name: 'NEEDLES', r: 50, tip: 1, icon: 18, hit: 400, beam: .16, lance: 14, wide: 1.2, cool: .5, reload: 2 },
   { name: 'NOVA', r: 420, tip: 2, icon: 19, hit: 2000, hole: 1.6, pull: 1500, cool: 1.5, reload: 3 },
   { name: 'TSAR', r: 1100, tip: 1, icon: 20, bombs: true, count: 1, chute: true, one: true, cool: 3, reload: 45 }, // the Tu-95V's, one at a time, see tsar.js
+  { name: 'DRILL', r: 0, tip: 1, icon: 21, hit: 20, beam: .7, bore: 34, cool: 1, reload: 3 }, // a tunnel through whatever is ahead, see drill.js
 ].map((a, id) => ({ ...a, id }))
-const LOADS = [[0, 1, 3], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17], [0], [0, 9], [18], [0], [0], [15, 16], [0], [19, 20, 21], [0, 9], [0, 8], [0, 8], [0, 9, 3], [0, 9], [0, 9, 3], [0, 9], [0, 9], [0, 9, 8], [15, 16], [15, 17, 16], [22, 23, 24], [0, 25], ...ROSTER.map(p => p.arms), [0]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
+const LOADS = [[0, 1, 3, 26], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17, 26], [0], [0, 9], [18], [0], [0], [15, 16], [0], [19, 20, 21, 26], [0, 9], [0, 8], [0, 8], [0, 9, 3], [0, 9], [0, 9, 3], [0, 9], [0, 9], [0, 9, 8], [15, 16], [15, 17, 16], [22, 23, 24, 26], [0, 25], ...ROSTER.map(p => p.arms), [0]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
 export let AMMO = LOADS[0]
 export function armFor(i) { AMMO = LOADS[i]; sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
-const racks = AMMO.map(() => Array(6).fill(true)), reloads = [0, 0, 0], SWAP = .42
+const racks = [0, 1, 2, 3].map(() => Array(6).fill(true)), reloads = [0, 0, 0, 0], SWAP = .42
 export let sel = 0, loaded = racks[0], swapping = 0
 export const reel = { pos: 0, v: 0, to: 0 }
 export function swapAmmo(dir) {
   if (AMMO.length < 2) return sfx.dry()
   sel = (sel + dir + AMMO.length) % AMMO.length; loaded = racks[sel]; reel.to += dir; reel.v += dir * 9; swapping = SWAP; sfx.ratchet(); jolt(.12); buzz(12)
 }
-export const swapTo = i => { const d = (i - sel + 4) % 3 - 1; if (i !== sel && AMMO[i]) swapAmmo(d || 1) }
+export const swapTo = i => { const L = AMMO.length, d = (i - sel + L + (L >> 1)) % L - (L >> 1); if (i !== sel && AMMO[i]) swapAmmo(d || 1) }
 export const buzz = (p, s = .35) => { rumble(p * 4, s); try { navigator.vibrate?.(p) } catch {} } // Android only; iPhones ignore it
 function stepReel(dt) {
   for (let i = 0; i < 2; i++) { reel.v += ((reel.to - reel.pos) * 420 - reel.v * 21) * dt / 2; reel.pos += reel.v * dt / 2 }

@@ -19,7 +19,7 @@ await p.evaluate(() => { game.play(0); game.auto = false; window.booms = []
 const g = (f, a) => p.evaluate(f, a), shot = async n => { await g(() => game.draw()); await p.screenshot({ path: `${process.env.HOME}/shots/a-${n}.png` }) }
 
 const names = await g(() => [0, 1, 2, 3].map(i => { game.setRide(i); return game.fx.AMMO.map(a => a.name).join(' ') }))
-ok('three weapons each, the last one special', names.join('|') === 'HOMING STRIKE CARPET|HOMING STRIKE SWARM|GUIDED SHELL MORTAR|GUIDED SHELL RAIL', names)
+ok('the special weapons are the last ones', names.join('|') === 'HOMING STRIKE CARPET DRILL|HOMING STRIKE SWARM|GUIDED SHELL MORTAR|GUIDED SHELL RAIL', names)
 
 // Carpet bomb
 await g(() => { game.setRide(0); at(-700, 220, 900) }); const level = await g(() => { game.draw(); return game.camera.getWorldDirection(game.f.pos.clone()).y }); await shot('before')

@@ -52,6 +52,6 @@ const cost = await g(() => { const f = game.f; let a = performance.now(); for (l
 // Another day, from the album
 await p.reload(); await p.waitForTimeout(500); await p.click('#t-album'); await p.waitForTimeout(400); await p.screenshot({ path: S + 'box-shelf.png' }); ok('it is on the shelf', /Test/.test(await p.textContent('#a-shelf')), await p.textContent('#a-shelf'))
 await p.click('#a-shelf button'); await p.waitForTimeout(1200); ok('plays from the main menu', await g(() => game.tape.on && game.tape.playing && game.tape.u > game.tape.from) && !await p.isVisible('#title'))
-await p.setViewportSize({ width: 390, height: 780 }); await p.waitForTimeout(400); await p.screenshot({ path: S + 'box-phone.png' }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok('Esc goes back to the main menu', await p.isVisible('#t-start') && await g(() => !game.tape.on))
+await p.setViewportSize({ width: 390, height: 780 }); await p.waitForTimeout(400); await p.screenshot({ path: S + 'box-phone.png' }); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok('Esc goes back to the main menu', await p.isVisible('#t-make') && await g(() => !game.tape.on))
 await p.click('#t-album'); await p.waitForTimeout(300); await p.click('#a-shelf button:last-child'); ok('asks before deleting', await p.isVisible('#a-flights')); await p.click('#a-shelf button:last-child'); await p.waitForSelector('#a-flights', { state: 'hidden' }).catch(() => ok('deleted', false))
 console.log('failures', fail); await b.close()

@@ -73,8 +73,8 @@ function raid(dt, f, alive) {
 export const slowRaid = () => corvus.raid ? 480 : Infinity // nobody can fight at the speed of a trip between worlds
 let seen = 0, tried = 0
 function guard(dt, f, quiet) { // over a world of theirs
-  if (!hereHeld() || !aloft(f.pos.y)) { seen = tried = 0; return }
-  const p = placeOf(sky.at, world.i); if (!quiet || quest.stage || !f.space || tried === p || (seen += dt) < 5) return
+  if (!hereHeld() || !aloft(f.pos.y)) { seen = tried = 0; if (corvus.fight && armada.on) stopArmada(); return }
+  const p = placeOf(sky.at, world.i); if (!quiet || armada.on || quest.stage || !f.space || f.pos.y > MOON + 60000 || tried === p || (seen += dt) < 5) return
   seen = 0; corvus.fight = p; encounter(f, MOON + 9000); say('CORVUS SHIPS. THIS WORLD IS THEIRS'); jolt(.2)
 }
 export function fought(won) { // the battle is over. True if it was about a world

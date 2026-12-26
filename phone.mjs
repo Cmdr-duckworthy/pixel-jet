@@ -34,7 +34,7 @@ async function touch() {
   await d.down(1, await d.at('#throttle', 0, -70)); ok('throttle slides', await d.g('game.f.throttle') > .9); await d.up(1)
   await d.down(1, await d.at('#b-missile')); await d.up(1); ok('missile', await d.g('game.fx.missileCount()') === 5)
   await d.down(1, await d.at('#b-swap')); await d.up(1); ok('tap swaps', await d.g('game.fx.sel') === 1)
-  await d.down(1, await d.at('#b-swap')); await d.move(1, await d.at('#b-swap', 0, -56)); await d.up(1); ok('flick ratchets twice', await d.g('game.fx.sel') === 0)
+  await d.down(1, await d.at('#b-swap')); await d.move(1, await d.at('#b-swap', 0, -56)); await d.up(1); ok('flick ratchets twice', await d.g('game.fx.sel') === 3) // from the second of four to the last
   await d.g("game.setRide(0)"); await run(d, 20); await pull(d, 0, -50); await run(d, 330); ok('pushing up alone leaves the throttle where it is', await d.g('game.f.landed && !game.f.throttle')); await d.up(1); await d.g("game.setRide(0)"); await run(d, 20); await d.down(1, await d.at('#throttle', 0, -40)); await d.up(1); await run(d, 330); ok('sliding the throttle up takes off', await d.g('!game.f.landed && !game.dead && game.f.pos.y > 40'), await d.g('game.f.throttle.toFixed(2)')); await d.g('game.airborne()')
   await d.p.touchscreen.tap(...Object.values(await d.rest(20))); await d.p.touchscreen.tap(...Object.values(await d.rest(20))); ok('double tap rolls', await d.g('game.f.barrel') > 0 && await d.g('game.f.barrelDir') === 1); await run(d, 90)
   // A thumb never pulls perfectly straight, so loop with the stick a little off to each side

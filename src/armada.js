@@ -9,7 +9,7 @@ import { lockedBy } from './threat.js'
 import { spawn, cast, clearFoes } from './foes.js'
 import * as sfx from './audio.js'
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, sin, cos, random, floor, PI } = Math, R = n => (random() - .5) * 2 * n, UP = V(0, 1, 0), O = V()
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { min, max, sin, cos, sqrt, random, floor, PI } = Math, R = n => (random() - .5) * 2 * n, UP = V(0, 1, 0), O = V()
 const OURS = { top: 0xe6e9f2, side: 0x9aa3b8, low: 0x5b6480, trim: 0x3f8f9c, lamp: 0x9fe8ff, fire: 0x8fdcff }, THEIRS = { top: 0x8a4a48, side: 0x5e3346, low: 0x352438, trim: 0xd9733c, lamp: 0xffb04a, fire: 0xff7a3a }
 // Each kind of ship: sections [z, half width, top, bottom] from bow to stern, what stands on it [x0, x1, y0, y1, z0, z1], where the turrets, engines and the core sit, and its hull
 const KINDS = {
@@ -37,7 +37,7 @@ const flame = new Build().loft([[0, 1, 1, -1], [1.2, .9, .9, -.9], [5, .1, .1, -
 const M = { base: inst(base, hull, COUNT), gun: inst(gunB, hull, COUNT), flame: inst(flame, light, COUNT), core: inst(ball(1, 0xffffff), light, 16), shell: inst(ball(1, 0xffffff), light, 16), bolt: inst(new Build().loft([[-9, .2, .2, -.2], [0, 1, 1, -1], [9, .2, .2, -.2]], 0xffffff), light, 64) }
 M.shell.material = new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: .28, depthWrite: false, fog: false }); for (const k of ['flame', 'core', 'bolt']) M[k].instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(M[k].instanceMatrix.count * 3).fill(1), 3)
 
-// left: how many of theirs still fly, out of total. ours: how much of the player's own fleet is left, out of 100. won: called with whether it was won, when one met by chance is over
+// near: whether the player is there. Nobody loses a ship before that. left: how many of theirs still fly, out of total. ours: how much of the player's own fleet is left, out of 100. won: called with whether it was won, when one met by chance is over
 export const armada = { on: false, met: false, haul: false, t: 0, total: 0, left: 0, ours: 100, ships: [], wait: 0, won: null, mark: { p: V(), tag: 'BATTLE' } }
 // haul: there is only one ship here, theirs, and it carries people: it has no core to shoot
 const A = armada, bolts = [], a = V(), b = V(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = V(), look = new THREE.Matrix4(), tint = new THREE.Color()
@@ -70,7 +70,7 @@ function place() { // both lines drift past each other and back again
     S.o.position.copy(S.p); S.o.quaternion.copy(S.q); if (S.side < 0 && !S.dead || !A.t) for (const e of S.parts) at(S, e.l, e.p)
   }
 }
-export const slowBattle = f => { if (!A.on || A.haul) return Infinity; const d = f.pos.distanceTo(A.c) - 1500; return 330 * (f.spec.agile ?? 1) ** .5 + max(0, d) * .9 }
+export const slowBattle = f => { if (!A.on || A.haul) return Infinity; const d = f.pos.distanceTo(A.c) - 1500; const { agile = 1 } = f.spec; return 330 * agile ** .5 + min(max(0, d) * .9, sqrt(3000 * agile * max(0, d))) } // no faster than what it can still stop from
 export function struckArmada(p) { // is a point inside a ship?
   if (!A.on) return false
   for (const S of A.ships) { if (S.dead > 6 || a.subVectors(p, S.p).lengthSq() > (S.K.long * .6) ** 2) continue; a.applyQuaternion(q.copy(S.q).invert()); for (const [x0, x1, y0, y1, z0, z1] of S.G.boxes) if (a.x > x0 && a.x < x1 && a.y > y0 && a.y < y1 && a.z > z0 && a.z < z1) return true }
@@ -83,7 +83,7 @@ function lose(S) {
 }
 function shoot(from, to, side, hit) { const d = from.distanceTo(to), i = bolts.length < 64 ? bolts.length : -1; if (i < 0) return; const v = to.clone().sub(from).normalize(), r = new THREE.Quaternion().setFromRotationMatrix(look.lookAt(O, v, UP)); for (let k = 0; k < 3 && bolts.length < 64; k++) bolts.push({ p: from.clone().addScaledVector(v, -k * 45).add(s1.set(R(3), R(3), R(3))), v, left: d + k * 45, side, hit: k ? null : hit, r }) } // three in a row, and the first one counts
 export function stepArmada(dt, f, alive) {
-  if (!A.on) return; A.t += dt; place(); const live = A.ships.filter(S => !S.dead), foesLeft = live.filter(S => S.side < 0), ours = live.filter(S => S.side > 0)
+  if (!A.on) return; A.t += dt; A.near = !A.met || f.pos.distanceTo(A.c) < 15000; place(); const live = A.ships.filter(S => !S.dead), foesLeft = live.filter(S => S.side < 0), ours = live.filter(S => S.side > 0)
   for (const S of A.ships) if (S.pops > 0 && (S.pop -= dt) <= 0) { S.pop = .16 + random() * .25; S.pops--; at(S, [R(S.K.long * .06), R(8), R(S.K.long * .45)], a); bang(a.clone(), S.K.long * (.08 + random() * .1), false) }
   for (const S of foesLeft) {
     const engines = S.parts.filter(e => e.what === 'jet' && e.hp > 0).length
@@ -105,21 +105,22 @@ export function stepArmada(dt, f, alive) {
   if (alive && near.length && (bay -= dt) <= 0) { bay = 7 / hot; if (fighters.length < 2 * hot) { const e = spawn(f, 1200); if (e) { cast(e, 64, { slow: 1.15, skill: .8 * hot, guns: true }); e.war = true; e.turn = 1.7; e.p.copy(near[0].p).add(a.set(R(40), -50, R(40))); e.d.subVectors(f.pos, e.p).normalize(); fighters.push(e) } } }
   const heavy = near.find(S => S.kind !== 'frigate' && S.parts.some(e => e.what === 'gun' && !e.out)); if (alive && heavy && heavy.p.distanceTo(f.pos) < 1800) { missile -= dt; if (missile < 1.5 && missile % .5 < dt) lockedBy(heavy.p); if (missile <= 0) { missile = 11 / hot; a.copy(heavy.p).setY(heavy.p.y + 60); foeMissile(a.clone(), b.subVectors(f.pos, a).normalize(), 'me') } }
   if (!A.met) return
-  if (!A.left) finish(true); else if (!ours.length) finish(false); else if (f.pos.distanceTo(A.c) > 45000) finish(null)
+  if (!A.left) finish(true); else if (!ours.length) finish(false); else if (!A.keep && f.pos.distanceTo(A.c) > 150000) finish(null)
   if (A.over && (A.over += dt) > 30 || A.over && f.pos.distanceTo(A.c) > 20000) { stopArmada(); A.over = 0 }
 }
 function finish(won) { if (A.over) return; A.over = .01; A.met = 'done'; A.wait = 900 + random() * 900; if (won !== null) { won ? sfx.fanfare(true) : sfx.drain(); A.won?.(won) } }
 function turret(e, S, dt, f, alive, ours) { // the player first, when they are close enough and in sight of it
   const d = e.p.distanceTo(f.pos), up = e.l[3] ? -1 : 1, me = alive && d < 1050 && (f.pos.y - e.p.y) * up > -d * .25; e.gun -= dt
   if (me) { e.to = f.pos; if (e.gun <= 0) { e.burst = (e.burst ?? 0) + 1; e.gun = e.burst % 4 ? .15 : (2.6 + random() * 1.6) / hot; a.subVectors(f.pos, e.p).addScaledVector(f.vel, d / 620).normalize(); a.x += R(.03); a.y += R(.03); a.z += R(.03); foeShoot({ p: b.copy(e.p).setY(e.p.y + up * 4).clone(), d: a.normalize().clone() }) } return }
-  if (e.gun <= 0 && ours.length) { e.gun = 3.5 + random() * 3; const T = ours[floor(random() * ours.length)]; e.to = T.p; const yes = random() < .6; shoot(e.p, at(T, [R(T.K.long * .06), R(8), R(T.K.long * .45)], b), -1, () => { if (yes) T.hp -= bite }) }
+  if (e.gun <= 0 && ours.length) { e.gun = 3.5 + random() * 3; const T = ours[floor(random() * ours.length)]; e.to = T.p; const yes = random() < .6; shoot(e.p, at(T, [R(T.K.long * .06), R(8), R(T.K.long * .45)], b), -1, () => { if (yes && A.near) T.hp -= bite }) }
 }
 // Now and then a battle is going on somewhere in space. quiet: nothing else is. far: a place to have it, ahead of the player
 export function meet(dt, f, quiet) {
   if (A.on || !quiet || !f.space) return; A.wait ||= 420 + random() * 600; if ((A.wait -= dt) > 0) return
   encounter(f); say('A BATTLE AHEAD. THE WHITE SHIPS ARE OURS')
 }
-export function encounter(f, low = 0) { a.set(0, 0, -1).applyQuaternion(f.q).setY(0).normalize(); startArmada(f.spec.guard ? 2 : 1, b.copy(f.pos).addScaledVector(a, 9000).setY(max(low, f.pos.y - 100)), true); A.over = 0; A.mark.p.copy(A.c); sfx.alarm() }
+export function encounter(f, low = 0) { const v = f.speed; a.set(0, 0, -1).applyQuaternion(f.q).setY(0).normalize(); startArmada(f.spec.guard ? 2 : 1, b.copy(f.pos).addScaledVector(a, 9000 + v * v / 3000 / (f.spec.agile ?? 1)).setY(max(low, f.pos.y - 100)), true); A.over = 0; A.keep = !!low; // a fast ship gets more room to slow down in. low: over a world, where it stays put until it is decided or they leave
+  A.mark.p.copy(A.c); sfx.alarm() }
 export const hideArmada = () => { for (const S of A.ships) S.o.visible = false; for (const o of Object.values(M)) o.visible = false }
 export function drawArmada(t) {
   if (!A.on) return; const n = { base: 0, gun: 0, flame: 0, core: 0, shell: 0, bolt: 0 }, put = (k, p, r, s, col) => { const i = n[k]; if (i >= M[k].instanceMatrix.count) return; M[k].setMatrixAt(i, m.compose(p, r, s)); if (col !== undefined) M[k].setColorAt(i, tint.set(col)); n[k]++ }
