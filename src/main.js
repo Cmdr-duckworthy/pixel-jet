@@ -97,7 +97,7 @@ import { stepNightlife, nightlife } from './nightlife.js'
 import { stepRebuild, rebuild, mendStrip } from './rebuild.js'
 import { stepWash } from './wash.js'
 import { winch, crew, toggleWinch, stepWinch, topOf, rooftop, flood, overboard } from './winch.js'
-import { stepOdd, odd } from './odd.js'
+import { stepOdd, odd, within } from './odd.js'
 import { stepSonic } from './sonic.js'
 import { parachute, down, goDown, stepDown, stopDown, eject } from './eject.js'
 import { showSet, showHangar, PARK, titleCamera, icon, turntable } from './title.js'
@@ -293,7 +293,7 @@ function setRide(i, at) { // at: { p, a } to be put there instead of at a starti
   if (party.on) i = party.ship ? 11 : racer(RIDES[i]) ? i : 0
   if (i === STRAY) morph(); if (RIDES[i]?.f.spec.rocket && (rush.on || front.on || race.home >= 0)) i = 0; if (era.on) i = era.m.ride // no use in a fight or a race
   const from = f.pos.clone(); arrive(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; painted.car = !!f.spec.car; body = ride.model.o
-  document.body.classList.toggle('tank', !!f.tank); document.body.classList.toggle('walk', !!f.spec.foot); document.body.classList.toggle('rocket', !!f.spec.rocket); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
+  document.body.classList.toggle('tank', !!f.tank); document.body.classList.toggle('walk', !!f.spec.foot); document.body.classList.toggle('rocket', !!f.spec.rocket); fx.armFor(RIDES.indexOf(ride), f); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
   if (at) { updateWorld(at.p, 0, 999); reset(at.p, at.a); if (!f.tank) { f.settle(at.a) } } else begin(from)
   if (career.on) wearIn()
 }
@@ -427,7 +427,7 @@ function parkRide(i) {
   const b = f.spec.ship && berth(dockAt(PARK)), from = stage.x; if (b) stage.set(b.x, 0, b.z); else stage.copy(PARK); if (stage.x !== from) updateWorld(stage, 0, 999)
   wasAt.copy(PARK); wasAt.y = ground(PARK.x, PARK.z) + ride.model.stand; f.reset(wasAt, Math.PI - .38)
   if (b) { f.reset(stage, b.a); f.aimYaw = f.tYaw = b.a - .5; f.point() } else if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1; if (f.spec.sit) f.q.multiply(q.setFromAxisAngle(o.set(1, 0, 0), f.spec.sit)) }
-  fx.armFor(RIDES.indexOf(ride)); fx.rearm(f); aimBombs(f, 0); ride.model.park(true); body.visible = true
+  fx.armFor(RIDES.indexOf(ride), f); fx.rearm(f); aimBombs(f, 0); ride.model.park(true); body.visible = true
 }
 // fresh: with a whole city. A room keeps its ruins for someone who joins half way
 function endless(fresh = true, run = 0) {
@@ -1004,7 +1004,7 @@ export function step() {
   moveCamera(); body.visible = (!dead || f.spec.ship && dead < 9) && (seen < .8 || f.spec.rocket) || down.jet // a ship can be seen going down
   { const on = f.spec.foot ? !dead && errand()?.say : canBoard() && !f.spec.ship ? 'Board' : !dead && !tow.ready && canName() && !canRail(f) && !canPlant(f) && 'Name this world'; if (!on || on === offered || fx.news.t <= 0 || /TAKE OFF$/.test(fx.news.text) || pad.on) { if (on && on !== offered && !pad.on) fx.say((gp.name ? 'D-PAD DOWN TO ' : 'H TO ') + (on === 'Lift home' ? 'GET A LIFT HOME' : on.toUpperCase())); offered = on } }
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
-  { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets) }
+  { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets); if (f.spec.car && !f.spec.gatling && !dead && within(f.pos)) fx.wild(f) }
     const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on && !era.on, !dead) } stepEra(DT, f, !dead && !down.on); if (era.over?.age > 3.5 && !end.open) debrief(); stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepRadio(DT, f, !dead, !rush.on); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
   stepHeat(DT, t, T, !!dead, !rush.on && !front.on && !era.on && (!net.on || net.enemies) && party.kind !== 3); stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepTow(DT, f, !dead); stepWater(DT, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && (!f.spec.ship && !f.spec.rocket || career.job)) // a ship can't get to the towns that ring
   if (career.on) careerStep()
