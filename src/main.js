@@ -213,7 +213,7 @@ function act(code) {
   if (code === 'KeyH' && !dead && canBurst(f)) return burst(f)
   if (code === 'KeyH' && canBoard()) return board()
   if (code === 'KeyH' && !dead && f.spec.heli) return toggleWinch(f)
-  if (code === 'KeyH' && !dead && f.toggleHover?.()) { sfx.clunk(); if (f.hover) sfx.whoosh(); fx.buzz(30); punch(4) }
+  if (code === 'KeyH' && !dead && f.toggleHover?.()) { sfx.clunk(); if (f.hover || f.slowly) sfx.whoosh(); fx.buzz(30); punch(4) }
   if (code === 'KeyH' && !dead && f.toggleFold?.()) { sfx.clunk(); fx.buzz(30) }
   if (code === 'KeyX') fx.swapAmmo(1)
   if (code === 'KeyZ') fx.swapAmmo(-1)
@@ -731,7 +731,7 @@ function collide() {
     else if (!f.landed && (o.y < surface(o.x, o.z, o.y) - slack || hits(o))) return !hits(o) && soft(f, o) ? bellyDown(f, ride.model) : crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.spec.heli && (f.landed || f.speed < 24)) { if (f.landed) continue; f.pos.copy(wasAt); f.vel.multiplyScalar(-.5); sfx.impact(o); fx.jolt(.3); return } // a slow brush with a wall only pushes it back
-    if (h && f.spec.car && (f.landed || f.hovering || f.slowly)) { // walls only throw it back, and it pays for what it did over 24
+    if (h && f.spec.car && (f.landed || f.slowly)) { // walls only throw it back, and it pays for what it did over 24
       const v = Math.abs(f.landed ? f.v : f.speed); if (v > 24) { fx.hurt((v - 24) * .9, f, o.clone()); punch(5) } if (v > 3) { sfx.impact(o); fx.jolt(.3) }
       f.pos.copy(wasAt); if (f.landed) f.v = -Math.sign(f.v) * Math.min(8, v * .4); else f.vel.multiplyScalar(-.4); return
     }
@@ -803,12 +803,12 @@ function fly() {
   if (f.spec.heli) return lift()
   wasAt.copy(f.pos); stepHarm(DT, f, input, !dead, ride.model)
   if (!f.space) f.limit = Infinity; if (f.landed || !f.space) stepKnack(DT, f, keys.has('Space') || !!gp.fire)
-  if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(f.spec.car ? `${gp.name || pad.on ? 'STICK UP' : 'W'} TO DRIVE, ${gp.name ? 'RIGHT STICK PRESS' : pad.on ? 'LIFT OFF' : 'H'} TO HOVER` : gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, dock ? dock.floor : aloft(f.pos.y) ? level : f.spec.car ? tread : ground); if (f.spec.car && f.speed > 10) { const c = carNear(f.pos, 3.6); if (c) { fx.explode(o.set(c.x, c.y + 1, c.z).clone(), 8, false); fx.hurt(6, f, o.clone()); f.v *= .6; punch(3) } } if (f.throttle < .1 && f.v > 20 && !dock) fx.dust(f, regolith); return }
+  if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(f.spec.car ? `${gp.name || pad.on ? 'STICK UP' : 'W'} TO DRIVE, ${gp.name ? 'RIGHT STICK PRESS' : pad.on ? 'LIFT OFF' : 'H'} TO FLY` : gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, dock ? dock.floor : aloft(f.pos.y) ? level : f.spec.car ? tread : ground); if (f.spec.car && f.speed > 10) { const c = carNear(f.pos, 3.6); if (c) { fx.explode(o.set(c.x, c.y + 1, c.z).clone(), 8, false); fx.hurt(6, f, o.clone()); f.v *= .6; punch(3) } } if (f.throttle < .1 && f.v > 20 && !dock) fx.dust(f, regolith); return }
   if (gun.on) { stepRail(DT, f, { punch }); over(); return }
   warp.seat = cockpit; if (warp.stage) { f.power(input.throttle); stepWarp(DT, f, true, jump); return void stepCome(DT, f) }
   if (stepCome(DT, f)) return void f.power(input.throttle)
   if (!net.on) stepWarp(DT, f, true, jump)
-  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && f.hovering && !aloft(f.pos.y)) { const low = Math.max(tread(f.pos.x, f.pos.z), surface(f.pos.x + f.vel.x * .15, f.pos.z + f.vel.z * .15)) + f.spec.stand + (f.wheels ? 0 : 1.5); if (f.pos.y < low && !f.wheels) { f.pos.y = low; f.vel.y = Math.max(f.vel.y, 0) } } else if (f.spec.car && !dock && !aloft(f.pos.y)) f.skim(s => { const x = f.pos.x + f.vel.x * s, z = f.pos.z + f.vel.z * s; return Math.max(tread(x, z), surface(x, z, f.pos.y), 0) + f.spec.stand + 1.5 }); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && !f.wheels && !dock && !aloft(f.pos.y)) f.skim(s => { const x = f.pos.x + f.vel.x * s, z = f.pos.z + f.vel.z * s; return Math.max(tread(x, z), surface(x, z, f.pos.y), 0) + f.spec.stand + 1.5 }); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out && !f.spec.any) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
   if (f.touch(f.spec.car && !dock && !aloft(f.pos.y) && !race.active ? tread : level)) { if (f.spec.hop) thud(); fx.hooks.feat('land'); if (dock) { fx.say(dock === yard.dock ? 'YOUR STATION' : 'HALO STATION'); if (dock === yard.dock && !career.on) spy(); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (f.space) f.throttle = 0; fx.jolt(.5); sfx.clunk(); tyres(f); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!dock) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down && !f.spec.fixed) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
@@ -867,6 +867,7 @@ function flyTo(x, y) {
   if (photo.on) input.throttle = f.landed ? -1 : f.space || f.away > 0 ? 1 : clamp((clampT(.54 + ((f.spec.cruise ?? 155) - air) * .02) - f.throttle) * 6, -1, 1) // nobody is at the controls. Otherwise it stays where the player put it
   if (f.space) { held = 0; spaceSteer(x, y); if (x || y) mark = aimed.copy(f.pos).addScaledVector(fwd, 300).addScaledVector(off.set(1, 0, 0).applyQuaternion(f.q), x * 110).addScaledVector(up.set(0, 1, 0).applyQuaternion(f.q), y * 80); if (!f.landed) return }
   if (f.landed) { held = 0; input.roll = x; input.pitch = y > .5 ? 1 : 0; return }
+  if (f.slowly) { held = 0; input.roll = x; input.pitch = y; return } // the car, too slow for its wings
   // Level axes around the way it is flying: side to the right, over straight up from the path
   const go = way.copy(f.vel).divideScalar(v), side = off.set(-go.z, 0, go.x); if (side.lengthSq() < .06) side.set(1, 0, 0).applyQuaternion(f.q); side.normalize()
   const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
