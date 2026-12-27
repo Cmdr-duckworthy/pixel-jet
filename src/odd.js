@@ -37,6 +37,8 @@ life.odd = (x, y, z) => { // only the rock is solid, not what it goes round
   const a = x - ROCK.x - bend(c), s = swell(c), b = y + 6; return (a / (ROCK.w * s)) ** 2 + (b / (ROCK.h * s)) ** 2 < 1 && (a / ROCK.tw) ** 2 + (b / ROCK.th) ** 2 > 1 ? { kind: 'rock' } : null
 }
 
+export const within = p => { const c = p.z - ROCK.z; return Math.abs(c) < 60 && ((p.x - ROCK.x - bend(c)) / ROCK.tw) ** 2 + ((p.y + 6) / ROCK.th) ** 2 < 1 } // the Halcyon gets something for it, see wild in fx.js. As secret as the rest
+
 // Two
 const HOME = [-3600, 1200], shy = { t: 99, y: 0 }
 const dish = Array.from({ length: 16 }, (_, i) => i / 16 * TAU), rim = (r, y) => dish.map(a => [Math.cos(a) * r, y, Math.sin(a) * r])
