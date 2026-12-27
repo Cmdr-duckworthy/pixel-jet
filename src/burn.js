@@ -8,7 +8,8 @@ import { planet, stuff } from './planet.js'
 import { sky } from './stars.js'
 import { career } from './career.js'
 import { nameOf, known } from './scan.js'
-import { warp, clear, come } from './warp.js'
+import { warp, clear, come, hasDrive, drawCourse } from './warp.js'
+import { card } from './railcard.js'
 import { Build } from './jet.js'
 import { hudParts, text, px, toScreen } from './hud.js'
 import { say, jolt, buzz } from './fx.js'
@@ -61,12 +62,16 @@ export function showBurn(f, dt, now, on) {
   }
 }
 
-// The worlds as points of light, in their own colours. The name shows near the nose, and a ring fills while it is held
+// What the course on the map is set for, out of l: at home the world picked there, or the way to its railgun while no light shows the way
+const aimedAt = (l, alone) => { const i = sky.at ? warp.to?.id === sky.at ? warp.to.i : 0 : alone ? 0 : card.course; return i ? l.find(o => o.i === i) ?? (!sky.at && i !== world.i && l.find(o => o.i === 'moon')) : null }
+// The worlds as points of light, in their own colours. The name shows near the nose, and a ring fills while it is held. The one the course is set for always shows, with an arrow while it is out of the picture
 export function drawBurn(f, touch, shown, alone) {
-  if (!shown || !f.spec.orbit || !f.space || f.landed || warp.stage || !clear(f)) return
+  if (!shown || !f.spec.orbit || !f.space || f.landed || warp.stage) return
+  const l = worlds(f, alone), goal = sky.at && hasDrive(f) ? null : aimedAt(l, alone); if (goal) { const on = haste.aim?.i === goal.i; drawCourse(f, touch, goal.d, goal.name, on ? haste.on ? 1 : haste.t / HOLD : 0, on && haste.dot > NEAR) }
+  if (!clear(f)) return
   const k = touch ? 2 : 1, g = hudParts.g, b = haste; nose.set(0, 0, -1).applyQuaternion(f.q)
-  for (const o of worlds(f, alone)) {
-    if (warp.to && warp.to.id === sky.at && warp.to.i === o.i) continue; a.copy(camera.position).addScaledVector(o.d, 900); const v = toScreen(a); a.applyMatrix4(camera.matrixWorldInverse); if (a.z > 0 || v.x < 4 || v.x > W - 4 || v.y < 4 || v.y > H - 4) continue
+  for (const o of l) {
+    if (o === goal || warp.to && hasDrive(f) && warp.to.id === sky.at && warp.to.i === o.i) continue; a.copy(camera.position).addScaledVector(o.d, 900); const v = toScreen(a); a.applyMatrix4(camera.matrixWorldInverse); if (a.z > 0 || v.x < 4 || v.x > W - 4 || v.y < 4 || v.y > H - 4) continue
     const x = Math.round(v.x), y = Math.round(v.y), c = '#' + o.col.toString(16).padStart(6, '0'), on = b.aim?.i === o.i && b.dot > .9; px(x - k, y - k, 2 * k + 1, 2 * k + 1, '#fffdf5'); px(x - k, y, 2 * k + 1, k + 1, c); if (!on) continue
     const r = 7 * k, part = b.on ? 1 : b.t / HOLD; for (let i = 0; i < 24; i++) { const e = i / 24 * Math.PI * 2, lit = i / 24 < part; if (lit || b.dot > NEAR && i % 2) px(Math.round(x + Math.sin(e) * r), Math.round(y - Math.cos(e) * r), k, k, lit ? '#fffdf5' : '#e8b050') }
     g.save(); g.translate(clamp(x, o.name.length * 2 * k + 3, W - o.name.length * 2 * k - 3), y + r + 4 * k); g.scale(k, k); text(o.name, 0, 0, '#e8b050', 1, true); g.restore()

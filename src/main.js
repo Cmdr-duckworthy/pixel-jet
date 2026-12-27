@@ -372,7 +372,7 @@ function board() {
 // Everyone starts at the nearest airstrip: jets lined up on the runway, tanks on the grass beside it
 const flies = f => !f.tank && !f.spec.heli && !f.spec.rocket && !f.spec.ship
 const camp = from => away.at && !!globe.i && aloft(from.y) && flies(f) ? true : career.on ? ['survey', 'field', 'scoop'].includes(career.job?.kind) || ['far', 'goods', 'trade', 'part'].includes(career.job?.kind) && !!globe.i && aloft(from.y) : !!globe.i && aloft(from.y) && flies(f) && !net.on // who starts on the far world, beside the light if there is one
-function visit(i) { if (globe.i === i) return; forgetLeft(); load(i); planet.dress(i); settleIn(); clearMeteors(); planet.planet.snap = true }
+function visit(i) { if (globe.i === i) return; forgetLeft(); load(i); planet.dress(i); settleIn(); clearMeteors(); planet.planet.snap = true; if (i && !away.at && i === card.course) card.course = 0 } // there: the course is done
 const { enter, sky: away } = stars
 const go = (id, i) => { if (id !== away.at) reached(id); travel(id, i) } // the same, and it counts as a visit
 function travel(id, i) { stay(); hush(); moths.jumped(id); planet.planet.dark = false; if (away.at !== id) { enter(id); globe.i = -1 } visit(i) } // another star, and one of its worlds

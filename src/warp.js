@@ -123,14 +123,18 @@ export function showWarp(f, now, shown) {
 // Where to point, and how far the rings are up. No words but the name: a ring that fills says the rest
 export function drawWarp(f, touch, shown) {
   warp.dot = null; if (!shown || !warp.to || warp.stage || !hasDrive(f) || f.landed || !f.space || !within(f, warp.to.id)) return
-  const k = touch ? 2 : 1, up = W < H, d = heading(), v = toScreen(a.copy(camera.position).addScaledVector(d, 900)), s = label(warp.to), col = warp.lined ? '#86f0a8' : '#e8b050', g = hudParts.g
+  drawCourse(f, touch, heading(), label(warp.to), warp.spin, warp.lined)
+}
+// A place in the sky that a course is set for, burn.js has them too. d: which way it lies, s: its name, part: how far the ring is filled, lined: the nose is on it. An arrow at the edge while it is out of the picture
+export function drawCourse(f, touch, d, s, part, lined) {
+  const k = touch ? 2 : 1, up = W < H, v = toScreen(a.copy(camera.position).addScaledVector(d, 900)), col = lined ? '#86f0a8' : '#e8b050', g = hudParts.g
   a.copy(camera.position).addScaledVector(d, 900).applyMatrix4(camera.matrixWorldInverse); const seen = a.z < 0 && v.x > 14 && v.x < W - 14 && v.y > 14 && v.y < H - 14, name = (x, y) => { const z = s.length * 2 * k + 3; g.save(); g.translate(clamp(x, z, W - z), y); g.scale(k, k); text(s, 0, 0, col, 1, true); g.restore() }
   warp.nose = null; if (!warp.seat) { // from outside the plane sits well below where its nose points, so that gets a mark of its own: bring the two together
     q.set(0, 0, -1).applyQuaternion(f.q); const n = toScreen(a.copy(camera.position).addScaledVector(q, 900)), x = Math.round(n.x), y = Math.round(n.y)
     if (q.dot(camera.getWorldDirection(a)) > 0) { warp.nose = [x, y]; for (const [u, w] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const e = 3 * k, l = 4 * k; px(x + (u > 0 ? e : u < 0 ? -e - l : 0), y + (w > 0 ? e : w < 0 ? -e - l : 0), u ? l : k, w ? l : k, col) } }
   }
   if (seen) {
-    const x = Math.round(v.x), y = Math.round(v.y), r = 8 * k; warp.dot = [x, y]; for (let i = 0; i < 28; i++) { const e = i / 28 * Math.PI * 2, on = i / 28 < warp.spin; if (on || i % 2) px(Math.round(x + Math.sin(e) * r), Math.round(y - Math.cos(e) * r), on ? k + 1 : k, on ? k + 1 : k, on ? '#fffdf5' : col) }
+    const x = Math.round(v.x), y = Math.round(v.y), r = 8 * k; warp.dot = [x, y]; for (let i = 0; i < 28; i++) { const e = i / 28 * Math.PI * 2, on = i / 28 < part; if (on || i % 2) px(Math.round(x + Math.sin(e) * r), Math.round(y - Math.cos(e) * r), on ? k + 1 : k, on ? k + 1 : k, on ? '#fffdf5' : col) }
     disc(x, y, k, '#fffdf5'); name(x, y + r + 4 * k)
   } else {
     a.copy(camera.position).addScaledVector(d, 900).applyMatrix4(camera.matrixWorldInverse); const e = Math.atan2(-a.y, a.x), x = W / 2 + Math.cos(e) * (W / 2 - (up ? 34 : 85)), y = H / 2 - 10 + Math.sin(e) * (H / 2 - (up ? 170 : 74)); for (let i = 0; i < 9; i++) { const h = (8 - i) * .5; line(x + Math.cos(e) * i - Math.sin(e) * h, y + Math.sin(e) * i + Math.cos(e) * h, x + Math.cos(e) * i + Math.sin(e) * h, y + Math.sin(e) * i - Math.cos(e) * h, col) }
