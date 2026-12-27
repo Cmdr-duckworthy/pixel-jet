@@ -21,6 +21,15 @@ export const PAINTS = [ // base, pattern colour, accent (fins and tips), pattern
   { name: 'High Roller', c: [0x2f6b56, 0xf4f1e4, 0xd9482f], kind: 11, need: ['combo', 500000], how: 'Free flight: make a 500,000 point combo' },
   { name: 'Old Legend', c: [0xb98f63, 0x6f4c38, 0x7cc7c4], kind: 6, need: ['points', 10000000], how: 'Score 10,000,000 points altogether' },
   { name: 'Undecided', c: [0xcfc6d8, 0x9fdcff, 0xffa8d0], kind: 6, shift: true, need: ['guest', 1], how: 'Not from around here' }, // see shiftPaint in jet.js
+  // The Halcyon's own, worn by nothing else: plain colours with a stripe
+  { name: 'Halcyon Red', c: [0xc63a34, 0xc63a34, 0xf4ead0], kind: 0, car: true },
+  { name: 'Halcyon Blue', c: [0x3565b0, 0x3565b0, 0xf4ead0], kind: 0, car: true },
+  { name: 'Halcyon Black', c: [0x343543, 0x343543, 0xe8b050], kind: 0, car: true },
+  { name: 'Halcyon White', c: [0xf2efe6, 0xf2efe6, 0x3565b0], kind: 0, car: true },
+  { name: 'Halcyon Green', c: [0x3f7d56, 0x3f7d56, 0xf4ead0], kind: 0, car: true },
+  { name: 'Halcyon Yellow', c: [0xf0bc42, 0xf0bc42, 0x343543], kind: 0, car: true },
+  { name: 'Halcyon Orange', c: [0xe67a35, 0xe67a35, 0x343543], kind: 0, car: true },
+  { name: 'Halcyon Teal', c: [0x2f9aa0, 0x2f9aa0, 0xe67a35], kind: 0, car: true },
 ]
 export const TRAILS = [ // colours one after another along the trail. fire: they follow its length instead
   { name: 'Vapour', c: [0xffffff] },
@@ -39,7 +48,8 @@ export const TRAILS = [ // colours one after another along the trail. fire: they
 const count = k => saved.tally?.[k] ?? 0
 export const got = l => !l?.need || count(l.need[0]) >= l.need[1]
 export const progress = l => got(l) ? '' : l.need[1] > 1 && !['mult', 'wave', 'flee'].includes(l.need[0]) ? ` (${Math.min(count(l.need[0]), l.need[1]).toLocaleString('en')} of ${l.need[1].toLocaleString('en')})` : ''
-export const worn = () => [got(PAINTS[saved.paint]) ? saved.paint ?? 0 : 0, got(TRAILS[saved.trail]) ? saved.trail ?? 0 : 0]
+export const seat = { car: false } // in the Halcyon? It keeps a paint job of its own, and until one is picked it wears what the planes wear
+export const worn = (car = seat.car) => { const p = car ? saved.coat ?? saved.paint : saved.paint, l = PAINTS[p]; return [l && got(l) && (car || !l.car) ? p : 0, got(TRAILS[saved.trail]) ? saved.trail ?? 0 : 0] }
 let dirty = false
 export function feat(k, n = 1, best = false) { // best: keep the highest instead of adding up. Returns what it unlocked
   const was = count(k), now = best ? Math.max(was, n) : was + n; if (now === was) return []

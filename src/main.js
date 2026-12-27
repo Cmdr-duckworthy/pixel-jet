@@ -61,7 +61,7 @@ import { stepAir, wet as soaked, touchdown as tyres } from './air.js'
 import * as sfx from './audio.js'
 import { drawHud, fitHud, drawName, box, scale, OY } from './hud.js'
 import { paint, shiftPaint } from './jet.js'
-import { PAINTS, TRAILS, feat, worn } from './looks.js'
+import { PAINTS, TRAILS, feat, worn, seat as painted } from './looks.js'
 import { net, join, leave, died, fired, stepNet } from './net.js'
 import { seeker, stepFoes, stepSeeker, war, spawn, spawnTank, terrain, craft } from './foes.js'
 import { heat, setHeat, stepHeat } from './heat.js'
@@ -292,7 +292,7 @@ const racer = r => !r?.f.tank && !r?.f.spec.heli && !r?.f.spec.orbit && !r?.f.sp
 function setRide(i, at) { // at: { p, a } to be put there instead of at a starting place
   if (party.on) i = party.ship ? 11 : racer(RIDES[i]) ? i : 0
   if (i === STRAY) morph(); if (RIDES[i]?.f.spec.rocket && (rush.on || front.on || race.home >= 0)) i = 0; if (era.on) i = era.m.ride // no use in a fight or a race
-  const from = f.pos.clone(); arrive(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
+  const from = f.pos.clone(); arrive(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; painted.car = !!f.spec.car; body = ride.model.o
   document.body.classList.toggle('tank', !!f.tank); document.body.classList.toggle('walk', !!f.spec.foot); document.body.classList.toggle('rocket', !!f.spec.rocket); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
   if (at) { updateWorld(at.p, 0, 999); reset(at.p, at.a); if (!f.tank) { f.settle(at.a) } } else begin(from)
   if (career.on) wearIn()
@@ -423,7 +423,7 @@ const parked = (o = f) => (o.spec?.ship ? alongside(o.pos) : baseDist(o.pos.x, o
 let title = false, dark = false // dark: lightning has cut the power
 const wasAt = new THREE.Vector3(), stage = PARK.clone() // stage: where the main menu looks
 function parkRide(i) {
-  body.visible = false; ride.model.park(false); ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o; hideShip()
+  body.visible = false; ride.model.park(false); ride = RIDES[i] ?? RIDES[0]; f = ride.f; painted.car = !!f.spec.car; body = ride.model.o; hideShip()
   const b = f.spec.ship && berth(dockAt(PARK)), from = stage.x; if (b) stage.set(b.x, 0, b.z); else stage.copy(PARK); if (stage.x !== from) updateWorld(stage, 0, 999)
   wasAt.copy(PARK); wasAt.y = ground(PARK.x, PARK.z) + ride.model.stand; f.reset(wasAt, Math.PI - .38)
   if (b) { f.reset(stage, b.a); f.aimYaw = f.tYaw = b.a - .5; f.point() } else if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1; if (f.spec.sit) f.q.multiply(q.setFromAxisAngle(o.set(1, 0, 0), f.spec.sit)) }
@@ -497,7 +497,7 @@ function careerStep() {
 setupOffice({ name: drawName, icon: (c, i) => icon(c, RIDES[i].model.o), enter: enterCareer, fly: flyJob, pick: i => { forget(); race.home = -1; career.data.at = i; write(); showShed(); setRide(i) }, look: (i, id) => { if (i === STRAY) morph(id); paint(RIDES[i].model, lookOf(i)) }, from: nameOfStray, news: () => { showCentre(); showYard(); showHall() }, map: () => openMenu('map'), leave: () => { if (title) { document.getElementById('title').classList.remove('away'); parkRide(opts.ride); titleUi.show() } } })
 const logbook = () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); openOffice('book') }
 document.getElementById('t-career').onclick = () => { putAway(saved, 'career'); save(); opened(); logbook() } // the logbook of a career that has not begun
-const dress = (p, t) => { for (const r of RIDES) paint(r.model, PAINTS[p]); fx.wearing.trail = TRAILS[t] }
+const dress = (p, t) => { for (const r of RIDES) { const car = !!r.f.spec.car; paint(r.model, PAINTS[car === painted.car ? p : worn(car)[0]]) } fx.wearing.trail = TRAILS[t] }
 fx.hooks.feat = (k, n, best) => { did(k, n); for (const l of feat(k, n, best)) { unlocked.push(l); sfx.fanfare() } }
 const unlocked = []; let shown = 0, rolling = false
 const titleUi = setupTitle({ newest, opened, onward: () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); if (career.data) enterCareer(); else openOffice('book') }, mission: flyMission, missions: () => MISSIONS.map((m, i) => ({ ...m, best: bestEra(i), o: RIDES[m.ride].model.o })), icon, swap: setRide, dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach(c => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
@@ -684,6 +684,8 @@ function outside() {
 }
 const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
 const hits = p => { const h = lifeAt(p.x, p.y, p.z); if (h?.kind !== 'balloon') return h; fx.explode(p.clone(), 12, false); f.vel.multiplyScalar(.9) } // a balloon only bursts
+const CAR = [[0, .1, -3.3], [0, .1, 3.2], [-1.5, .2, 0], [1.5, .2, 0]]
+const tread = (x, z) => Math.max(topOf(x, z, f.pos.y - f.spec.stand + .3), life.roads.deck(x, z, f.pos.y) ?? 0) // what a car can stand on: roads, bridges and roofs too
 const HULL = [[0, 0, -3.4], [0, .6, 6], [-3.4, 1.6, -.5], [3.4, 1.6, -.5]] // of the helicopter
 const TIPS = [[0, 0, -6.2], [0, 0, 4.5], [-4.7, 0, 2], [4.7, 0, 2]]
 const came = new THREE.Vector3(), went = new THREE.Vector3()
@@ -719,15 +721,19 @@ function collide() {
   if (dock) return docking()
   if (aloft(f.pos.y)) return touchdown()
   if (f.space && struck(wasAt, f.pos)) return crash()
-  if (f.landed && !f.spec.float && surface(f.pos.x, f.pos.z, f.pos.y) < 1) return crash()
+  if (f.landed && !f.spec.float && !f.spec.car && surface(f.pos.x, f.pos.z, f.pos.y) < 1) return crash()
   if (f.landed && f.pos.y - wasAt.y > 4) { if (f.v > 25) return crash(); f.v = -8; f.throttle = 0; f.pos.copy(wasAt); return } // the carrier's tower
   const slack = f.gear === 1 && !f.tank ? Math.max(0, 2.1 - f.spec.stand) : 0 // short legs still land on slopes: the tail and wingtips may brush the ground
-  for (const p of f.spec.heli ? HULL : TIPS) {
+  for (const p of f.spec.heli ? HULL : f.spec.car ? CAR : TIPS) {
     o.set(...p).applyQuaternion(f.q).add(f.pos)
     if (f.fall && !f.landed) { if (hits(o)) fx.explode(o.clone(), 16, false) }
     else if (!f.landed && (o.y < surface(o.x, o.z, o.y) - slack || hits(o))) return !hits(o) && soft(f, o) ? bellyDown(f, ride.model) : crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.spec.heli && (f.landed || f.speed < 24)) { if (f.landed) continue; f.pos.copy(wasAt); f.vel.multiplyScalar(-.5); sfx.impact(o); fx.jolt(.3); return } // a slow brush with a wall only pushes it back
+    if (h && f.spec.car && (f.landed || f.hovering)) { // walls only throw it back, and it pays for what it did over 24
+      const v = Math.abs(f.landed ? f.v : f.speed); if (v > 24) { fx.hurt((v - 24) * .9, f, o.clone()); punch(5) } if (v > 3) { sfx.impact(o); fx.jolt(.3) }
+      f.pos.copy(wasAt); if (f.landed) f.v = -Math.sign(f.v) * Math.min(8, v * .4); else f.vel.multiplyScalar(-.4); return
+    }
     if (h && f.landed && f.v < 25) { f.v = f.v < 0 ? 0 : -8; f.throttle = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing: roll back so there is room to turn
     if (h && f.fall) { fx.explode(o, 16, false); fx.breakBlock(h, true); continue } // straight through floor after floor
     if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); fx.breakBlock(h, true); f.vel.multiplyScalar(.8); f.v *= .8 }
@@ -796,14 +802,14 @@ function fly() {
   if (f.spec.heli) return lift()
   wasAt.copy(f.pos); stepHarm(DT, f, input, !dead, ride.model)
   if (!f.space) f.limit = Infinity; if (f.landed || !f.space) stepKnack(DT, f, keys.has('Space') || !!gp.fire)
-  if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, dock ? dock.floor : aloft(f.pos.y) ? level : ground); if (f.throttle < .1 && f.v > 20 && !dock) fx.dust(f, regolith); return }
+  if (f.landed && !gun.on) { if (f.v < 1 && f.throttle < .05 && fx.news.t <= 0) fx.say(f.spec.car ? `${gp.name || pad.on ? 'STICK UP' : 'W'} TO DRIVE, ${gp.name ? 'RIGHT STICK PRESS' : pad.on ? 'LIFT OFF' : 'H'} TO HOVER` : gp.name ? `HOLD ${gp.name[0] === 'P' ? 'R2' : 'RT'} TO TAKE OFF` : pad.on ? 'THROTTLE UP TO TAKE OFF' : 'HOLD E TO TAKE OFF'); f.taxi(input, dock ? dock.floor : aloft(f.pos.y) ? level : f.spec.car ? tread : ground); if (f.spec.car && f.speed > 10) { const c = carNear(f.pos, 3.6); if (c) { fx.explode(o.set(c.x, c.y + 1, c.z).clone(), 8, false); fx.hurt(6, f, o.clone()); f.v *= .6; punch(3) } } if (f.throttle < .1 && f.v > 20 && !dock) fx.dust(f, regolith); return }
   if (gun.on) { stepRail(DT, f, { punch }); over(); return }
   warp.seat = cockpit; if (warp.stage) { f.power(input.throttle); stepWarp(DT, f, true, jump); return void stepCome(DT, f) }
   if (stepCome(DT, f)) return void f.power(input.throttle)
   if (!net.on) stepWarp(DT, f, true, jump)
-  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && f.hovering && !aloft(f.pos.y)) { const low = Math.max(tread(f.pos.x, f.pos.z), surface(f.pos.x + f.vel.x * .15, f.pos.z + f.vel.z * .15)) + f.spec.stand + (f.wheels ? 0 : 1.5); if (f.pos.y < low && !f.wheels) { f.pos.y = low; f.vel.y = Math.max(f.vel.y, 0) } } if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out && !f.spec.any) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
-  if (f.touch(level)) { if (f.spec.hop) thud(); fx.hooks.feat('land'); if (dock) { fx.say(dock === yard.dock ? 'YOUR STATION' : 'HALO STATION'); if (dock === yard.dock && !career.on) spy(); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (f.space) f.throttle = 0; fx.jolt(.5); sfx.clunk(); tyres(f); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!dock) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
+  if (f.touch(f.spec.car && !dock && !aloft(f.pos.y) && !race.active ? tread : level)) { if (f.spec.hop) thud(); fx.hooks.feat('land'); if (dock) { fx.say(dock === yard.dock ? 'YOUR STATION' : 'HALO STATION'); if (dock === yard.dock && !career.on) spy(); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (f.space) f.throttle = 0; fx.jolt(.5); sfx.clunk(); tyres(f); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!dock) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down && !f.spec.fixed) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && !f.spec.fixed && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
 }
@@ -941,7 +947,7 @@ export function step() {
   else if (f.tank) driveTank()
   else {
     input.pitch = on('KeyS', 'KeyW'); input.roll = on('KeyD', 'KeyA'); input.yaw = on('ArrowRight', 'ArrowLeft'); input.throttle = THREE.MathUtils.clamp(on('KeyE', 'KeyQ') + on('ArrowUp', 'ArrowDown'), -1, 1)
-    if (f.hovering || f.spec.heli || f.spec.rocket) { if (pad.on && !gp.name) { const s = steer(); input.pitch += s.y; input.roll += s.x; if (pad.sliding) input.throttle = f.spec.rocket ? f.throttle : f.throttle * 2 - 1 } }
+    if (f.hovering || f.driving || f.spec.heli || f.spec.rocket) { if (pad.on && !gp.name) { const s = steer(); input.pitch += s.y; input.roll += s.x; if (pad.sliding) input.throttle = f.spec.rocket ? f.throttle : f.throttle * 2 - 1 } }
     else if (pad.point && !gp.name) { const s = steer(); (cockpit ? flySeat : flyTo)(s.x, pad.flip ? -s.lift : s.lift) }
     else if (pad.on) { // part way sideways holds a banked turn, all the way keeps rolling; letting go levels out
       const s = steer(); input.pitch += s.lift
@@ -956,7 +962,7 @@ export function step() {
       add('pitch', gp.y * Math.abs(gp.y)); add('roll', gp.x * Math.abs(gp.x)); add('yaw', gp.yaw); add('throttle', gp.throttle) // squared, for fine aim near the middle
       if (!cockpit && (gp.lookX || gp.lookY)) { orbit.x -= gp.lookX * .045; orbit.y = THREE.MathUtils.clamp(orbit.y + gp.lookY * .03, -1.5, 1.1); orbit.idle = 0 }
     }
-    if (pad.flip && !f.hovering && !f.spec.heli && !f.spec.rocket && !(pad.point && !gp.name)) input.pitch = -input.pitch
+    if (pad.flip && !f.hovering && !f.driving && !f.spec.heli && !f.spec.rocket && !(pad.point && !gp.name)) input.pitch = -input.pitch
     // Only with a thumb on the glass: seen from behind, up on the stick is up on the screen, also when the plane lies on its back. Keys and controllers pull the nose the way a pilot would. Settled when the stick leaves the middle, so a loop held on keeps going over
     if (Math.abs(input.pitch) < .05) sense = 0; else if (!sense) sense = pad.on && !pad.point && !pad.hands && !gp.name && !cockpit && off.set(0, 1, 0).applyQuaternion(f.q).y < -.1 && Math.abs(fwd.set(0, 0, -1).applyQuaternion(f.q).y) < .9 ? -1 : 1
     if (f.space && (!cockpit || pilot()) && !input.steer && !f.hovering) { const own = pilot(), { roll, pitch, yaw } = input; spaceSteer(own ? yaw : THREE.MathUtils.clamp(roll + yaw, -1, 1), pitch, own ? roll : 0); if (input.steer) input.roll = input.pitch = input.yaw = 0 } else if (sense < 0) input.pitch = -input.pitch

@@ -3,7 +3,7 @@ import { real } from './harm.js'
 import { levelling } from './flight.js'
 import { career, next, planeOf, CHAPTERS } from './career.js'
 import { chaff } from './fx.js'
-import { PAINTS, TRAILS, got, progress, worn } from './looks.js'
+import { PAINTS, TRAILS, got, progress, worn, seat } from './looks.js'
 import { seasonCode } from './season.js'
 import { turnSeason, detail, setDetail } from './world.js'
 import { front } from './frontline.js'
@@ -136,9 +136,9 @@ export function setupTitle({ newest, opened, onward, mission, missions, icon, co
   for (const [k, list] of [PAINTS, TRAILS].entries()) for (const [i, l] of list.entries()) {
     const b = document.createElement('label'), r = document.createElement('input'), c = document.createElement('canvas'), g = c.getContext('2d'), n = l.c.length; r.type = 'radio'; r.name = ['paint', 'trail'][k]; r.value = i; c.width = c.height = 12
     for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { g.fillStyle = '#' + l.c[k ? Math.floor(x / 12 * n) : x + y < 11 ? 0 : x + y < 17 ? 1 : 2].toString(16).padStart(6, '0'); g.fillRect(x, y, 1, 1) }
-    r.onchange = () => { dress(...chosen()); tell(list, i); if (got(l)) { saved[r.name] = i; save() } }; b.append(r, c); $('t-' + r.name + 's').append(b)
+    r.onchange = () => { dress(...chosen()); tell(list, i); if (got(l)) { saved[seat.car && !k ? 'coat' : r.name] = i; save() } }; b.append(r, c); $('t-' + r.name + 's').append(b)
   }
-  const visit = (on, k = 0) => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])) }); dress(...worn()); tell(k ? TRAILS : PAINTS, worn()[k]); (on ? shop.querySelectorAll(':checked')[k] : $('t-paint')).focus() }
+  const visit = (on, k = 0) => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])); r.parentElement.hidden = !!list[i].car && !seat.car }); dress(...worn()); tell(k ? TRAILS : PAINTS, worn()[k]); (on ? shop.querySelectorAll(':checked')[k] : $('t-paint')).focus() }
   $('t-paint').onclick = () => visit(true); $('t-trail').onclick = () => visit(true, 1); shop.onsubmit = e => { e.preventDefault(); visit(false) }
   const choose = (run, c = -1, w = false, make = false) => { making = make; endless = run; course = c; fight = w; roomUi(); garage.classList.toggle('racing', c >= 0); garage.classList.toggle('earthly', run || w || c >= 0); if ((run || w || c >= 0) && opts.ride === 15) { rides[0].checked = true; rides[0].onchange() } if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
   $('t-start').onclick = () => choose(false, -1, false, true); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
