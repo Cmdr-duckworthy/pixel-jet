@@ -3,6 +3,7 @@
 import { saved, save } from './touch.js'
 import { career, bind, clean, goodYards, goodTowns, goodNames, goodMarks, rivals } from './career.js'
 import { best, putBest } from './races.js'
+import { kept } from './offline.js'
 import { tidy, spread, gather, merge } from './saves.js'
 
 const SERVER = import.meta.env.VITE_ROOMS?.replace(/^ws/, 'http'), CLIENT = '663002666394-i4slhehrfg1ndno796rr5pnk92e6bhe5.apps.googleusercontent.com', KEY = 'pixel-jet-account', EVERY = 30e3, $ = id => document.getElementById(id), { max, min } = Math
@@ -65,7 +66,7 @@ async function settle(there) { // the server has a save that this device has not
   if (!there.data) { me.n = there.n; me.sent = ''; note(); return put(text) }
   if (there.data === text) { me.n = there.n; me.sent = text; return note() }
   if (!hooks.free()) { wait = true; return } // not under somebody who is flying: the main menu asks
-  wait = false; const theirs = sane(there.data); if (!theirs) { word = 'The save in your account cannot be read by this version. Reload the game and try again.'; wait = true; return }
+  wait = false; const theirs = sane(there.data); if (!theirs) { word = `The save in your account cannot be read by this version. ${kept() ? 'Press Update the game in Settings' : 'Reload the game'} and try again.`; wait = true; return }
   const { games, clash: both } = meet(theirs, mine)
   if (text !== me.sent && (both || mine.war && theirs.war && !same(mine.war, theirs.war))) { clash = { theirs, text: there.data, n: there.n, at: there.at, cards: [both?.mine ?? mine.career, both?.theirs ?? theirs.career] }; page = 'main'; if (!box.open) openAccount(); return }
   const all = text === me.sent ? theirs : records(gather({ ...theirs, war: theirs.war ?? mine.war }, games), mine)
