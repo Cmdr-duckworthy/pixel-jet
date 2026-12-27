@@ -2,6 +2,7 @@
 export default {
   plugins: [{
     name: 'inline-js', enforce: 'post',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'version', content: new Date().toISOString() }, injectTo: 'head' }], // src/offline.js tells versions apart by it
     generateBundle(_, bundle) {
       const html = bundle['index.html']
       for (const [name, f] of Object.entries(bundle)) if (f.type === 'chunk') {

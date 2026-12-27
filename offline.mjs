@@ -2,11 +2,11 @@
 import { createServer } from 'http'
 import { readFileSync } from 'fs'
 const D = process.env.HOME + '/jet/dist/', TYPE = { html: 'text/html', js: 'text/javascript', png: 'image/png', webmanifest: 'application/json' }
-let bad = 0, version = 1, down = false; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)) }
+let bad = 0, version = 1, down = false, edge = null; const ok = (n, v, x = '') => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)) }
 const site = createServer((q, r) => {
   if (down) return q.socket.destroy()
   const f = q.url.split('?')[0].slice(1) || 'index.html'; let body; try { body = readFileSync(D + f) } catch { r.writeHead(404); return r.end() }
-  if (f === 'index.html') body = String(body).replace('<head>', `<head><meta name="v" content="${version}">`)
+  if (f === 'index.html') { const v = edge && !q.url.includes('?') ? edge : version; body = String(body).replace('<head>', `<head><meta name="v" content="${v}">`).replace(/(name="version" content=")[^"]*/, `$12026-01-0${v}T00:00:00.000Z`) } // edge: what the site's servers still hand out at the plain address
   r.writeHead(200, { 'Content-Type': TYPE[f.split('.').pop()] ?? 'text/plain', 'Cache-Control': 'max-age=600' }); r.end(body)
 })
 await new Promise(r => site.listen(0, '127.0.0.1', r)); const URL_ = `http://localhost:${site.address().port}/`
@@ -21,8 +21,8 @@ await p.goto(URL_ + 'privacy.html'); ok('and the other pages', (await p.textCont
 const says = t => p.waitForFunction(t => document.getElementById('note').textContent.startsWith(t), t, { polling: 50 }).then(() => true, () => false)
 await p.tap('#t-settings'); await p.evaluate(() => game.draw()); await p.locator('#m-update').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.HOME + '/shots/offline.png' })
 await p.tap('#m-update'); ok('updating with no connection says so', await says('No connection')); await go(p); ok('and leaves the game whole', await v(p) === '1')
-down = false; await p.evaluate(() => localStorage.setItem('mine', 'here')); await p.tap('#t-settings'); await p.tap('#m-update'); await p.waitForFunction(() => document.querySelector('[name=v]')?.content === '2', null, { polling: 100 }).catch(() => {}); await up(p)
-ok('the button brings the new version', await v(p) === '2'); ok('and saves are still there', await p.evaluate(() => localStorage.getItem('mine')) === 'here')
+down = false; edge = 1; await p.evaluate(() => localStorage.setItem('mine', 'here')); await p.tap('#t-settings'); await p.tap('#m-update'); await p.waitForFunction(() => document.querySelector('[name=v]')?.content === '2', null, { polling: 100 }).catch(() => {}); await up(p)
+ok('the button brings the new version, also while the old one is still handed out', await v(p) === '2'); edge = null; ok('Settings say which version it is', (await p.textContent('#m-version')).startsWith('Version 2 Jan'), await p.textContent('#m-version')); ok('and saves are still there', await p.evaluate(() => localStorage.getItem('mine')) === 'here')
 down = true; await go(p); ok('which then opens with no connection too', await v(p) === '2'); down = false
 await p.waitForFunction(() => !document.getElementById('m-update').hidden, null, { polling: 50 }); await p.tap('#t-settings'); await p.tap('#m-update'); ok('nothing new is said to be so', await says('You have the newest'))
 await p.screenshot({ path: process.env.HOME + '/shots/offline-newest.png' }); await p.evaluate(() => { document.getElementById('menu').close(); game.play() }); ok('no button in the middle of a flight', await p.evaluate(() => getComputedStyle(document.getElementById('m-update')).display) === 'none')

@@ -2,8 +2,13 @@
 const PAGES = ['./', 'privacy.html', 'terms.html', 'log.html'], button = document.getElementById('m-update'), say = t => { document.getElementById('note').textContent = t }
 export const kept = () => !button.hidden
 
-const fetchAll = c => c.addAll(PAGES.map(p => new Request(p, { cache: 'reload', signal: AbortSignal.timeout?.(90e3) }))) // all of them or none
-const text = async c => (await c.match('./'))?.text()
+const version = document.querySelector('[name=version]')?.content, at = new Date(version); if (+at) document.getElementById('m-version').textContent = 'Version ' + at.toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+
+async function fetchAll(c) { // nothing is kept until all of it is here. The site's own servers can hand out the old page for ten minutes after a release, but not at an address they have not seen
+  const all = await Promise.all(PAGES.map(async p => { const r = await fetch(`${p}?new=${Date.now()}`, { cache: 'reload', signal: AbortSignal.timeout?.(90e3) }); if (!r.ok) throw r.status; return r.text() }))
+  await Promise.all(all.map((t, i) => c.put(PAGES[i], new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))))
+  return all[0]
+}
 
 async function keep() {
   await navigator.serviceWorker.register('sw.js')
@@ -14,8 +19,7 @@ async function keep() {
 async function update() {
   button.disabled = true; say('Looking for a new version...')
   try {
-    const c = await caches.open('pixel-jet'), was = await text(c); await fetchAll(c)
-    if (await text(c) !== was) return location.reload()
+    if (!(await fetchAll(await caches.open('pixel-jet'))).includes(version)) return location.reload() // against the game that is running, not the kept one: they differ if a reload once went wrong
     say('You have the newest version.')
   } catch { say('No connection just now. The game stays as it is.') }
   button.disabled = false
