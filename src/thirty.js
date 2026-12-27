@@ -303,7 +303,7 @@ const SHAPE = {
     return k.end([[.4, -.8, 0], [.8, -.8, 0], [1.2, -.8, 0]], [-1.2, 0, 1.2].map(x => [x, 6.8, .95, 1, 1, .2]), {}, HID)
   },
   Halcyon(mat, T) { // a sharp little wedge of the 1980s, though no real one: a flat nose with its lights popped up, a cabin of straight panes, slats over the back window, a stripe down each side and two short fins
-    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0xaef4ff, side = ([a, t, z]) => [t, a, z], O = T[2]
+    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0xaef4ff, side = ([a, t, z]) => [t, a, z], O = 0xe08038
     const wedge = (o, w, top, bot = top) => k.b.slab(o, 0, w * 2, top, bot, side) // an outline of [height, z], as wide as it says
     const cabin = (z, y, w, c) => { // from [front, front of the roof, back of the roof, back], [below, above], [half width below, above], [screen, sides, roof, back]
       const P = s => [[s * w[0], y[0], z[0]], [s * w[1], y[1], z[1]], [s * w[1], y[1], z[2]], [s * w[0], y[0], z[3]]], [l, r] = [P(-1), P(1)]
@@ -335,7 +335,7 @@ const surf = (k, mat, T, s, o, y, map) => k.surf.push({ m: pivot(new Build().sla
 const TONE = {
   'Fokker Dr.I': [[0xc8402e, 0x9c3026, 0x8fb4c0], [0xf4f1e4]], 'Bleriot XI': [[0xecdcb4, 0xd0b888, 0xc4a878], [WOOD]], 'A6M Zero': [[0x6f8a5c, 0x55704a, 0xc6cabc], [0xe8b050]], 'F4U Corsair': [[0x34507a, 0x283f63, 0x8fa8b8], [STEEL]], 'P-40 Warhawk': [[0x9a8a5a, 0x7a6c44, 0xa8b4b8], [RED]], 'Ju 87 Stuka': [[0x5f6e52, 0x4a5742, 0x9db4bc], [0xe8b050]], Mosquito: [[0x7f8a78, 0x5e6a5c, 0xa8b0b4], [0xf4f1e4]], 'B-17': [[0x7a7a50, 0x5f603f, 0xa2a8ac], [0x34507a]], 'Do 335 Arrow': [[0x5c6a50, 0x47543f, 0x94b0b8], [0x9aa49a]], 'Flying Pancake': [[0xe8b838, 0xc4942a, 0xc9ced2], [0x34507a]],
   'F-14 Tomcat': [[0xb4bbc2, 0x88919c, 0x666f7e], [0xf3f6fa]], 'F-15 Eagle': [[0x9aa8b6, 0x76859a, 0x566378], [0xf3f6fa]], 'F-16 Falcon': [[0xa8b0b8, 0x7f8894, 0x5e6673], [0xe8b050]], Rafale: [[0x8a939c, 0x69727e, 0x4b525f], [0xf3f6fa]], Harrier: [[0x7f8c7c, 0x606c62, 0x9aa4a4], [STEEL]], 'F-117 Nighthawk': [[0x44464f, 0x34353f, 0x26272f], [0x787c8a]], 'B-2 Spirit': [[0x565b68, 0x434753, 0x31343e], [0x787c8a]], 'Su-57': [[0x8fb0c8, 0x6a8aa4, 0x4c647c], [0xe3ebf1]], 'X-29': [[0xf0f1f2, 0xc6ccd4, 0x98a0ac], [RED, 0x34507a]], 'J-20': [[0x66727a, 0x4f5a63, 0x39424b], [0x787c8a]],
-  Halcyon: [[0x2f9aa0, 0x227078, 0xe08038], [0xf4ead0]],
+  Halcyon: [[0xb2b7bd, 0x8b929b, 0x666d78], [0xf4ead0, 0xe08038]],
   'Space Shuttle': [[0xf4f2ee, 0xcdd0d9, 0x8f95ab], [TILE]], 'X-15': [[0x3c3d48, 0x2f3039, 0x24252d], [0xe8b050, 0x5a5d6a]], 'X-37B': [[0xeceae4, 0xc0c2c8, 0x8f95ab], [TILE]], 'Dream Chaser': [[0xf0f1f2, 0xc6ccd4, 0x98a0ac], [0x34507a, TILE]], Skylon: [[0x34353f, 0x4a4c58, 0x26272f], [STEEL]], 'X-20 Dyna-Soar': [[0x4a4a54, 0x393a44, 0x2a2b33], [0x6a5a52]], SpaceShipTwo: [[0xf0eee8, 0xc9ccd6, 0xa4abc2], [0x4f8cb8]], VentureStar: [[0xe8eaec, 0xb8bec8, 0x8f95ab], [TILE]], 'MiG-105 Spiral': [[0xc4c8c4, 0x949c9c, 0x6a7276], [RED, TILE]], 'Star-Raker': [[0xe6dcc4, 0xbcae90, 0x8a8070], [0xe8b050]],
 }
 // Landing gear: see GEAR in jet.js

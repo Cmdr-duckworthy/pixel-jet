@@ -366,6 +366,10 @@ const ARMS = [
   { name: 'NOVA', r: 420, tip: 2, icon: 19, hit: 2000, hole: 1.6, pull: 1500, cool: 1.5, reload: 3 },
   { name: 'TSAR', r: 1100, tip: 1, icon: 20, bombs: true, count: 1, chute: true, one: true, cool: 3, reload: 45 }, // the Tu-95V's, one at a time, see tsar.js
   { name: 'DRILL', r: 0, tip: 1, icon: 21, hit: 20, beam: .7, bore: 34, cool: 1, reload: 3 }, // a tunnel through whatever is ahead, see drill.js
+  // The Halcyon's, far too much for a car
+  { name: 'FLOCK', r: 44, tip: 0, icon: 17, hit: 130, light: true, salvo: 16, ripple: .035, fan: 75, dart: true, cone: 2.6, far: 3000, cool: .8, reload: 1.5 },
+  { name: 'STORM', r: 38, tip: 1, icon: 8, hit: 80, rockets: 36, cool: 1, reload: 1.5 },
+  { name: 'POTHOLE', r: 210, tip: 2, icon: 19, hit: 600, hole: 1.6, pull: 700, cool: 2, reload: 3 },
 ].map((a, id) => ({ ...a, id }))
 const LOADS = [[0, 1, 3, 26], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17, 26], [0], [0, 9], [18], [0], [0], [15, 16], [0], [19, 20, 21, 26], [0, 9], [0, 8], [0, 8], [0, 9, 3], [0, 9], [0, 9, 3], [0, 9], [0, 9], [0, 9, 8], [15, 16], [15, 17, 16], [22, 23, 24, 26], [0, 25], ...ROSTER.map(p => p.arms), [0]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
 export let AMMO = LOADS[0]

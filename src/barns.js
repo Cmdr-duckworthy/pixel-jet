@@ -49,7 +49,7 @@ let rides = [], shown = null, pull = 0, cough = 9
 export const setupBarns = list => { rides = list }
 export const old = i => OLD.some(p => p.ride === i), broken = i => career.on && old(i) && !career.data.own.includes(i)
 const RUST = [{ c: [0x9a6a48, 0x6b4a3a, 0x5a4a48], kind: 7 }, { c: [0xc5cad0, 0x9aa1aa, 0x8a8f98] }, { c: [0x9aa468, 0x838d58, 0xa8583c] }]
-export function lookOf(i) { const n = career.on && old(i) ? career.data.barn.p[planeOf(i).old] : 6; return n < 6 && !career.data.own.includes(i) ? RUST[n < 3 ? 0 : n < 5 ? 1 : 2] : PAINTS[worn()[0]] }
+export function lookOf(i) { const n = career.on && old(i) ? career.data.barn.p[planeOf(i).old] : 6; return n < 6 && !career.data.own.includes(i) ? RUST[n < 3 ? 0 : n < 5 ? 1 : 2] : PAINTS[worn(!!planeOf(i)?.car)[0]] }
 const local = (f, [x, , z]) => Math.hypot(f.pos.x - g.position.x - x, f.pos.z - g.position.z - z)
 export function chore(f) { // what the job button does in and at a barn, on foot
   const b = barns, w = b.which, { barn } = career.data ?? {}; if (!b.here) return null

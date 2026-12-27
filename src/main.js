@@ -61,7 +61,7 @@ import { stepAir, wet as soaked, touchdown as tyres } from './air.js'
 import * as sfx from './audio.js'
 import { drawHud, fitHud, drawName, box, scale, OY } from './hud.js'
 import { paint, shiftPaint } from './jet.js'
-import { PAINTS, TRAILS, feat, worn } from './looks.js'
+import { PAINTS, TRAILS, feat, worn, seat as painted } from './looks.js'
 import { net, join, leave, died, fired, stepNet } from './net.js'
 import { seeker, stepFoes, stepSeeker, war, spawn, spawnTank, terrain, craft } from './foes.js'
 import { heat, setHeat, stepHeat } from './heat.js'
@@ -292,7 +292,7 @@ const racer = r => !r?.f.tank && !r?.f.spec.heli && !r?.f.spec.orbit && !r?.f.sp
 function setRide(i, at) { // at: { p, a } to be put there instead of at a starting place
   if (party.on) i = party.ship ? 11 : racer(RIDES[i]) ? i : 0
   if (i === STRAY) morph(); if (RIDES[i]?.f.spec.rocket && (rush.on || front.on || race.home >= 0)) i = 0; if (era.on) i = era.m.ride // no use in a fight or a race
-  const from = f.pos.clone(); arrive(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o
+  const from = f.pos.clone(); arrive(); body.visible = false; ride = RIDES[i] ?? RIDES[0]; f = ride.f; painted.car = !!f.spec.car; body = ride.model.o
   document.body.classList.toggle('tank', !!f.tank); document.body.classList.toggle('walk', !!f.spec.foot); document.body.classList.toggle('rocket', !!f.spec.rocket); fx.armFor(RIDES.indexOf(ride)); fx.player.tough = ride.tough; orbit.x = orbit.y = 0
   if (at) { updateWorld(at.p, 0, 999); reset(at.p, at.a); if (!f.tank) { f.settle(at.a) } } else begin(from)
   if (career.on) wearIn()
@@ -423,7 +423,7 @@ const parked = (o = f) => (o.spec?.ship ? alongside(o.pos) : baseDist(o.pos.x, o
 let title = false, dark = false // dark: lightning has cut the power
 const wasAt = new THREE.Vector3(), stage = PARK.clone() // stage: where the main menu looks
 function parkRide(i) {
-  body.visible = false; ride.model.park(false); ride = RIDES[i] ?? RIDES[0]; f = ride.f; body = ride.model.o; hideShip()
+  body.visible = false; ride.model.park(false); ride = RIDES[i] ?? RIDES[0]; f = ride.f; painted.car = !!f.spec.car; body = ride.model.o; hideShip()
   const b = f.spec.ship && berth(dockAt(PARK)), from = stage.x; if (b) stage.set(b.x, 0, b.z); else stage.copy(PARK); if (stage.x !== from) updateWorld(stage, 0, 999)
   wasAt.copy(PARK); wasAt.y = ground(PARK.x, PARK.z) + ride.model.stand; f.reset(wasAt, Math.PI - .38)
   if (b) { f.reset(stage, b.a); f.aimYaw = f.tYaw = b.a - .5; f.point() } else if (f.tank) { f.pos.y = wasAt.y; f.tYaw = f.aimYaw = Math.PI - .1; f.gPitch = .05; f.point() } else { f.throttle = 0; f.gear = 1; if (f.spec.sit) f.q.multiply(q.setFromAxisAngle(o.set(1, 0, 0), f.spec.sit)) }
@@ -497,7 +497,7 @@ function careerStep() {
 setupOffice({ name: drawName, icon: (c, i) => icon(c, RIDES[i].model.o), enter: enterCareer, fly: flyJob, pick: i => { forget(); race.home = -1; career.data.at = i; write(); showShed(); setRide(i) }, look: (i, id) => { if (i === STRAY) morph(id); paint(RIDES[i].model, lookOf(i)) }, from: nameOfStray, news: () => { showCentre(); showYard(); showHall() }, map: () => openMenu('map'), leave: () => { if (title) { document.getElementById('title').classList.remove('away'); parkRide(opts.ride); titleUi.show() } } })
 const logbook = () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); openOffice('book') }
 document.getElementById('t-career').onclick = () => { putAway(saved, 'career'); save(); opened(); logbook() } // the logbook of a career that has not begun
-const dress = (p, t) => { for (const r of RIDES) paint(r.model, PAINTS[p]); fx.wearing.trail = TRAILS[t] }
+const dress = (p, t) => { for (const r of RIDES) { const car = !!r.f.spec.car; paint(r.model, PAINTS[car === painted.car ? p : worn(car)[0]]) } fx.wearing.trail = TRAILS[t] }
 fx.hooks.feat = (k, n, best) => { did(k, n); for (const l of feat(k, n, best)) { unlocked.push(l); sfx.fanfare() } }
 const unlocked = []; let shown = 0, rolling = false
 const titleUi = setupTitle({ newest, opened, onward: () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); if (career.data) enterCareer(); else openOffice('book') }, mission: flyMission, missions: () => MISSIONS.map((m, i) => ({ ...m, best: bestEra(i), o: RIDES[m.ride].model.o })), icon, swap: setRide, dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach(c => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
