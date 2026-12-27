@@ -1,5 +1,6 @@
-// The shapes of the planes in roster.js, after the real ones' plans: lengths and spans keep their proportions, half a span is about 4.7 units unless the real one is far bigger or smaller.
+// The shapes of the planes in roster.js, after the real ones' plans (all but the Halcyon, which is our own): lengths and spans keep their proportions, half a span is about 4.7 units unless the real one is far bigger or smaller.
 import { Build, pivot, propeller, strut } from './jet.js'
+import { DT } from './flight.js'
 import { flip, lean, disc, arms, mirror, flap, INK, STEEL, GLASS, DEEP } from './olds.js'
 
 const folded = f => f.wings ?? f.fan ?? 0 // friends in a room and the black box carry it where the others keep their lift fan
@@ -301,16 +302,45 @@ const SHAPE = {
     for (const x of [-1.2, 0, 1.2]) k.b.loft([[5.7, .3, .5, -.1], [6.9, .44, .64, -.24]], LINE, INK, x).loft([[6.88, .36, .56, -.16], [6.94, .36, .56, -.16]], HOLE, HOLE, x)
     return k.end([[.4, -.8, 0], [.8, -.8, 0], [1.2, -.8, 0]], [-1.2, 0, 1.2].map(x => [x, 6.8, .95, 1, 1, .2]), {}, HID)
   },
+  Halcyon(mat, T) { // a sharp little wedge of the 1980s, though no real one: a flat nose with its lights popped up, a cabin of straight panes, slats over the back window, a stripe down each side and two short fins
+    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0xaef4ff, side = ([a, t, z]) => [t, a, z], O = 0xe08038
+    const wedge = (o, w, top, bot = top) => k.b.slab(o, 0, w * 2, top, bot, side) // an outline of [height, z], as wide as it says
+    const cabin = (z, y, w, c) => { // from [front, front of the roof, back of the roof, back], [below, above], [half width below, above], [screen, sides, roof, back]
+      const P = s => [[s * w[0], y[0], z[0]], [s * w[1], y[1], z[1]], [s * w[1], y[1], z[2]], [s * w[0], y[0], z[3]]], [l, r] = [P(-1), P(1)]
+      k.b.poly(l, c[1]).poly(r, c[1]).poly([l[0], r[0], r[1], l[1]], c[0]).poly([l[1], r[1], r[2], l[2]], c[2]).poly([l[2], r[2], r[3], l[3]], c[3]) }
+    wedge([[-.5, -3.1], [-.3, -3.55], [-.12, -3.5], [.28, -1.1], [.42, 1.2], [.4, 3.2], [.24, 3.4], [-.4, 3.3], [-.5, 2.9]], 1.3, T[0], T[1])
+    wedge([[-.52, -3.15], [-.36, -3.6], [-.26, -3.6], [-.26, 3.42], [-.52, 3.3]], 1.33, INK)
+    wedge([[-.1, -3.3], [.02, -3.1], [.02, 3.38], [-.1, 3.38]], 1.32, O).slab([[-.5, -3.35], [.5, -3.35], [.36, -1.2], [-.36, -1.2]], 0, .03, CREAM, CREAM, ([x, y, z]) => [x, y + .1 + (z + 3.5) * .167 - .2, z])
+    cabin([-1.35, -.35, .75, 2.5], [.24, 1.02], [1.16, .78], [DEEP, GLASS, T[0], INK]); cabin([-1.1, -.42, .1, .3], [.3, .98], [1.2, .81], [DEEP, GLASS, T[0], T[0]])
+    for (const z of [.95, 1.3, 1.65, 2]) k.b.slab([[-.8, z], [.8, z], [.86, z + .2], [-.86, z + .2]], 1.06 - (z - .75) * .43, .06, T[0], T[1])
+    mirror(s => {
+      k.b.slab(flip([[.62, -2.75], [1.12, -2.75], [1.12, -2.3], [.62, -2.3]], s), .16, .22, T[0], T[1]).slab(flip([[.66, -2.8], [1.08, -2.8], [1.08, -2.74], [.66, -2.74]], s), .17, .16, 0xffe9a0).slab(flip([[.5, 3.36], [1.2, 3.36], [1.2, 3.46], [.5, 3.46]], s), .2, .16, RED)
+      for (const z of [-2, 2]) k.b.slab([[-.5, z - .6], [-.1, z - .56], [.06, z - .3], [.06, z + .3], [-.1, z + .56], [-.5, z + .6]], s * 1.33, .04, INK, INK, side)
+    })
+    k.fin([[0, 2.3], [.5, 2.95], [.5, 3.45], [0, 3.35]], { x: 1.14, tilt: .35, y: .36, h: .1 }).fin([[.36, 2.78], [.52, 2.95], [.52, 3.48], [.36, 3.44]], { x: 1.14, tilt: .35, y: .36, h: .14, top: CREAM, bot: CREAM }).pipe(3.6, .16, -.12, .38, .4)
+    mirror(s => {
+      const wing = new Build().slab(flip([[0, -.7], [2.1, .1], [2.1, .75], [0, .8]], s), 0, .12, T[0], T[2]).slab(flip([[1.8, 0], [2.14, .1], [2.14, .8], [1.8, .8]], s), 0, .16, CREAM).mesh(mat); wing.position.set(s * 1.2, -.24, .1)
+      k.surf.push({ m: wing, move: f => { wing.scale.x = Math.max(.02, 1 - (f.gear ?? 1)) } }) // out as the wheels go in
+      for (const z of [-2, 2]) {
+        const wheel = new Build(), ring = (r, w, c) => wheel.slab(Array.from({ length: 10 }, (_, i) => [Math.sin(i * .6283) * r, Math.cos(i * .6283) * r]), 0, w, c, c, ([x, y, z]) => [y, x, z]); ring(.45, .3, 0x242133); ring(.27, .34, CREAM); ring(.1, .38, T[2])
+        const m = wheel.mesh(mat), glow = new Build().slab(Array.from({ length: 8 }, (_, i) => [Math.sin(i * .7854) * .52, Math.cos(i * .7854) * .52]), 0, .08, GLOW).mesh(mat); m.rotation.order = 'YXZ'; m.position.set(s * 1.24, -.5, z); glow.position.set(s * .95, -.56, z); glow.visible = false; let turned = 0
+        k.surf.push({ m, move: f => { const g = f.gear ?? 1; m.position.y = -.5 + (1 - g) * .52; m.scale.setScalar(.6 + g * .4); turned -= (f.landed ? f.v ?? 0 : 0) * DT / .45; m.rotation.set(turned % 6.2832, z < 0 ? -(f.wheel ?? 0) * .45 : 0, 0) } }, { m: glow, move: f => { glow.visible = !(f.gear > .4) && f.fan > .1 } })
+      }
+    })
+    return k.end([[.3, -.3, -1], [.6, -.3, -1], [.9, -.3, -1]], [-.38, .38].map(x => [x, 3.3, .42, 1, 1, -.06]), {}, HID)
+  },
 }
 const surf = (k, mat, T, s, o, y, map) => k.surf.push({ m: pivot(new Build().slab(flip(o, s), y, .11, T[1], T[2], map).mesh(mat), 0, map([o[0][0], y, 0])[1], o[0][1]), roll: s * .5 }) // an aileron on a bent wing
 // Colours: top, shaded, belly. Then what else a paint job may change
 const TONE = {
   'Fokker Dr.I': [[0xc8402e, 0x9c3026, 0x8fb4c0], [0xf4f1e4]], 'Bleriot XI': [[0xecdcb4, 0xd0b888, 0xc4a878], [WOOD]], 'A6M Zero': [[0x6f8a5c, 0x55704a, 0xc6cabc], [0xe8b050]], 'F4U Corsair': [[0x34507a, 0x283f63, 0x8fa8b8], [STEEL]], 'P-40 Warhawk': [[0x9a8a5a, 0x7a6c44, 0xa8b4b8], [RED]], 'Ju 87 Stuka': [[0x5f6e52, 0x4a5742, 0x9db4bc], [0xe8b050]], Mosquito: [[0x7f8a78, 0x5e6a5c, 0xa8b0b4], [0xf4f1e4]], 'B-17': [[0x7a7a50, 0x5f603f, 0xa2a8ac], [0x34507a]], 'Do 335 Arrow': [[0x5c6a50, 0x47543f, 0x94b0b8], [0x9aa49a]], 'Flying Pancake': [[0xe8b838, 0xc4942a, 0xc9ced2], [0x34507a]],
   'F-14 Tomcat': [[0xb4bbc2, 0x88919c, 0x666f7e], [0xf3f6fa]], 'F-15 Eagle': [[0x9aa8b6, 0x76859a, 0x566378], [0xf3f6fa]], 'F-16 Falcon': [[0xa8b0b8, 0x7f8894, 0x5e6673], [0xe8b050]], Rafale: [[0x8a939c, 0x69727e, 0x4b525f], [0xf3f6fa]], Harrier: [[0x7f8c7c, 0x606c62, 0x9aa4a4], [STEEL]], 'F-117 Nighthawk': [[0x44464f, 0x34353f, 0x26272f], [0x787c8a]], 'B-2 Spirit': [[0x565b68, 0x434753, 0x31343e], [0x787c8a]], 'Su-57': [[0x8fb0c8, 0x6a8aa4, 0x4c647c], [0xe3ebf1]], 'X-29': [[0xf0f1f2, 0xc6ccd4, 0x98a0ac], [RED, 0x34507a]], 'J-20': [[0x66727a, 0x4f5a63, 0x39424b], [0x787c8a]],
+  Halcyon: [[0xb2b7bd, 0x8b929b, 0x666d78], [0xf4ead0, 0xe08038]],
   'Space Shuttle': [[0xf4f2ee, 0xcdd0d9, 0x8f95ab], [TILE]], 'X-15': [[0x3c3d48, 0x2f3039, 0x24252d], [0xe8b050, 0x5a5d6a]], 'X-37B': [[0xeceae4, 0xc0c2c8, 0x8f95ab], [TILE]], 'Dream Chaser': [[0xf0f1f2, 0xc6ccd4, 0x98a0ac], [0x34507a, TILE]], Skylon: [[0x34353f, 0x4a4c58, 0x26272f], [STEEL]], 'X-20 Dyna-Soar': [[0x4a4a54, 0x393a44, 0x2a2b33], [0x6a5a52]], SpaceShipTwo: [[0xf0eee8, 0xc9ccd6, 0xa4abc2], [0x4f8cb8]], VentureStar: [[0xe8eaec, 0xb8bec8, 0x8f95ab], [TILE]], 'MiG-105 Spiral': [[0xc4c8c4, 0x949c9c, 0x6a7276], [RED, TILE]], 'Star-Raker': [[0xe6dcc4, 0xbcae90, 0x8a8070], [0xe8b050]],
 }
 // Landing gear: see GEAR in jet.js
 const LEGS = {
+  Halcyon: [], // wheels of its own
   'Fokker Dr.I': [[0, 3.2, .1, .08, 0, 0, 0, -.5], [.8, -1.5, .42, .1, .1]], 'Bleriot XI': [[0, 3, .24, .06, 0, 0, 0, -.4], [.75, -2.4, .44, .08]], 'A6M Zero': [[0, 3.2, .13, .1, 0, 0, 0, -.5], [1.5, -1.5, .36, .18, 0, 0, 0, 0, -.3]], 'F4U Corsair': [[0, 3.1, .15, .12, 0, 0, 0, -.7], [1.6, -1.7, .42, .22, 0, 0, 0, 0, -.85]], 'P-40 Warhawk': [[0, 2.9, .14, .1, 0, 0, 0, -.5], [1.4, -1.5, .38, .2, 0, 0, 0, 0, -.3]], 'Ju 87 Stuka': [[0, 3.6, .15, .1, 0, 0, 0, -.7], [1.6, -1.6, .42, .24, 0, 0, 0, 0, -.7]], Mosquito: [[0, 4.4, .2, .14, 0, 0, 0, -.5], [2, -1.4, .46, .26]], 'B-17': [[0, 5.2, .26, .18, 0, 0, 0, -.4], [2.4, -1.9, .5, .3]], 'Do 335 Arrow': [[0, -3.6, .32, .2], [2, .7, .46, .24]], 'Flying Pancake': [[0, 2.8, .16, .12, 0, 0, 0, -.8], [1.4, -1.2, .4, .22]],
   'F-14 Tomcat': [[0, -3.6, .27, .15, 0, .16], [1.7, 1.2, .42, .28]], 'F-15 Eagle': [[0, -3.9, .28, .18], [1.2, 1.4, .42, .26]], 'F-16 Falcon': [[0, -2.7, .24, .16], [.5, 1.2, .36, .22, .5]], Rafale: [[0, -3.8, .24, .14, 0, .14], [.8, 1.3, .36, .24, .4]], Harrier: [[0, -3.4, .3, .2], [0, 1.6, .36, .2, 0, .2]], 'F-117 Nighthawk': [[0, -4, .27, .18], [1.3, 1.1, .38, .24]], 'B-2 Spirit': [[0, -2.2, .26, .16, 0, .14], [1.9, .3, .3, .2, 0, .16, .36]], 'Su-57': [[0, -3.6, .26, .16, 0, .15], [1.4, 1.3, .42, .28]], 'X-29': [[0, -3.6, .24, .16], [.7, 1.4, .34, .22, .4]], 'J-20': [[0, -4.3, .27, .16, 0, .15], [1.3, 1.3, .42, .28]],
   'Space Shuttle': [[0, -5.6, .28, .16, 0, .16], [1.9, 2.6, .4, .24, 0, .2, 0, 0, -.8]], 'X-15': [[0, -5.4, .24, .14, 0, .13], [.6, 5, .1, .3, .4]], 'X-37B': [[0, -4.6, .24, .16], [1.4, 1.8, .34, .24, 0, 0, 0, 0, -.55]], 'Dream Chaser': [[0, -3.6, .1, .3], [1.4, 2, .38, .26]], Skylon: [[0, -5.6, .28, .16, 0, .16], [.7, 1.2, .34, .22, .2, 0, .4]], 'X-20 Dyna-Soar': [[0, -4, .12, .3], [2, 2.6, .12, .3, 0, 0, 0, 0, -.6]], SpaceShipTwo: [[0, -5, .1, .24], [1.5, 1.8, .36, .22, 0, 0, 0, 0, -.55]], VentureStar: [[0, -3.4, .28, .16, 0, .16], [2.1, 2.6, .4, .26, 0, .2]], 'MiG-105 Spiral': [[1, -3, .12, .3, .3], [1.3, 2.4, .12, .3, .3]], 'Star-Raker': [[0, -6, .32, .18, 0, .2], [3, 3, .42, .26, 0, .22, .46]],
