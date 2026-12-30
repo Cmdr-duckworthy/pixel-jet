@@ -36,10 +36,10 @@ export function wagon(t, n, k, out) { // wagon k of train n, the engine is 0
 
 const cells = new Map(), CELL = 48, key = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)
 post.forEach(([x, , z], i) => { for (const a of [-CELL, 0, CELL]) for (const b of [-CELL, 0, CELL]) { const k = key(x + a, z + b); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(i) } })
-const spot = { d: 0, y: 0, i: 0 }
+const spot = { d: 0, y: 0, i: 0, t: 0 } // t: how far on from post i, 0 to 1
 export function railNear(x, z) { // the closest point of the viaduct, if it is within about 40 units
   const c = cells.get(key(x, z)); if (!c) return null
-  let m = 1e9; for (const i of c) { const a = post[i], b = at(i + 1), dx = b[0] - a[0], dz = b[2] - a[2], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz))), p = x - a[0] - dx * t, q = z - a[2] - dz * t, d = p * p + q * q; if (d < m) { m = d; spot.y = a[1] + (b[1] - a[1]) * t; spot.i = i } }
+  let m = 1e9; for (const i of c) { const a = post[i], b = at(i + 1), dx = b[0] - a[0], dz = b[2] - a[2], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz))), p = x - a[0] - dx * t, q = z - a[2] - dz * t, d = p * p + q * q; if (d < m) { m = d; spot.y = a[1] + (b[1] - a[1]) * t; spot.i = i; spot.t = t } }
   spot.d = Math.sqrt(m); return spot
 }
 export const atStation = i => STOPS.some(s => i >= s - STATION && i < s + STATION)

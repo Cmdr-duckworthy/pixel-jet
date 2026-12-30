@@ -123,7 +123,7 @@ export const scraps = (p, vel) => { for (let i = 0; i < few(7); i++) chunksPool.
 const heart = { p: new THREE.Vector3(), w: 0 } // the same light inside the clouds
 function light(p, r) {
   if (detail.saver || r < 8) return
-  const R = Math.min(900, r * (detail.calm ? 4 : 5 + clock.dark * 4)); let i = flare[3] > 0 && Math.hypot(flare[0] - p.x, flare[1] - p.y, flare[2] - p.z) < R ? 0 : flare[7] > 0 && Math.hypot(flare[4] - p.x, flare[5] - p.y, flare[6] - p.z) < R ? 4 : flare[3] <= flare[7] ? 0 : 4
+  const R = Math.min(900, r * (detail.calm ? 4 : 5.6 + clock.dark * 4.4)); let i = flare[3] > 0 && Math.hypot(flare[0] - p.x, flare[1] - p.y, flare[2] - p.z) < R ? 0 : flare[7] > 0 && Math.hypot(flare[4] - p.x, flare[5] - p.y, flare[6] - p.z) < R ? 4 : flare[3] <= flare[7] ? 0 : 4
   if (flare[i + 3] < R) flare.set([p.x, p.y + r * .35, p.z, R], i)
   if (p.y > 250 && p.y < 1500 && detail.level < 3) { heart.p.copy(p); heart.w = Math.min(1.2, r / 40) * (detail.calm ? .4 : 1) }
 }
@@ -223,7 +223,7 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
     if (!damage || !d.body || !fling(d, p, r, burst)) burst(d)
   }
   if (!up) { life.alarm(p, r); life.rescue.call(p, r) }
-  if (!byFoe && r >= 50 && p.distanceTo(ear) < 900) hold(.05)
+  if (!byFoe && r >= 50 && p.distanceTo(ear) < 900) hold(.06)
   if (r > VAST) hooks.front(p, r); bang(p, r, damage); hooks.boom?.(p, r, damage)
 }
 export function bang(p, r, damage) { // only what it looks and sounds like
@@ -385,7 +385,7 @@ export function swapAmmo(dir) {
   sel = (sel + dir + AMMO.length) % AMMO.length; loaded = racks[sel]; reel.to += dir; reel.v += dir * 9; swapping = SWAP; sfx.ratchet(); jolt(.12); buzz(12)
 }
 export const swapTo = i => { const L = AMMO.length, d = (i - sel + L + (L >> 1)) % L - (L >> 1); if (i !== sel && AMMO[i]) swapAmmo(d || 1) }
-export const buzz = (p, s = .35) => { rumble(p * 4, s); try { navigator.vibrate?.(p) } catch {} } // Android only; iPhones ignore it
+export const buzz = (p, s = .35) => { rumble(p * 4, Math.min(1, s * (detail.calm ? 1 : 1.15))); try { navigator.vibrate?.(p) } catch {} } // Android only; iPhones ignore it
 function stepReel(dt) {
   for (let i = 0; i < 2; i++) { reel.v += ((reel.to - reel.pos) * 420 - reel.v * 21) * dt / 2; reel.pos += reel.v * dt / 2 }
   if (swapping > 0 && (swapping -= dt) <= 0) { swapping = 0; sfx.clunk(); jolt(.22); buzz(28) }

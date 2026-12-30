@@ -93,7 +93,7 @@ function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack 
   if (thump) {
     const o = ctx.createOscillator(), og = gain(0)
     o.frequency.setValueAtTime(thump, t); o.frequency.exponentialRampToValueAtTime(thump * .3, t + dur * .6)
-    env(og, v, dur * .7); chain(o, og, st); o.start(t); o.stop(t + dur)
+    env(og, v * 1.15, dur * .7); chain(o, og, st); o.start(t); o.stop(t + dur)
   }
   voices++; s.onended = () => voices--
 }
@@ -145,6 +145,7 @@ export const chirp = () => { for (const [vol, wait] of [[.6, 0], [.45, .09]]) hi
 export const foeGun = p => every('foeGun', .07) && hit({ p, vol: .4, dur: .09, f0: 2200, f1: 380, thump: 130, range: 300 })
 export const struck = () => hit({ vol: .8, dur: .2, f0: 2400, f1: 180, thump: 110 })
 export const whoosh = () => hit({ vol: .55, dur: .45, f0: 500, f1: 2600, type: 'bandpass', q: .9, attack: .16 })
+export const graze = (p, n) => { const k = 1 + Math.min(n, 6) * .13; hit({ p, vol: 1, dur: .42, f0: 2300 * k, f1: 380 * k, type: 'bandpass', q: 1.1, attack: .05 }); hit({ p, vol: .55, dur: .22, f0: 700, f1: 130, thump: 70, attack: .03 }) } // air torn off something close by, sharper each time in a row
 export function beep(freq, dur, vol, from) { // from: where in the world it comes from, heard on that side
   if (!ctx || silent()) return
   const o = ctx.createOscillator(), g = gain(0), t = ctx.currentTime; o.type = 'square'; o.frequency.value = freq

@@ -10,6 +10,7 @@ import { HIGH } from './flight.js'
 import { station } from './station.js'
 import { gale } from './gale.js'
 import { speak } from './radio.js'
+import { tempo } from './tempo.js'
 import { cutter, callCutter, dropCutter, stepCutter } from './cutter.js'
 import * as sfx from './audio.js'
 
@@ -84,6 +85,7 @@ export function stepHeat(dt, t, T, dead, on) { // T: the players, this one first
   for (const e of craft()) if (e.quit && e.hp > 0) { e.quit = false; e.away = 0 } // back on duty
   cutter.quit = false
   look(T, cops)
+  if (tempo.hold && !cops.length) { heat.at.copy(T[0].f.pos); vel.copy(T[0].f.vel); heat.lost = heat.slip = 0; next = 6; return } // something else has the player busy: the stars stay up, and whoever they are for comes a moment after it is over
   heat.lost = heat.seen ? 0 : heat.lost + dt
   if (heat.at.y > HIGH && !heat.seen && heat.lost < 6 && gale.k < .5) { const r = T.find(({ f, alive }) => alive && f.pos.y > HIGH && f.pos.distanceTo(heat.at) < 15000); if (r) { heat.at.copy(r.f.pos); vel.copy(r.f.vel) } } // nothing to hide behind up there: radar has them for a few seconds more
   if (heat.lost > 2.5) { ghost.pos.copy(heat.at); ghost.pos.y = Math.max(heat.at.y, surface(heat.at.x, heat.at.z) + 20); ghost.mount.pos.copy(ghost.pos); war.ghost = ghost } else war.ghost = null

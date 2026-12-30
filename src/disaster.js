@@ -10,6 +10,7 @@ import { paint } from './life.js'
 import { foes, ghostFall, explode, bang, hurt, puff, fire, spark, say, jolt, buzz } from './fx.js'
 import { quest, offer, nameOf, route } from './quests.js'
 import { ruins } from './winch.js'
+import { tempo } from './tempo.js'
 import * as sfx from './audio.js'
 
 const { sin, cos, max, min, hypot, random, floor, PI } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = n => (random() - .5) * 2 * n, flat = (a, b) => hypot(a.x - b.x, a.z - b.z), a = V()
@@ -101,5 +102,5 @@ export function stepDisaster(dt, f, alive, on) { // on: they are by themselves i
     if (f.spec.heli) { ruins.place = { ...at, wet: D.over === 'wave' }; offer(f, 'ruins') } else if (!f.tank) { const from = route(at, random(), random())?.town; if (from) offer(f, 'parcel', { town: from, to: at, call: `${at.name} IS IN PIECES. THEY NEED TENTS. HOOK THE BALLOON AND DROP IT THERE` }) }
     return
   }
-  if (on && alive && !quest.stage && f.pos.y < 2500 && (D.wait -= dt) <= 0 && !strike(f)) D.wait = 30
+  if (on && alive && tempo.free && !quest.stage && f.pos.y < 2500 && (D.wait -= dt) <= 0 && !strike(f)) D.wait = 30
 }
