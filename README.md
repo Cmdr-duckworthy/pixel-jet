@@ -13,7 +13,7 @@ Press Start on the main menu and choose a plane, a tank or the battleship. You c
 | Key | Action |
 | --- | --- |
 | W / S | Pitch |
-| A / D | Roll (double tap for a barrel roll) |
+| A / D | Roll (double tap for a barrel roll, once switched on in Settings) |
 | E / Q | Throttle up / down (or the up and down arrows) |
 | Left / Right | Yaw |
 | Space | Guns |
@@ -140,6 +140,16 @@ Smaller things: flocks of birds that scatter when a jet comes close, a deck crew
 
 **Sea battle** is one of the room games in the pause menu: one friend takes the battleship, everyone else has four minutes to sink it from the air. `node seabattle.mjs` checks it, with the same setup.
 
+### The job of the day
+
+Every day at midnight, where you are, there is a new job, the same for everybody. Six take turns: catching the biggest bomb there is over the city, keeping a train with a bomb on board from slowing down, flying through a burning airship, landing on the carrier without an engine, breaking the rock that blocks the volcano, and following Kestrel through the canyon. Press Today in the main menu to go straight there, or look for the red smoke in free flight and fly into it. A crash starts the job again, as often as you like. A finished job paints a mark under the cockpit, and whoever is on the phone then has a dare for you that turns the mark gold. Friends in a room see the marks.
+
+`src/daily.js` picks the job and draws the smoke, `src/dailyjobs.js` holds the six jobs and `src/marks.js` the marks. `node dailyjobs.mjs` flies all of them, `node dailyjobs.mjs 3` only the fourth.
+
+### Things that happen around the jet
+
+Brass falls out of the gun and bounces off the roofs, the barrels glow and tick, and shots glance off armour. Flares leave in the shape of wings. Fast and low over the sea splits it, low over a street throws the cars around, and a big blast sends a wave of dust down the streets. The jet gets dirty and stays patched until you paint it. Power lines run along the highways: cut one and the town behind it goes dark for a while. Fuel trucks drive in convoys. `src/details.js` and `src/wires.js` hold most of it, `node details.mjs` checks it.
+
 ### Earthquakes, falling stones and tsunamis
 
 Now and then, alone in free flight, one of them hits a town near you, and the people there ask for help: a winch for those left in the ruins, or supplies dropped from a plane. `src/disaster.js`, checked by `node disaster.mjs`.
@@ -262,7 +272,7 @@ Drag to look around and use the wheel to zoom.
 
 ### Phones
 
-Put your thumb anywhere on the left and pull. The jet banks, turns and climbs that way by itself, and flies level when you let go. Hold it all the way up for a loop, and double tap for a barrel roll. The throttle stays where you slide it. Slide it up on the runway to take off; to land, slide it low and hold down near the ground. In the cockpit the thumb works like the stick of a real jet instead: sideways keeps rolling, up keeps pulling, and upside down it stays that way until you roll back. Low down it eases you away from the ground. Tap or flick the ammo panel to swap. Pinch to zoom on the right side. A direct stick and tilt steering are in the menu. In a tank the stick drives and dragging the other side aims.
+Put your thumb anywhere on the left and pull. The jet banks, turns and climbs that way by itself, and flies level when you let go. Hold it all the way up for a loop. A double tap does a barrel roll once that is switched on in Settings. The throttle stays where you slide it. Slide it up on the runway to take off; to land, slide it low and hold down near the ground. In the cockpit the thumb works like the stick of a real jet instead: sideways keeps rolling, up keeps pulling, and upside down it stays that way until you roll back. Low down it eases you away from the ground. Tap or flick the ammo panel to swap. Pinch to zoom on the right side. A direct stick and tilt steering are in the menu. In a tank the stick drives and dragging the other side aims.
 
 ## Put it on an iPhone Home Screen
 

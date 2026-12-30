@@ -39,6 +39,7 @@ export function reported(points, p) { // a crime anywhere in the room, on the ga
   heat.points = Math.min(heat.points + points, COST[5] * 1.2); heat.lost = heat.slip = 0; heat.at.copy(p); vel.set(0, 0, 0); if (heat.points >= COST[1]) show(Math.max(heat.stars, starsFor(heat.points)))
 }
 hooks.crime = (points, p) => {
+  if (quest.stage === 'go' && quest.kind === 'today') return // the daily job asks for worse
   if (['go', 'bye'].includes(quest.stage) && ['attack', 'wreck'].includes(quest.kind) && Math.hypot(p.x - quest.town.x, p.z - quest.town.z) < 300) return // that town asked for it
   if (war.mode === 'guest') tell('q', points, p.x, p.y, p.z); else reported(points, p)
 }

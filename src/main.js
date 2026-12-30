@@ -27,7 +27,7 @@ import { stepKnack, drawKnack, canBurst, burst, sunk, lava } from './knacks.js'
 import { haste, stepBurn, showBurn, drawBurn } from './burn.js'
 import { tempo, stepTempo } from './tempo.js'
 import { graze, stepGraze } from './graze.js'
-import { inTunnel } from './spans.js'
+import { inTunnel, spanOf } from './spans.js'
 import { thief } from './thief.js'
 import { gale, stepGale, drawGale, calmGale } from './gale.js'
 import { breakers, stepBreakers, drawBreakers, stopBreakers, slowBreakers } from './breakers.js'
@@ -106,6 +106,8 @@ import { stepWash } from './wash.js'
 import { winch, crew, toggleWinch, stepWinch, topOf, rooftop, flood, overboard } from './winch.js'
 import { stepOdd, odd, within } from './odd.js'
 import { stepSonic } from './sonic.js'
+import { stepDetails, clearDetails, heard, details } from './details.js'
+import { stepWires, wires } from './wires.js'
 import { parachute, down, goDown, stepDown, stopDown, eject } from './eject.js'
 import { showSet, showHangar, PARK, titleCamera, icon, turntable } from './title.js'
 import { ROSTER, AFTER } from './roster.js'
@@ -125,7 +127,9 @@ import { album, shelf, PAGES } from './album.js'
 import { replay, record, mark as best, startReplay, stopReplay, skipReplay, stepReplay, drawReplay, clearReplay } from './replay.js'
 import { signal, rock, stepEmotes, stopEmotes } from './emotes.js'
 import { startGhost, stepGhost, endGhost, dropGhost, split, ghost } from './ghost.js'
-import { daily, done as dailyDone, news as dailyNews, line as dailyLine, challenge, today } from './daily.js'
+import { daily, startDaily, stepDaily, done as dailyDone, line as dailyLine, label as dailyLabel, fits, today } from './daily.js'
+import { hands, LIST as DAILY } from './dailyjobs.js'
+import { wearMarks, markCode } from './marks.js'
 import { rush, startRush, stopRush, endRush, stepRush, stepFree, favourite } from './rush.js'
 import { drawRush } from './rushhud.js'
 import { disaster, strike, stepDisaster, clearDisaster } from './disaster.js'
@@ -270,7 +274,7 @@ addEventListener('keydown', e => {
   if (title || menu.open || end.open || office.open || story.open || !USED.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault(); if (e.repeat) return
   pad.hands = true; keys.add(e.code); active = true; sfx.start(); act(e.code)
-  if (!f.tank && (e.code === 'KeyA' || e.code === 'KeyD')) {
+  if (saved.roll && !f.tank && (e.code === 'KeyA' || e.code === 'KeyD')) {
     if (t - (tapped[e.code] ?? -9) < .28) f.startBarrel(e.code === 'KeyD' ? 1 : -1)
     tapped[e.code] = t
   }
@@ -401,7 +405,8 @@ function through(way) { // a gate ring: out of the one at the next station that 
 }
 function begin(from = f.pos) {
   if (era.on) return mission()
-  forgetLeft(); dropOld(); if (f.spec.foot || broken(RIDES.indexOf(ride))) { const i = f.spec.foot ? mine : -1; return setRide(i < 0 || broken(i) ? career.data.at : i) }
+  if (daily.on) return toJob()
+  clearDetails(); forgetLeft(); dropOld(); if (f.spec.foot || broken(RIDES.indexOf(ride))) { const i = f.spec.foot ? mine : -1; return setRide(i < 0 || broken(i) ? career.data.at : i) }
   if (planet.planet.dark) { planet.planet.dark = false; if (away.at) visit(1) } warp.stage = 0; stay()
   stow(f); const mate = beside(); if (mate) { reset(mate.p, mate.a); f.vel.copy(mate.v); f.speed = mate.v.length(); return } // next to the colony ship
   if (career.on && career.job?.kind === 'join' && f.spec.tug) aboard = career.job.at.w; else if (aboard < 0 && !career.on && !net.on && yard.near && yard.dock.strip && yard.dock.p.distanceTo(from) < 3000 && f.spec.orbit) aboard = yard.at
@@ -469,6 +474,12 @@ function mission() {
   const { m } = era; forgetLeft(); dropOld(); planet.planet.dark = false; warp.stage = 0; stay(); stow(f); cockpit &&= !f.spec.rocket
   const space = m.kind === 'fleet'; travel(0, m.world ?? 0); updateWorld(space ? PARK : new THREE.Vector3(m.at[0], 0, m.at[1]), 0, 999); const s = startEra(); height = space ? 2 : 0; reset(s.p, s.a); f.throttle = .8; f.wheels = false; f.gear = 0
 }
+function toJob() { // into the daily job, or into it again
+  forgetLeft(); dropOld(); clearDetails(); planet.planet.dark = false; warp.stage = 0; stay(); stow(f); travel(0, 0); const s = startDaily(f)
+  updateWorld(s.p, 0, 999); reset(s.p, s.a); f.throttle = .8; f.wheels = f.landed = false; f.gear = 0; f.vel.set(Math.sin(s.a) * s.v, 0, -Math.cos(s.a) * s.v); f.speed = s.v; hands.let = false
+}
+fx.hooks.again = toJob; fx.hooks.rebuild = () => { resetWorld(); resetLife() }
+const flyToday = () => { play(fits(RIDES[opts.ride]?.f) ? opts.ride : 0); if (wandering()) toJob() }
 const flyMission = i => { showTitle(); pickEra(i); play(MISSIONS[i].ride); document.body.classList.add('era') }
 function debrief() { const { m, i, over } = era; keys.clear(); if (menu.open) menu.close(); showDone({ name: m.name, ...over, next: over.won && i + 1 < MISSIONS.length }, { again() { begin() }, next: () => flyMission(i + 1), home: showTitle }) }
 armada.won = won => { if (fought(won)) return won && career.on && pay(400000); if (won && career.on) { pay(400000); fx.say('THEY PAID YOU 400,000') } else fx.say(won ? 'THE WHITE FLEET THANKS YOU' : 'THE WHITE FLEET IS GONE') }
@@ -508,11 +519,10 @@ setupOffice({ name: drawName, icon: (c, i) => icon(c, RIDES[i].model.o), enter: 
 const logbook = () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); openOffice('book') }
 document.getElementById('t-career').onclick = () => { putAway(saved, 'career'); save(); opened(); logbook() } // the logbook of a career that has not begun
 const dress = (p, t) => { for (const r of RIDES) { const car = !!r.f.spec.car; paint(r.model, PAINTS[car === painted.car ? p : worn(car)[0]]) } fx.wearing.trail = TRAILS[t] }
-fx.hooks.feat = (k, n, best) => { did(k, n); for (const l of feat(k, n, best)) { unlocked.push(l); if (rush.on) rush.got.push(l); sfx.fanfare() } if (wandering() && daily(k, n, cockpit)) { feat('today', today(), true); fx.hooks.feat('daily'); fx.say('DAILY CHALLENGE DONE'); sfx.fanfare(); fx.buzz(60); shown = 2.2 } }
-const wandering = () => solo() && !title && !career.on && !front.on && !party.on // free flight, where the daily challenge counts
-let flew = false
+fx.hooks.feat = (k, n, best) => { did(k, n); heard(k); for (const l of feat(k, n, best)) { unlocked.push(l); if (rush.on) rush.got.push(l); sfx.fanfare() } }
+const wandering = () => solo() && !title && !career.on && !front.on && !party.on // free flight, where the daily job is
 const unlocked = []; let shown = 0, rolling = false
-const titleUi = setupTitle({ newest, opened, onward: () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); if (career.data) enterCareer(); else openOffice('book') }, mission: flyMission, missions: () => MISSIONS.map((m, i) => ({ ...m, best: bestEra(i), o: RIDES[m.ride].model.o })), icon, swap: setRide, dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach(c => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
+const titleUi = setupTitle({ today: dailyLabel, flyToday, newest, opened, onward: () => { document.getElementById('title').classList.add('away'); parkRide(career.data?.at ?? 7); if (career.data) enterCareer(); else openOffice('book') }, mission: flyMission, missions: () => MISSIONS.map((m, i) => ({ ...m, best: bestEra(i), o: RIDES[m.ride].model.o })), icon, swap: setRide, dress, play, net, join, leave, preview: parkRide, courses: () => COURSES.map((c, i) => { const b = bestRace(i); return b && raceTime(b.t) }), name: (c, s = 'PIXEL JET') => drawName(c, s), icons: list => list.forEach(c => icon(c, RIDES[c.previousElementSibling.value].model.o)) })
 document.getElementById('m-wing').onclick = () => { menu.close(); act('KeyG') }
 document.getElementById('m-photo').onclick = () => { menu.close(); if (title) return; cockpit = false; seen = 0; keys.clear(); if (!net.on) sfx.pause(); openPhoto(() => { snap = true; if (active) sfx.resume() }) }
 // Black box: watched on the spot when alone. A room does not stand still, so there it goes into the album for later
@@ -576,6 +586,7 @@ function plunge() {
   if (rush.on && !rush.over && (rush.coop ? down.on && down.out > 4.5 && !down.jet : end === 'home')) { if (!rush.coop) finish(); else { stopDown(); dead = 1e9 } } // a run ends here, but there are points for getting out and for where you land
   else if (end === 'home' && !rush.on) begin()
 }
+let pulling = false // the trigger was already down
 function crash() {
   if (spared()) return
   if (career.on) bill()
@@ -787,7 +798,7 @@ function driveTank() {
     if (h) { fx.felled(h, o, fwd.copy(f.vel)); f.v *= .9 }
   }
 }
-const on = (a, b) => keys.has(a) - keys.has(b), firing = () => !photo.on && !f.spec.rocket && !f.spec.foot && !(f.spec.hop && (f.landed || f.leap)) && !walk.on && !(f.cut > 0) && !gun.on && !card.on && (keys.has('Space') || gp.fire)
+const on = (a, b) => keys.has(a) - keys.has(b), trigger = () => keys.has('Space') || gp.fire, firing = () => !hands.full && !photo.on && !f.spec.rocket && !f.spec.foot && !(f.spec.hop && (f.landed || f.leap)) && !walk.on && !(f.cut > 0) && !gun.on && !card.on && trigger()
 const drifts = () => f.spec.drift && f.space && !f.landed && !gun.on // the Wren and the Peregrine: hold the job button
 const outward = () => ['far', 'goods', 'trade', 'convoy', 'second'].includes(task()?.kind) || career.job?.kind === 'part' && !part.have ? task().at.w ?? 1 : 0 // these aim the moon's railgun by themselves
 const level = (x, z) => dock ? f.pos.y > dock.p.y - 25 ? dock.floor(x, z) : -1e6 : aloft(f.pos.y) ? MOON + lunar(x, z, diver(Math.max(f.pos.y, wasAt.y))) : race.active || bored(x, f.pos.y, z) !== undefined ? 0 : ground(x, z) // as if over water: no wheels and no landing in a race or a tunnel
@@ -993,7 +1004,7 @@ export function step() {
     ...(dead || f.tank || f.landed || tempo.big ? [] : [{ k: net.id, p: f.pos, o: f }]), ...net.others().filter(o => !o.tank && !o.down).map(o => ({ k: o.id, p: o.pos, o })), // numbered as in net.js: players first, then everyone the computer flies
     ...craft().filter(e => !e.ground && e.hp > 0).map(e => ({ k: e.slot + 10, p: e.p, o: e })), ...skies.flying])
   stepWild(net.on ? Date.now() / 1000 : t, DT, f.pos); stepVolcano(net.on ? Date.now() / 1000 : t, DT, f.pos)
-  if (dark !== f.cut > 0) { dark = !dark; if (dark) { fx.say('POWER OUT'); sfx.snap(); punch(7); fx.jolt(.9); fx.buzz(120, 1) } else if (!dead) { sfx.clunk(); fx.buzz(30); fx.hooks.feat('bolt') } }
+  if (dark !== f.cut > 0) { dark = !dark; if (dark) { fx.say('POWER OUT'); sfx.snap(); punch(7); fx.jolt(.9); fx.buzz(120, 1) } else if (!dead) { sfx.clunk(); fx.buzz(30); if (quest.kind !== 'today') fx.hooks.feat('bolt') } }
   setClock(net.on ? Date.now() / 1000 : clock.t + DT) // shortcut: friends share the time of day through their own clocks; send it with the room if a wrong clock ever matters
   const up = f.pos.y > HIGH; if (up) skyTime.value += DT; else { stepLife(net.on ? Date.now() / 1000 : t, f.pos, detail.level); updateWorld(f.pos, DT) } // up there none of it can be seen, and no phone could lay out land at Mach 10
   stepCables(DT, [{ id: 'me', pos: f.pos, vel: f.vel, held: !dead && !!f.landed && !!f.wire }, ...net.others().map(o => ({ id: o.id, pos: o.pos, vel: o.vel, held: !o.tank && o.throttle < .1 && o.vel.length() > 1 && deck(o.pos.x, o.pos.z) > 0 && o.pos.y < CARRIER.y + 3.5 }))]) // a friend braking on the deck has the wire
@@ -1008,11 +1019,10 @@ export function step() {
   if (rush.on && ticks % 30 === 0) for (const k of ['mult', 'wave', 'score']) fx.hooks.feat(k, rush[k], true)
   if (rush.free && ticks % 30 === 0) fx.hooks.feat('combo', rush.score, true)
   if (unlocked.length && (shown -= DT) <= 0) { const l = unlocked.shift(); fx.say(`${l.name} ${PAINTS.includes(l) ? 'PAINT' : 'TRAIL'} UNLOCKED`.toUpperCase()); shown = 2.2 } // one after another
-  if (flew !== (!dead && !f.landed && !f.tank)) { flew = !flew; const s = flew && wandering() && dailyNews(); if (s) fx.say(`TODAY: ${s}`.toUpperCase()) }
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0, fx.AMMO[fx.sel].count, fx.AMMO[fx.sel].chute)
   const T = [{ f, alive: !dead && !parked() && !f.spec.foot && wanted(0) }, ...net.others().map(f => ({ f, alive: !f.down && !parked(f) && wanted(f.id) }))] // nobody attacks you while you are parked at an airstrip
   if (rush.on) { stepRush(TICK, f, !dead, T, flying().length + (!dead || down.on && !(down.out > 4))); if (rush.done) finish(); else if (rush.back) { rush.back = false; if (dead) rejoin() } setStep(TICK * rush.rate) } else if (race.active) rush.heat = 0; else stepFree(DT, f, !dead)
-  stepParty(DT, f, !dead && !down.on); stepRace(DT, f, !dead && !down.on, !rush.on && !era.on && !(quest.stage === 'go' && quest.kind === 'thief')); if (rush.on && !rush.over) stepGhost(f, !dead && !down.on); stepGraze(DT, f, !dead && !down.on && !f.tank && !f.landed && !f.wheels && !f.space && !f.hovering && !race.active && !photo.on)
+  stepParty(DT, f, !dead && !down.on); stepRace(DT, f, !dead && !down.on, !rush.on && !era.on && !(quest.stage === 'go' && ['thief', 'today'].includes(quest.kind))); if (rush.on && !rush.over) stepGhost(f, !dead && !down.on); stepGraze(DT, f, !dead && !down.on && !f.tank && !f.landed && !f.wheels && !f.space && !f.hovering && !race.active && !photo.on)
   if (rush.punch) { punch(Math.min(16, rush.punch)); rush.punch = 0 }
   rock(f, body); stepEmotes(DT, fx.wearing.trail.name === 'Vapour' ? PAINTS[worn()[0]].c : fx.wearing.trail.c)
   if (rush.on && !rush.over) { const foes = craft(); record(DT, f, !dead && firing(), [...turrets(ride.model), ...foes.flatMap(e => turrets(e.jet ?? e.m)), ...fx.flying.map(m => m.o)], foes) }
@@ -1020,10 +1030,11 @@ export function step() {
   { const on = f.spec.foot ? !dead && errand()?.say : canBoard() && !f.spec.ship ? 'Board' : !dead && !tow.ready && canName() && !canRail(f) && !canPlant(f) && 'Name this world'; if (!on || on === offered || fx.news.t <= 0 || /TAKE OFF$/.test(fx.news.text) || pad.on) { if (on && on !== offered && !pad.on) fx.say((gp.name ? 'D-PAD DOWN TO ' : 'H TO ') + (on === 'Lift home' ? 'GET A LIFT HOME' : on.toUpperCase())); offered = on } }
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
   { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets); if (f.spec.car && !f.spec.gatling && !dead && within(f.pos)) fx.wild(f) }
-    const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on && !era.on, !dead) } stepEra(DT, f, !dead && !down.on); if (era.over?.age > 3.5 && !end.open) debrief(); stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
+    const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on && !era.on, !dead) } stepEra(DT, f, !dead && !down.on); if (era.over?.age > 3.5 && !end.open) debrief(); stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepWires(DT, f, !dead && !f.tank && !f.landed); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
   { const fight = quest.stage === 'go' && FIGHTS.includes(quest.kind), chase = quest.kind === 'thief' || quest.kind === 'runaway'; stepTempo(DT, solo() ? { police: heat.stars > 0, breakers: breakers.on, storm: gale.t >= 0, disaster: !!disaster.kind, battle: armada.on, raid: !!corvus.raid, moths: moths.on, meteors: meteors.left > 0, chase: fight && chase, fight: fight && !chase } : {}, f.space) }
   stepRadio(DT, f, !dead, !rush.on); stepHeat(DT, t, T, !!dead, !rush.on && !front.on && !era.on && (!net.on || net.enemies) && party.kind !== 3 && !(away.at && f.pos.y > HIGH)); // no police at other stars
   stepFoes(DT, T); stepWing(DT, t, f, !dead && (racer(ride) || f.spec.orbit) && !f.landed, solo() && f.speed < OUTRUN); stepCargo(DT, t, f, !dead); stepTow(DT, f, !dead); stepWater(DT, f, !dead); stepWinch(DT, t, f, !dead, net.others()); stepQuests(DT, t, f, !dead, solo() && !front.on && (!f.spec.ship && !f.spec.rocket || career.job)) // a ship can't get to the towns that ring
+  if (hands.full && !dead) { if (trigger() && !pulling) hands.let = true } pulling = trigger(); stepDaily(DT, t, f, !dead && !down.on, wandering() && !f.space); wearMarks(ride.model, f.tank ? 0 : markCode())
   if (career.on) careerStep()
   stepVisitors(DT, f, !dead && !down.on, !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !era.on && !armada.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage && barns.out < 0 && !moths.on && !moths.finale && (visitors.what || tempo.free))
   stepMoths(DT, f, !dead && !down.on, tempo.free && !visitors.what && !rush.on && !net.on && !race.active && race.home < 0 && !party.on && !front.on && !era.on && !armada.on && !task() && !heat.stars && !haul.on && !walk.on && !gun.on && !warp.stage)
@@ -1039,7 +1050,7 @@ export function step() {
   stepSonic(DT, dead || gun.on ? null : f, net.others(), seen > .5, () => { punch(10); fx.jolt(.7); fx.buzz(60, 1) })
   stepFlak(DT, rush.on ? !rush.over : front.on || era.on ? front.flak || era.flak : heat.stars > (f.spec.ship ? 0 : 3), f, !dead && (f.spec.ship || !f.tank && !f.landed)) // warships shoot back at a battleship straight away
   sfx.update(f, camera, !dead || down.on && down.out === null, cockpit, Math.max(clock.storm, wild.near * 3))
-  fx.stepFx(DT, f, !dead, firing(), camera.position); stepAir(DT, f, !dead && !down.on, seen > .55)
+  fx.stepFx(DT, f, !dead, firing(), camera.position); stepAir(DT, f, !dead && !down.on, seen > .55); stepDetails(DT, t, f, !dead && !down.on, !net.on, ride.model, !dead && parked())
   recordTape(net.on ? Date.now() / 1000 : t, f, RIDES.indexOf(ride), ride.model, PAINTS[worn()[0]], input, !dead, firing(), net.others())
 }
 const live = document.getElementById('g-live')
@@ -1073,7 +1084,7 @@ export function draw() {
   drawRadio(view > .55 && !dead, !!f.tank, pad.on, !replay.on)
   drawRace(view, pad.on, !dead); drawFront(view, pad.on, !dead); drawEra(view, pad.on, !dead); drawParty(view, pad.on)
   drawRush(view, pad.on, !dead || down.on, dead > 1e8 && friend()?.owner.name)
-  drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.coop ? 'Guns' : 'Skip' : walk.on ? 'Jets' : f.spec.foot ? 'Jump' : f.spec.hop && f.landed ? 'Leap' : f.spec.rocket ? 'Engine' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0), !dead && solo() && !f.spec.rocket && !waiting() && wing, haul.on && haul.what === 'raise' ? 'Skip' : walk.on ? 'Reel in' : f.spec.foot ? offered : f.canDrop || tow.ready ? 'Drop' : canTow(f) ? tow.held ? 'Let go' : 'Grab' : canBoard() ? f.spec.ship ? 'Ashore' : 'Board' : career.on && !dead && home(f) ? 'Jobs' : !dead && (gun.on ? false : canRail(f) ? !card.on && 'Railgun' : canPlant(f) ? 'Light' : canName() ? 'Name' : canBurst(f) ? 'Burst' : drifts() && 'Drift'), winch.on, !!quest.box, canLeave())
+  drawPad(f, box, scale, down.on && down.flat === null ? down.out === null ? 'Eject' : rush.coop ? 'Guns' : 'Skip' : walk.on ? 'Jets' : f.spec.foot ? 'Jump' : f.spec.hop && f.landed ? 'Leap' : f.spec.rocket ? 'Engine' : hands.full ? 'Let go' : 'Guns', fx.AMMO[fx.sel].name, !dead && (threat.missile || threat.lock > 0), !dead && solo() && !f.spec.rocket && !waiting() && wing, haul.on && haul.what === 'raise' ? 'Skip' : walk.on ? 'Reel in' : f.spec.foot ? offered : f.canDrop || tow.ready ? 'Drop' : canTow(f) ? tow.held ? 'Let go' : 'Grab' : canBoard() ? f.spec.ship ? 'Ashore' : 'Board' : career.on && !dead && home(f) ? 'Jobs' : !dead && (gun.on ? false : canRail(f) ? !card.on && 'Railgun' : canPlant(f) ? 'Light' : canName() ? 'Name' : canBurst(f) ? 'Burst' : drifts() && 'Drift'), winch.on, !!quest.box, canLeave())
 }
 
 // Fixed 60 Hz steps; a frame is drawn only when the simulation moved.
@@ -1117,5 +1128,5 @@ function loop(now) {
   if (owed > (detail.saver || idle() ? 1 : 0)) { draw(); game.frames++; owed = 0 }
 }
 const talkOn = dt => { if (story.open) stepScene(dt); else if (office.open) stepOffice(dt) }
-const game = window.game = { ghost, challenge, dailyLine, dailyDone, daily, gale, breakers, cutter, grit, land, levelling, soaked, mood, heatAir, shaft, logbook, digs, treeAt, resetWorld, flare, kept, real, harm, eyes, mendHarm, soft, chunks, disaster, strike, corvus, books, toll, careerApi, sendShip, era, armada, flyMission, MISSIONS, meet, struckArmada, tsars, rampAt, farOff: far.back, resting, cheat, go, pay, planeOf, keep: () => pay(0), save, settled, townIn, struckTown, razeTown, strays, wreckAt, moths, stateOf, siteOf, pickUp: answerCall, dress, visitors, theirs, story, talkOn, stepDesign, desk, openMenu, burn: haste, yard, design, setYard, yards, settle, get dock() { return dock }, holdMouse, top: p => surface(p.x, p.z, p.y), barns, chore, OLD, shield, stepArms, updateWorld, legs, cityAt, left, climbOut, climbIn, errand, warp, chart, stepChart, part, CARDS: stars.system, course, heading, trip, travel, enter, kinds: planet.KINDS, stars, account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, tempo, graze, jobs: { thief, escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
+const game = window.game = { loose, railAt, ground, spanOf, details, wires, ghost, dailyLine, dailyDone, daily, toJob, DAILY, markCode, wearMarks, gale, breakers, cutter, grit, land, levelling, soaked, mood, heatAir, shaft, logbook, digs, treeAt, resetWorld, flare, kept, real, harm, eyes, mendHarm, soft, chunks, disaster, strike, corvus, books, toll, careerApi, sendShip, era, armada, flyMission, MISSIONS, meet, struckArmada, tsars, rampAt, farOff: far.back, resting, cheat, go, pay, planeOf, keep: () => pay(0), save, settled, townIn, struckTown, razeTown, strays, wreckAt, moths, stateOf, siteOf, pickUp: answerCall, dress, visitors, theirs, story, talkOn, stepDesign, desk, openMenu, burn: haste, yard, design, setYard, yards, settle, get dock() { return dock }, holdMouse, top: p => surface(p.x, p.z, p.y), barns, chore, OLD, shield, stepArms, updateWorld, legs, cityAt, left, climbOut, climbIn, errand, warp, chart, stepChart, part, CARDS: stars.system, course, heading, trip, travel, enter, kinds: planet.KINDS, stars, account, gap: opening, strange, tide, card, convoy, camera, town, relay, colonyAt,  load, planet, globe, scan, known, finds, plant, meteors, shower, visit, begin, past, raise, walk, tow, dig, landing, site: luna.site, flyJob, where, careerStep, career, get ride() { return RIDES.indexOf(ride) }, height: ground, office, openOffice, story, tellStory, dusting, phone, home, stepScene, stepOffice, orbiters, slot, placeAt, haul, padAt, halo, luna, gun, canRail, lunar, dents, flip, beaming, minimap, cargo, hamlet, front, weakenTest: n => weaken(n, 25), stepWar, unpackWar, packWar, take, launch, reachable, targets, pick, map, openMap, stepMap, borders, field, startFront, saved, giants, stepGiants, winch, crew, topOf, docks, dockAt, berth, canBoard, act, wing, callWing, time: () => skyTime.value, tape, snapshot, watchFlight, closeTape, seekTape, recordTape, PAGES, rebuild, blockAt, volcano, eruptAt, wild, spoutAt, fogAt, lightsAt, season, turnSeason, party, startGame, stopGame, tempo, graze, jobs: { thief, escort, runaway, blaze, duel, rooftop, flood, overboard }, loose, tt: timetable, courses: COURSES, race, grid, bestRace, flung, tally: () => saved.tally ?? {}, surface, quest, offer, answer, nature, folk, rescue, country, stepCountry, skies, stepSkies, nightlife, stepNightlife, fairs, stepFairs, radio, hear, gust, stops: STOPS.map(railAt), railAt, odd, replay, photo, stepPhoto, savePhoto, fleet, down, crash, scene, sky, holes, weather, stepStorm, craft, stormAt, strikeNear, auto: true, rush, stepRush, endless, cables, life, lifeAt, wagon, carNear, stepLife, resetLife, threat, play, airborne: () => reset(new THREE.Vector3(1800, 190, 900), -.3), showTitle, get title() { return title }, gp, input, poll: () => pollGamepad(padHooks), pad, opts, war, heat, setHeat: n => { heat.at.copy(f.pos); setHeat(n) }, spawn, spawnTank, setRide, solid, seeker, sight, falling, killBlock, resetWorld, updateWorld, get model() { return ride.model }, net, clock, setClock, get view() { return seen }, detail, chunks, edits, sfx, frames: 0, get f() { return f }, get jet() { return body }, keys, orbit, fx, step, draw, stats, camera, renderer, aim, floor: () => surface(f.pos.x, f.pos.z, f.pos.y), get dead() { return dead }, get inCockpit() { return cockpit }, set cockpit(v) { cockpit = v } }
 setupCheats(game); showTitle(); warm(); rest(); fit(); new ResizeObserver(fit).observe(screen); requestAnimationFrame(loop)

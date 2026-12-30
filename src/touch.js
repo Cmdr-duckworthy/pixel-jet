@@ -113,7 +113,7 @@ export function tab(k, own) { // own: they pressed it themselves, so the war map
   if (k === 'ride') { const r = $('t-pick').querySelector(`[value="${career.on ? career.data.at : opts.ride}"]`).parentElement; const [n, ...about] = r.querySelectorAll('b,small'); $('r-name').textContent = n.textContent; $('r-about').textContent = about.map(s => s.textContent).join('\n') }
   if (k === 'career') { const c = career.data, p = c && next(c); $('k-name').textContent = c ? `${c.ch}. ${CHAPTERS[c.ch - 1]}` : 'Harrow Field'; $('k-about').textContent = !c ? 'An airfield that needs a pilot. Start with a crop duster, end up at another star.' : `Day ${c.day}, ${c.flights} job${c.flights === 1 ? '' : 's'} flown\n${c.cash.toLocaleString('en')} credits${p ? `\nNext: ${p.name}, ${c.cash >= p.cost ? 'you can buy it' : (p.cost - c.cash).toLocaleString('en') + ' to go'}` : ''}${career.on ? `\nJob: ${career.job?.title ?? 'none, pick one at the field'}` : ''}`; $('k-go').textContent = career.on ? career.job ? 'Job board, drop the job' : 'Job board' : c ? 'Go to Harrow Field' : 'Start a career' }
 }
-export function setupTitle({ newest, opened, onward, mission, missions, icon, courses, play, preview, dress, name, icons, net, join, leave, swap }) {
+export function setupTitle({ today: day, flyToday, newest, opened, onward, mission, missions, icon, courses, play, preview, dress, name, icons, net, join, leave, swap }) {
   room = net; pixelName = name
   for (const p of ROSTER) { // each at the end of its own part of the list
     const l = [...$('g-tabs').children].find(b => b.textContent === (p.barn ? 'Found' : p.tab)).dataset; $('t-pick').querySelector(`[value="${l.rides.split(' ').pop()}"]`).parentElement.insertAdjacentHTML('afterend', `<label${p.barn ? ' class="old"' : ''}><input type="radio" name="pick" value="${p.ride}"><canvas aria-hidden="true"></canvas><span><b>${p.name}</b>${p.about.map(s => `<small>${s}</small>`).join('')}</span></label>`); l.rides += ' ' + p.ride
@@ -144,7 +144,7 @@ export function setupTitle({ newest, opened, onward, mission, missions, icon, co
   const visit = (on, k = 0) => { shop.hidden = !on; pick.hidden = on; for (const [k, list] of [PAINTS, TRAILS].entries()) shop.querySelectorAll(`[name=${['paint', 'trail'][k]}]`).forEach((r, i) => { r.checked = i === worn()[k]; r.ariaLabel = list[i].name + (got(list[i]) ? '' : ', locked'); r.parentElement.classList.toggle('locked', !got(list[i])); r.parentElement.hidden = !!list[i].car && !seat.car }); dress(...worn()); tell(k ? TRAILS : PAINTS, worn()[k]); (on ? shop.querySelectorAll(':checked')[k] : $('t-paint')).focus() }
   $('t-paint').onclick = () => visit(true); $('t-trail').onclick = () => visit(true, 1); shop.onsubmit = e => { e.preventDefault(); visit(false) }
   const choose = (run, c = -1, w = false, make = false) => { making = make; endless = run; course = c; fight = w; roomUi(); garage.classList.toggle('racing', c >= 0); garage.classList.toggle('earthly', run || w || c >= 0); if ((run || w || c >= 0) && opts.ride === 15) { rides[0].checked = true; rides[0].onchange() } if (c >= 0 && [2, 3, 11, 12].includes(opts.ride)) { rides[0].checked = true; rides[0].onchange() }; step(true) }
-  $('t-start').onclick = () => choose(false, -1, false, true); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
+  $('t-today').onclick = flyToday; $('t-start').onclick = () => choose(false, -1, false, true); $('t-endless').onclick = () => choose(true); $('t-war').onclick = () => choose(false, -1, true)
   // Air races: a course, then a jet
   $('t-race').onclick = () => { home.hidden = true; races.hidden = false; courses().forEach((b, i) => { $('t-best' + i).textContent = b ? 'Best ' + b : 'No time yet' }); races.querySelector(':checked').focus({ focusVisible: false }) }
   races.onsubmit = e => { e.preventDefault(); choose(false, +races.querySelector(':checked').value) }; $('t-races-back').onclick = () => step(false)
@@ -157,7 +157,7 @@ export function setupTitle({ newest, opened, onward, mission, missions, icon, co
   eras.onsubmit = e => { e.preventDefault(); mission(+eras.querySelector(':checked').value) }; $('t-eras-back').onclick = () => step(false)
   // Every career and free flight there is, see saves.js. The one loaded last is a press away, whichever device that was on
   let making = false, all = [], sure = false
-  const offer = () => { all = list(saved); $('t-go').hidden = $('t-load').hidden = !all.length }, count = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`
+  const offer = () => { const [n, how] = day(); $('t-today').querySelector('b').textContent = n; $('t-today').querySelector('small').textContent = how; $('t-today').classList.toggle('did', how !== 'Not done yet'); all = list(saved); $('t-go').hidden = $('t-load').hidden = !all.length }, count = (n, s) => `${n} ${s}${n === 1 ? '' : 's'}`
   const about = g => { const d = g.data ?? {}, n = Object.values(d.towns ?? {}).filter(w => w.col > 3).length, y = Object.keys(d.yards ?? {}).length + (d.parts ?? 0); return g.kind === 'career' ? [`Career, day ${d.day ?? 1}`, `${(d.cash ?? 0).toLocaleString('en')} credits, ${count(d.own?.length ?? 1, 'plane')}`] : ['Free flight', [n && count(n, 'colony').replace('colonys', 'colonies'), y && count(y, 'station'), g.ride !== undefined && rides.find(r => +r.value === g.ride)?.parentElement.querySelector('b').textContent].filter(Boolean).join(', ') || 'Nothing built yet'] }
   const turn = g => { loadGame(saved, g.id); if (g.ride !== undefined) opts.ride = saved.ride = g.ride; save(); opened(); if (g.kind === 'career') return onward(); making = endless = fight = false; course = -1; play(opts.ride) }
   $('t-go').onclick = async () => { const b = $('t-go'); if (b.ariaBusy === 'true') return; b.ariaBusy = 'true'; b.textContent = 'Loading...'; const go = await newest(); b.ariaBusy = 'false'; b.textContent = 'Continue'; offer(); if (go && !home.hidden && !page.hidden && !document.querySelector('dialog[open]') && all[0]) turn(all[0]) }
@@ -195,7 +195,7 @@ export function setupTitle({ newest, opened, onward, mission, missions, icon, co
   }
 }
 
-// Double tap the stick for a barrel roll, towards the side that was tapped
+// Double tap the stick for a barrel roll, towards the side that was tapped, if that is switched on in the settings
 let tapAt = -1e9, tapEnd = -1e9
 export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSound, isMuted, setLevel }) {
   press = act; today = daily
@@ -227,7 +227,7 @@ export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSoun
   let ox = 0, oy = 0
   hold(stick, e => {
     pad.hands = false; ox = e.clientX; oy = e.clientY
-    if (tapEnd - tapAt < 200 && e.timeStamp - tapEnd < 250) { const r = stick.getBoundingClientRect(); ride().startBarrel?.(e.clientX < r.left + 80 ? -1 : 1) }
+    if (saved.roll && tapEnd - tapAt < 200 && e.timeStamp - tapEnd < 250) { const r = stick.getBoundingClientRect(); ride().startBarrel?.(e.clientX < r.left + 80 ? -1 : 1) }
     tapAt = e.timeStamp
   }, e => {
     const far = Math.hypot(e.clientX - ox, e.clientY - oy) / REACH, k = Math.max(0, 1 - 1 / (far || 1)); ox += (e.clientX - ox) * k; oy += (e.clientY - oy) * k
@@ -263,6 +263,7 @@ export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSoun
   detail.calm = $('m-calm').checked = !!saved.calm; $('m-calm').onchange = e => { detail.calm = saved.calm = e.target.checked; save() }
   detail.saver = $('m-saver').checked = !!saved.saver; $('m-saver').onchange = e => { detail.saver = saved.saver = e.target.checked; save(); setDetail(pad.on ? 1 : 0) }
   real.on = $('m-real').checked = saved.real !== false; $('m-real').onchange = e => { real.on = saved.real = e.target.checked; save() }
+  $('m-roll').checked = !!saved.roll; $('m-roll').onchange = e => { saved.roll = e.target.checked; save() }
   levelling.on = $('m-auto').checked = !!saved.auto; $('m-auto').onchange = e => { levelling.on = saved.auto = e.target.checked; save() }
   units.metric = $('m-metric').checked = !!saved.metric; $('m-metric').onchange = e => { units.metric = saved.metric = e.target.checked; save() }
   $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }
@@ -280,7 +281,7 @@ function coach(f) {
     if (busy) done++
     if (f.tank) { s = 'Push the dot to drive. Drag the other side to aim.'; if (done > 150) { saved[k] = true; save(); done = 0 } }
     else if (done < 100) s = 'Pull the dot where you want to fly. Let go to fly level.'
-    else { s = `Hold ${pad.up ? 'up' : 'down'} for a loop. Double tap for a barrel roll.`; if (++shown > 420 || f.barrel > 0) { saved[k] = true; save(); done = shown = 0 } }
+    else { s = `Hold ${pad.up ? 'up' : 'down'} for a loop.${saved.roll ? ' Double tap for a barrel roll.' : ''}`; if (++shown > 420 || f.barrel > 0) { saved[k] = true; save(); done = shown = 0 } }
   }
   if (el.textContent !== s) el.textContent = s
 }

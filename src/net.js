@@ -1,5 +1,6 @@
 // Online rooms: about 12 times a second each player sends where they are and what they did, and the room passes it on.
 // Whoever fires decides what their shot hit; whoever is hit takes the damage.
+import { markCode, wearMarks } from './marks.js'
 import * as THREE from 'three'
 import * as fx from './fx.js'
 import { station } from './station.js' // it moves, and so does whoever is on it
@@ -90,7 +91,7 @@ function heard(m) {
 function state(p, s) {
   const [ride, alive, x, y, z, a, b, c, d, vx, vy, vz, throttle, gear, firing, roll, pitch, e, g, h, k, left, right, hull = 100, look = 0, docked] = s, f = p.f; p.look = look
   const back = p.age > 1 || !p.alive // seen again after a gap
-  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.hostile(p.id) || alive > 1, hot: net.marked(p.id), firing: !!(firing & 1), crew: !!(firing & 2), hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); if (docked) { p.to.add(station.p); p.v.add(station.v) } f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
+  Object.assign(p, { ride: JETS[ride] || TANKS[ride - 2] ? ride : 0, alive: !!alive, friend: !net.hostile(p.id) || alive > 1, hot: net.marked(p.id), firing: !!(firing & 1), crew: !!(firing & 2), marks: Math.min(728, firing >> 2), hull: Math.abs(hull) / 100, side: Math.sign(hull) || 1, ground: !!TANKS[ride - 2], age: 0 }); p.to.set(x, y, z); p.v.set(vx, vy, vz); if (docked) { p.to.add(station.p); p.v.add(station.v) } f.vel = p.v; p.tq.set(a, b, c, d).normalize(); p.tm.set(e, g, h, k).normalize()
   if (alive === 3 && f.down !== 3 && p.shown && p.rides[p.ride]) abandon(p.rides[p.ride], p.v)
   Object.assign(f, { down: alive > 1 ? alive : 0, throttle, gear, left, right, fan: p.ground ? 0 : left, tank: p.ground, spec: TANKS[p.ride - 2] ?? JETS[p.ride] }); p.input.roll = roll; p.input.pitch = pitch
   if (back || p.f.pos.distanceToSquared(p.to) > 22500) { f.pos.copy(p.to); f.q.copy(p.tq); f.mount.q.copy(p.tm) }
@@ -139,6 +140,7 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
     p.last = g.down; if (g.down === 3) { for (const o of p.rides) if (o) o.o.visible = false; (p.pilot ??= pilotModel()).pose(g.pos, p.v, t, dt); continue }
     if (p.pilot) p.pilot.o.visible = false
     const m = p.rides[p.ride] ??= p.ground ? tankModel(p.ride - 2) : jetModel(p.ride, PAINT[p.id - 1])
+    if (!p.ground) wearMarks(m, p.marks)
     if (m.look !== p.look) { m.look = p.look; p.coat = PAINTS[p.look & 31] ?? PAINTS[0]; p.plain = PAINT[p.id - 1]; paint(m, PAINTS[p.look & 31] ?? PAINTS[0], PAINT[p.id - 1]) }
     p.make = p.ground ? ['tank', p.ride - 2] : ['jet', p.ride]
     const trail = TRAILS[p.look >> 5] ?? TRAILS[0]; if (p.ground) fx.dust(Object.assign(g, { speed: p.v.length() * .6, v: 1 }), trail); fx.stepTrail(p, trail, g, !p.ground)
@@ -150,5 +152,5 @@ export function stepNet(dt, t, f, ride, input, alive, firing) {
   if (net.enemies && !host && hostAge > 3 && ![...net.players.values()].some(p => p.id < net.id && p.age < 3)) { host = true; setMode('host') }
   if (++ticks % 5 || ws?.readyState !== 1) return
   const r = (v, n = 3) => +v.toFixed(n), m = f.mount, docked = f.drift === 1 // by the station places are measured from it, so that a clock a second off doesn't leave a friend parked beside the strip
-  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() ?? packHeat() : undefined, s: [ride, alive, ...f.pos.toArray().map((v, i) => r(v - docked * station.p.getComponent(i), 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map((v, i) => r(v + station.v.getComponent(i) * (docked ? 0 : f.drift ?? 0), 2)), r(burn(f)), r(f.gear ?? 0), +firing, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? f.wings ?? f.fan), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side, worn()[0] + worn()[1] * 32, +docked], e: out.splice(0, 60) }))
+  sent = performance.now(); ws.send(JSON.stringify({ n: host ? pack() : undefined, r: host ? packRush() ?? packHeat() : undefined, s: [ride, alive, ...f.pos.toArray().map((v, i) => r(v - docked * station.p.getComponent(i), 2)), ...f.q.toArray().map(v => r(v, 4)), ...f.vel.toArray().map((v, i) => r(v + station.v.getComponent(i) * (docked ? 0 : f.drift ?? 0), 2)), r(burn(f)), r(f.gear ?? 0), +firing + markCode() * 4, r(input.roll), r(input.pitch), ...m.q.toArray().map(v => r(v, 4)), r(f.left ?? f.wings ?? f.fan), r(f.right ?? 0), Math.max(1, Math.round(fx.player.hp)) * fx.player.side, worn()[0] + worn()[1] * 32, +docked], e: out.splice(0, 60) }))
 }

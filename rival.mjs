@@ -15,6 +15,7 @@ await g(() => {
   window.visit = () => { Q.stage = null; put(1800, 700, 900); tough = true; return game.offer(game.f, 'duel') }
   window.rec = () => JSON.parse(JSON.stringify(D.record))
 })
+await g(() => { game.daily.up = -1e9 }) // not the call about the job of the day
 const a1 = await g(() => { put(1800, 700, 900); const early = D.due; D.due = .1; level(8); return [Math.round(early), Q.stage, Q.kind] }); ok('turns up by itself, but not in the first minutes', a1[0] >= 200 && a1[1] === 'ring' && a1[2] === 'duel', a1)
 const a2 = await g(() => { tough = true; level(300); const e = D.ace; return [Math.round(e.p.distanceTo(game.f.pos)), e.wing, e.hp, game.fx.player.hp] }); await shot('wing'); ok('flies on your wing in peace', a2[0] < 60 && a2[1], a2)
 const a3 = await g(() => { level(60 * 27); return [Q.stage, rec(), D.due > 400] }); ok('ignored: leaves, nothing counted', !a3[0] && a3[1].met === 0 && a3[2], a3)

@@ -4,12 +4,12 @@ import { hudParts, text, px, safe, OX, OY, scale } from './hud.js'
 import { quest } from './quests.js'
 
 const INK = '#110f1c', PANEL = '#39395a', EDGE = '#6f6e84', DARK = '#242133', CREAM = '#f3e4cf', AMBER = '#e8b050', GREEN = '#86f0a8', RED = '#d9542f'
-const button = document.getElementById('b-comms'), WIDE = 84, BASE = 25, LID = 36
+const button = document.getElementById('b-comms'), WIDE = 84, BASE = 25, LID = 36 // a long message makes the screen taller
 let was = ''
 function lines(s, n) { const out = ['']; for (const w of s.split(' ')) { if ((out.at(-1) + ' ' + w).trim().length > n) out.push(''); out[out.length - 1] = (out.at(-1) + ' ' + w).trim() } return out }
 // key: what is printed on the answer key, 'PAD' for a d-pad with its left arm lit, or nothing for a picture of a handset
 export function drawComms(inside, tank, touch, key, t, shown) {
-  const q = quest, on = shown && q.rise > .02, k = touch ? 2 : 1, up = W < H, open = Math.max(0, Math.min(1, q.open)), lid = Math.round(LID * open), h = BASE + lid + 9
+  const q = quest, on = shown && q.rise > .02, k = touch ? 2 : 1, up = W < H, open = Math.max(0, Math.min(1, q.open)), lid = Math.round(Math.max(LID, 9 + 7 * lines(q.text, 18).length) * open), h = BASE + lid + 9
   let at = ''; q.box = null
   if (on) {
     // Slides in from the side: on a phone right above the fire buttons, on an upright one from the left. Otherwise up from the lower left, in a cockpit from behind the panel

@@ -7,7 +7,7 @@ await p.goto(`file://${process.env.HOME}/jet/dist/index.html`); await p.waitForT
 await p.click('#t-make'); await p.click('#t-start'); await p.click('#t-play'); await p.evaluate(() => game.airborne()); await p.waitForTimeout(500)
 const g = e => p.evaluate(e), k = p.keyboard
 await p.mouse.click(400, 300)
-await k.press('KeyD'); await p.waitForTimeout(60); await k.press('KeyD'); await p.waitForTimeout(100); console.log('barrel', await g('game.f.barrel>0'))
+await g("document.getElementById('m-roll').click()"); await k.press('KeyD'); await p.waitForTimeout(60); await k.press('KeyD'); await p.waitForTimeout(100); console.log('barrel', await g('game.f.barrel>0'))
 await p.waitForTimeout(3500)
 const th = await g('game.f.throttle'); await k.down('ArrowUp'); await p.waitForTimeout(500); await k.up('ArrowUp'); console.log('throttle', th, await g('game.f.throttle'))
 await k.press('KeyF'); await p.waitForTimeout(200); console.log('missiles', await g('game.fx.missileCount()'))

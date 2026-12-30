@@ -172,11 +172,15 @@ export const carNear = (p, r) => { // the car closest to a point on the ground
 }
 // An explosion: returns what it destroyed, for the fireworks. Ships take a few good hits, counted the same way on everyone's game
 const FULL = 100
-export function strikeLife(p, r) {
+export function takeCars(p, r) { // the cars there, which are then gone for a while
   const out = [], t = cityAt(p.x, p.z)
   if (Math.abs(p.y - t.h) < r && Math.hypot(p.x - t.x, p.z - t.z) < R + r) for (let i = 0; i < CARS; i++) {
     const c = carAt(i, t); if (c.s > .5 && Math.hypot(c.x - p.x, c.z - p.z) < r * .8 && !gone(plate(i, t))) { life.dead.set(plate(i, t), life.t + 60); out.push({ x: c.x, y: t.h + 1, z: c.z, r: 8, first: 'car', body: cars, a: c.a, tint: PAINT[hash(i, 3, 93) * 6 | 0] }) }
   }
+  return out
+}
+export function strikeLife(p, r) {
+  const out = takeCars(p, r)
   for (const e of solids) if (e.on && !life.dead.has(e.k) && Math.abs(p.y - e.y - 6) < r + 12 && reach(e, p.x, p.z) < r * .5) {
     if (e.kind === 'ship') { if ((e.hurt = (e.hurt ?? 0) + r) < FULL) continue; e.hurt = 0 }
     life.dead.set(e.k, life.t + (e.kind === 'ship' ? 100 : 75)); let first = e.kind // named once, on its first piece
@@ -200,7 +204,7 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
   let made = false; for (const v of stretches) { const near = Math.hypot(v.p[0] - p.x, v.p[2] - p.z) < SEEN + 200; if (near && !v.o && !made) { v.o = viaduct(v); made = true } if (v.o) v.o.visible = near } // one a frame
   engine.count = wagons.count = windows.count = 0
   for (let i = 0; i < TRAINS * WAGONS; i++) { // all of them have a place, only the near ones are drawn
-    const k = i % WAGONS, w = wagon(t, i / WAGONS | 0, k, pose), e = solids[SHIPS.length + i]; e.on = !gone(e.k) && !(armour.on && armour.n === (i / WAGONS | 0)); e.safe = loose.n === (i / WAGONS | 0); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
+    const k = i % WAGONS, w = wagon(t, i / WAGONS | 0, k, pose), e = solids[SHIPS.length + i]; e.on = !gone(e.k) && !(armour.on && armour.n === (i / WAGONS | 0)) && !(loose.cut && k === WAGONS - 1 && loose.n === (i / WAGONS | 0)); e.safe = loose.n === (i / WAGONS | 0); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
     if (e.on && Math.hypot(w.x - p.x, w.z - p.z) < SEEN) for (const o of [k ? wagons : engine, windows]) put(o, o.count++, w.x, w.y, w.z, w.a, 1, w.tip)
   }
   for (let i = 0; i < SHIPS.length; i++) {
