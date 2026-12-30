@@ -283,5 +283,36 @@ COCKPITS[25] = { ...COCKPITS[8], T: { panel: '#242a2c', edge: '#7f9a78', deep: '
 COCKPITS[26] = { ...COCKPITS[9], T: { panel: '#39403c', edge: '#7d8878', deep: '#20261f', label: '#d8d2a0' } }
 COCKPITS[27] = { ...COCKPITS[8], T: { panel: '#2b2c36', edge: '#6f8290', deep: '#1b1b24', label: '#e8d8a0' } }
 for (const { ride, like, panel } of ROSTER) COCKPITS[ride] = { ...COCKPITS[like], T: { ...COCKPITS[like].T, panel } } // each at the dials of the plane it is most like
+// The DeLorean's: a black binnacle, a three-spoke wheel and a radio in the middle. time: the Xtreme's, after a photo of the time machine's, with lit time circuits, coloured lamps overhead, loose wires and boxes
+const wheel = (x, y, r) => metal(() => { // turns with the stick
+  const k = sx * .07
+  for (let a = -3.2; a <= 3.2; a += .03) { const [u, v] = polar(x, y, a, r); px(u - 4, v - 4, 9, 9, INK) }
+  for (let a = -3.2; a <= 3.2; a += .03) { const [u, v] = polar(x, y, a, r); px(u - 3, v - 3, 7, 7, '#2b2a35'); px(u - 2, v - 3, 4, 1, '#686077') }
+  for (const a of [-1.75, 1.75, 3.14]) for (let i = -3; i <= 3; i++) line(x + i, y, ...polar(x + i, y, a + k, r - 4), Math.abs(i) > 2 ? INK : '#3a3b45')
+  disc(x, y, 13, INK); disc(x, y, 11, '#33323e'); for (const [u, c] of [[-7, '#3fa862'], [0, '#d9482f'], [4, '#d9482f']]) px(x + u, y - 2, 3, 5, c)
+})
+const wire = (c, ...p) => { for (let i = 2; i < p.length; i += 2) line(p[i - 2], p[i - 1], p[i], p[i + 1], c) }
+const row = (y, word, colour, of, time) => { px(276, y, 92, 14, time ? '#8b929b' : '#1d1a2c'); px(277, y + 1, 90, 12, INK); if (time) px(279, y + 3, 20, 8, '#d9482f'); text(word, 280, y + 5, time ? CREAM : T.label, 1); return s => big(of(s), 303, y + 3, colour, 0, false) }
+const car = time => ({ T: { panel: '#2f3038', edge: '#6a6e80', deep: '#1c1c22', label: '#c9c4b0' }, ramp: AMBERS, glass: null, figures: false, draw() {
+  coaming(281, 9, '#8b929b')
+  px(-FX, -FY, 640 + FX * 2, FY + 12, T.deep); px(-FX, 12, 640 + FX * 2, 1, '#8b929b'); bows(13, '#686077', i => Math.round(Math.max(-20, 44 - i * .24))) // pillars wide apart and nearly upright, as in a car
+  if (time) px(236, 12, 168, 19, INK) // the lamps overhead
+  px(150, 272, 340, 88, T.panel); px(150, 272, 340, 2, '#8b929b'); px(160, 277, 112, 56, INK); px(162, 279, 108, 52, '#17141d') // binnacle
+  panel(6, 306, 140); panel(494, 306, 140); switches(24, 6)
+  px(276, 262, 92, 18, '#55597a'); px(278, 264, 88, 14, INK); for (const x of [288, 356]) { disc(x, 271, 5, '#c5cad6'); disc(x, 271, 2, INK) } px(300, 268, 44, 5, '#24563f') // the radio
+  if (time) {
+  px(374, 262, 24, 22, '#8b929b'); px(377, 265, 18, 16, '#e8b050'); px(379, 267, 14, 3, '#ffe9a0')
+  px(404, 298, 44, 40, '#c5cad6'); px(408, 302, 36, 26, INK); for (let i = 0; i < 4; i++) { px(412 + i * 8, 305, 4, 20, '#c8743c'); px(412 + i * 8, 309, 4, 2, '#ffe9a0') } px(404, 332, 44, 6, '#d9482f') // relay under glass
+  px(454, 308, 34, 34, '#a88a3c'); px(457, 311, 28, 10, INK); for (let x = 459; x < 484; x += 4) px(x, 313, 2, 6, '#55597a')
+  for (const [c, o] of [['#d9482f', 0], ['#f0bc42', 3], ['#4f8cb8', 6]]) { wire(c, 372 + o, 285, 384 + o, 300, 380 + o, 322, 396, 344 + o, 450, 346 + o, 498, 330 + o); wire(c, 274 - o, 262, 262 - o, 274, 272 - o, 296) }
+  for (let x = 300; x < 520; x += 4) { const y = 346 + Math.round(Math.sin((x - 300) / 70) * 6); px(x, y, 3, 8, '#8b8396'); px(x + 3, y + 1, 1, 6, INK) } // the hose
+  }
+  const fast = speed(190, 305, 95, [['20', .21], ['55', .58], ['85', .89]], 'MPH', s => s.kt / 7), rpm = speed(242, 305, 8, [['2', .25], ['4', .5], ['6', .75]], 'RPM', s => rev(0)(s) * 8)
+  const lamps = metal(s => { for (let i = 0; i < 12; i++) px(241 + i * 13, 16 + (i % 2) * 2, 9, 9, (Math.floor(s.t * 3) + i * 5) % 7 > 2 ? ['#86f0a8', '#ffe9a0', '#ff6a4a'][i * 3 / 12 | 0] : '#3a2a30') })
+  return [throttle(), fast, rpm,
+    row(283, 'HDG', time ? '#ff6a4a' : CREAM, s => pad(s.hd, 3), time), row(298, time ? 'NOW' : 'TIME', time ? '#86f0a8' : CREAM, s => s.clock, time), row(313, units.tall, time ? '#ffd070' : CREAM, s => pad(s.ft, 5), time),
+    s => { text(AMMO[sel].name, 323, 332, CREAM, 1) }, horizon(430, 278, 15, 15), heat(470, 292), warnings(454, 346, 28, 0), ...time ? [lamps] : [], wheel(214, 372, 50)]
+} })
+COCKPITS[66] = car(false); COCKPITS[67] = car(true)
 COCKPITS[28] = { ...COCKPITS[10], T: { panel: '#4a4f45', edge: '#7a8270', deep: '#23261f', label: '#e0d8a8' } }
 COCKPITS[19] = { ...COCKPITS[13], T: { panel: '#c9c4b0', edge: '#f3e4cf', deep: '#2f6a6e', label: '#110f1c' } } // the Albatross borrows the cargo plane's dials, in white

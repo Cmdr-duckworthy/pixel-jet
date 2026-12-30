@@ -49,7 +49,7 @@ export const OLD = [
   { name: 'Vampire', job: 'Light jet, quick roll', cost: 70000, rate: 14000, says: 'HALF OF HER IS PLYWOOD. THE OTHER HALF IS SCREAMING.', mood: 'smug' },
   { name: 'Ho 229', job: 'Hard to spot, spins', cost: 140000, rate: 26000, says: 'SOMEBODY FORGOT THE REST OF IT. KEEP HER FAST OR SHE LETS GO.', mood: 'worried' },
 ].map((p, i) => ({ ...p, ride: 23 + i })).concat(ROSTER.filter(p => p.barn)).map((p, i) => ({ ...p, old: i, extra: true, open: c => c.barn.p[i] > 1 })) // only ever grows at the end
-PLANES.push(...ROSTER.filter(p => !p.barn), ...OLD)
+PLANES.push(...ROSTER.filter(p => !p.barn && !p.secret), ...OLD)
 function part(kind) { // whoever paid throws in a part for the first old plane that has none from that kind of job yet
   const { p, k } = career.data.barn, n = Object.keys(JOBS).indexOf(kind), i = p.findIndex((v, i) => v > 1 && v < 5 && !k[i].includes(n)); career.part = i < 0 ? '' : OLD[i].name; if (i >= 0) { k[i].push(n); p[i]++; return }
   const s = career.data.strays.l.find(s => s.k.length < 3 && !s.k.includes(n)); if (s) { s.k.push(n); career.part = 'Stray' }
@@ -117,7 +117,7 @@ export const visitor = o => { const c = { m: 0, w: 0, parts: 0, cross: 0, signs:
 export const rivals = o => { const { own = [], to = 0, left = 0, wait = 2, back = 0 } = plain(o) ? o : {}; return Array.isArray(own) && own.length <= 24 && new Set(own).size === own.length && own.every(isPlace) && (to === 0 || isPlace(to)) && num(left, 0, 9) && num(wait, -99, 99) && num(back, 0, 9999) ? { own: [...own], to, left, wait, back } : null }
 const goodStrays = (s, own) => plain(s) && Array.isArray(s.l) && s.l.length <= 90 && num(s.at, 0, Math.max(0, s.l.length - 1)) && new Set(s.l.map(e => e?.id)).size === s.l.length && s.l.every(e => plain(e) && num(e.id, -5e5, 5e5) && e.id && isStar(e.id) && num(e.done, 0, 1) && Array.isArray(e.k) && e.k.length < 4 && e.k.every(n => num(n, 0, 63))) && own === !!s.l[s.at]?.done && { at: s.at, l: s.l.map(e => ({ id: e.id, k: [...e.k], done: e.done })) }
 // The thirty of roster.js and the Tu-95V do what the plane they are like does, and those for space what the Peregrine does
-for (const l of new Set(Object.values(JOBS).map(j => j.rides))) for (const p of [...ROSTER, { ride: 35, like: 9 }]) if (l.includes(p.space ? 22 : p.like)) l.push(p.ride)
+for (const l of new Set(Object.values(JOBS).map(j => j.rides))) for (const p of [...ROSTER.filter(p => !p.secret), { ride: 35, like: 9 }]) if (l.includes(p.space ? 22 : p.like)) l.push(p.ride)
 export const fresh = () => ({ v: 5, barn: { s: 0, p: OLD.map(() => 0), k: OLD.map(() => []) }, yards: {}, alien: visitor({}), strays: { at: 0, l: [] }, corvus: rivals({}), sys: {}, drive: 0, worlds: {}, finds: [], up: 0, moon: 0, spot: [0, 0], cash: 0, ch: 1, day: 1, flights: 0, at: 7, own: [7], log: {}, met: {}, seen: [], hire: {} })
 let store = {}, keep = () => {}
 // on: flying in career. job: the ticket being flown, over: it is settled and only the last words are left. data: the save, or null before the first career. paid: what the last job brought in
