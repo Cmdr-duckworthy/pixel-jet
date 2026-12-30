@@ -207,6 +207,11 @@ export class Flight {
   step(input) { this.fly(input); if (this.spec.wild) this.boost(input.throttle) }
   // Overdrive: past the top of the throttle, and hard to do by accident. At full, let go, then push all the way again and hold. od: which clunk it is in, 1 to 4: Mach 2, 4, 6 and 8 at any height
   boost(throttle) {
+    // easing back takes it down a step at once, then one every half second, and only after the last does the throttle itself close
+    if (throttle < -.2 && (this.od > 0 || this.easing) && !this.landed && !(this.cut > 0)) {
+      this.throttle = 1; this.gate = false
+      if (!this.easing || (this.eased += DT) > .5) { this.easing = this.od > 0; this.od = Math.max(0, this.od - 1); this.eased = 0 }
+    } else this.easing = false
     if (this.throttle < .999 || this.landed || this.cut > 0) { this.gate = false; this.held = 0; this.od = 0 }
     else if (throttle <= .05) { this.gate = true; this.held = 0 }
     else if (throttle > .9 && this.gate && this.od < 4 && (this.held += DT) > .5) { this.od++; this.held = -.25 }
