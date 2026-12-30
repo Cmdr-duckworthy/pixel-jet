@@ -42,7 +42,7 @@ const FILTH = `
 export const makeMat = color => {
   const u = { filth: { value: new THREE.Vector4() }, hot: { value: 0 }, kind: { value: -1 }, lit: { value: 1 }, paintA: { value: new THREE.Color() }, paintB: { value: new THREE.Color() }, paintC: { value: new THREE.Color() } }
   const mat = new THREE.MeshLambertMaterial({ color,vertexColors: true, side: THREE.DoubleSide, flatShading: true, emissive: 0x34344a })
-  mat.coat = u
+  mat.coat = u; mat.defines = { ...mat.defines, JET: '' } // its own burner and landing light do not shine on it
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skin;varying vec4 vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin=skin;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSkin;uniform float hot,kind,lit;uniform vec4 filth;uniform vec3 paintA,paintB,paintC;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>' + PATTERN + FILTH + '\nif(hot>0.)totalEmissiveRadiance+=vec3(1.,.36,.09)*hot*smoothstep(1.,6.,vSkin.z);').replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // marks pixels for the ink outline') }
   return mat

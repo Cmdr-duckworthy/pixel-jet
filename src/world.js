@@ -57,7 +57,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
       float wave=step(.5,vn(vec2(dot(p.xz,vec2(.86,-.5))/14.,dot(p.xz,vec2(.5,.86))/(lod*3.))+time*.5));vec3 l=hex(0x8f95ab)*path*wave;
       ${CITIES.map(c => `l+=hex(0xe08a35)*streak(p.xz,vec2(${c.x}.,${c.z}.),${c.r}.)*wave;`).join('')}
       totalEmissiveRadiance+=l*sky[12].x*mood[1].z;
-      for(int i=0;i<2;i++)if(flare[i].w>0.)totalEmissiveRadiance+=vec3(1.,.42,.14)*streak(p.xz,flare[i].xz,flare[i].w*.12)*wave*mood[1].z;
+      for(int i=0;i<3;i++)if(flare[i].w>0.)totalEmissiveRadiance+=vec3(1.,.42,.14)*streak(p.xz,flare[i].xz,flare[i].w*.12)*wave*mood[1].z;
     }
   }else{
   float a=hs(floor(p.xz/2.)),b=vn(p.xz/38.),g=(a-.5)*far,dab=vn(p.xz/vec2(9.,15.)+p.y/11.);
@@ -74,6 +74,9 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   }
   if(vE.x<-.35){ // a farm's own field, in rows
     float kind=hs(floor(p.xz/480.)+3.);c=mix(kind<.4?hex(0xcf9a5c):kind<.7?hex(0x7d8a4a):hex(0x906752),kind<.4?hex(0xe7c499):kind<.7?hex(0xb0a45c):hex(0x78605b),mix(.5,step(.5,fract(p.x/4.)),far));
+  }
+  if(mood[1].z>0.&&far>0.&&sky[13].x<.5&&h>5.){ // gusts run over the grass and the crops: the stalks lean and show their pale side
+    float blow=vn(vec2(p.x/85.-time*.42,p.z/34.+p.x/160.+time*.05));c*=1.+far*(.24+.2*sky[12].z)*(smoothstep(.52,.74,blow)-.3)*(.8+.4*step(.5,fract(p.x/3.+a)));
   }
   float spot=vn(p.xz/17.),clump=smoothstep(.35,.7,spot);
   float hue=clamp(vE.z+(vn(p.xz/27.+5.)-.5)*.55,0.,1.);vec3 wood=leafCol(hue);
@@ -130,6 +133,8 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     float wet=mood[1].y,low=1.-abs(view.y)/dist,pool=slick*(.25+.75*smoothstep(.38,.62,vn(p.xz/13.)));c*=1.-wet*(.12+.4*slick);
     c=mix(c,pow(mix(sky[0],sky[2],.6),vec3(2.2))*.75,wet*pool*low*low*.8);totalEmissiveRadiance*=1.+wet*slick*(.4+low*.8);
   }
+  float last=smoothstep(.075,.01,sky[10].y)*smoothstep(-.17,-.05,sky[10].y); // the sun is gone down here, but not up there
+  if(last>0.&&h>150.)totalEmissiveRadiance+=mix(hex(0xe0603c),hex(0xf08a50),smoothstep(300.,480.,h))*last*(1.-sky[12].z)*smoothstep(170.,330.,h+b*50.)*(.25+.75*max(0.,dot(normalize(vN),vec3(-.5,.05,-.86))))*(.4+.4*dot(c,vec3(1.)))*.42;
   c=mix(c,hex(0x33283f)*(1.+g),clamp(vE.y,0.,1.)*.85);
   float pit=smoothstep(1.,1.5,vE.y+(b-.5)*.5); // burn over 1: the Tsar Bomba's pit, where nothing of what was there is left: churned earth, glassy black at the bottom
   if(pit>0.){c=mix(c,mix(mix(hex(0x5a4650),hex(0xb08d78),smoothstep(.35,.65,stroke)),mix(hex(0x241d30),hex(0x443a4c),smoothstep(.3,.7,stroke)),smoothstep(.955,.99,up)*smoothstep(30.,8.,h))*(1.+g*.2),pit);totalEmissiveRadiance*=1.-pit;}
@@ -244,6 +249,11 @@ blockMat.onBeforeCompile = s => {
       vec3 id=vec3(vRoom.x*4.+floor(w.x)+vRoom.w,vRoom.y*2.+floor(w.y),vRoom.z*4.+floor(w.x)*2.);float h=rnd(id),turn=floor(time/(22.+h*50.)+h*9.),on=step(rnd(id+turn*7.),.34);
       vec3 lamp=h<.55?vec3(.75,.35,.08):h<.85?vec3(.9,.72,.3):vec3(.28,.5,.6);float block=rnd(vRoom.xyz+floor(time/40.+vRoom.x*.37)*5.);
       totalEmissiveRadiance=mix(totalEmissiveRadiance,mix(totalEmissiveRadiance*(block*1.6+.25),lamp*pane*on*1.15,near),min(1.,sky[12].x*1.4));
+    }
+    if(sky[10].y>-.03&&sky[10].y<.3&&vRoom.w!=0.){ // a low sun in the panes: only from where they throw it back, and each pane hangs a little differently
+      vec3 r=reflect(normalize(vFar),normal),s=(viewMatrix*vec4(sky[10],0.)).xyz,e=r-s;vec3 U=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;e-=U*dot(e,U)*.6;
+      float glass=mix(1.-smoothstep(.3,.75,sampledDiffuseColor.r),.4*step(.02,vMapUv.x),smoothstep(250.,700.,length(vFar))),own=rnd(vRoom.xyz*2.+floor(vMapUv.x*4.));
+      totalEmissiveRadiance+=vec3(1.,.55,.16)*2.6*glass*smoothstep(.46,.2,length(e)+own*.2)*(1.-sky[12].z)*(1.-smoothstep(.2,.3,sky[10].y));
     }
     if(outage.z>0.&&length(vRoom.xz*14.-outage.xy)<outage.w&&rnd(vec3(floor(vRoom.x*14./60.),floor(vRoom.z*14./120.),3.))<outage.z)totalEmissiveRadiance*=.03;
     #ifdef USE_COLOR

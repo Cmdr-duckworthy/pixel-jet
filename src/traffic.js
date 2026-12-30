@@ -20,6 +20,9 @@ mat.onBeforeCompile = s => {
     else{if(u<1.)c=hex(0x7c7690);if(abs(u-9.9)<w||abs(u-5.5)<w&&dash>.5)c=line;else if(abs(u-1.3)<w*.8)c=hex(0xf0b850);
       totalEmissiveRadiance+=hex(0xe08a35)*sky[12].x*.75*exp(-length(vec2(u*.8,mod(vR.y,72.)-36.))*.085);}
     if(vR.x>50.)totalEmissiveRadiance+=hex(0xe08a35)*sky[12].x*.35;
+    if(mood[1].y>0.){ // after rain, like the streets in world.js: darker, and the puddles hold the sky and the lamps
+      float wet=mood[1].y,low=1.-abs(vW.y-cameraPosition.y)/dist,pool=.25+.75*smoothstep(.38,.62,vn(vW.xz/13.));c*=1.-wet*.5;
+      c=mix(c,pow(mix(sky[0],sky[2],.6),vec3(2.2))*.75,wet*pool*low*low*.8);totalEmissiveRadiance*=1.+wet*(.4+low*.8);}
     diffuseColor.rgb=c;
   }`)
 }

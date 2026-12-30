@@ -29,16 +29,23 @@ const TIMES = [ // when, look, height of the sun and of the moon
 ]
 const skyNow = new Float32Array(57) // the ten colours above, then the sun's direction, the moon's, and [dark, dim, storm]. After that, [snow, blossom, green] from the season, and from wild.js [northern lights, is there fog, how thick] and the four mounds of a fog bank: x, z, radius
 for (const s of Object.values(THREE.ShaderLib)) if (s.uniforms.fogColor) s.uniforms.sky = { value: skyNow } // every fogged material shares this one array
-export const flare = new Float32Array(8) // the light of two explosions: x, y, z and how far each reaches, 0 when there is none. Set by fx.js
-THREE.ShaderLib.lambert.uniforms.flare = { value: flare }
-THREE.ShaderChunk.lights_lambert_pars_fragment += `\nuniform vec4 flare[2],mood[4];uniform sampler2D cover;
+export const flare = new Float32Array(12) // the light of two explosions: x, y, z and how far each reaches, 0 when there is none. Set by fx.js. The third is this player's burner at night, set by shine.js
+export const lamp = new Float32Array(8) // the landing light: x, y, z, how far it reaches, then which way it points and how strong it is. Set by shine.js
+THREE.ShaderLib.lambert.uniforms.flare = { value: flare }; THREE.ShaderLib.lambert.uniforms.lamp = { value: lamp }
+THREE.ShaderChunk.lights_lambert_pars_fragment += `\nuniform vec4 flare[3],lamp[2],mood[4];uniform sampler2D cover;
 vec3 flared(vec4 f,vec3 at,vec3 n){vec3 l=(viewMatrix*vec4(f.xyz,1.)).xyz-at;float d=length(l),k=1.-d/f.w;return k<=0.?vec3(0.):vec3(1.,.42,.14)*k*k*min(3.,f.w/d)*min(4.,f.w*.045)*(dot(n,l/d)*.5+.5);}`
 THREE.ShaderChunk.lights_fragment_end += `\n#ifdef LAMBERT
 #ifdef USE_FOG
 if(mood[0].y>0.){vec3 at=cameraPosition+vFogP;if(at.y<430.)reflectedLight.directDiffuse*=1.-mood[0].y*smoothstep(mood[0].z,mood[0].w,texture2D(cover,(at.xz+vec2(${(SUN.x / SUN.y).toFixed(4)},${(SUN.z / SUN.y).toFixed(4)})*(560.-at.y)+vec2(mood[0].x,0.))/8192.).r);}
+#ifndef JET
+if(lamp[0].w>0.){vec3 o=cameraPosition+vFogP-lamp[0].xyz;float d=length(o),k=1.-d/lamp[0].w;if(k>0.)reflectedLight.directDiffuse+=vec3(1.,.93,.78)*k*lamp[1].w*smoothstep(.945,.985,dot(o/d,lamp[1].xyz))*diffuseColor.rgb;}
+#endif
 #endif
 if(flare[0].w>0.)reflectedLight.directDiffuse+=flared(flare[0],-vViewPosition,normal)*diffuseColor.rgb;
 if(flare[1].w>0.)reflectedLight.directDiffuse+=flared(flare[1],-vViewPosition,normal)*diffuseColor.rgb;
+#ifndef JET
+if(flare[2].w>0.)reflectedLight.directDiffuse+=flared(flare[2],-vViewPosition,normal)*diffuseColor.rgb*.6;
+#endif
 #endif
 `
 // The mood of the air and the land, shared by all lit things and set by air.js. Four each: cloud shadows (how far the clouds have drifted, how dark, where a cloud begins and is whole),
@@ -237,7 +244,7 @@ scene.add(sky)
 const target = new THREE.WebGLRenderTarget(W, H, {
   type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
 })
-export const heat = [0, 0].map(() => new THREE.Vector4()), shaft = new THREE.Vector4() // on the screen, set by air.js: hot air (x, y, how wide, how many pixels it bends) and the low sun (x, y, how strong)
+export const heat = [0, 0].map(() => new THREE.Vector4()), shaft = new THREE.Vector4() // on the screen, set by air.js: hot air (x, y, how wide, how many pixels it bends) and the low sun (x, y, how strong, how much it glints in the lens)
 export const grit = { value: new THREE.Vector3() } // z: how hard a solar storm blows. x: how hard things are, which takes colour and light out of the picture. y: how much radiation snows on it. Set in main.js and gale.js
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
@@ -257,6 +264,11 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
       vec2 s=gl_FragCoord.xy-shaft.xy;float l=length(s),open=0.;s/=max(l,1.);
       if(l<460.){for(int i=0;i<6;i++){float r=(float(i)+bayer(gl_FragCoord.xy))*13.;vec3 x=texelFetch(t,clamp(ivec2(shaft.xy+s*r),ivec2(0),textureSize(t,0)-1),0).rgb;open+=smoothstep(.45,.8,dot(x,vec3(.3,.6,.1)));}
         c+=vec3(1.,.72,.4)*shaft.z*open/6.*(1.-l/460.)*smoothstep(8.,70.,l);}
+    }
+    if(shaft.w>0.&&jet(ivec2(gl_FragCoord.xy))<.5){ // the sun has just come into the picture: a thin streak and two faint rings on the far side of the middle, gone in a second. Nothing if something stands in front of it
+      vec3 x=texelFetch(t,clamp(ivec2(shaft.xy),ivec2(0),textureSize(t,0)-1),0).rgb;float open=smoothstep(.6,.85,dot(x,vec3(.3,.6,.1)))*shaft.w;
+      if(open>0.){vec2 m=vec2(textureSize(t,0))*.5,o=gl_FragCoord.xy-shaft.xy,q=m-shaft.xy;float a=length(gl_FragCoord.xy-shaft.xy-q*1.35),b=length(gl_FragCoord.xy-shaft.xy-q*1.75);
+        c+=open*(vec3(1.,.86,.6)*.5*smoothstep(1.6,.4,abs(o.y))*max(0.,1.-abs(o.x)/190.)+vec3(.9,.5,.25)*.13*step(a,15.)+vec3(.3,.7,.65)*.14*(step(b,27.)-step(b,22.)*.6));}
     }
     p=ivec2(gl_FragCoord.xy);if(jet(p)<.5&&jet(p+ivec2(1,0))+jet(p-ivec2(1,0))+jet(p+ivec2(0,1))+jet(p-ivec2(0,1))>0.)c=vec3(.08,.07,.13);
     if(grit.x>0.){vec2 e=gl_FragCoord.xy/vec2(textureSize(t,0))-.5;vec3 h=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.72);h=mix(h,h*h*(3.-2.*h),.8)*(1.-.75*smoothstep(.2,.55,dot(e,e)));c=mix(c,h,grit.x);}

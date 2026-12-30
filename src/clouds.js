@@ -2,9 +2,10 @@
 // A full-size quad inside the scene then colours them, breaks the edges into dither, and writes their distance, so jets, trails and smoke pass in front and behind like anything else.
 import * as THREE from 'three'
 import { HIGH } from './flight.js'
-import { scene, camera, renderer, clock, cover, passes, early, skyUniform, NOISE, SKY, W, H } from './render.js'
+import { scene, camera, renderer, clock, cover, passes, early, skyUniform, NOISE, SKY, SUN, W, H } from './render.js'
 
 export const sky = { marches: 0, drift: 0, flash: new THREE.Vector4(0, 0, 0, 0) } // drift: how far the wind has carried them; flash: where lightning is lighting them up, and how much
+export const glory = { at: { value: new THREE.Vector4() }, right: { value: new THREE.Vector3() }, ahead: { value: new THREE.Vector3() } } // this player's jet and how strong its shadow is, set by shine.js
 const N = 32, SPAN = 8192 // SPAN: after this much drift everything repeats
 const cells = (n, seed) => { // rounded blobs on an n by n by n grid that tiles
   const hash = (x, y, z, k) => { const s = Math.sin((x + n) % n * 127.1 + (y + n) % n * 311.7 + (z + n) % n * 74.7 + k * 53.3 + seed) * 43758.5453; return s - Math.floor(s) }
@@ -138,8 +139,8 @@ march.frustumCulled = false
 const marchScene = new THREE.Scene().add(march)
 early.push(() => { renderer.setRenderTarget(small); renderer.compile(marchScene, camera); renderer.setRenderTarget(null) })
 const show = new THREE.Mesh(march.geometry, new THREE.ShaderMaterial({
-  transparent: true, blending: THREE.NoBlending, vertexShader: RAY, uniforms: { ...shared, sky: skyUniform, t: { value: small.texture }, size: { value: new THREE.Vector2() }, deep: { value: new THREE.Vector2() }, ahead: { value: new THREE.Vector3() }, stale: { value: false }, then: { value: new THREE.Matrix4() } },
-  fragmentShader: `varying vec3 ray;uniform sampler2D t;uniform vec2 size,deep;uniform vec3 ahead;uniform float storm;uniform vec4 flash;uniform bool stale;uniform mat4 then;${NOISE}${SKY}
+  transparent: true, blending: THREE.NoBlending, vertexShader: RAY, uniforms: { ...shared, glory: glory.at, side: glory.right, nose: glory.ahead, sky: skyUniform, t: { value: small.texture }, size: { value: new THREE.Vector2() }, deep: { value: new THREE.Vector2() }, ahead: { value: new THREE.Vector3() }, stale: { value: false }, then: { value: new THREE.Matrix4() } },
+  fragmentShader: `varying vec3 ray;uniform sampler2D t;uniform vec2 size,deep;uniform vec3 ahead;uniform float storm;uniform vec4 flash;uniform bool stale;uniform mat4 then;uniform vec4 glory;uniform vec3 side,nose;${NOISE}${SKY}
   vec2 past(vec3 p){vec4 q=then*vec4(p,1.);return q.xy/q.w*.5+.5;}
   void main(){
     vec3 d=normalize(ray);vec2 uv=gl_FragCoord.xy/size;
@@ -150,6 +151,13 @@ const show = new THREE.Mesh(march.geometry, new THREE.ShaderMaterial({
     vec3 lit=pow(mix(sky[6],sky[7],near),vec3(2.2)),dim=pow(mix(sky[8],sky[9],smoothstep(.1,.9,s)),vec3(2.2));
     float l=floor(clamp(n.r,0.,1.2)*5.+(b-.5)*.7+.5)/5.; // a few flat tones, dithered into each other
     vec3 k=mix(dim*.62,dim,smoothstep(.1,.45,l));k=mix(k,lit,smoothstep(.45,.8,l));k=mix(k,mix(lit,vec3(1.),.45*(1.-dark)),smoothstep(.85,1.05,l));
+    if(glory.w>0.){ // the jet's shadow, with the ring that light bent in the droplets draws round it
+      const vec3 L=vec3(${SUN.toArray().map(v => v.toFixed(4))});vec3 q=cameraPosition+d*n.z-glory.xyz;float a=-dot(q,L);
+      if(a>15.){vec3 e=q+L*a;float r=length(e)/(9.+a*.075),show=glory.w*(1.-smoothstep(500.,1100.,a));
+        if(r<2.4){float x=abs(dot(e,side)),z=dot(e,nose);
+          k=mix(k,hex(0xfffdf5),show*.5*smoothstep(1.1,.2,r));k=mix(k,hex(0x7cc7c4),show*.6*smoothstep(.3,0.,abs(r-1.05)));k=mix(k,hex(0xffe9a0),show*.7*smoothstep(.28,0.,abs(r-1.4)));k=mix(k,hex(0xe89aae),show*.75*smoothstep(.35,0.,abs(r-1.8)));
+          if(x<1.5&&abs(z)<8.||x<6.5&&abs(z+1.+x*.35)<2.3)k=mix(k,dim*.45,show*.85);}}
+    }
     k*=mix(vec3(1.),vec3(.78,.8,.86),storm);k+=vec3(.75,.8,1.)*n.a;
     k=mix(k,skyCol(d),smoothstep(900.,2650.,n.z)*.85);
     gl_FragColor=vec4(bank(k,d,n.z),1.);

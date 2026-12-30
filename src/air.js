@@ -9,6 +9,7 @@ import { cityDist, CITY } from './height.js'
 import { under } from './wash.js'
 import { season } from './season.js'
 import { embers, spark, spray } from './fx.js'
+import { stepShine } from './shine.js'
 import * as sfx from './audio.js'
 
 const tone = new THREE.Color(), v = new THREE.Vector3(), w = new THREE.Vector3(), R = (a = 1) => (Math.random() - .5) * 2 * a, { smoothstep: ss, clamp } = THREE.MathUtils
@@ -29,7 +30,7 @@ passes.push(level => {
   const g = gust.value; mood[11] = 0; if (fresh > 0 && me && me.pos.y - Math.max(0, ground(me.pos.x, me.pos.z)) < 90) { mood.set([...me.pos, 560], 8); mood.set([g[1].x, g[1].y, g[1].z], 12) }
   shaft.z = 0
   if (fine && s[31] > -.02 && s[31] < .3 && clock.dark < .7 && onScreen(w.set(s[30], s[31], s[32]).multiplyScalar(2000).add(camera.position)) && Math.abs(v.x) < 1.5 && Math.abs(v.y) < 1.5)
-    shaft.set((v.x * .5 + .5) * W, (v.y * .5 + .5) * H, .25 * (1 - clock.storm) * (1 - ss(s[31], .2, .3)) * (1 - ss(Math.max(Math.abs(v.x), Math.abs(v.y)), 1, 1.5)), 0)
+    shaft.set((v.x * .5 + .5) * W, (v.y * .5 + .5) * H, .25 * (1 - clock.storm) * (1 - ss(s[31], .2, .3)) * (1 - ss(Math.max(Math.abs(v.x), Math.abs(v.y)), 1, 1.5)), shaft.w)
   heat[0].w = heat[1].w = 0
   if (fine && !detail.calm) {
     if (fresh > 0 && me && !seat && !me.spec.prop && !me.tank && !me.spec.foot && !(me.cut > 0)) warmAir(heat[0], w.set(0, .4, 11).applyQuaternion(me.q).add(me.pos), 4.5, .5 + burn(me) * .9)
@@ -41,7 +42,7 @@ passes.push(level => {
 
 const few = () => (1 - detail.level * .2) * (detail.saver ? .4 : 1) * (detail.calm ? .5 : 1)
 export function stepAir(dt, f, alive, inside) {
-  me = alive ? f : null; seat = inside; fresh = 3
+  me = alive ? f : null; seat = inside; fresh = 3; stepShine(f, alive, inside)
   const cam = camera.position; if (!alive || cam.y > HIGH) return
   const speed = f.vel.length(), k = few() * dt, up = cam.y - Math.max(0, ground(cam.x, cam.z)); v.copy(f.vel).divideScalar(speed || 1)
   const ahead = (near, far, wide) => { const d = near + Math.random() * far; return w.set(cam.x + v.x * d + R(wide), cam.y + v.y * d + R(wide * .6), cam.z + v.z * d + R(wide)) }

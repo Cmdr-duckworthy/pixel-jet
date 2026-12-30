@@ -1,6 +1,7 @@
 // What is on the glass in front of the pilot: rain that streaks back with speed, frost high up, and cracks that stay until the plane is mended. Painted over the view and under the cockpit
-import { W, H, clock } from './render.js'
-import { detail } from './world.js'
+import { W, H, camera, clock, skyUniform } from './render.js'
+import { Vector3 } from 'three'
+import { detail, ground } from './world.js'
 import { season } from './season.js'
 import { player } from './fx.js'
 import { aloft } from './lunar.js'
@@ -21,10 +22,22 @@ const cracks = sheet((g, n) => { // stars in the glass, never in the middle wher
     for (const r of [5, 11]) for (let k = 0; k < r * 5; k++) if (rnd(k + r + i * 7) > .45) { g.fillStyle = 'rgba(203,219,229,.7)'; g.fillRect(Math.round(X + Math.cos(k / r / 5 * 6.283) * r), Math.round(Y + Math.sin(k / r / 5 * 6.283) * r), 1, 1) }
   }
 })
+// Fine scratches from years of wiping. You only see those that lie across the way to the sun, so they make rings round it that shift as you turn
+const FINE = Array.from({ length: 1400 }, (_, i) => [rnd(i), rnd(i + 1500) * .82, rnd(i + 3000) * Math.PI, 4 + rnd(i + 4500) * 12]), sun = new Vector3(); let glare = 0
+function scratches(g, dt) {
+  const s = skyUniform.value, c = camera.position; sun.set(s[30], s[31], s[32]); let free = s[31] > -.02 && clock.storm < .4 && !detail.saver && !detail.calm; for (let d = 60; free && d < 1500; d *= 1.7) free = c.y + s[31] * d > ground(c.x + s[30] * d, c.z + s[32] * d)
+  sun.transformDirection(camera.matrixWorldInverse); free &&= sun.z < -.2; sun.applyMatrix4(camera.projectionMatrix); glare += ((free && Math.abs(sun.x) < 1.2 && Math.abs(sun.y) < 1.2 ? 1 : 0) - glare) * Math.min(1, dt * 6); if (glare < .03) return
+  const X = (sun.x * .5 + .5) * W, Y = (.5 - sun.y * .5) * H, R = H * .5
+  for (const [u, v, a, l] of FINE) {
+    const x = u * W, y = v * H, dx = x - X, dy = y - Y, r = Math.hypot(dx, dy); if (r > R || r < 9) continue
+    const ax = Math.cos(a), ay = Math.sin(a), k = (1 - Math.abs(ax * dx + ay * dy) / r * 3.2) * (1 - r / R) * glare; if (k < .08) continue
+    g.fillStyle = `rgba(255,253,245,${Math.min(.95, k * 3).toFixed(2)})`; for (let n = 0; n < l; n++) g.fillRect(Math.round(x + ax * n), Math.round(y + ay * n), 1, 1)
+  }
+}
 let hot = 0, was = 0 // how warm the glass is from the air rushing past, 0 to 1. It takes most of a minute to cool
 export function drawCanopy(g, f, t) {
   if (f.spec.foot) return
-  const y = f.pos.y, home = !aloft(y); hot = Math.max(y > 15000 ? 1 : ease(f.speed, 300, 520), hot - Math.min(1, Math.max(0, t - was)) / 50); was = t // from about Mach 1.4 to 2.4, and always on the way in from space
+  const y = f.pos.y, home = !aloft(y); if (home) scratches(g, Math.min(.1, Math.max(0, t - was))); hot = Math.max(y > 15000 ? 1 : ease(f.speed, 300, 520), hot - Math.min(1, Math.max(0, t - was)) / 50); was = t // from about Mach 1.4 to 2.4, and always on the way in from space
   const cold = home ? ease(y, 1700, 4300) * (1 - ease(y, 9000, 15000)) * (1 - ease(hot, 0, .7)) : 0
   if (cold > .05) g.drawImage(frost(Math.ceil(cold * 6)), 0, 0)
   const rain = home && !season.snow && y < 900 ? ease(clock.storm, .25, .8) : 0
