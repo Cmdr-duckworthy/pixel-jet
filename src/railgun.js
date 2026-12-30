@@ -20,7 +20,7 @@ export const canRail = f => gun.free && !gun.on && !!f.spec.orbit && !!f.landed 
 const long = () => gun.dock ? gun.dock.long ?? 1130 : gun.moon ? luna.railLong : 1300
 const track = (s, out) => gun.dock?.rail ? gun.dock.rail(s, out) : gun.dock ? out.copy(gun.dock.p).add(a.set(0, 0, 400 - s)) : gun.moon ? luna.rail(s, out).setY(out.y + MOON) : out.copy(place(0, 0, 620 - s)) // where the rail is, s units along
 function along(s, out) { track(s, c); return track(s + 2, out).sub(c).normalize() }
-const face = (f, d, k) => { up.set(0, 1, 0).applyQuaternion(f.q); if (Math.abs(d.y) < .97) up.lerp(a.set(0, 1, 0), .04 + (gun.stage < 2 ? .9 : 0)); look.lookAt(O, d, up); f.q.slerp(q.setFromRotationMatrix(look), k) }
+const face = (f, d, k) => { up.set(0, 1, 0).applyQuaternion(f.q); if (Math.abs(d.y) < .97) up.lerp(a.set(0, 1, 0), .04 + (gun.stage < 2 ? .9 : 0)); look.lookAt(O, d, up); f.flat.copy(f.q.slerp(q.setFromRotationMatrix(look), k)) } // flat: what the chase camera follows in space
 const target = () => { if (gun.to) { dress(gun.to); warmDeep() } say('AIMED AT ' + (gun.to ? gun.name?.(gun.to) ?? 'A NEW WORLD' : gun.moon ? 'HOME' : 'THE MOON')) }
 export function fireRail(f, to = 0) { gun.moon = aloft(f.pos.y); Object.assign(gun, { on: true, stage: 0, t: 0, s: 0, v: 0 }); track(0, c); start.subVectors(f.pos, c); turn.copy(f.q); hum = 0; f.landed = false; f.wheels = true; f.throttle = 0; gun.u = 0; gun.to = gun.far ? to : 0; target(); sfx.clunk(); buzz(30) }
 export function stopRail() { gun.on = false }
