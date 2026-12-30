@@ -291,7 +291,6 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     big(pad(kt, 3) + ' KT' + quick, 10, 10, CREAM); big(pad(ft, 4) + ' ' + units.tall, 10, 21, CREAM); text('G ' + pull, 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
-  if (alive && f.od > 0 && !dark) { g.save(); g.translate(W / 2, touch ? Math.round(H * .34) : H - 60); g.scale(2, 2); const s = 'OVERDRIVE M' + f.od * 2; big(s, -s.length * 2, 0, f.od === 4 && blink ? CREAM : '#9fdcff'); for (let i = 0; i < 4; i++) px(i * 9 - 17, 10, 7, 3, i < f.od ? '#9fdcff' : INK); g.restore() }
   const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
   if (alive) {
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit

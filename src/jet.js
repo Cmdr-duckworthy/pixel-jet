@@ -721,7 +721,7 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
       .slab([[Math.min(-.35, top - .1), z - .3], [Math.min(-.35, top - .1), z + .5], [axle + r * .7, z + .4], [axle + r * .7, z - .2]], s * (x + (x ? .3 : .26)), .07, LIT, MID, ([x, y, z]) => [y, x, z]) // door
     for (const dx of twin ? [-twin, twin] : [0]) for (const dz of tandem ? [-tandem, tandem] : [0]) { wheel(foot + dx, z + dz, r, w, 0x242133, 0x303048); wheel(foot + dx, z + dz, r * .45, w + .06, MID, LIT) }
   }
-  const mist = !JETS[kind].prop && !JETS[kind].rocket && !foe ? cloud() : null; if (mist) { mist.visible = false; mist.renderOrder = 3; o.add(mist) }
+  const mist = !JETS[kind].prop && !JETS[kind].rocket && !JETS[kind].car && !foe ? cloud() : null; if (mist) { mist.visible = false; mist.renderOrder = 3; o.add(mist) }
   const wheels = gear.mesh(m); wheels.userData.gear = true; wheels.visible = false; o.add(wheels)
   let cold = false
   const park = on => { cold = on; for (const l of flames) l.visible = !on; for (const p of props) { p.blur.visible = !on; p.m.rotation.z = .4 } } // parked: engines cold
