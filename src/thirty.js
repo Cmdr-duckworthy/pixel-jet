@@ -1,4 +1,4 @@
-// The shapes of the planes in roster.js, after the real ones' plans (all but the Halcyon, which is our own): lengths and spans keep their proportions, half a span is about 4.7 units unless the real one is far bigger or smaller.
+// The shapes of the planes in roster.js, after the real ones' plans (the DeLorean after photos): lengths and spans keep their proportions, half a span is about 4.7 units unless the real one is far bigger or smaller.
 import { Build, pivot, propeller, strut } from './jet.js'
 import { DT } from './flight.js'
 import { flip, lean, disc, arms, mirror, flap, INK, STEEL, GLASS, DEEP } from './olds.js'
@@ -31,6 +31,75 @@ const HID = .01 // missiles that stay inside
 const prop = (mat, z, r, n, y = 0, hub = INK, x = 0, way = 1) => { const p = propeller(mat, z, r, n, y, hub); p.m.position.x = x; p.way = way; return p }
 const FLAG = [0x34507a, 0xf4f1e4]
 
+// The car. time: with the time machine's gear, which only the Xtreme has. Without it the wheels tuck in and wings slide out
+const delorean = time => (mat, T) => {
+    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0x9fdcff, AMB = 0xf0b850, WIRE = 0xc5cad6, side = ([a, t, z]) => [t, a, z], STRIP = 0x34353f
+    const box = (x0, x1, y0, y1, z0, z1, c, c2 = c) => k.b.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], (y0 + y1) / 2, y1 - y0, c, c2)
+    const tube = (pts, r, c, b = k.b) => { for (let i = 1; i < pts.length; i++) { const [x, y, z] = pts[i - 1], [X, Y, Z] = pts[i]; b.poly([[x - r, y, z], [x + r, y, z], [X + r, Y, Z], [X - r, Y, Z]], c).poly([[x, y - r, z], [x, y + r, z], [X, Y + r, Z], [X, Y - r, Z]], c) } }
+    // the body: an outline of [height, z], extruded from side to side
+    k.b.slab([[-.5, -3.4], [-.1, -3.5], [.1, -3.4], [.4, -1.15], [.46, 1.2], [.52, 3.1], [.46, 3.38], [-.4, 3.38], [-.5, 3]], 0, 2.7, T[0], T[1], side)
+    box(-1.39, 1.39, -.52, -.12, -3.6, -3.36, INK); box(-1.39, 1.39, -.52, -.04, 3.3, 3.52, INK) // bumpers
+    box(-1.05, 1.05, -.12, .07, -3.53, -3.45, HOLE); for (const y of [-.07, 0]) box(-.42, .42, y, y + .03, -3.55, -3.5, LINE) // grille
+    box(-1.3, 1.3, -.02, .42, 3.36, 3.41, INK) // the back panel
+    mirror(s => {
+      for (const x of [.6, .9]) box(s * x - .13, s * x + .13, -.09, .05, -3.57, -3.5, CREAM) // four square lamps
+      box(s * .8 - .2, s * .8 + .2, -.36, -.27, -3.63, -3.58, AMB)
+      for (let i = 0; i < 4; i++) box(s * (.5 + i * .21) - .09, s * (.5 + i * .21) + .09, .08, .32, 3.4, 3.44, i < 2 ? RED : i < 3 ? AMB : CREAM)
+      box(s * 1.33, s * 1.385, -.2, -.1, -3.3, 3.3, STRIP) // the black strip down each side
+      k.b.loft([[3.2, .1, -.25, -.45], [3.7, .1, -.25, -.45]], WIRE, LINE, s * .7).loft([[3.68, .07, -.28, -.42], [3.72, .07, -.28, -.42]], HOLE, HOLE, s * .7) // exhausts
+    })
+    // the cabin: windscreen, roof, the long back window under its louvres, and dark inside where the doors are
+    const P = s => [[s * 1.24, .38, -1.25], [s * .82, 1.12, -.25], [s * .82, 1.12, .95], [s * 1.2, .48, 2.9]], [l, r] = [P(-1), P(1)]
+    k.b.poly(l, T[1]).poly(r, T[1]).poly([l[0], r[0], r[1], l[1]], GLASS).poly([l[1], r[1], r[2], l[2]], T[0]).poly([l[2], r[2], r[3], l[3]], DEEP)
+    for (let z = 1.15; z < 2.7; z += .3) box(-.72, .72, 1.1 - (z - .95) * .33, 1.17 - (z - .95) * .33, z, z + .16, INK)
+    mirror(s => {
+      k.b.poly([[s * 1.26, .42, -1], [s * .87, 1.09, -.22], [s * .87, 1.09, .9], [s * 1.26, .45, 1.15]], HOLE).poly([[s * 1.36, -.12, -1], [s * 1.36, .42, -1], [s * 1.36, .44, 1.15], [s * 1.36, -.12, 1.15]], HOLE)
+      // a gullwing door, hinged along the roof: up when the car stands still
+      const d = new Build(), X = s * 1.385
+      d.poly([[s * .06, 1.17, -.24], [s * .84, 1.16, -.24], [s * .84, 1.16, .94], [s * .06, 1.17, .94]], T[0])
+        .poly([[s * .84, 1.16, -.24], [s * 1.29, .44, -1.02], [s * 1.29, .46, 1.18], [s * .84, 1.16, .94]], T[0])
+        .poly([[s * .9, 1.09, -.2], [s * 1.25, .53, -.82], [s * 1.25, .53, .92], [s * .9, 1.09, .78]].map(([x, y, z]) => [x + s * .03, y + .02, z]), GLASS)
+        .poly([[s * 1.29, .44, -1.02], [X, .42, -1.02], [X, .44, 1.18], [s * 1.29, .46, 1.18]], T[0]).poly([[X, .42, -1.02], [X, -.1, -1], [X, -.1, 1.16], [X, .44, 1.18]], T[0])
+        .poly([[X + s * .01, -.01, -1], [X + s * .01, .05, -1], [X + s * .01, .05, 1.16], [X + s * .01, -.01, 1.16]], T[1])
+      const door = pivot(d.mesh(mat), s * .06, 1.17, 0); k.surf.push({ m: door, move: f => { door.rotation.z += ((f.landed && Math.abs(f.v ?? 0) < 1 ? s * 1.25 : 0) - door.rotation.z) * .15 } })
+    })
+    if (time) {
+    // the back: two finned vents, the white reactor between them and the boxes round it
+    mirror(s => {
+      const x = s * .78
+      k.b.slab([[.5, 2.2], [1.05, 2.75], [1.45, 3.05], [1.45, 3.7], [.5, 3.6]], x, .62, WIRE, LINE, side)
+      box(x - .27, x + .27, .58, 1.38, 3.68, 3.72, HOLE); for (const y of [.6, .84, 1.1, 1.36]) box(x - .31, x + .31, y, y + .04, 3.5, 3.82, WIRE); box(x - .02, x + .02, .6, 1.38, 3.5, 3.8, WIRE)
+    })
+    const oct = (r, z) => Array.from({ length: 8 }, (_, i) => [Math.sin(i * .7854) * r, z + Math.cos(i * .7854) * r])
+    k.b.slab(oct(.2, 2.55), 1.25, .9, 0xf4f2ee, 0xc9ccd6).slab(oct(.22, 2.55), 1.72, .08, LINE).slab(oct(.14, 2.55), 1.4, .94, 0xf4f2ee)
+    box(-.4, .4, .7, .92, 1.9, 2.3, LINE, INK); box(-.14, .14, 1.16, 1.34, .9, 1.25, LINE, INK); box(-.04, .04, 1.1, 1.22, 1.05, 1.1, RED)
+    // the cables: thick braided ones from the back bumper up over the roof, thin coloured ones round the front wheels
+    mirror(s => {
+      tube([[s * .9, -.42, 3.66], [s * 1.46, -.3, 3.3], [s * 1.46, .42, 2.75], [s * 1.3, .55, 1.6], [s * .92, 1.12, 1.05], [s * .86, 1.2, -.15]], .09, WIRE)
+      tube([[s * .5, .62, 3.2], [s * 1.2, .66, 2.4], [s * 1.34, .58, 1.3]], .05, LINE)
+      tube([[s * 1.42, -.1, -2.95], [s * 1.43, .34, -2.45], [s * 1.43, .36, -1.6], [s * 1.42, -.06, -1.2], [s * 1.42, -.34, 1.2]], .035, s > 0 ? RED : AMB)
+      tube([[s * 1.42, -.16, -2.9], [s * 1.44, .26, -2.42], [s * 1.44, .28, -1.64], [s * 1.43, -.12, -1.26]], .025, 0x4f8cb8)
+      box(s * 1.3, s * 1.48, -.3, -.04, -3.45, -3.1, WIRE, LINE)
+    })
+    // in the air the strips light up
+    const lit = new Build(); for (const s of [-1, 1]) { lit.slab([[s * 1.34, -1.2], [s * 1.44, -1.2], [s * 1.44, 1.2], [s * 1.34, 1.2]], -.44, .07, GLOW); tube([[s * 1.47, -.28, 3.3], [s * 1.47, .44, 2.75], [s * 1.31, .57, 1.6], [s * .93, 1.15, 1.05], [s * .87, 1.23, -.15]], .045, GLOW, lit) }
+    const glows = lit.mesh(mat); glows.visible = false; k.surf.push({ m: glows, move: f => { glows.visible = !(f.gear > .4) && !f.landed } })
+    }
+    mirror(s => {
+      if (!time) {
+        const wing = new Build().slab(flip([[0, -.7], [2, .1], [2, .75], [0, .8]], s), 0, .1, T[0], T[2]).slab(flip([[1.75, 0], [2.04, .1], [2.04, .8], [1.75, .8]], s), 0, .14, INK).mesh(mat); wing.position.set(s * 1.2, -.3, .1)
+        k.surf.push({ m: wing, move: f => { wing.scale.x = Math.max(.02, 1 - (f.gear ?? 1)) } }) // out as the wheels go in
+      }
+      for (const z of [-2.05, 2.05]) { // turbine wheels: the time machine's lie flat to fly, the others tuck up
+        const wheel = new Build(), ring = (r, w, c) => wheel.slab(Array.from({ length: 12 }, (_, i) => [Math.sin(i * .5236) * r, Math.cos(i * .5236) * r]), 0, w, c, c, ([x, y, z]) => [y, x, z])
+        ring(.52, .34, 0x242133); ring(.36, .37, WIRE); for (let i = 0; i < 12; i++) { const a = i * .5236, c = Math.cos(a), q = Math.sin(a); wheel.slab([[-.025, .1], [.025, .1], [.04, .31], [-.04, .31]], 0, .4, LINE, LINE, ([u, t, v]) => [t, u * c - v * q, u * q + v * c]) } ring(.09, .42, INK)
+        const m = wheel.mesh(mat), glow = new Build().slab(Array.from({ length: 10 }, (_, i) => [Math.sin(i * .6283) * .34, Math.cos(i * .6283) * .34]), 0, .06, GLOW).mesh(mat); m.rotation.order = 'YXZ'; m.position.set(s * 1.3, -.45, z); glow.position.set(s * 1.3, -.68, z); glow.visible = false; let turned = 0
+        k.surf.push({ m, move: f => { const g = f.gear ?? 1; if (!time) { m.position.set(s * 1.3, -.45 + (1 - g) * .48, z); m.scale.setScalar(.6 + g * .4) } else m.position.set(s * (1.3 + (1 - g) * .3), -.45 - (1 - g) * .06, z); turned -= (f.landed ? f.v ?? 0 : 0) * DT / .5; m.rotation.set((turned % 6.2832) * (g > .9), z < 0 ? -(f.wheel ?? 0) * .45 * g : 0, time ? s * (1 - g) * 1.5708 : 0) } })
+        if (time) k.surf.push({ m: glow, move: f => { glow.position.x = s * 1.6; glow.visible = !(f.gear > .4) && !f.landed } })
+      }
+    })
+    return k.end([[.3, -.3, -1], [.6, -.3, -1], [.9, -.3, -1]], [-.7, .7].map(x => [x, 3.74, -.34, 1, 1, -.06]), {}, HID)
+}
 const SHAPE = {
   'Fokker Dr.I'(mat, T) {
     const k = kit(mat, T), W = 0xf4f1e4
@@ -302,48 +371,22 @@ const SHAPE = {
     for (const x of [-1.2, 0, 1.2]) k.b.loft([[5.7, .3, .5, -.1], [6.9, .44, .64, -.24]], LINE, INK, x).loft([[6.88, .36, .56, -.16], [6.94, .36, .56, -.16]], HOLE, HOLE, x)
     return k.end([[.4, -.8, 0], [.8, -.8, 0], [1.2, -.8, 0]], [-1.2, 0, 1.2].map(x => [x, 6.8, .95, 1, 1, .2]), {}, HID)
   },
-  Halcyon(mat, T) { // a sharp little wedge of the 1980s, though no real one: a flat nose with its lights popped up, a cabin of straight panes, slats over the back window, a stripe down each side and two short fins
-    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0xaef4ff, side = ([a, t, z]) => [t, a, z], O = 0xe08038
-    const wedge = (o, w, top, bot = top) => k.b.slab(o, 0, w * 2, top, bot, side) // an outline of [height, z], as wide as it says
-    const cabin = (z, y, w, c) => { // from [front, front of the roof, back of the roof, back], [below, above], [half width below, above], [screen, sides, roof, back]
-      const P = s => [[s * w[0], y[0], z[0]], [s * w[1], y[1], z[1]], [s * w[1], y[1], z[2]], [s * w[0], y[0], z[3]]], [l, r] = [P(-1), P(1)]
-      k.b.poly(l, c[1]).poly(r, c[1]).poly([l[0], r[0], r[1], l[1]], c[0]).poly([l[1], r[1], r[2], l[2]], c[2]).poly([l[2], r[2], r[3], l[3]], c[3]) }
-    wedge([[-.5, -3.1], [-.3, -3.55], [-.12, -3.5], [.28, -1.1], [.42, 1.2], [.4, 3.2], [.24, 3.4], [-.4, 3.3], [-.5, 2.9]], 1.3, T[0], T[1])
-    wedge([[-.52, -3.15], [-.36, -3.6], [-.26, -3.6], [-.26, 3.42], [-.52, 3.3]], 1.33, INK)
-    wedge([[-.1, -3.3], [.02, -3.1], [.02, 3.38], [-.1, 3.38]], 1.32, O).slab([[-.5, -3.35], [.5, -3.35], [.36, -1.2], [-.36, -1.2]], 0, .03, CREAM, CREAM, ([x, y, z]) => [x, y + .1 + (z + 3.5) * .167 - .2, z])
-    cabin([-1.35, -.35, .75, 2.5], [.24, 1.02], [1.16, .78], [DEEP, GLASS, T[0], INK]); cabin([-1.1, -.42, .1, .3], [.3, .98], [1.2, .81], [DEEP, GLASS, T[0], T[0]])
-    for (const z of [.95, 1.3, 1.65, 2]) k.b.slab([[-.8, z], [.8, z], [.86, z + .2], [-.86, z + .2]], 1.06 - (z - .75) * .43, .06, T[0], T[1])
-    mirror(s => {
-      k.b.slab(flip([[.62, -2.75], [1.12, -2.75], [1.12, -2.3], [.62, -2.3]], s), .16, .22, T[0], T[1]).slab(flip([[.66, -2.8], [1.08, -2.8], [1.08, -2.74], [.66, -2.74]], s), .17, .16, 0xffe9a0).slab(flip([[.5, 3.36], [1.2, 3.36], [1.2, 3.46], [.5, 3.46]], s), .2, .16, RED)
-      for (const z of [-2, 2]) k.b.slab([[-.5, z - .6], [-.1, z - .56], [.06, z - .3], [.06, z + .3], [-.1, z + .56], [-.5, z + .6]], s * 1.33, .04, INK, INK, side)
-    })
-    k.fin([[0, 2.3], [.5, 2.95], [.5, 3.45], [0, 3.35]], { x: 1.14, tilt: .35, y: .36, h: .1 }).fin([[.36, 2.78], [.52, 2.95], [.52, 3.48], [.36, 3.44]], { x: 1.14, tilt: .35, y: .36, h: .14, top: CREAM, bot: CREAM }).pipe(3.6, .16, -.12, .38, .4)
-    mirror(s => {
-      const wing = new Build().slab(flip([[0, -.7], [2.1, .1], [2.1, .75], [0, .8]], s), 0, .12, T[0], T[2]).slab(flip([[1.8, 0], [2.14, .1], [2.14, .8], [1.8, .8]], s), 0, .16, CREAM).mesh(mat); wing.position.set(s * 1.2, -.24, .1)
-      k.surf.push({ m: wing, move: f => { wing.scale.x = Math.max(.02, 1 - (f.gear ?? 1)) } }) // out as the wheels go in
-      for (const z of [-2, 2]) {
-        const wheel = new Build(), ring = (r, w, c) => wheel.slab(Array.from({ length: 10 }, (_, i) => [Math.sin(i * .6283) * r, Math.cos(i * .6283) * r]), 0, w, c, c, ([x, y, z]) => [y, x, z]); ring(.45, .3, 0x242133); ring(.27, .34, CREAM); ring(.1, .38, T[2])
-        const m = wheel.mesh(mat), glow = new Build().slab(Array.from({ length: 8 }, (_, i) => [Math.sin(i * .7854) * .52, Math.cos(i * .7854) * .52]), 0, .08, GLOW).mesh(mat); m.rotation.order = 'YXZ'; m.position.set(s * 1.24, -.5, z); glow.position.set(s * .95, -.56, z); glow.visible = false; let turned = 0
-        k.surf.push({ m, move: f => { const g = f.gear ?? 1; m.position.y = -.5 + (1 - g) * .52; m.scale.setScalar(.6 + g * .4); turned -= (f.landed ? f.v ?? 0 : 0) * DT / .45; m.rotation.set(turned % 6.2832, z < 0 ? -(f.wheel ?? 0) * .45 : 0, 0) } }, { m: glow, move: f => { glow.visible = !(f.gear > .4) && f.fan > .1 } })
-      }
-    })
-    return k.end([[.3, -.3, -1], [.6, -.3, -1], [.9, -.3, -1]], [-.38, .38].map(x => [x, 3.3, .42, 1, 1, -.06]), {}, HID)
-  },
 }
 const surf = (k, mat, T, s, o, y, map) => k.surf.push({ m: pivot(new Build().slab(flip(o, s), y, .11, T[1], T[2], map).mesh(mat), 0, map([o[0][0], y, 0])[1], o[0][1]), roll: s * .5 }) // an aileron on a bent wing
 // Colours: top, shaded, belly. Then what else a paint job may change
 const TONE = {
   'Fokker Dr.I': [[0xc8402e, 0x9c3026, 0x8fb4c0], [0xf4f1e4]], 'Bleriot XI': [[0xecdcb4, 0xd0b888, 0xc4a878], [WOOD]], 'A6M Zero': [[0x6f8a5c, 0x55704a, 0xc6cabc], [0xe8b050]], 'F4U Corsair': [[0x34507a, 0x283f63, 0x8fa8b8], [STEEL]], 'P-40 Warhawk': [[0x9a8a5a, 0x7a6c44, 0xa8b4b8], [RED]], 'Ju 87 Stuka': [[0x5f6e52, 0x4a5742, 0x9db4bc], [0xe8b050]], Mosquito: [[0x7f8a78, 0x5e6a5c, 0xa8b0b4], [0xf4f1e4]], 'B-17': [[0x7a7a50, 0x5f603f, 0xa2a8ac], [0x34507a]], 'Do 335 Arrow': [[0x5c6a50, 0x47543f, 0x94b0b8], [0x9aa49a]], 'Flying Pancake': [[0xe8b838, 0xc4942a, 0xc9ced2], [0x34507a]],
   'F-14 Tomcat': [[0xb4bbc2, 0x88919c, 0x666f7e], [0xf3f6fa]], 'F-15 Eagle': [[0x9aa8b6, 0x76859a, 0x566378], [0xf3f6fa]], 'F-16 Falcon': [[0xa8b0b8, 0x7f8894, 0x5e6673], [0xe8b050]], Rafale: [[0x8a939c, 0x69727e, 0x4b525f], [0xf3f6fa]], Harrier: [[0x7f8c7c, 0x606c62, 0x9aa4a4], [STEEL]], 'F-117 Nighthawk': [[0x44464f, 0x34353f, 0x26272f], [0x787c8a]], 'B-2 Spirit': [[0x565b68, 0x434753, 0x31343e], [0x787c8a]], 'Su-57': [[0x8fb0c8, 0x6a8aa4, 0x4c647c], [0xe3ebf1]], 'X-29': [[0xf0f1f2, 0xc6ccd4, 0x98a0ac], [RED, 0x34507a]], 'J-20': [[0x66727a, 0x4f5a63, 0x39424b], [0x787c8a]],
-  Halcyon: [[0xb2b7bd, 0x8b929b, 0x666d78], [0xf4ead0, 0xe08038]],
+  DeLorean: [[0xb9bec5, 0x9298a1, 0x6a717c], [0xf4ead0, 0x34353f]],
   'Space Shuttle': [[0xf4f2ee, 0xcdd0d9, 0x8f95ab], [TILE]], 'X-15': [[0x3c3d48, 0x2f3039, 0x24252d], [0xe8b050, 0x5a5d6a]], 'X-37B': [[0xeceae4, 0xc0c2c8, 0x8f95ab], [TILE]], 'Dream Chaser': [[0xf0f1f2, 0xc6ccd4, 0x98a0ac], [0x34507a, TILE]], Skylon: [[0x34353f, 0x4a4c58, 0x26272f], [STEEL]], 'X-20 Dyna-Soar': [[0x4a4a54, 0x393a44, 0x2a2b33], [0x6a5a52]], SpaceShipTwo: [[0xf0eee8, 0xc9ccd6, 0xa4abc2], [0x4f8cb8]], VentureStar: [[0xe8eaec, 0xb8bec8, 0x8f95ab], [TILE]], 'MiG-105 Spiral': [[0xc4c8c4, 0x949c9c, 0x6a7276], [RED, TILE]], 'Star-Raker': [[0xe6dcc4, 0xbcae90, 0x8a8070], [0xe8b050]],
 }
 // Landing gear: see GEAR in jet.js
 const LEGS = {
-  Halcyon: [], // wheels of its own
+  DeLorean: [], // wheels of its own
   'Fokker Dr.I': [[0, 3.2, .1, .08, 0, 0, 0, -.5], [.8, -1.5, .42, .1, .1]], 'Bleriot XI': [[0, 3, .24, .06, 0, 0, 0, -.4], [.75, -2.4, .44, .08]], 'A6M Zero': [[0, 3.2, .13, .1, 0, 0, 0, -.5], [1.5, -1.5, .36, .18, 0, 0, 0, 0, -.3]], 'F4U Corsair': [[0, 3.1, .15, .12, 0, 0, 0, -.7], [1.6, -1.7, .42, .22, 0, 0, 0, 0, -.85]], 'P-40 Warhawk': [[0, 2.9, .14, .1, 0, 0, 0, -.5], [1.4, -1.5, .38, .2, 0, 0, 0, 0, -.3]], 'Ju 87 Stuka': [[0, 3.6, .15, .1, 0, 0, 0, -.7], [1.6, -1.6, .42, .24, 0, 0, 0, 0, -.7]], Mosquito: [[0, 4.4, .2, .14, 0, 0, 0, -.5], [2, -1.4, .46, .26]], 'B-17': [[0, 5.2, .26, .18, 0, 0, 0, -.4], [2.4, -1.9, .5, .3]], 'Do 335 Arrow': [[0, -3.6, .32, .2], [2, .7, .46, .24]], 'Flying Pancake': [[0, 2.8, .16, .12, 0, 0, 0, -.8], [1.4, -1.2, .4, .22]],
   'F-14 Tomcat': [[0, -3.6, .27, .15, 0, .16], [1.7, 1.2, .42, .28]], 'F-15 Eagle': [[0, -3.9, .28, .18], [1.2, 1.4, .42, .26]], 'F-16 Falcon': [[0, -2.7, .24, .16], [.5, 1.2, .36, .22, .5]], Rafale: [[0, -3.8, .24, .14, 0, .14], [.8, 1.3, .36, .24, .4]], Harrier: [[0, -3.4, .3, .2], [0, 1.6, .36, .2, 0, .2]], 'F-117 Nighthawk': [[0, -4, .27, .18], [1.3, 1.1, .38, .24]], 'B-2 Spirit': [[0, -2.2, .26, .16, 0, .14], [1.9, .3, .3, .2, 0, .16, .36]], 'Su-57': [[0, -3.6, .26, .16, 0, .15], [1.4, 1.3, .42, .28]], 'X-29': [[0, -3.6, .24, .16], [.7, 1.4, .34, .22, .4]], 'J-20': [[0, -4.3, .27, .16, 0, .15], [1.3, 1.3, .42, .28]],
   'Space Shuttle': [[0, -5.6, .28, .16, 0, .16], [1.9, 2.6, .4, .24, 0, .2, 0, 0, -.8]], 'X-15': [[0, -5.4, .24, .14, 0, .13], [.6, 5, .1, .3, .4]], 'X-37B': [[0, -4.6, .24, .16], [1.4, 1.8, .34, .24, 0, 0, 0, 0, -.55]], 'Dream Chaser': [[0, -3.6, .1, .3], [1.4, 2, .38, .26]], Skylon: [[0, -5.6, .28, .16, 0, .16], [.7, 1.2, .34, .22, .2, 0, .4]], 'X-20 Dyna-Soar': [[0, -4, .12, .3], [2, 2.6, .12, .3, 0, 0, 0, 0, -.6]], SpaceShipTwo: [[0, -5, .1, .24], [1.5, 1.8, .36, .22, 0, 0, 0, 0, -.55]], VentureStar: [[0, -3.4, .28, .16, 0, .16], [2.1, 2.6, .4, .26, 0, .2]], 'MiG-105 Spiral': [[1, -3, .12, .3, .3], [1.3, 2.4, .12, .3, .3]], 'Star-Raker': [[0, -6, .32, .18, 0, .2], [3, 3, .42, .26, 0, .22, .46]],
 }
-for (const of of [SHAPE, TONE, LEGS]) of['Halcyon Xtreme'] = of.Halcyon // the same body, only the guns differ
+SHAPE.DeLorean = delorean(false); SHAPE['DeLorean Xtreme'] = delorean(true)
+for (const of of [TONE, LEGS]) of['DeLorean Xtreme'] = of.DeLorean
 export const make = name => mat => SHAPE[name](mat, TONE[name][0]), tones = name => TONE[name], legs = name => LEGS[name]
