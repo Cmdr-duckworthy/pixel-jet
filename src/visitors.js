@@ -10,7 +10,7 @@ import { world } from './worlds.js'
 import { baseDist } from './height.js'
 import { sky, near, apart, system, star } from './stars.js'
 import { career, write, visitor } from './career.js'
-import { feat } from './looks.js'
+import { feat, got, PAINTS } from './looks.js'
 import { saved, save } from './touch.js'
 import { converse } from './scene.js'
 import { strange } from './talk.js'
@@ -23,6 +23,9 @@ const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), { min, max
 let own = null
 export const mine = () => career.on ? career.data.alien : own && saved.alien === own ? own : own = saved.alien = visitor(saved.alien) ?? visitor({})
 const keep = () => career.on ? write() : save()
+// Their paint says a little more the further the player has got with them. A nudge, never directions
+const PAINT = PAINTS.find(l => l.name === 'Undecided'), HOW = PAINT.how
+Object.defineProperty(PAINT, 'how', { get: () => { if (got(PAINT)) return HOW; const m = mine(); return `${HOW}. ${m.danced ? 'They might drop by, somewhere quiet and far from home' : m.signs ? 'You caught their eye. Go higher than the sky and show off' : 'Some nights there are lights'}` } })
 
 const paper = Object.assign(makeMat(0xffffff), { emissive: new THREE.Color(0x6a647c) }), glow = () => new THREE.MeshBasicMaterial({ color: 0xffe2b0, fog: false }), seam = glow(), COLD = new THREE.Color(0x9fdcff), WARM = new THREE.Color(0xffe2b0), RED = new THREE.Color(0xff5a48), tint = new THREE.Color()
 // The ship, see paper.js
@@ -46,7 +49,7 @@ const prints = [...Array(12)].map(() => { const m = new THREE.Mesh(new THREE.Box
 export const visitors = { what: null, t: 0, wait: 0, p: ship.position, ship, folk, lamps, mark, seen: 0, rel: V(), leave: 0, floor: () => 0, begin, meet, get did() { return did } }
 const v = visitors, fwd = V(), a = V(), b = V(), side = V(), q = new THREE.Quaternion(), past = [], did = new Set()
 let open = 0, turned = 0, fast = 0, spin = null, watch = 0, ground = 0, down = 0, dir = 1, marked = 0, angry = 0, slow = false, mode = null
-const free = () => !career.on, rest = () => { v.wait = free() ? 1100 + random() * 1300 : 230 + random() * 260 }
+const free = () => !career.on, rest = () => { v.wait = free() ? 320 + random() * 280 : 230 + random() * 260 }
 export function hush() { v.what = null; v.leave = 0; guest.p = null; ship.visible = false; for (const o of [...lamps, ...folk.map(f => f.o)]) o.visible = false } // gone at once: another place, or another life
 const known = c => !career.on || c.up > 5 || c.own.includes(14)
 
