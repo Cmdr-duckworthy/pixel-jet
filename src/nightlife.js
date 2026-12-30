@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { scene, clock, NOISE } from './render.js'
 import { Build } from './jet.js'
 import { box, many, put } from './life.js'
-import { chunks, surface, BH } from './world.js'
+import { chunks, surface, BH, outage } from './world.js'
 import { CITY, cityAt, cityDist, hash } from './height.js'
 import { pointsNear, clear } from './roads.js'
 import { railNear } from './rail.js'
@@ -27,13 +27,16 @@ function hang(p) { // looks through the buildings that stand near by
     if (h < .55 && count < SIGNS) { // on one of its four sides, as long as the wall behind is there
       const side = h * 40 & 3, i = side < 2 ? side * (b.nx - 1) : 0, j = side < 2 ? b.nz >> 1 : (side - 2) * (b.nz - 1), n = j * b.nx + i; if (lost(per + n) || lost(per * 2 + n)) continue
       const x = side === 0 ? b.x - 2.5 : side === 1 ? b.x1 + 2.5 : b.x + 7, z = side < 2 ? b.z + (j + .5) * 14 : side === 2 ? b.z - 2.5 : b.z1 + 2.5
-      put(signs, count, x, b.y + BH + 11.5, z, side < 2 ? 0 : Math.PI / 2); which.setX(count, h * 1000 & 7); broken[count++] = h * 333 % 1 < .14
+      put(signs, count, x, b.y + BH + 11.5, z, side < 2 ? 0 : Math.PI / 2); (hung[count] ??= []).splice(0, 4, x, b.y + BH + 11.5, z, side < 2 ? 0 : Math.PI / 2); which.setX(count, h * 1000 & 7); broken[count++] = h * 333 % 1 < .14
     }
     if (b.ny > 7 && tops.length < 60 && !lost((b.ny - 1) * per)) tops.push([b.x + 7, b.y + b.ny * BH, b.z + 7])
   }
   signs.count = count; signs.instanceMatrix.needsUpdate = true; signs.visible = count > 0
 }
-const broken = []
+const broken = [], hung = [], sway = new Float32Array(SIGNS)
+let swinging = 0
+export function gustSigns(p) { for (let i = 0; i < count; i++) { const h = hung[i], d = Math.hypot(h[0] - p.x, h[2] - p.z); if (d < 46 && Math.abs(h[1] - p.y) < 50) { sway[i] = Math.max(sway[i], 1 - d / 60); swinging = 3 } } } // a jet with its burner lit just went by
+const unlit = i => { const o = outage.value; if (o.z <= 0 || Math.hypot(hung[i][0] - o.x, hung[i][2] - o.y) > o.w) return false; return hash(hung[i][0] / 60 | 0, hung[i][2] / 120 | 0, 41) < o.z }
 
 const BEAMS = 5, LONG = 620, shaft = new THREE.CylinderGeometry(26, 2.2, LONG, 14, 1, true).translate(0, LONG / 2, 0)
 const beams = new THREE.InstancedMesh(shaft, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, uniforms: { k: { value: 0 } },
@@ -49,7 +52,8 @@ export const nightlife = { signs, beacons, beams, get spots() { return spots } }
 export function stepNightlife(t, dt, p, riders) {
   const c = cityAt(p.x, p.z), near = Math.hypot(p.x - c.x, p.z - c.z) < 1900; night.value = Math.min(1, clock.dark * 1.3)
   if (tick++ % 30 === 0) near ? hang(p) : signs.visible = false
-  if (near) { for (let i = 0; i < count; i++) which.setY(i, broken[i] && (t * .7 + i * .37) % 3 < .35 ? 0 : 1); which.needsUpdate = true } // a few have a loose contact
+  if (near) { for (let i = 0; i < count; i++) which.setY(i, unlit(i) || broken[i] && (t * .7 + i * .37) % 3 < .35 ? 0 : 1); which.needsUpdate = true }
+  if (swinging > 0) { swinging -= dt; for (let i = 0; i < count; i++) if (sway[i] > .01) { sway[i] *= 1 - dt * 1.3; const h = hung[i]; put(signs, i, h[0], h[1], h[2], h[3], 1, Math.sin(t * 9 + i) * sway[i] * .8) } signs.instanceMatrix.needsUpdate = true } // a few have a loose contact
   beacons.visible = near && clock.dark > .3 && tops.length > 0; if (beacons.visible) { beacons.count = tops.length; tops.forEach(([x, y, z], i) => put(beacons, i, x, y, z, 0, (t * .5 + i * .3) % 1 < .5 ? Math.max(1, Math.hypot(x - p.x, z - p.z) / 420) : 0)); beacons.instanceMatrix.needsUpdate = true }
   const wanted = near && clock.dark > .3 && (heat.on ? heat.stars > 0 : foes.some(e => !e.friend && e.hp > 0)); alert += ((wanted ? 1 : 0) - alert) * Math.min(1, dt * 1.5); beams.visible = alert > .03; lamps.visible = near
   if (near && c !== town && chunks.size > 20) place(c)

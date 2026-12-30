@@ -88,7 +88,7 @@ function* shape(l) {
 }
 
 // Each lane is a loop: out, round the roundabout, back, and round the other one. Kept as one point every BEAT seconds, so a car is found from the time alone
-const BEAT = .4, LANES = [{ off: 3.4, r: 15.2, v: 36, gap: 190 }, { off: 7.7, r: 19.8, v: 27, gap: 130 }]
+const FUEL = 7, BEAT = .4, LANES = [{ off: 3.4, r: 15.2, v: 36, gap: 190 }, { off: 7.7, r: 19.8, v: 27, gap: 130 }]
 function loops(l) {
   const p = pathOf(l)
   return LANES.map((L, k) => {
@@ -101,7 +101,9 @@ function loops(l) {
     const T = when.at(-1), n = Math.max(2, Math.round(T / BEAT)), at = new Float32Array(n * 4)
     for (let i = 0, j = 0; i < n; i++) { const t = i * T / n; while (when[j + 1] < t) j++; const a = pts[j], b = pts[(j + 1) % pts.length], u = (t - when[j]) / (when[j + 1] - when[j] || 1); for (const [m, c] of [0, 1, 2, 4].entries()) at[i * 4 + m] = a[c] + (b[c] - a[c]) * u }
     for (let q = 0; q < 2; q++) { const o = at.slice(); for (let i = 0; i < n; i++) for (const m of [0, 2]) at[i * 4 + m] = (o[(i + n - 1) % n * 4 + m] + 2 * o[i * 4 + m] + o[(i + 1) % n * 4 + m]) / 4 } // no sharp corners into the roundabout
-    const count = Math.max(1, Math.round(long / L.gap)); return { k, T, n, at, count, shift: Array.from({ length: count }, (_, i) => (i + hash(i, k, 97) * .5) / count) }
+    const count = Math.max(1, Math.round(long / L.gap)); const shift = Array.from({ length: count }, (_, i) => (i + hash(i, k, 97) * .5) / count), fuel = k === 1 && count > 12 && hash(l.a.cx * 7 + l.b.cx, l.a.cz * 7 + l.b.cz, 98) < .4 ? Math.min(FUEL, count >> 1) : 0
+    for (let i = 0; i < fuel; i++) shift[i] = shift[0] + i * 46 / long // a convoy of fuel trucks, one behind the other
+    return { k, T, n, at, count, shift, fuel }
   })
 }
 const car = { x: 0, y: 0, z: 0, s: 0, a: 0, tip: 0 }
@@ -110,7 +112,7 @@ function carAt(o, i) {
   car.x = p[a] + dx * t; car.y = p[a + 1] + dy * t; car.z = p[a + 2] + dz * t; car.s = p[a + 3] + (p[b + 3] - p[a + 3]) * t
   const c = (b + 4) % (o.n * 4), ex = p[c] - p[b], ez = p[c + 2] - p[b + 2]; car.a = Math.atan2(dx + (ex - dx) * t, -(dz + (ez - dz) * t)); car.tip = Math.atan2(dy, Math.hypot(dx, dz) || 1); return car
 }
-const name = (l, o, i) => `c${l.k}:${o.k}:${i}`, isTruck = (o, i) => o.k === 1 && i % 4 === 1, tint = (o, l, i) => PAINT[(i * 7 + l.k * 3 + o.l.a.cx & 1023) % PAINT.length]
+const name = (l, o, i) => `c${l.k}:${o.k}:${i}`, isTruck = (o, i) => i < o.fuel || o.k === 1 && i % 4 === 1, tint = (o, l, i) => PAINT[(i * 7 + l.k * 3 + o.l.a.cx & 1023) % PAINT.length]
 
 // Roads near enough to be seen
 const shown = new Map(), holes = [], decks = new Map(), cell = (x, z) => Math.floor(x / 48) * 65536 + Math.floor(z / 48)
@@ -157,9 +159,10 @@ function quay(x, y, z) { // the piece of a dock at a point
 }
 
 const [cars, beams] = carsOf(500), [trucks, truckBeams] = fill(box(box(box(new Build(), 0, .9, -6.2, 2.9, 3, 2.8, 0xffffff, 0xd0d0d8), 0, .5, 0, 2.4, .9, 14, INK), 0, 1.4, 1.6, 3.1, 3.7, 11.6, 0xf4f1e4, 0xdbd2d0), box(box(new Build(), 0, 1, -7.7, 2.6, .7, .3, 0xffe9a0), 0, 1, 7.5, 2.6, .7, .3, 0xe0402c), 120)
-for (const o of [cars, trucks]) { o.setColorAt(0, PAINT[0]); o.count = 0 }
+const [tankers, tankerBeams] = fill(box(box(box(box(new Build(), 0, .9, -6.2, 2.9, 3, 2.8, 0xf4f1e4, 0xd0d0d8), 0, .5, 0, 2.4, .9, 14, INK), 0, 2.5, 1.6, 2.7, 2.7, 11.4, 0xd0d6dc, 0xaab0ba), 0, 2.5, 1.6, 2.9, 1, 11.6, 0xd9482f), box(box(new Build(), 0, 1, -7.7, 2.6, .7, .3, 0xffe9a0), 0, 1, 7.5, 2.6, .7, .3, 0xe0402c), 30)
+for (const o of [cars, trucks, tankers]) { o.setColorAt(0, PAINT[0]); o.count = 0 }
 let struck = null, fallen = [], caught = []
-const carsIn = (p, r) => { const out = []; for (const o of shown.values()) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i), k = name(o.l, l, i); if (Math.abs(c.x - p.x) < r && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < r * .8 && free(o, c) > .5 && !gone(k)) out.push({ k, x: c.x, y: c.y + 1, z: c.z, r: isTruck(l, i) ? 9 : 8, first: 'car', body: isTruck(l, i) ? trucks : cars, a: c.a, tint: tint(o, l, i) }) } return out }
+const carsIn = (p, r) => { const out = []; for (const o of shown.values()) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i), k = name(o.l, l, i); if (Math.abs(c.x - p.x) < r && Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z) < r * .8 && free(o, c) > .5 && !gone(k)) out.push({ k, fuel: i < l.fuel && { l, i }, x: c.x, y: c.y + 1, z: c.z, r: isTruck(l, i) ? 9 : 8, first: 'car', body: i < l.fuel ? tankers : isTruck(l, i) ? trucks : cars, a: c.a, tint: tint(o, l, i) }) } return out }
 const SOLID = { kind: 'road' }
 life.roads = {
   shown, carAt, under, free, quay,
@@ -184,19 +187,21 @@ life.roads = {
   over: (x, z, y) => under(x, z, y, (deck, side, half) => y < deck - SLAB && Math.abs(side) < half ? deck : null), // the bridge overhead
   hit(p, r) { const h = { x: p.x, y: p.y, z: p.z, r }; holes.push(h); struck = p; fallen = []; caught = carsIn(p, r); for (const o of shown.values()) wreck(o, h, fallen) },
   near(p, r) { for (const o of shown.values()) if (o.d < 1700) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i); if (Math.abs(c.x - p.x) < r && Math.abs(c.z - p.z) < r && Math.abs(c.y - p.y) < r + 4 && Math.hypot(c.x - p.x, c.z - p.z) < r && free(o, c) > .5 && !gone(name(o.l, l, i))) return { x: c.x, y: c.y, z: c.z } } return null },
+  full: (l, i) => { const o = [...shown.values()].find(o => o.lanes.includes(l)); return !!o && i >= 0 && i < l.fuel && !gone(name(o.l, l, i)) }, // a fuel truck that has not gone up yet
   strike(p, r, out) {
     const same = struck === p; if (same) out.push(...fallen); struck = null
     for (const c of same ? caught : carsIn(p, r)) { life.dead.set(c.k, life.t + 60); out.push(c) } // looked up before the blast broke the road under them
   },
   step(t, p, level) {
-    let n = 0, m = 0; const a = cars.instanceColor.array, b = trucks.instanceColor.array
-    for (const o of shown.values()) if (o.d < 1500) for (const l of o.lanes) for (let i = 0; i < l.count; i += level > 1 ? 2 : 1) {
+    let n = 0, m = 0, q = 0; const a = cars.instanceColor.array, b = trucks.instanceColor.array
+    for (const o of shown.values()) if (o.d < 1500) for (const l of o.lanes) for (let i = 0; i < l.count; i += level > 1 && i >= l.fuel ? 2 : 1) {
       const c = carAt(l, i); if (Math.abs(c.x - p.x) > 1400 || Math.abs(c.z - p.z) > 1400) continue
       const s = free(o, c); if (s <= 0 || gone(name(o.l, l, i))) continue
+      if (i < l.fuel) { if (q < 30) put(tankers, q++, c.x, c.y, c.z, c.a, s, c.tip); continue }
       const truck = isTruck(l, i), k = tint(o, l, i)
       if (truck ? m < 120 : n < 500) { put(truck ? trucks : cars, truck ? m : n, c.x, c.y, c.z, c.a, s, c.tip); k.toArray(truck ? b : a, (truck ? m++ : n++) * 3) }
     }
-    for (const [o, l, c] of [[cars, beams, n], [trucks, truckBeams, m]]) { o.count = l.count = c; o.visible = c > 0; if (!c) l.visible = false; o.castShadow = level < 1; for (const [q, k] of [[o.instanceMatrix, 16], [o.instanceColor, 3]]) { q.clearUpdateRanges(); q.addUpdateRange(0, c * k); q.needsUpdate = c > 0 } }
+    for (const [o, l, c] of [[cars, beams, n], [trucks, truckBeams, m], [tankers, tankerBeams, q]]) { o.count = l.count = c; o.visible = c > 0; if (!c) l.visible = false; o.castShadow = level < 1; for (const [q, k] of [[o.instanceMatrix, 16], [o.instanceColor, 3]]) { q.clearUpdateRanges(); q.addUpdateRange(0, c * k); q.needsUpdate = c > 0 } }
     for (const o of shown.values()) o.o.visible = o.d < SEEN
   },
   reset() { holes.length = 0; here = making = null; for (const r of [...shown.values()]) hide(r) },

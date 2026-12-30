@@ -29,7 +29,7 @@ export function pilotModel() { // the canopy is a child, so it can open and coll
 }
 
 // jet: whether the plane is still in the air. out: seconds since the pilot left it, or null. flat: seconds since landing
-export const down = { on: false, jet: false, out: null, flat: null, spot: null, t: 0 } // spot: the name of a landing place that scores
+export const down = { left: 0, on: false, jet: false, out: null, flat: null, spot: null, t: 0 } // spot: the name of a landing place that scores
 const p = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), aim = new THREE.Quaternion(), roll = new THREE.Quaternion(), look = new THREE.Matrix4()
 let me = null, spin = 0, turned = 0, side = 1, burning = false, beat = 0
 export function goDown(f, hit = true) {
@@ -39,7 +39,7 @@ export function goDown(f, hit = true) {
 }
 export function eject(f) {
   if (!down.on || down.out !== null) return false
-  down.out = 0; shards({ x: p.x - 1, x1: p.x + 1, z: p.z - 1, z1: p.z + 1, y: p.y - 2, ny: .3 }, v); sfx.launch(); sfx.clunk()
+  down.out = 0; down.left = down.t; shards({ x: p.x - 1, x1: p.x + 1, z: p.z - 1, z1: p.z + 1, y: p.y - 2, ny: .3 }, v); sfx.launch(); sfx.clunk()
   f.pos.copy(p).y += 3; f.vel.copy(v).multiplyScalar(.4).add(O.set(0, 52, 0)); O.set(0, 0, 0); return true
 }
 export const parachute = () => me?.o
@@ -56,7 +56,7 @@ export function stepDown(dt, t, f, body, x, y) {
     if (flown) { f.pos.copy(p); f.vel.copy(v); f.q.copy(q); f.speed = v.length(); f.bank = turned; f.throttle = .2 }
     body.position.copy(p); body.quaternion.copy(q); body.updateMatrixWorld(); if (burning) { if (!flown) trail(p, true); else if (Math.random() < .6) { fire(p.x, p.y, p.z, 2, 2.4, .3); puff(p.x, p.y + 1, p.z, 3, 1.5, 0x5a5070, 12) } } // thin while the camera is right behind it
     if (flown && (beat -= dt) <= 0) { beat = .34; sfx.beep(down.t % .68 < .34 ? 740 : 560, .12, .07) }
-    if (solid(p.x, p.y, p.z) || p.y < surface(p.x, p.z, p.y) + 1 || down.t > 16) { down.jet = false; explode(p.clone(), 60); end = 'jet' }
+    if (solid(p.x, p.y, p.z) || p.y < surface(p.x, p.z, p.y) + 1 || down.t > 16) { down.jet = false; explode(p.clone(), down.out === null ? 80 : 55 + 95 * clamp(1 - (down.t - down.left - .3) / 3, 0, 1) ** 1.5); end = 'jet' /* the later the pilot jumped, the more fuel is still with it when it hits */ }
   }
   if (down.out !== null) {
     me ??= pilotModel(); down.out += dt; const { pos, vel } = f, drop = clamp((pos.y - 900) * .06, 0, 420) // from high up the pilot falls free, and the canopy waits for thicker air

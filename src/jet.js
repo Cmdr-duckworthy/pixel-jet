@@ -29,12 +29,22 @@ const PATTERN = `
   diffuseColor.rgb=diffuse*(m<.5?paintA:m<1.5?paintB:paintC)*clamp(dot(vColor.rgb,vec3(.3,.6,.1))/lit,.32,1.1);}
 #endif
 `
+// What flying does to the paint: soot round the guns, salt from the sea, dust off the fields, and a panel put on after a bad day
+const FILTH = `
+#ifdef USE_COLOR
+  if(vSkin.w>.5&&dot(filth,vec4(1.))>.01){vec3 P=vSkin.xyz;float n=vn(vec2(P.x*2.3+P.y*1.7,P.z*1.1)+7.),b=bayer(gl_FragCoord.xy)*.5+n*.7;
+  if(filth.w>.5&&abs(P.x-1.1)<.62&&abs(P.z-.5)<.95)diffuseColor.rgb=vec3(.42,.47,.5)*(abs(P.x-1.1)>.46||abs(P.z-.5)>.78?.45:1.);
+  if(filth.z*(.55+smoothstep(-2.,4.,P.z)*.6-P.y*.3)>b)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.27,.13),.72);
+  if(filth.y*(.45+smoothstep(1.4,4.6,abs(P.x))*.55)>b)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.88),.7);
+  if(filth.x*smoothstep(2.6,.4,abs(P.x))*smoothstep(3.2,-1.6,P.z)*1.25>b)diffuseColor.rgb*=.2;}
+#endif
+`
 export const makeMat = color => {
-  const u = { hot: { value: 0 }, kind: { value: -1 }, lit: { value: 1 }, paintA: { value: new THREE.Color() }, paintB: { value: new THREE.Color() }, paintC: { value: new THREE.Color() } }
+  const u = { filth: { value: new THREE.Vector4() }, hot: { value: 0 }, kind: { value: -1 }, lit: { value: 1 }, paintA: { value: new THREE.Color() }, paintB: { value: new THREE.Color() }, paintC: { value: new THREE.Color() } }
   const mat = new THREE.MeshLambertMaterial({ color,vertexColors: true, side: THREE.DoubleSide, flatShading: true, emissive: 0x34344a })
   mat.coat = u
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 skin;varying vec4 vSkin;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin=skin;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSkin;uniform float hot,kind,lit;uniform vec3 paintA,paintB,paintC;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>' + PATTERN + '\nif(hot>0.)totalEmissiveRadiance+=vec3(1.,.36,.09)*hot*smoothstep(1.,6.,vSkin.z);').replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // marks pixels for the ink outline') }
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSkin;uniform float hot,kind,lit;uniform vec4 filth;uniform vec3 paintA,paintB,paintC;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>' + PATTERN + FILTH + '\nif(hot>0.)totalEmissiveRadiance+=vec3(1.,.36,.09)*hot*smoothstep(1.,6.,vSkin.z);').replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // marks pixels for the ink outline') }
   return mat
 }
 const mat = makeMat(0xffffff)
@@ -55,7 +65,7 @@ const restless = new Map(), tones = [0xcfc6d8, 0x9fdcff, 0x8fe0c0, 0xffd070, 0xf
 export function shiftPaint(t) { for (const [m, u] of restless) if (m.o.visible) [u.paintA, u.paintB, u.paintC].forEach((c, i) => { const k = t * .22 + i * 1.7, n = Math.floor(k); c.value.lerpColors(tones[n % 6], tones[(n + 1) % 6], THREE.MathUtils.smoothstep(k - n, .3, 1)) }) }
 export function paint(model, look, plain = 0xffffff) { // plain: the colour it has without a paint job
   const u = model.material.coat; u.kind.value = look.name === 'Factory' ? -1 : look.kind ?? 0; [u.paintA, u.paintB, u.paintC].forEach((c, i) => c.value.setHex(look.c[i]))
-  look.shift ? restless.set(model, u) : restless.delete(model); model.material.color.setHex(u.kind.value < 0 ? plain : 0xffffff); model.base = model.material.color.clone()
+  u.filth.value.w = 0; look.shift ? restless.set(model, u) : restless.delete(model); model.material.color.setHex(u.kind.value < 0 ? plain : 0xffffff); model.base = model.material.color.clone()
 }
 
 // Collects flat-coloured triangles; flat shading means winding does not matter.

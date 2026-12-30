@@ -1,9 +1,12 @@
 import { burn } from './flight.js'
 import { Vector3 } from 'three'
+import { height } from './height.js'
 // Every sound is synthesised from one noise buffer and a few oscillators.
 let deaf = 0, thin = false // deaf: 0 to 1, how much a blast close by has taken out of your ears. thin: out in space, where only what comes through the frame is heard
+let still = 0, hushed = 0, beat = 0; export const hush = k => { hushed = k } // nearly dead: nothing but the wind and a heartbeat, see details.js
+const WAYS = 12, FAR = 1900, walls = new Float32Array(WAYS); let way = 0 // how far off the nearest mountainside is, looked up one direction at a time
 export const deafen = k => { deaf = Math.max(deaf, Math.min(1, k)) }
-let ctx, out, engines, tones, canopy, noise, loops, muted = false, voices = 0, tick = 0
+let ctx, out, engines, drone, dull, tones, canopy, noise, loops, muted = false, voices = 0, tick = 0
 const last = {}, ear = new Vector3(), right = new Vector3(), d = new Vector3()
 const SOUND_SPEED = 700 // faster than real air, so distant blasts lag without feeling broken
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
@@ -11,14 +14,14 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 const gain = v => { const g = ctx.createGain(); g.gain.value = v; return g }
 const filter = (type, f, q = .7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b }
 function chain(...n) { n.reduce((a, b) => (a.connect(b), b)); return n.at(-1) }
-function loop(type, f, q, to = engines) {
+function loop(type, f, q, to = drone) {
   const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true
   const b = filter(type, f, q), g = gain(0); chain(s, b, g, to); s.start(0, Math.random() * 2)
   return { f: b.frequency, g: g.gain }
 }
 function tone(type, f) {
   const o = ctx.createOscillator(); o.type = type; o.frequency.value = f
-  const g = gain(0); chain(o, filter('lowpass', 3200), g, engines); o.start(); return { f: o.frequency, g: g.gain }
+  const g = gain(0); chain(o, filter('lowpass', 3200), g, drone); o.start(); return { f: o.frequency, g: g.gain }
 }
 
 // Browsers only allow audio after a click or key press, so main.js calls this from those.
@@ -32,8 +35,9 @@ export function start(c) {
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -14; limit.ratio.value = 10; limit.attack.value = .002; limit.release.value = .2
   const soft = ctx.createWaveShaper(); soft.curve = Float32Array.from({ length: 1025 }, (_, i) => .95 * Math.tanh(i / 256 - 2)) // cannot clip, however much explodes
   canopy = [filter('lowpass', 2e4), filter('lowpass', 2e4), filter('lowpass', 2e4)]; tones = gain(loud('effects')) // closing the canopy dulls everything; beeps a little less, or warnings would vanish on a phone
-  chain(out, canopy[0], canopy[1], limit, gain(.5), soft, ctx.destination)
-  engines.connect(canopy[0]); chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5), rain: loop('lowpass', 1300, .5, out), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
+  drone = gain(1); drone.connect(engines); dull = gain(1); chain(out, dull)
+  chain(dull, canopy[0], canopy[1], limit, gain(.5), soft, ctx.destination)
+  engines.connect(canopy[0]); chain(tones, canopy[2], limit); loops = { roar: loop('lowpass', 300), burner: loop('lowpass', 120, 2), wind: loop('lowpass', 500, .5, engines), rain: loop('lowpass', 1300, .5, out), buffet: loop('lowpass', 90, 3), rumble: tone('sawtooth', 48), whine: tone('triangle', 900) }
   if (silent()) ctx.suspend()
 }
 export const pause = () => { if (ctx?.state === 'running') ctx.suspend() }
@@ -50,6 +54,9 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   if (!ctx || silent() || tick++ % 3) return
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .07)
   set(loops.rain.g, wet * .07)
+  still += (hushed - still) * (hushed ? .06 : .4); set(drone.gain, 1 - still * .96); set(dull.gain, 1 - still * .82)
+  if (still > .5 && alive && every('heart', .86)) for (const [vol, wait] of [[.9, 0], [.6, .24]]) hit({ vol, wait, dur: .3, f0: 120, f1: 40, thump: 58, attack: .012, to: engines })
+  { const a = (way = (way + 1) % WAYS) / WAYS * 6.2832, x = Math.cos(a), z = Math.sin(a); walls[way] = 0; if (ear.y < 1600 && !f.space) for (let r = 90; r < FAR; r += 60 + r * .16) if (height(ear.x + x * r, ear.z + z * r) > ear.y + r * .04 + 12) { walls[way] = r; break } }
   deaf = Math.max(0, deaf - .035); thin = !!f.space; canopy.forEach((c, i) => set(c.frequency, (cockpit && alive ? i < 2 ? 340 : 1000 : 2e4) * (i < 2 ? .012 ** deaf : 1)))
   if (f.tank) { // diesel clatter and a turret motor instead of a jet
     const on = alive && !f.spec.foot ? 1 : 0, r = f.throttle, k = f.spec.ship ? .5 : cockpit ? .6 : 1
@@ -77,7 +84,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
 }
 
 // Filtered noise hit that falls from f0 to f1, plus an optional falling sine thump.
-function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack = .003, range = 260, wait = 0 }) {
+function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack = .003, range = 260, wait = 0, to = out }) {
   if (!ctx || silent() || voices > 28) return
   let v = vol, pan = 0, delay = 0, far = 0; if (thin && p) { type = 'lowpass'; q = .7; f0 = Math.min(f0, 260); f1 = Math.min(f1, 50); range *= 1.6 } // no air: a thump and nothing else
   if (p) {
@@ -89,7 +96,7 @@ function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack 
   st.pan.value = pan; s.buffer = noise; s.loop = true
   b.frequency.setValueAtTime(f0 * (1 - far), t); b.frequency.exponentialRampToValueAtTime(Math.max(30, f1 * (1 - far * .5)), t + dur)
   const env = (g, v, dur) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur) }
-  env(g, v, dur); chain(s, b, g, st, out); s.start(t, Math.random() * 2); s.stop(t + dur + .02)
+  env(g, v, dur); chain(s, b, g, st, to); s.start(t, Math.random() * 2); s.stop(t + dur + .02)
   if (thump) {
     const o = ctx.createOscillator(), og = gain(0)
     o.frequency.setValueAtTime(thump, t); o.frequency.exponentialRampToValueAtTime(thump * .3, t + dur * .6)
@@ -97,9 +104,18 @@ function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack 
   }
   voices++; s.onended = () => voices--
 }
+// What comes back off the mountains, late and duller. In a canyon there are walls close by on both sides, and it goes to and fro between them
+function echo(kind, gap, vol, sound) {
+  if (!ctx || thin || !every('echo' + kind, gap)) return
+  const near = [...walls.keys()].filter(i => walls[i]).sort((a, b) => walls[a] - walls[b]), first = near[0]; if (first === undefined) return
+  const other = near.find(i => Math.abs((i - first + WAYS * 1.5) % WAYS - WAYS / 2) > 3), say = (i, r, k) => hit({ ...sound, p: back.set(ear.x + Math.cos(i / WAYS * 6.2832) * 60, ear.y, ear.z + Math.sin(i / WAYS * 6.2832) * 60), range: 1e4, vol: vol * k / (1 + r / 700), wait: r * 2 / SOUND_SPEED })
+  say(first, walls[first], 1); if (other === undefined) return
+  const both = walls[first] + walls[other]; say(other, walls[other], .9); if (both < 1300) for (let n = 1; n < 4; n++) say(n % 2 ? first : other, walls[n % 2 ? first : other] + both * n * .5, .75 ** n)
+}
+const back = new Vector3()
 const every = (k, s) => { if (!ctx || ctx.currentTime - (last[k] ?? -9) < s) return false; last[k] = ctx.currentTime; return true }
 
-export const gun = () => hit({ vol: .44, dur: .13, f0: 2900, f1: 260, thump: 105 })
+export const gun = () => { hit({ vol: .44, dur: .13, f0: 2900, f1: 260, thump: 105 }); echo('gun', .26, .3, { dur: .3, f0: 1100, f1: 160 }) }
 // The A-10's gun: 65 rounds a second run together into one long tearing growl. Called for every round, and rumbles away by itself after the last one
 const growl = {}
 export function brrt(p) { // p: somebody else's, heard from there
@@ -123,15 +139,16 @@ export const ignite = () => { hit({ vol: 1.7, dur: 2.2, f0: 5200, f1: 90, thump:
 export const beam = p => { hit({ p, vol: 1, dur: 1.7, f0: 2600, f1: 900, type: 'bandpass', q: 9, attack: .05 }); hit({ p, vol: .8, dur: 1.6, f0: 420, f1: 160, thump: 95, attack: .02 }) }
 export const plasma = p => hit({ p, vol: .3, dur: .11, f0: 5200, f1: 700, type: 'bandpass', q: 3, thump: 420 })
 export const boom = (p, r) => {
+  const off = p ? d.subVectors(p, ear).length() : 0; if (off < 900) echo('boom', .5, 1.1 * Math.min(r, 130) / 62 / (1 + off / 420), { dur: 2.6, f0: 620, f1: 48, attack: .05 })
   r = Math.min(r, 130) // the biggest bomb is not five times as loud
   hit({ p, vol: 1.1 * r / 62, dur: 2.8, f0: 2200, f1: 60, thump: 90, range: 420 })
   hit({ p, vol: .8 * r / 62, dur: .3, f0: 6000, f1: 700, range: 300 })
 }
 export const thunder = p => { hit({ p, vol: 1.5, dur: 3.6, f0: 420, f1: 45, thump: 52, attack: .12, range: 1500 }); hit({ p, vol: .7, dur: 1.1, f0: 1300, f1: 120, attack: .02, range: 700 }) }
 export const quake = (p, k) => hit({ p, vol: 1.9 * k, dur: 2.6, f0: 210, f1: 38, thump: 40, attack: .15, range: 900 })
-export const sonic = p => { for (const [vol, wait] of [[1.5, 0], [1.1, .13]]) hit({ p, vol, wait, dur: 1.3, f0: 5200, f1: 55, thump: 70, attack: .001, range: 700 }) } // the double crack
+export const sonic = p => { if (!p) echo('boom', .5, 1.2, { dur: 1.8, f0: 900, f1: 50, attack: .02 }); for (const [vol, wait] of [[1.5, 0], [1.1, .13]]) hit({ p, vol, wait, dur: 1.3, f0: 5200, f1: 55, thump: 70, attack: .001, range: 700 }) } // the double crack
 export const glass = p => every('glass', .07) && (hit({ p, vol: .5, dur: .35, f0: 5200, f1: 2600, type: 'bandpass', q: 1.5, range: 200 }), hit({ p, vol: .3, wait: .1, dur: .5, f0: 6800, f1: 3800, type: 'bandpass', q: 5, range: 200 }))
-export const cannon = p => { hit({ p, vol: 1.3, dur: 1, f0: 3200, f1: 70, thump: 105, range: 420 }); hit({ p, vol: .8, dur: .12, f0: 7000, f1: 900, range: 300 }) }
+export const cannon = p => { if (!p || d.subVectors(p, ear).length() < 500) echo('boom', .5, .9, { dur: 1.6, f0: 700, f1: 55, attack: .03 }); hit({ p, vol: 1.3, dur: 1, f0: 3200, f1: 70, thump: 105, range: 420 }); hit({ p, vol: .8, dur: .12, f0: 7000, f1: 900, range: 300 }) }
 export const flak = p => every('flak', .05) && hit({ p, vol: .7, dur: .28, f0: 1500, f1: 160, thump: 90, range: 260 })
 export const rubble = p => every('rubble', .09) && hit({ p, vol: .7, dur: .7, f0: 650, f1: 90, thump: 65, range: 330 })
 export const snap = p => every('snap', .08) && hit({ p, vol: .5, dur: .22, f0: 1900, f1: 350, type: 'bandpass', q: 2, range: 160 })
@@ -160,6 +177,10 @@ export const drain = () => { beep(300, .06, .06); setTimeout(beep, 70, 220, .09,
 export const fanfare = boss => (boss ? [[0, 196], [160, 185], [320, 175], [480, 131]] : [[0, 392], [110, 523], [220, 659], [330, 784]]).forEach(([t, f]) => setTimeout(beep, t, f, boss ? .14 : .09, .12))
 export const alarm = () => { for (const [i, f] of [[0, 620], [1, 880], [2, 620], [3, 880]]) setTimeout(beep, i * 130, f, .09, .1) }
 export const pops = p => { for (let i = 0; i < 5; i++) setTimeout(() => hit({ p, vol: .7, dur: .09, f0: 3800, f1: 700, thump: 190 }), i * 55) }
+export const tink = p => every('tink', .045) && hit({ p, vol: .3, dur: .09, f0: 6200 + Math.random() * 1800, f1: 4200, type: 'bandpass', q: 14, range: 130 }) // brass on a roof
+export const cooling = () => hit({ vol: .13, dur: .025, f0: 5200, f1: 3800, type: 'bandpass', q: 9 }) // hot metal cooling
+export const ricochet = p => { if (!every('ricochet', .12)) return; const f = 2600 + Math.random() * 1500; hit({ p, vol: .42, dur: .38, f0: f, f1: f * .35, type: 'bandpass', q: 16, range: 260 }) }
+export const slam = p => { hit({ p, vol: 1.4, dur: 1.6, f0: 900, f1: 60, thump: 46, attack: .03, range: 700 }); hit({ p, vol: .6, dur: 1.9, f0: 3600, f1: 700, type: 'bandpass', q: .6, attack: .12, range: 420 }) } // the sea falling shut
 export const fooled = () => { beep(660, .08, .1); setTimeout(beep, 90, 990, .16, .1) }
 export const grind = () => every('grind', .1) && hit({ vol: .6, dur: .24, f0: 1700 + Math.random() * 900, f1: 700, type: 'bandpass', q: 7, thump: 60, attack: .01 }) // a saw in the hull
 export const hiss = () => hit({ vol: .3, dur: .55, f0: 3600, f1: 2400, type: 'bandpass', q: .8 }) // a radio with nobody on it any more

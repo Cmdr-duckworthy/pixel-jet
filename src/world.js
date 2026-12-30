@@ -222,15 +222,16 @@ function windows(lit) {
   const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.colorSpace = THREE.SRGBColorSpace; return t
 }
 export const blockMat = new THREE.MeshLambertMaterial({ map: windows(false), emissiveMap: windows(true), emissive: 0xffffff })
+export const outage = { value: new THREE.Vector4(0, 0, 0, 1) } // a town without power: where, how much of it is dark (0 to 1, a street at a time) and how far it reaches
 const SMASHED = 8 // added to the red of a block whose windows are out
 blockMat.onBeforeCompile = s => {
-  s.uniforms.time = skyTime
+  s.uniforms.time = skyTime; s.uniforms.outage = outage
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nflat varying vec4 vRoom;varying vec3 vFar;').replace('#include <project_vertex>', `#include <project_vertex>
     vFar=mvPosition.xyz;vRoom=vec4(0.);
     #ifdef USE_INSTANCING
       vec3 at=(modelMatrix*instanceMatrix*vec4(0.,.5,0.,1.)).xyz;vRoom=vec4(floor(at/vec3(${BW}.,${BH}.,${BW}.)+.01),normal.x*17.+normal.z*31.);
     #endif`)
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time;flat varying vec4 vRoom;varying vec3 vFar;\nfloat rnd(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}\nfloat shard(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}')
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time;uniform vec4 outage;flat varying vec4 vRoom;varying vec3 vFar;\nfloat rnd(vec3 p){p=fract(p*vec3(.1031,.1130,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}\nfloat shard(vec2 p){return fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453);}')
     .replace('#include <color_fragment>', `#ifdef USE_COLOR
       bool smashed=vColor.r>${SMASHED / 2}.;
       if(smashed&&sampledDiffuseColor.r<.35)diffuseColor.rgb=shard(vMapUv*64.)>.8?vec3(.5,.6,.7):vec3(.012,.01,.022);
@@ -244,6 +245,7 @@ blockMat.onBeforeCompile = s => {
       vec3 lamp=h<.55?vec3(.75,.35,.08):h<.85?vec3(.9,.72,.3):vec3(.28,.5,.6);float block=rnd(vRoom.xyz+floor(time/40.+vRoom.x*.37)*5.);
       totalEmissiveRadiance=mix(totalEmissiveRadiance,mix(totalEmissiveRadiance*(block*1.6+.25),lamp*pane*on*1.15,near),min(1.,sky[12].x*1.4));
     }
+    if(outage.z>0.&&length(vRoom.xz*14.-outage.xy)<outage.w&&rnd(vec3(floor(vRoom.x*14./60.),floor(vRoom.z*14./120.),3.))<outage.z)totalEmissiveRadiance*=.03;
     #ifdef USE_COLOR
       if(vColor.r>${SMASHED / 2}.)totalEmissiveRadiance*=.12;
     #endif`)

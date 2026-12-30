@@ -164,7 +164,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
     if (!e.o.visible) continue
     const { f, alive } = prey(e, T), dark = e.cut > 0, hunt = alive && !dark && !(e.cop && war.ghost) && !e.quit; e.t += dt; if (e.bird && e.hp > 0) e.jet.spin(e.t * 23); if (dark) e.burst = 0 // struck by lightning: no engine and nothing to shoot with
     if (e.hp <= 0) { // shot down: burn, spin and hit the ground
-      if (!e.down) { e.down = .01; e.pop = Math.random() < .5 ? .5 + Math.random() : 99; blowUp(e); down(e); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
+      if (!e.down) { hooks.bailed?.(e); e.down = .01; e.pop = Math.random() < .5 ? .5 + Math.random() : 99; blowUp(e); down(e); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
       e.down += dt; if (e.down > e.pop) { e.pop = 99; scraps(e.p, e.v); tear(e.jet, -(e.side ?? 1), 1.5, e.v); explode(e.p.clone(), 22, false, war.mode !== 'solo') } /* what is left of the fuel */ if (e.p.y < HIGH) e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(-7 * (e.side ?? 1) * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
       if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > (e.p.y > HIGH ? 3 : 9)) { explode(e.p.clone(), 38, true, war.mode !== 'solo'); remove(e) }
       continue
