@@ -1000,7 +1000,7 @@ export function step() {
   else if (dead) { dead -= DT; if (dead <= 0) { if (era.over) dead = .5; else if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
   else { if (!f.tank) { fly(); if (!gun.on && !f.spec.rocket && !waiting()) collide()
     const n = Math.floor(f.throttle * 4 + .001); if (n !== notch) { if (pad.sliding || input.throttle) n >= 3 && notch < 3 ? (sfx.clunk(), fx.buzz(22)) : tick(); notch = n } } // detents, with a heavier one into the burner
-    const od = f.od | 0; if (od !== gear) { if (od > gear) { sfx.gate(od); fx.buzz([40 + od * 10, 50, 30], 1); fx.jolt(.5 + od * .2); punch(6 + od * 3); fx.say('OVERDRIVE MACH ' + od * 2) } else { sfx.clunk(); fx.buzz(18); fx.jolt(.15) }
+    const od = f.od | 0; if (od !== gear) { if (od > gear) { sfx.gate(od); fx.buzz([40 + od * 10, 50, 30], 1); fx.jolt(.5 + od * .2); punch(6 + od * 3) } else { sfx.clunk(); fx.buzz(18); fx.jolt(.15) }
       document.getElementById('throttle').animate([{ transform: `translateY(${od > gear ? -12 - od * 2 : 7}px) scaleX(1.35)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,2.2,.4,1)' }); gear = od } // the lever itself bangs into the gate // one clunk for each step of overdrive
     if (parked()) { if (rush.on && !rush.coop && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
     if (!dead && fx.player.hp <= 0) f.spec.foot ? faint() : f.tank || f.spec.rocket || f.landed ? crash() : shotDown() }

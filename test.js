@@ -1,7 +1,7 @@
 import { SEASONS, isSouth, seasonCode, seasonOf } from './src/season.js'
 import assert from 'node:assert'
 import { Vector3 } from 'three'
-import { JETS, Flight, vapour } from './src/flight.js'
+import { JETS, Flight, vapour, DT } from './src/flight.js'
 const idle = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }
 const run = (j, input, sec) => { for (let i = 0; i < sec * 60; i++) j.step({ ...idle, ...input }) }
 const log = (n, j) => console.log(n, 'v', j.speed.toFixed(0), 'alt', j.pos.y.toFixed(0), 'bank', (j.bank * 57.3).toFixed(0), 'g', j.g.toFixed(1), 'aoa', (j.aoa * 57.3).toFixed(1))
@@ -215,3 +215,7 @@ console.log('folding ok')
   const go = (ride, deg, secs = 40) => { const f = new Flight(JETS[ride]); f.reset(new Vector3(0, 3000, 0), 0); f.throttle = 1; f.q.setFromAxisAngle(new Vector3(1, 0, 0), deg * Math.PI / 180); f.vel.set(0, 0, -160).applyQuaternion(f.q); let y; for (let i = 0; i < secs * 60; i++) { f.step({ pitch: 0, roll: 0, yaw: 0, throttle: 0 }); if (i === (secs - 10) * 60) y = f.pos.y } return Math.abs(f.pos.y - y) / 10 }
   for (const k in JETS) { const s = JETS[k]; if (s.heli || s.rocket || s.ship || s.foot || s.any) continue; for (const deg of [-4, 4]) { const r = go(k, deg); assert(r < 2, `ride ${k} let go at ${deg} degrees keeps its height: ${r}`) } }
   assert(go(0, 12, 20) > 15, 'let go in a climb it goes on climbing'); levelling.on = was }
+
+// overdrive eases down a step at a time, and only then does the throttle close
+{ const f = new Flight(); Object.assign(f, { spec: { ...f.spec, wild: true }, throttle: 1, od: 4, landed: false }); const run = (throttle, s) => { for (let i = 0; i < s / DT; i++) { f.pos.y = 2000; f.step({ pitch: 0, roll: 0, yaw: 0, throttle }) } }
+  run(-1, .1); assert(f.od === 3 && f.throttle === 1, 'one step at once'); run(-1, .55); assert(f.od === 2, 'the next half a second on'); run(0, 1); assert(f.od === 2, 'letting go holds it'); run(-1, .9); assert(f.od === 0 && f.throttle === 1, 'down to none with the throttle still full'); run(-1, 1); assert(f.throttle < .9, 'then the throttle closes'); console.log('ease ok') }
