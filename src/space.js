@@ -62,15 +62,27 @@ export function showDust(f, on, eye, scene) {
 }
 // One glow for every vehicle, made from its own panels: heat piles up on whatever faces the way it is going and on the nose, and the same panels drawn out backwards, behind the vehicle, stream off as its tail
 const glows = new WeakMap(), heat = { k: { value: 0 }, t: { value: 0 } }; let lit = null
-const flame = (NOISE, z0, span, tail) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { k: heat.k, t: heat.t, z0: { value: z0 }, span: { value: span } },
-  vertexShader: `attribute vec4 skin;uniform float z0,span;varying vec3 p,e,ahead;varying float u;void main(){p=skin.xyz;u=clamp((p.z-z0)/span,0.,1.);vec3 q=position;${tail ? 'q.z+=u*u*span;' : ''}vec4 v=modelViewMatrix*vec4(q,1.);${tail ? '' : 'v.xyz-=normalize(v.xyz)*.12;'}e=v.xyz;ahead=normalize(normalMatrix*vec3(0.,0.,-1.));gl_Position=projectionMatrix*v;}`,
-  fragmentShader: `uniform float k,t;varying vec3 p,e,ahead;varying float u;${NOISE}\nvoid main(){float n=vn(vec2(p.x*3.+p.y*4.+9.,p.z*.8-t*30.));
-    ${tail ? 'float h=k*(1.35-u)*(.35+n*n*1.7);if(u<.3||bayer(gl_FragCoord.xy)>h*.85)discard;' : 'vec3 f=normalize(cross(dFdx(e),dFdy(e)));if(dot(f,e)>0.)f=-f;float h=k*(min(1.,max(dot(f,ahead),0.)*2.1)*(1.3-u*.6)+smoothstep(.3,0.,u))*(.55+n*.8);if(bayer(gl_FragCoord.xy)>h*.75)discard;'}
+const flame = (NOISE, uniforms, vertex, hot) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { k: heat.k, t: heat.t, ...uniforms },
+  vertexShader: vertex, fragmentShader: `uniform float k,t;varying vec3 p,e,ahead,axis;varying float u;${NOISE}\nvoid main(){${hot}
     gl_FragColor=vec4(h>.95?hex(0xfffdf5):h>.65?hex(0xffe9a0):h>.4?hex(0xf08a50):hex(0xd9542f),1.);}` })
+// the skin of the vehicle glows where it meets the air
+const skinGlow = (NOISE, z0, span) => flame(NOISE, { z0: { value: z0 }, span: { value: span } },
+  `attribute vec4 skin;uniform float z0,span;varying vec3 p,e,ahead;varying float u;void main(){p=skin.xyz;u=clamp((p.z-z0)/span,0.,1.);vec4 v=modelViewMatrix*vec4(position,1.);v.xyz-=normalize(v.xyz)*.12;e=v.xyz;ahead=normalize(normalMatrix*vec3(0.,0.,-1.));gl_Position=projectionMatrix*v;}`,
+  `float n=vn(vec2(p.x*3.+p.y*4.+9.,p.z*.8-t*30.));vec3 f=normalize(cross(dFdx(e),dFdy(e)));if(dot(f,e)>0.)f=-f;float h=k*(min(1.,max(dot(f,ahead),0.)*2.1)*(1.3-u*.6)+smoothstep(.3,0.,u))*(.55+n*.8);if(bayer(gl_FragCoord.xy)>h*.75)discard;`)
+// the tail is a flickering cone narrowing to a point, sized from the vehicle but never a copy of it
+const tailOf = (NOISE, { min, max }) => {
+  const long = (max.z - min.z) * 1.7, r = Math.min(max.x - min.x, (max.y - min.y) * 1.4) * .55
+  const geo = new THREE.CylinderGeometry(r * .08, r, long, 20, 16, true).rotateX(Math.PI / 2).translate((min.x + max.x) / 2, (min.y + max.y) / 2, max.z - r * .4 + long / 2)
+  const m = new THREE.Mesh(geo, flame(NOISE, { z0: { value: max.z - r * .4 }, span: { value: long }, mid: { value: new THREE.Vector2((min.x + max.x) / 2, (min.y + max.y) / 2) } },
+    `uniform float t,z0,span;uniform vec2 mid;varying vec3 p,e,ahead,axis;varying float u;void main(){u=(position.z-z0)/span;p=vec3(atan(position.y-mid.y,position.x-mid.x),position.z,0.);vec3 q=position;q.xy=mid+(q.xy-mid)*(1.+.18*u*sin(q.z*2.6-t*34.+p.x*3.));vec4 v=modelViewMatrix*vec4(q,1.);e=v.xyz;ahead=normalize(normalMatrix*normal);axis=normalize(normalMatrix*vec3(0.,0.,1.));gl_Position=projectionMatrix*v;}`,
+    `float side=smoothstep(.1,.55,length(cross(normalize(axis),normalize(e))));float n=vn(vec2(p.x*5.,p.y*.7-t*26.)),h=k*(1.-u)*(.3+n*n*2.2)*(.35+.65*abs(dot(normalize(ahead),normalize(e))))*(.3+.7*side);if(bayer(gl_FragCoord.xy)>h*.9)discard;`))
+  m.renderOrder = 3; return m
+}
 const build = (o, NOISE) => {
   const skinned = o.children.filter(m => m.geometry?.attributes.skin && !m.userData.gear), hull = skinned[0]?.geometry; if (!hull) return []
-  hull.computeBoundingBox(); const { min, max } = hull.boundingBox
-  return skinned.flatMap(of => [true, false].map(tail => { const m = new THREE.Mesh(of.geometry, flame(NOISE, min.z, max.z - min.z, tail)); m.renderOrder = tail ? -1 : 3; m.frustumCulled = false; m.userData.gear = true; m.visible = false; of.add(m); return m }))
+  hull.computeBoundingBox(); const box = hull.boundingBox, skin = skinGlow(NOISE, box.min.z, box.max.z - box.min.z)
+  const made = skinned.map(of => { const m = new THREE.Mesh(of.geometry, skin); m.renderOrder = 3; of.add(m); return m }), tail = tailOf(NOISE, box); o.add(tail)
+  return [...made, tail].map(m => { m.frustumCulled = false; m.userData.gear = true; m.visible = false; return m })
 }
 export function stepGlow(dt, f, o, NOISE) { // o: the vehicle's model. Returns how hot it is, 0 to 1
   const hot = o ? heatOf(f) : 0, k = heat.k
