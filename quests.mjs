@@ -19,7 +19,8 @@ async function open(opt) {
 }
 const { p, g, shot } = await open({ viewport: { width: 1280, height: 720 } })
 
-const quiet = await g(() => { let first = 0; for (let i = 0; i < 60 * 100 && !first; i++) { if (i % 1200 === 0) put(1800, 400, 900); run(1); if (Q.stage) first = i / 60 } return first })
+const quiet = await g(() => { game.daily.up = -1e9; let first = 0; // not the call about the job of the day
+  for (let i = 0; i < 60 * 100 && !first; i++) { if (i % 1200 === 0) put(1800, 400, 900); run(1); if (Q.stage) first = i / 60 } return first })
 ok('the phone rings by itself after a while', quiet >= 39 && quiet < 95, quiet); await g(() => run(90)); await shot('ring')
 const seen = await g(() => ({ far: Math.hypot(Q.mark.p.x - game.f.pos.x, Q.mark.p.z - game.f.pos.z), tag: Q.mark.tag, hidden: document.getElementById('b-comms').hidden })); ok('the town is marked and the phone can be pressed', seen.far > 500 && seen.tag && !seen.hidden, seen)
 const out = await g(() => { const e = game.edits.size; run(60 * 32); return [Q.stage, game.fx.foes.length, game.edits.size - e] }); ok('left ringing, nothing happens', out[0] === null && !out[1], out)
