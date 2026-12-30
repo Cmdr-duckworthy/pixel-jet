@@ -896,8 +896,9 @@ function flyTo(x, y) {
   const over = o.crossVectors(side, go), body = up.set(0, 1, 0).applyQuaternion(f.q)
   if (x || y) mark = aimed.copy(f.pos).addScaledVector(go, 300).addScaledVector(side, x * 110).addScaledVector(over, y * 80)
   if (f.loose > .3 && y <= .92) { held = 0; mark = null; return } // an F-22 or F-35B with its nose off the flight path: hands off until it flies again
-  looping = y > .92 && !f.spec.steady && !f.spec.orbit && !f.spec.hyper && f.away <= 0 && (looping && (body.y < .5 || Math.abs(go.y) > .3) || body.y > 0 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) > Math.max(330 * k, v * v / 90))
-  if (looping) { held = 0; input.pitch = 1; under = false; return } // all the way up keeps pulling, right over into a loop, where there is room for one. The space plane and the SR-72 just climb
+  const room = f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y), need = Math.max(330 * k, v * v / 90)
+  looping = y > (looping ? .4 : Math.abs(Math.sin(f.bank)) < .35 ? .8 : .92) && !f.spec.steady && !f.spec.orbit && !f.spec.hyper && f.away <= 0 && (looping && (body.y < .5 || Math.abs(go.y) > .3) || room > (body.y > 0 ? need : need * 2)) // once it is on its way over, a thumb that slips back a little does not stop it. From a bank, most of the way up still only climbs. Already upside down it goes round through the bottom, which takes more height
+  if (looping) { held = 0; input.pitch = 1; under = false; return } // nearly all the way up keeps pulling, right over into a loop, where there is room for one. The space plane and the SR-72 just climb
   const free = !levelling.on && !f.spec.steady && !f.wheels && f.away <= 0 && !photo.on
   if (free && !x && !y) { held = clamp(go.y, -.5, .5); under = false; return } // let go: it stays as it is, see flight.js
   held = f.wheels ? 0 : y ? clamp(go.y, -.5, .5) : free && Math.abs(held) > NEAR ? held : held * Math.exp(-DT / 3) // drifts back to level over a few seconds
