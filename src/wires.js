@@ -60,7 +60,7 @@ export function stepWires(dt, f, on) {
     const off = Math.abs(X * dz - Z * dx) / Math.sqrt(n2); if (off > 4 + f.speed * dt) continue
     const top = s.a.y + (s.b.y - s.a.y) * u - 4 * u * (1 - u) * 5.5; if (f.pos.y > top + 21 && f.pos.y < top + 28.5 && !gone(s.k)) { cut(s, u, f.vel); jolt(.35); buzz(40, .7) }
   }
-  for (const s of wires.spans) for (const m of [s.a]) if (Math.abs(m.x - f.pos.x) < 500 && Math.abs(m.z - f.pos.z) < 500 && !gone('m' + m.k)) life.things.push({ k: 'm' + m.k, kind: 'mast', x: m.x, y: m.y, z: m.z, w: 1.6, h: TALL, boom: 12, back: FIXED, frail: false, wire: s })
+  for (const s of wires.spans) for (const m of [s.a]) if (Math.abs(m.x - f.pos.x) < 500 && Math.abs(m.z - f.pos.z) < 500 && !gone('m' + m.k)) life.things.push({ k: 'm' + m.k, kind: 'mast', x: m.x, y: m.y, z: m.z, w: 1.6, h: TALL, back: FIXED, boom: 12, frail: false })
   // Loose ends
   const at = loose.geometry.attributes.position; let c = 0
   for (let i = wires.cuts.length; i--;) { const o = wires.cuts[i]; if ((o.t += dt) > 14) { wires.cuts.splice(i, 1); continue }
