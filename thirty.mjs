@@ -4,9 +4,9 @@ import { ROSTER, AFTER } from './src/roster.js'
 import { JETS } from './src/flight.js'
 let fail = 0; const ok = (n, v, x = '') => { if (!v) fail++; console.log(v ? 'ok  ' : 'FAIL', n, v ? '' : JSON.stringify(x)) }, want = n => process.argv[2] === undefined || +process.argv[2] === n
 if (want(0)) {
-  const of = t => ROSTER.filter(p => t.includes(p.tab)).length; ok('ten old, ten modern, ten for space, some in barns', AFTER === 67 && of('Props, heli') === 10 && of('Jets') === 10 && of('Space') === 10 && ROSTER.filter(p => p.barn).length === 4)
+  const of = t => ROSTER.filter(p => t.includes(p.tab)).length; ok('ten old, ten modern, ten for space, some in barns', AFTER === 68 && of('Props, heli') === 10 && of('Jets') === 10 && of('Space') === 10 && ROSTER.filter(p => p.barn).length === 4)
   const key = p => [p.thrust ?? 1, p.roll ?? 1, p.pitch ?? 1].join(); ok('no two fly alike', new Set(ROSTER.map(p => key(JETS[p.ride]))).size === 31)
-  ok('each is for sale once, and has work', ROSTER.every(p => PLANES.filter(o => o.ride === p.ride).length === 1 && Object.values(JOBS).filter(j => j.rides.includes(p.ride)).length > 1), ROSTER.filter(p => Object.values(JOBS).filter(j => j.rides.includes(p.ride)).length < 2).map(p => p.name))
+  ok('each is for sale once, and has work', ROSTER.filter(p => !p.secret).every(p => PLANES.filter(o => o.ride === p.ride).length === 1 && Object.values(JOBS).filter(j => j.rides.includes(p.ride)).length > 1), ROSTER.filter(p => !p.secret && Object.values(JOBS).filter(j => j.rides.includes(p.ride)).length < 2).map(p => p.name))
   const l = PLANES.find(p => p.ride === 34); ok('the Shrike is still the dearest', PLANES.every(p => p === l || p.cost < l.cost))
   const c = fresh(); ok('barn planes are hidden, the others are not', ROSTER.filter(p => !p.space).every(p => { const o = PLANES.find(o => o.ride === p.ride); return !o.open === !p.barn && (!o.open || !o.open(c)) }))
   c.own.push(35, ...ROSTER.map(p => p.ride)); c.barn = { s: 4099, p: [6, 1, 0, 2, 0, 0, 5, 3, 1, 4], k: [[], [], [], [], [], [], [1, 2, 3], [4], [], [7, 9]] }

@@ -283,5 +283,27 @@ COCKPITS[25] = { ...COCKPITS[8], T: { panel: '#242a2c', edge: '#7f9a78', deep: '
 COCKPITS[26] = { ...COCKPITS[9], T: { panel: '#39403c', edge: '#7d8878', deep: '#20261f', label: '#d8d2a0' } }
 COCKPITS[27] = { ...COCKPITS[8], T: { panel: '#2b2c36', edge: '#6f8290', deep: '#1b1b24', label: '#e8d8a0' } }
 for (const { ride, like, panel } of ROSTER) COCKPITS[ride] = { ...COCKPITS[like], T: { ...COCKPITS[like].T, panel } } // each at the dials of the plane it is most like
+// The Halcyon's, and the Xtreme's: a car of the 1980s and no jet. A square black hood over two round dials, brushed steel, rows of lit figures, rocker switches and a two-spoke wheel
+const STEEL = '#b2b7bd'
+const lit = (y, word, colour, of) => { px(272, y, 96, 15, INK); px(272, y, 96, 1, '#55597a'); text(word, 276, y + 5, T.label); return s => big(of(s), 302, y + 4, colour, 0, false) }
+const wheel = (x, y, r) => metal(() => { // turns with the stick
+  const k = sx * .07
+  for (let a = -1.5; a <= 1.5; a += .03) { const [u, v] = polar(x, y, a + k, r); px(u - 4, v - 4, 9, 9, INK) }
+  for (let a = -1.5; a <= 1.5; a += .03) { const [u, v] = polar(x, y, a + k, r); px(u - 3, v - 3, 7, 7, '#2b2a35'); px(u - 2, v - 3, 4, 1, '#686077') }
+  for (const a of [-1.25, 1.25]) for (let i = -2; i <= 2; i++) line(x, y + i, ...polar(x, y + i, a + k, r - 3), Math.abs(i) > 1 ? INK : STEEL)
+})
+COCKPITS[66] = COCKPITS[67] = { T: { panel: '#3a3b42', edge: '#8b929b', deep: '#1c1c22', label: '#c9c4b0' }, ramp: AMBERS, glass: null, figures: false, draw() {
+  coaming(281, 9, STEEL)
+  px(-FX, -FY, 640 + FX * 2, FY + 12, T.deep); px(-FX, 12, 640 + FX * 2, 1, STEEL); bows(13, '#686077', i => Math.round(Math.max(-20, 92 - i * .5))) // straight slanted pillars
+  px(176, 268, 288, 92, INK); px(178, 270, 284, 90, T.panel); px(178, 270, 284, 2, STEEL); for (let y = 275; y < 360; y += 3) px(179, y, 282, 1, 'rgba(178,183,189,.12)') // brushed
+  panel(6, 306, 164); panel(470, 306, 164); switches(24, 6); keys(560, 5)
+  px(484, 316, 64, 30, INK); px(490, 320, 52, 9, STEEL); for (const x of [498, 532]) disc(x, 338, 4, STEEL) // the tape deck
+  const fast = speed(196, 303, 700, [['1', .14], ['3', .43], ['5', .71]], 'MPH'), rpm = speed(246, 303, 8, [['2', .25], ['4', .5], ['6', .75]], 'RPM', s => rev(0)(s) * 8)
+  const shift = metal(() => { px(312, 348, 16, 12, INK); for (const x of [315, 320, 325]) px(x, 350, 1, 10, STEEL) })
+  px(272, 330, 96, 15, INK); px(272, 330, 96, 1, '#55597a')
+  return [throttle(), fast, rpm,
+    lit(276, 'HDG', '#ff6a4a', s => pad(s.hd, 3)), lit(294, units.tall, '#86f0a8', s => pad(s.ft, 5)), lit(312, 'TIME', '#ffd070', s => s.clock),
+    s => { text(AMMO[sel].name, 321, 335, CREAM, 1) }, horizon(398, 310, 21, 21), heat(442, 300), warnings(386, 342, 28), shift, wheel(221, 386, 52)]
+} }
 COCKPITS[28] = { ...COCKPITS[10], T: { panel: '#4a4f45', edge: '#7a8270', deep: '#23261f', label: '#e0d8a8' } }
 COCKPITS[19] = { ...COCKPITS[13], T: { panel: '#c9c4b0', edge: '#f3e4cf', deep: '#2f6a6e', label: '#110f1c' } } // the Albatross borrows the cargo plane's dials, in white
