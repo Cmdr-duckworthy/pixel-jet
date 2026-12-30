@@ -295,7 +295,7 @@ const wire = (c, ...p) => { for (let i = 2; i < p.length; i += 2) line(p[i - 2],
 const row = (y, word, colour, of, time) => { px(276, y, 92, 14, time ? '#8b929b' : '#1d1a2c'); px(277, y + 1, 90, 12, INK); if (time) px(279, y + 3, 20, 8, '#d9482f'); text(word, 280, y + 5, time ? CREAM : T.label, 1); return s => big(of(s), 303, y + 3, colour, 0, false) }
 const car = time => ({ T: { panel: '#2f3038', edge: '#6a6e80', deep: '#1c1c22', label: '#c9c4b0' }, ramp: AMBERS, glass: null, figures: false, draw() {
   coaming(281, 9, '#8b929b')
-  px(-FX, -FY, 640 + FX * 2, FY + 12, T.deep); px(-FX, 12, 640 + FX * 2, 1, '#8b929b'); bows(13, '#686077', i => Math.round(Math.max(-20, 92 - i * .5))) // straight slanted pillars
+  px(-FX, -FY, 640 + FX * 2, FY + 12, T.deep); px(-FX, 12, 640 + FX * 2, 1, '#8b929b'); bows(13, '#686077', i => Math.round(Math.max(-20, 44 - i * .24))) // pillars wide apart and nearly upright, as in a car
   if (time) px(236, 12, 168, 19, INK) // the lamps overhead
   px(150, 272, 340, 88, T.panel); px(150, 272, 340, 2, '#8b929b'); px(160, 277, 112, 56, INK); px(162, 279, 108, 52, '#17141d') // binnacle
   panel(6, 306, 140); panel(494, 306, 140); switches(24, 6)
