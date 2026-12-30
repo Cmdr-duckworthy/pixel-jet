@@ -270,7 +270,7 @@ addEventListener('keydown', e => {
   if (title || menu.open || end.open || office.open || story.open || !USED.includes(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault(); if (e.repeat) return
   pad.hands = true; keys.add(e.code); active = true; sfx.start(); act(e.code)
-  if (!f.tank && (e.code === 'KeyA' || e.code === 'KeyD')) {
+  if (saved.roll && !f.tank && (e.code === 'KeyA' || e.code === 'KeyD')) {
     if (t - (tapped[e.code] ?? -9) < .28) f.startBarrel(e.code === 'KeyD' ? 1 : -1)
     tapped[e.code] = t
   }

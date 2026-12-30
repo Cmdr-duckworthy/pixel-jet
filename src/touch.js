@@ -195,7 +195,7 @@ export function setupTitle({ newest, opened, onward, mission, missions, icon, co
   }
 }
 
-// Double tap the stick for a barrel roll, towards the side that was tapped
+// Double tap the stick for a barrel roll, towards the side that was tapped, if that is switched on in the settings
 let tapAt = -1e9, tapEnd = -1e9
 export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSound, isMuted, setLevel }) {
   press = act; today = daily
@@ -227,7 +227,7 @@ export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSoun
   let ox = 0, oy = 0
   hold(stick, e => {
     pad.hands = false; ox = e.clientX; oy = e.clientY
-    if (tapEnd - tapAt < 200 && e.timeStamp - tapEnd < 250) { const r = stick.getBoundingClientRect(); ride().startBarrel?.(e.clientX < r.left + 80 ? -1 : 1) }
+    if (saved.roll && tapEnd - tapAt < 200 && e.timeStamp - tapEnd < 250) { const r = stick.getBoundingClientRect(); ride().startBarrel?.(e.clientX < r.left + 80 ? -1 : 1) }
     tapAt = e.timeStamp
   }, e => {
     const far = Math.hypot(e.clientX - ox, e.clientY - oy) / REACH, k = Math.max(0, 1 - 1 / (far || 1)); ox += (e.clientX - ox) * k; oy += (e.clientY - oy) * k
@@ -263,6 +263,7 @@ export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSoun
   detail.calm = $('m-calm').checked = !!saved.calm; $('m-calm').onchange = e => { detail.calm = saved.calm = e.target.checked; save() }
   detail.saver = $('m-saver').checked = !!saved.saver; $('m-saver').onchange = e => { detail.saver = saved.saver = e.target.checked; save(); setDetail(pad.on ? 1 : 0) }
   real.on = $('m-real').checked = saved.real !== false; $('m-real').onchange = e => { real.on = saved.real = e.target.checked; save() }
+  $('m-roll').checked = !!saved.roll; $('m-roll').onchange = e => { saved.roll = e.target.checked; save() }
   levelling.on = $('m-auto').checked = !!saved.auto; $('m-auto').onchange = e => { levelling.on = saved.auto = e.target.checked; save() }
   units.metric = $('m-metric').checked = !!saved.metric; $('m-metric').onchange = e => { units.metric = saved.metric = e.target.checked; save() }
   $('m-flip').onchange = e => { pad.flip = saved.flip = e.target.checked; save() }
@@ -280,7 +281,7 @@ function coach(f) {
     if (busy) done++
     if (f.tank) { s = 'Push the dot to drive. Drag the other side to aim.'; if (done > 150) { saved[k] = true; save(); done = 0 } }
     else if (done < 100) s = 'Pull the dot where you want to fly. Let go to fly level.'
-    else { s = `Hold ${pad.up ? 'up' : 'down'} for a loop. Double tap for a barrel roll.`; if (++shown > 420 || f.barrel > 0) { saved[k] = true; save(); done = shown = 0 } }
+    else { s = `Hold ${pad.up ? 'up' : 'down'} for a loop.${saved.roll ? ' Double tap for a barrel roll.' : ''}`; if (++shown > 420 || f.barrel > 0) { saved[k] = true; save(); done = shown = 0 } }
   }
   if (el.textContent !== s) el.textContent = s
 }
