@@ -86,7 +86,7 @@ function paint(f, t, m) {
   if (race.active) for (let c = COURSES[race.on].p, i = Math.min(c.length - 1, race.i + 3); i >= race.i; i--) put(c[i], i > race.i ? dot(AMBER, 0) : ring(AMBER), i === race.i, 1e9)
   if (front.on && front.goal) put(front.goal, ring(AMBER), true, 1e9)
   if (era.on) for (const k of era.marks) put(k.p, ring(AMBER), true, 1e9)
-  if (quest.stage && quest.stage !== 'bye') put(quest.mark.p, ring(CREAM), true, 1e9)
+  if (quest.stage && quest.stage !== 'bye' && quest.kind !== 'today') put(quest.mark.p, ring(CREAM), true, 1e9)
   for (const e of mates) put(e.p, dot(GREEN), true, 3)
   for (const e of foes) if (!e.small) put(e.p, e.friend || e.wing ? dot(GREEN) : gem(e.cop && beat ? BLUE : RED, e.boss || e.ace ? m + 2 : m + 1), true, e.friend ? 1e9 : 3)
   if (threat.missile && beat) put(threat.missile.o.position, dot('#ffe9a0', m), true, 9)

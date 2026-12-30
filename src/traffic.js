@@ -187,6 +187,7 @@ life.roads = {
   over: (x, z, y) => under(x, z, y, (deck, side, half) => y < deck - SLAB && Math.abs(side) < half ? deck : null), // the bridge overhead
   hit(p, r) { const h = { x: p.x, y: p.y, z: p.z, r }; holes.push(h); struck = p; fallen = []; caught = carsIn(p, r); for (const o of shown.values()) wreck(o, h, fallen) },
   near(p, r) { for (const o of shown.values()) if (o.d < 1700) for (const l of o.lanes) for (let i = 0; i < l.count; i++) { const c = carAt(l, i); if (Math.abs(c.x - p.x) < r && Math.abs(c.z - p.z) < r && Math.abs(c.y - p.y) < r + 4 && Math.hypot(c.x - p.x, c.z - p.z) < r && free(o, c) > .5 && !gone(name(o.l, l, i))) return { x: c.x, y: c.y, z: c.z } } return null },
+  spend: (l, i) => { const o = [...shown.values()].find(o => o.lanes.includes(l)); if (o) life.dead.set(name(o.l, l, i), life.t + 60) },
   full: (l, i) => { const o = [...shown.values()].find(o => o.lanes.includes(l)); return !!o && i >= 0 && i < l.fuel && !gone(name(o.l, l, i)) }, // a fuel truck that has not gone up yet
   strike(p, r, out) {
     const same = struck === p; if (same) out.push(...fallen); struck = null

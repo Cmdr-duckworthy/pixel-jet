@@ -60,6 +60,7 @@ export const runaway = {
     else if (left <= 0) explode(motor.p.clone(), 24, true, true)
     return { count: motor.hp }
   },
+  halt(s) { v = s; broke = true }, // somebody else's train, to be stopped
   roll(dt) { v = broke ? Math.max(0, v - 14 * dt) : Math.min(105, v + 2 * dt); loose.s += (loose.n % 2 ? -1 : 1) * v * dt; this.place() },
   stop() { pull(false); broke = true; return [] },
   // Between calls: rolls out, then waits until the timetable has come past

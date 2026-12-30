@@ -74,11 +74,11 @@ function stepWaves(dt, f, on) {
 hooks.fuel = d => { details.fuses.push({ p: new THREE.Vector3(d.x, d.y + 1, d.z), t: 0, ...d.fuel }) }
 function stepFuse(dt) {
   for (let i = details.fuses.length; i--;) { const o = details.fuses[i]; o.t -= dt
-    if (o.from) { const k = 1 - Math.max(0, o.t) / .42; v.lerpVectors(o.from, o.p, k); fire(v.x, v.y, v.z, 2, 4, .5) } // it runs along the road
+    if (o.from) { const c = life.roads.carAt(o.l, o.i); o.p.set(c.x, c.y + 1, c.z); const k = 1 - Math.max(0, o.t) / .42; v.lerpVectors(o.from, o.p, k); fire(v.x, v.y, v.z, 2, 4, .5) } // it runs along the road
     if (o.t > 0) continue
     details.fuses.splice(i, 1); const p = o.p.clone()
     for (const n of [o.i - 1, o.i + 1]) if (life.roads.full(o.l, n)) { const c = life.roads.carAt(o.l, n), q = new THREE.Vector3(c.x, c.y + 1, c.z); if (q.distanceTo(p) < 110 && !details.fuses.some(e => e.l === o.l && e.i === n)) details.fuses.push({ p: q, l: o.l, i: n, t: .42, from: p }) }
-    life.roads.strike(o.p, 6, []); explode(p, 30) } // its own truck is gone by then, or it would go up twice
+    life.roads.spend(o.l, o.i); explode(p, 30) } // its own truck is gone by then, or it would go up twice
 }
 
 // Somebody was in there: about half of them get out, and have something to say to whoever flies past

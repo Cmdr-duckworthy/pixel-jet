@@ -81,6 +81,7 @@ export function answer(f) { // or, once answered, hear it again
   if (!quest.stage) return
   quest.push = 1; sfx.clunk(); buzz(20)
   if (quest.stage !== 'ring') { quest.talk = Math.max(quest.talk, 5); return }
+  if (quest.kind === 'today' && !JOBS.today.on) { quest.stage = 'bye'; quest.won = false; quest.age = 0; return speak(JOBS.today.hint) } // that one begins in the red smoke
   quest.stage = 'go'; clock(f)
   speak({ attack: 'OUR TOWN IS BEING ATTACKED. PLEASE HURRY', parcel: plea || `I NEED A DELIVERY. HOOK THE BALLOON AND DROP IT AT ${quest.to?.name}`, wreck: 'OUR TOWN NEEDS DEMOLITION. LEAVE NOTHING STANDING', sea: 'I HAD TO EJECT. I AM IN THE SEA. LOOK FOR ORANGE SMOKE' }[quest.kind] ?? JOBS[quest.kind].call)
 }
@@ -143,7 +144,7 @@ function demolish(dt) {
 
 const spring = (x, v, to, dt) => { v += ((to - x) * 160 - v * 17) * dt; return [x + v * dt, v] }
 export function stepQuests(dt, t, f, alive, on) { // on: free flight by yourself
-  const q = quest; tick++; me.copy(f.pos); if (q.kind !== 'runaway' || !q.stage || q.stage === 'bye') runaway.rest(dt); duel.rest(dt, t)
+  const q = quest; tick++; me.copy(f.pos); if (!['runaway', 'today'].includes(q.kind) || !q.stage || q.stage === 'bye') runaway.rest(dt); duel.rest(dt, t)
   ;[q.rise, up] = spring(q.rise, up, q.stage ? 1 : 0, dt); [q.open, lid] = spring(q.open, lid, q.stage && q.talk > 0 ? 1 : 0, dt); q.push = Math.max(0, q.push - dt * 6)
   if (!on) { if (q.stage) clear(); wait(true); q.rise = q.open = up = lid = 0; return }
   if (!q.stage) { if (heat.stars || q.hold || f.pos.y > HIGH) return; next -= dt; const ripe = !f.tank && !f.spec.heli && duel.ripe(dt); if (!tempo.free) return; if (ripe) { if (!offer(f, 'duel')) duel.due = 20 } else if (next <= 0) offer(f); return }

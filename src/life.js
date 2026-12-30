@@ -204,7 +204,7 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
   let made = false; for (const v of stretches) { const near = Math.hypot(v.p[0] - p.x, v.p[2] - p.z) < SEEN + 200; if (near && !v.o && !made) { v.o = viaduct(v); made = true } if (v.o) v.o.visible = near } // one a frame
   engine.count = wagons.count = windows.count = 0
   for (let i = 0; i < TRAINS * WAGONS; i++) { // all of them have a place, only the near ones are drawn
-    const k = i % WAGONS, w = wagon(t, i / WAGONS | 0, k, pose), e = solids[SHIPS.length + i]; e.on = !gone(e.k) && !(armour.on && armour.n === (i / WAGONS | 0)); e.safe = loose.n === (i / WAGONS | 0); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
+    const k = i % WAGONS, w = wagon(t, i / WAGONS | 0, k, pose), e = solids[SHIPS.length + i]; e.on = !gone(e.k) && !(armour.on && armour.n === (i / WAGONS | 0)) && !(loose.cut && k === WAGONS - 1 && loose.n === (i / WAGONS | 0)); e.safe = loose.n === (i / WAGONS | 0); e.x = w.x; e.y = w.y; e.z = w.z; e.a = w.a
     if (e.on && Math.hypot(w.x - p.x, w.z - p.z) < SEEN) for (const o of [k ? wagons : engine, windows]) put(o, o.count++, w.x, w.y, w.z, w.a, 1, w.tip)
   }
   for (let i = 0; i < SHIPS.length; i++) {

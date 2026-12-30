@@ -193,7 +193,7 @@ const under = (x, y, m) => { const b = quest.box; return b && x > b[0] - m && x 
 function drawTargets(f, seeker, inside, t, dock) {
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
   if (player.hp < LOW && !era.on && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
-  if (quest.stage && quest.stage !== 'bye') marks.push([quest.mark, '#fffdf5'])
+  if (quest.stage && quest.stage !== 'bye' && quest.kind !== 'today') marks.push([quest.mark, '#fffdf5'])
   if (dock && !(quest.stage && quest.mark.p.distanceTo(dock.p) < 3000)) marks.push([dock, '#7ce0cc'])
   if (race.active) marks.push([race.mark, AMBER])
   if (front.on && front.goal && Math.hypot(front.goal.x - f.pos.x, front.goal.z - f.pos.z) > 260) marks.push([front.mark, front.goal.own > 0 ? '#7ce0cc' : AMBER])

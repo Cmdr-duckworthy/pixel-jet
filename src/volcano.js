@@ -8,7 +8,7 @@ import { hear } from './radio.js'
 import * as sfx from './audio.js'
 
 const EVERY = 660, LASTS = 80, HIGH = 1100, SEEN = 3300 // seconds, how tall the ash gets, and how far off things are really drawn: beyond that they are drawn smaller and closer, which looks the same
-export const volcano = { hold: null, out: 0, rumble: 0, felt: 0 } // hold: seconds into an eruption, for the tests. out, rumble: how hard, 0 to 1. felt: how much of the ash this player is in
+export const volcano = { hold: null, rest: false, out: 0, rumble: 0, felt: 0 } // hold: seconds into an eruption, for the tests and the daily jobs. rest: it carries on by itself from there. out, rumble: how hard, 0 to 1. felt: how much of the ash this player is in
 export const eruptAt = now => { const n = Math.floor(now / EVERY); return volcano.hold ?? now - n * EVERY - 170 - hash(n % 9973, 230) * 220 } // seconds since the last or until the next one
 
 const far = `vec3 v=p-cameraPosition;vD=length(v);vP=v;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+v*min(1.,${SEEN}./vD),1.);`
@@ -34,6 +34,7 @@ let beat = 0, burn = 0
 const R = a => (Math.random() - .5) * 2 * a, at = new THREE.Vector3()
 export const calmVolcano = () => { ash.visible = cone.visible = false; volcano.felt = 0 }
 export function stepVolcano(now, dt, p, feel = true) { // feel: false in a replay, where nobody is shaken
+  if (volcano.rest && (volcano.hold += dt) > LASTS + 150) { volcano.hold = null; volcano.rest = false }
   const t = eruptAt(now), d = Math.hypot(p.x - V.x, p.z - V.z), c = camera.position, look = Math.hypot(c.x - V.x, c.z - V.z)
   const k = volcano.out = ss(0, 5, t) * (1 - ss(LASTS - 14, LASTS, t)); volcano.rumble = Math.max(k, ss(-40, -4, t) * .6 * (t < 0))
   lava.value.set(ss(2, LASTS * .8, t), ss(0, 4, t) * (1 - ss(LASTS + 20, LASTS + 150, t)))

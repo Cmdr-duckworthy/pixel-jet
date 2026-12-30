@@ -124,7 +124,7 @@ const streak = (x, y, z, spread, up = 1) => glow.add(x, y, z, R(spread), Math.ra
 export const scraps = (p, vel) => { for (let i = 0; i < few(7); i++) chunksPool.add(p.x, p.y, p.z, vel.x * .7 + R(22), vel.y * .7 + R(16), vel.z * .7 + R(22), { size: .6 + Math.random() * 1.1, life: 5, color: i % 2 ? 0x8a8794 : 0x4a4252, g: 34, spin: 9, trail: i < 2 }) } // panels off a plane
 // The light an explosion throws on everything round it. One that goes off beside another only feeds it, so a stick of bombs is one glow and not a flicker
 const heart = { p: new THREE.Vector3(), w: 0 } // the same light inside the clouds
-function light(p, r) {
+export function light(p, r) {
   if (detail.saver || r < 8) return
   const R = Math.min(900, r * (detail.calm ? 4 : 5.6 + clock.dark * 4.4)); let i = flare[3] > 0 && Math.hypot(flare[0] - p.x, flare[1] - p.y, flare[2] - p.z) < R ? 0 : flare[7] > 0 && Math.hypot(flare[4] - p.x, flare[5] - p.y, flare[6] - p.z) < R ? 4 : flare[3] <= flare[7] ? 0 : 4
   if (flare[i + 3] < R) flare.set([p.x, p.y + r * .35, p.z, R], i)
