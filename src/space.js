@@ -69,19 +69,44 @@ const flame = (NOISE, uniforms, vertex, hot) => new THREE.ShaderMaterial({ side:
 const skinGlow = (NOISE, z0, span) => flame(NOISE, { z0: { value: z0 }, span: { value: span } },
   `attribute vec4 skin;uniform float z0,span;varying vec3 p,e,ahead;varying float u;void main(){p=skin.xyz;u=clamp((p.z-z0)/span,0.,1.);vec4 v=modelViewMatrix*vec4(position,1.);v.xyz-=normalize(v.xyz)*.12;e=v.xyz;ahead=normalize(normalMatrix*vec3(0.,0.,-1.));gl_Position=projectionMatrix*v;}`,
   `float n=vn(vec2(p.x*3.+p.y*4.+9.,p.z*.8-t*30.));vec3 f=normalize(cross(dFdx(e),dFdy(e)));if(dot(f,e)>0.)f=-f;float h=k*(min(1.,max(dot(f,ahead),0.)*2.1)*(1.3-u*.6)+smoothstep(.3,0.,u))*(.55+n*.8);if(bayer(gl_FragCoord.xy)>h*.75)discard;`)
-// the tail is a flickering cone narrowing to a point, sized from the vehicle but never a copy of it
-const tailOf = (NOISE, { min, max }) => {
-  const long = (max.z - min.z) * 1.7, r = Math.min(max.x - min.x, (max.y - min.y) * 1.4) * .55
-  const geo = new THREE.CylinderGeometry(r * .08, r, long, 20, 16, true).rotateX(Math.PI / 2).translate((min.x + max.x) / 2, (min.y + max.y) / 2, max.z - r * .4 + long / 2)
-  const m = new THREE.Mesh(geo, flame(NOISE, { z0: { value: max.z - r * .4 }, span: { value: long }, mid: { value: new THREE.Vector2((min.x + max.x) / 2, (min.y + max.y) / 2) } },
-    `uniform float t,z0,span;uniform vec2 mid;varying vec3 p,e,ahead,axis;varying float u;void main(){u=(position.z-z0)/span;p=vec3(atan(position.y-mid.y,position.x-mid.x),position.z,0.);vec3 q=position;q.xy=mid+(q.xy-mid)*(1.+.18*u*sin(q.z*2.6-t*34.+p.x*3.));vec4 v=modelViewMatrix*vec4(q,1.);e=v.xyz;ahead=normalize(normalMatrix*normal);axis=normalize(normalMatrix*vec3(0.,0.,1.));gl_Position=projectionMatrix*v;}`,
-    `float side=smoothstep(.1,.55,length(cross(normalize(axis),normalize(e))));float n=vn(vec2(p.x*5.,p.y*.7-t*26.)),h=k*(1.-u)*(.3+n*n*2.2)*(.35+.65*abs(dot(normalize(ahead),normalize(e))))*(.3+.7*side);if(bayer(gl_FragCoord.xy)>h*.9)discard;`))
+// the tail streams straight back off the vehicle's own outline as seen head on, so it is flat and wide behind wings and boxy behind a car
+const outline = (parts, size) => {
+  const rear = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3()
+  for (const m of parts) { // the rearmost point of the surface in every cell of a head-on grid
+    m.updateMatrix(); const pos = m.geometry.attributes.position, ix = m.geometry.index
+    for (let i = 0, n = ix ? ix.count : pos.count; i < n; i += 3) {
+      for (const [j, v] of [a, b, c].entries()) v.fromBufferAttribute(pos, ix ? ix.getX(i + j) : i + j).applyMatrix4(m.matrix)
+      const steps = Math.min(60, Math.ceil(Math.max(a.distanceTo(b), a.distanceTo(c), b.distanceTo(c)) / size * 1.5) || 1)
+      for (let s = 0; s <= steps; s++) for (let t = 0; t <= steps - s; t++) {
+        q.copy(a).multiplyScalar(1 - (s + t) / steps).addScaledVector(b, s / steps).addScaledVector(c, t / steps)
+        const x = Math.round(q.x / size), y = Math.round(q.y / size), key = x + ',' + y, had = rear.get(key)
+        if (!had || q.z > had.z) rear.set(key, { x, y, z: q.z })
+      }
+    }
+  }
+  return [...rear.values()].filter(({ x, y }) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => !rear.has(x + i + ',' + (y + j))))
+}
+const tailOf = (NOISE, parts, { min, max }) => {
+  const long = (max.z - min.z) * 1.5, size = Math.max(max.x - min.x, max.y - min.y) / 48, cx = (min.x + max.x) / 2, cy = (min.y + max.y) / 2
+  const at = [], tag = []
+  for (const [i, c] of outline(parts, size).entries()) {
+    const x = c.x * size, y = c.y * size, seed = (i * .618) % 1, end = c.z + long * (.45 + .55 * seed)
+    for (const [w, h] of [[size * .55, 0], [0, size * .55]]) { // two crossed strips, so it shows from any side
+      const ex = x + (cx - x) * .12, ey = y + (cy - y) * .12
+      const v = [[x - w, y - h, c.z, 0], [x + w, y + h, c.z, 0], [ex, ey, end, 1], [x + w, y + h, c.z, 0], [ex, ey, end, 1], [ex, ey, end, 1]]
+      for (const [px, py, pz, u] of v.slice(0, 3)) { at.push(px, py, pz); tag.push(u, seed) }
+    }
+  }
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('tag', new THREE.Float32BufferAttribute(tag, 2))
+  const m = new THREE.Mesh(geo, flame(NOISE, {},
+    `attribute vec2 tag;varying vec3 p,e,ahead;varying float u;void main(){u=tag.x;p=vec3(tag.y,position.z,0.);vec4 v=modelViewMatrix*vec4(position,1.);e=v.xyz;ahead=normalize(normalMatrix*vec3(0.,0.,1.));gl_Position=projectionMatrix*v;}`,
+    `float side=smoothstep(.05,.5,length(cross(normalize(ahead),normalize(e))));float n=vn(vec2(p.x*37.,p.y*.7-t*26.)),h=k*(1.-u)*(1.-u*.5)*(.22+n*n*1.5)*(.4+.6*side);if(bayer(gl_FragCoord.xy)>h*.8)discard;`))
   m.renderOrder = 3; return m
 }
 const build = (o, NOISE) => {
   const skinned = o.children.filter(m => m.geometry?.attributes.skin && !m.userData.gear), hull = skinned[0]?.geometry; if (!hull) return []
   hull.computeBoundingBox(); const box = hull.boundingBox, skin = skinGlow(NOISE, box.min.z, box.max.z - box.min.z)
-  const made = skinned.map(of => { const m = new THREE.Mesh(of.geometry, skin); m.renderOrder = 3; of.add(m); return m }), tail = tailOf(NOISE, box); o.add(tail)
+  const made = skinned.map(of => { const m = new THREE.Mesh(of.geometry, skin); m.renderOrder = 3; of.add(m); return m }), tail = tailOf(NOISE, skinned, box); o.add(tail)
   return [...made, tail].map(m => { m.frustumCulled = false; m.userData.gear = true; m.visible = false; return m })
 }
 export function stepGlow(dt, f, o, NOISE) { // o: the vehicle's model. Returns how hot it is, 0 to 1
