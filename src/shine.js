@@ -13,7 +13,7 @@ const points = new THREE.Points(new THREE.BufferGeometry().setAttribute('positio
  
   vertexShader: `attribute vec4 tone;varying vec4 c;void main(){c=tone;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_Position.z-=.6*gl_Position.w/max(gl_Position.w,1.);gl_PointSize=tone.a;}`,
   fragmentShader: `varying vec4 c;${NOISE}void main(){vec2 p=abs(gl_PointCoord-.5)*c.a;float d=length(p),core=min(1.8,c.a*.3),cross=min(p.x,p.y);
-    if(d>core&&bayer(gl_FragCoord.xy)>.55*pow(1.-min(1.,d/(c.a*.5)),1.5)&&!(c.a>16.&&cross<.6&&d<c.a*.42))discard;gl_FragColor=vec4(d<core*.6&&c.a>12.?vec3(1.):c.rgb,1.);}` }))
+    if(d>core&&bayer(gl_FragCoord.xy)>.55*pow(1.-min(1.,d/(c.a*.5)),1.5)&&!(c.a>24.&&cross<.6&&d<c.a*.42))discard;gl_FragColor=vec4(d<core*.6&&c.a>12.?vec3(1.):c.rgb,1.);}` }))
 points.frustumCulled = points.visible = false; points.renderOrder = 3; scene.add(points)
 const RED = [1, .05, .03], GREEN = [.05, .9, .25], WHITE = [1, .95, .85]
 
@@ -44,6 +44,6 @@ passes.push(level => {
   points.visible = (shine.lit = on) || hit > 0; if (!points.visible) return
   points.position.copy(f.pos); points.quaternion.copy(f.q)
   const lamps = (i, x, y, z, c, size) => { at.setXYZ(i, x, y, z); tone.setXYZW(i, ...c, size) }, size = clamp(k * 2, 5, 12)
-  lamps(0, -end[0] - .1, end[1], end[2], strobe ? WHITE : RED, on ? strobe ? size * 2.6 : size : 0); lamps(1, end[0] + .1, end[1], end[2], strobe ? WHITE : GREEN, on ? strobe ? size * 2.6 : size : 0)
+  lamps(0, -end[0] - .1, end[1], end[2], strobe ? WHITE : RED, on ? strobe ? size * 1.9 : size : 0); lamps(1, end[0] + .1, end[1], end[2], strobe ? WHITE : GREEN, on ? strobe ? size * 1.9 : size : 0)
   lamps(2, 0, .3, Math.max(4.5, end[2] + 2), WHITE, on ? size * .7 : 0); lamps(3, 1.3, .3, 0, WHITE, hit > 0 ? clamp(k * 6, 26, 46) * (.5 + hit * .5) : 0); at.needsUpdate = tone.needsUpdate = true
 })

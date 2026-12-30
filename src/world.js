@@ -134,7 +134,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     c=mix(c,pow(mix(sky[0],sky[2],.6),vec3(2.2))*.75,wet*pool*low*low*.8);totalEmissiveRadiance*=1.+wet*slick*(.4+low*.8);
   }
   float last=smoothstep(.075,.01,sky[10].y)*smoothstep(-.17,-.05,sky[10].y); // the sun is gone down here, but not up there
-  if(last>0.&&h>150.)totalEmissiveRadiance+=mix(hex(0xe0603c),hex(0xf08a50),smoothstep(300.,480.,h))*last*(1.-sky[12].z)*smoothstep(170.,330.,h+b*50.)*(.25+.75*max(0.,dot(normalize(vN),vec3(-.5,.05,-.86))))*(.4+.4*dot(c,vec3(1.)))*.42;
+  if(last>0.&&h>150.)totalEmissiveRadiance+=mix(hex(0xe0603c),hex(0xf08a50),smoothstep(300.,480.,h))*last*(1.-sky[12].z)*smoothstep(170.,330.,h+b*50.)*(.25+.75*max(0.,dot(normalize(vN),vec3(-.5,.05,-.86))))*(.4+.4*dot(c,vec3(1.)))*.58;
   c=mix(c,hex(0x33283f)*(1.+g),clamp(vE.y,0.,1.)*.85);
   float pit=smoothstep(1.,1.5,vE.y+(b-.5)*.5); // burn over 1: the Tsar Bomba's pit, where nothing of what was there is left: churned earth, glassy black at the bottom
   if(pit>0.){c=mix(c,mix(mix(hex(0x5a4650),hex(0xb08d78),smoothstep(.35,.65,stroke)),mix(hex(0x241d30),hex(0x443a4c),smoothstep(.3,.7,stroke)),smoothstep(.955,.99,up)*smoothstep(30.,8.,h))*(1.+g*.2),pit);totalEmissiveRadiance*=1.-pit;}
@@ -252,7 +252,7 @@ blockMat.onBeforeCompile = s => {
     }
     if(sky[10].y>-.03&&sky[10].y<.3&&vRoom.w!=0.){ // a low sun in the panes: only from where they throw it back, and each pane hangs a little differently
       vec3 r=reflect(normalize(vFar),normal),s=(viewMatrix*vec4(sky[10],0.)).xyz,e=r-s;vec3 U=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;e-=U*dot(e,U)*.6;
-      float glass=mix(1.-smoothstep(.3,.75,sampledDiffuseColor.r),.4*step(.02,vMapUv.x),smoothstep(250.,700.,length(vFar))),own=rnd(vRoom.xyz*2.+floor(vMapUv.x*4.));
+      float glass=mix(1.-smoothstep(.3,.75,sampledDiffuseColor.r),.26*step(.02,vMapUv.x),smoothstep(250.,700.,length(vFar))),own=rnd(vRoom.xyz*2.+floor(vMapUv.x*4.));
       totalEmissiveRadiance+=vec3(1.,.55,.16)*2.6*glass*smoothstep(.46,.2,length(e)+own*.2)*(1.-sky[12].z)*(1.-smoothstep(.2,.3,sky[10].y));
     }
     if(outage.z>0.&&length(vRoom.xz*14.-outage.xy)<outage.w&&rnd(vec3(floor(vRoom.x*14./60.),floor(vRoom.z*14./120.),3.))<outage.z)totalEmissiveRadiance*=.03;
