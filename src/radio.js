@@ -15,23 +15,23 @@ import { MACH } from './sonic.js'
 import * as sfx from './audio.js'
 
 const LINES = {
-  bridge: ['THAT BRIDGE IS FOR CARS. YOU GO OVER IT', 'DID YOU JUST FLY UNDER THE BRIDGE', 'I AM WRITING THIS DOWN. UNDER. THE. BRIDGE', 'MY SUPERVISOR WANTS A WORD ABOUT THAT BRIDGE'],
+  bridge: ['THAT BRIDGE IS FOR CARS. YOU GO OVER IT', 'DID YOU JUST FLY UNDER THE BRIDGE', 'I AM WRITING THIS DOWN. UNDER. THE. BRIDGE', 'MY SUPERVISOR WANTS A WORD ABOUT THAT BRIDGE. SO DOES HIS LAWYER'],
   rail: ['THERE ARE TRAINS UP THERE. AND YOU ARE BELOW THEM', 'THE RAILWAY JUST CALLED. THEY ARE NOT HAPPY', 'UNDER THE VIADUCT. REALLY'],
-  city: ['YOU ARE BELOW THE ROOFTOPS. AGAIN', 'PEOPLE CAN READ YOUR TAIL NUMBER FROM THE STREET', 'THIS IS A CITY. NOT A RACE TRACK', 'SOMEONE ON THE NINTH FLOOR JUST WAVED AT YOU'],
-  town: ['YOU TOOK MY WASHING WITH YOU', 'THE CHICKENS WILL NOT LAY FOR A WEEK', 'MY KIDS WANT YOU TO DO THAT AGAIN', 'THERE GO THE ROOF TILES'],
-  sonic: ['EVERY DOG IN TOWN IS BARKING NOW', 'THAT BANG KNOCKED THE PICTURES OFF MY WALL', 'WE HEARD YOU. EVERYONE HEARD YOU'],
-  plane: ['I COULD SEE YOUR FACE. TOO CLOSE', 'WATCH IT. I JUST PAINTED THIS THING', 'WAS THAT A JET. THAT WAS A JET', 'I SPILLED MY COFFEE BECAUSE OF YOU'],
-  balloon: ['THIS THING HAS NO BRAKES. PLEASE KEEP AWAY', 'WE CAME UP HERE FOR THE QUIET', 'MY PASSENGERS ARE LYING ON THE FLOOR'],
-  airliner: ['WE HAVE 180 PEOPLE LOOKING AT YOU', 'THE CHILDREN IN ROW 12 SAY HELLO', 'NICE JET. PLEASE TAKE IT SOMEWHERE ELSE'],
+  city: ['YOU ARE BELOW THE ROOFTOPS. AGAIN', 'PEOPLE CAN READ YOUR TAIL NUMBER FROM THE STREET', 'THIS IS A CITY. NOT A RACE TRACK', 'SOMEONE ON THE NINTH FLOOR JUST GAVE YOU THE FINGER'],
+  town: ['YOU TOOK MY WASHING WITH YOU', 'THE CHICKENS WILL NOT LAY FOR A WEEK, YOU TOSSER', 'DO THAT AGAIN AND I GET THE SHOTGUN', 'THERE GO THE ROOF TILES. AND MY MARRIAGE'],
+  sonic: ['EVERY DOG IN TOWN HATES YOU', 'THAT BANG KNOCKED THE PICTURES OFF MY WALL', 'WE HEARD YOU. EVERYONE HEARD YOU'],
+  plane: ['I COULD SEE YOUR FACE. BACK OFF, ARSEHOLE', 'WATCH IT. I JUST PAINTED THIS THING', 'WAS THAT A JET. THAT WAS A JET', 'HOT COFFEE. IN MY LAP. BECAUSE OF YOU'],
+  balloon: ['THIS THING HAS NO BRAKES. PLEASE KEEP AWAY', 'WE CAME UP HERE FOR THE QUIET', 'SHE HAD JUST SAID YES. THEN YOU'],
+  airliner: ['WE HAVE 180 PEOPLE LOOKING AT YOU', 'ROW 12 IS BEING SICK. THAT IS ON YOU', 'NICE JET. PLEASE TAKE IT SOMEWHERE ELSE'],
   cut: ['WE LOST POWER. GOING DOWN A BIT', 'LIGHTNING. EVERYTHING WENT DARK UP HERE'],
-  struck: ['WE SAW THAT FROM HERE. STILL WITH US', 'YOU JUST LIT UP THE WHOLE SKY'],
+  struck: ['BLOODY HELL. STILL WITH US', 'YOU JUST LIT UP THE WHOLE SKY'],
   spout: ['THAT IS A TORNADO. YOU KNOW THAT. RIGHT', 'EVERYONE ELSE IS FLYING AROUND IT', 'WE LOST YOU IN THE FUNNEL. ARE YOU DIZZY'],
   ash: ['THAT IS A VOLCANO. IT WAS HERE FIRST', 'YOUR PAINT IS MELTING. JUST SO YOU KNOW', 'THE ISLAND IS ON FIRE AND YOU FLEW INTO IT'],
-  land: ['WELCOME BACK. YOU LEFT RUBBER ON MY RUNWAY', 'DOWN IN ONE PIECE. I OWE SOMEONE MONEY', 'NICE ONE. COFFEE IS ON'],
+  land: ['WELCOME BACK. YOU LEFT RUBBER ON MY RUNWAY', 'DOWN IN ONE PIECE. I OWE SOMEONE MONEY', 'YOU SMELL OF SMOKE. GOOD SMOKE'],
   deck: ['WELCOME ABOARD. MIND THE EDGE', 'YOU CAUGHT THE WIRE. THE DECK CREW IS CHEERING'],
-  one: ['WE HAVE REPORTS OF A JET MISBEHAVING', 'SOMEONE IS BREAKING THINGS. GOING TO LOOK'],
-  many: ['SEND EVERYONE. I MEAN EVERYONE', 'THIS ONE IS NOT STOPPING', 'WHO GAVE THIS PERSON A JET'],
-  away: ['WE LOST THEM. NOBODY TELL THE CHIEF', 'GONE. LETS CALL IT A DAY'],
+  one: ['LAND IT NOW AND NOBODY HAS TO BE BRAVE', 'I HAVE A WARRANT AND A FULL TANK'],
+  many: ['SEND EVERYONE. WAKE THEM UP', 'NO MORE WARNINGS. PUT IT IN THE GROUND', 'IF YOU HAVE A SHOT, YOU HAVE PERMISSION'],
+  away: ['WE LOST THEM. NOBODY SLEEPS UNTIL WE DO NOT', 'GO HOME. WE KNOW WHAT YOU FLY'],
   fair: ['THE BRASS BAND LOST THEIR SHEET MUSIC. THANKS', 'BEST SHOW WE EVER HAD AT THE FAIR', 'THE BALLOONS WERE FOR THE CHILDREN'],
   works: ['YOU ARE INSIDE OUR FIREWORKS', 'THE CROWD THINKS YOU ARE PART OF THE SHOW'],
 }
@@ -42,13 +42,17 @@ let now = 0, rest = 0, fast = false, dark = false, stars = 0, away = 0
 export function hear(kind, who = TOWERS[CITIES.indexOf(cityAt(last.x, last.z))]) {
   if (rest > 0 || now - (heard.get(kind) ?? -1e9) < AGAIN || quest.stage === 'ring' || quest.talk > 0) return
   const l = LINES[kind], n = used.has(kind) ? (used.get(kind) + 1) % l.length : Math.random() * l.length | 0; used.set(kind, n); heard.set(kind, now)
-  Object.assign(radio, { who, text: l[n], said: 0, left: l[n].length / 26 + 3.2 }); rest = radio.left + REST; sfx.dry()
+  Object.assign(radio, { who, text: l[n], cut: false, said: 0, left: l[n].length / 26 + 3.2 }); rest = radio.left + REST; sfx.dry()
+}
+export function speak(who, text, cut = false) { // somebody with something of their own to say, now. cut: that is as far as they get
+  if (quest.stage === 'ring' || quest.talk > 0) return
+  Object.assign(radio, { who, text, cut, said: 0, left: text.length / 26 + (cut ? 1.2 : 3.2) }); rest = radio.left + (cut ? 2 : REST); sfx.dry()
 }
 const townAt = p => { let best = 115, h = null; const x = Math.floor(p.x / SIZE), z = Math.floor(p.z / SIZE); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { const o = hamlet(x + i, z + j), d = o ? Math.hypot(o.x + 45 - p.x, o.z + 45 - p.z) : 1e9; if (d < best) { best = d; h = o } } return h }
 const callsign = k => 'PILOT ' + (10 + Math.floor(hash(k.length, k.charCodeAt(k.length - 1), 198) * 89))
 export function stepRadio(dt, f, alive, on) { // on: not in endless mode, where nobody has time to read
   now += dt; rest -= dt; last.copy(f.pos)
-  if (radio.left > 0) { radio.left -= dt; if (radio.said < radio.text.length) { const n = Math.floor(radio.said / 4); radio.said += dt * 26; if (Math.floor(radio.said / 4) > n) sfx.beep(260 + Math.random() * 110, .025, .02) } }
+  if (radio.left > 0) { radio.left -= dt; if (radio.said < radio.text.length) { const n = Math.floor(radio.said / 4); radio.said += dt * 26; if (Math.floor(radio.said / 4) > n) sfx.beep(260 + Math.random() * 110, .025, .02); if (radio.cut && radio.said >= radio.text.length) sfx.hiss() } }
   if (!on || quest.stage === 'ring' || quest.talk > 0) radio.left = 0
   radio.rise += ((radio.left > 0 ? 1 : 0) - radio.rise) * Math.min(1, dt * 12)
   if (!on) return

@@ -19,7 +19,7 @@ const KINDS = {
 }
 const cutAt = (secs, z) => { const i = max(1, secs.findIndex(s => s[0] >= z)), [a, b] = [secs[i - 1], secs[i]], k = (z - a[0]) / (b[0] - a[0]); return a.map((v, n) => v + (b[n] - v) * k) }
 const shapes = {}
-function shape(kind, C) { // the bow half, the stern half and the lights of each, made once for a colour
+export function shape(kind, C) { // the bow half, the stern half and the lights of each, made once for a colour
   const K = KINDS[kind], key = kind + C.top; if (shapes[key]) return shapes[key]; const mid = cutAt(K.secs, 6), b = [new Build(), new Build()], l = [new Build(), new Build()], S = K.long / 270
   const halves = [[...K.secs.filter(s => s[0] < 6), mid], [mid, ...K.secs.filter(s => s[0] > 6)]]
   halves.forEach((h, i) => {

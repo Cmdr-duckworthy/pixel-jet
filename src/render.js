@@ -238,14 +238,15 @@ const target = new THREE.WebGLRenderTarget(W, H, {
   type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
 })
 export const heat = [0, 0].map(() => new THREE.Vector4()), shaft = new THREE.Vector4() // on the screen, set by air.js: hot air (x, y, how wide, how many pixels it bends) and the low sun (x, y, how strong)
+export const grit = { value: new THREE.Vector3() } // z: how hard a solar storm blows. x: how hard things are, which takes colour and light out of the picture. y: how much radiation snows on it. Set in main.js and gale.js
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
   uniforms: {
     t: { value: target.texture },
-    lut: { value: lut }, time: skyTime, heat: { value: heat }, shaft: { value: shaft },
+    lut: { value: lut }, time: skyTime, heat: { value: heat }, shaft: { value: shaft }, grit,
   },
   vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `precision highp sampler3D;uniform sampler2D t;uniform sampler3D lut;uniform float time;uniform vec4 heat[2],shaft;${NOISE}
+  fragmentShader: `precision highp sampler3D;uniform sampler2D t;uniform sampler3D lut;uniform float time;uniform vec4 heat[2],shaft;uniform vec3 grit;${NOISE}
   vec2 bend(vec4 h){vec2 d=(gl_FragCoord.xy-h.xy)/h.z;float k=1.-dot(d,d);return k>0.?h.w*k*vec2(sin(gl_FragCoord.y*.7+time*23.)+sin(gl_FragCoord.y*.31-time*17.),.6*sin(gl_FragCoord.x*.6+time*19.)):vec2(0.);}
   float jet(ivec2 p){return step(abs(texelFetch(t,clamp(p,ivec2(0),textureSize(t,0)-1),0).a-.5),.02);} // jet and missiles write alpha .5
   void main(){
@@ -258,6 +259,9 @@ const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
         c+=vec3(1.,.72,.4)*shaft.z*open/6.*(1.-l/460.)*smoothstep(8.,70.,l);}
     }
     p=ivec2(gl_FragCoord.xy);if(jet(p)<.5&&jet(p+ivec2(1,0))+jet(p-ivec2(1,0))+jet(p+ivec2(0,1))+jet(p-ivec2(0,1))>0.)c=vec3(.08,.07,.13);
+    if(grit.x>0.){vec2 e=gl_FragCoord.xy/vec2(textureSize(t,0))-.5;vec3 h=mix(vec3(dot(c,vec3(.3,.59,.11))),c,.72);h=mix(h,h*h*(3.-2.*h),.8)*(1.-.75*smoothstep(.2,.55,dot(e,e)));c=mix(c,h,grit.x);}
+    if(grit.z>0.&&jet(p)<.5){vec2 q=gl_FragCoord.xy;float n=vn(q*vec2(.004,.028)+vec2(-time*1.9,q.x*.004))*.6+vn(q*vec2(.012,.09)+vec2(-time*4.3,q.x*.012))*.4;c+=grit.z*(1.-c)*smoothstep(.42,.85,n)*mix(vec3(.5,.14,.08),vec3(.95,.5,.2),smoothstep(.62,.8,n));} // burning gas, thin enough to see through
+    if(grit.y>0.){vec2 q=floor(gl_FragCoord.xy/vec2(hs(floor(gl_FragCoord.yy/9.))>.7?4.:1.,1.));if(hs(q+floor(mod(time,50.)*20.)*vec2(17.,31.))>1.-grit.y*.02)c=vec3(1.);}
     c+=(bayer(gl_FragCoord.xy)-.5)*.034;
     gl_FragColor=vec4(texelFetch(lut,ivec3(clamp(c,0.,1.)*${LUT - 1}.+.5),0).rgb,1.);
   }`,

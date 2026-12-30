@@ -1,6 +1,8 @@
 import { burn } from './flight.js'
 import { Vector3 } from 'three'
 // Every sound is synthesised from one noise buffer and a few oscillators.
+let deaf = 0, thin = false // deaf: 0 to 1, how much a blast close by has taken out of your ears. thin: out in space, where only what comes through the frame is heard
+export const deafen = k => { deaf = Math.max(deaf, Math.min(1, k)) }
 let ctx, out, engines, tones, canopy, noise, loops, muted = false, voices = 0, tick = 0
 const last = {}, ear = new Vector3(), right = new Vector3(), d = new Vector3()
 const SOUND_SPEED = 700 // faster than real air, so distant blasts lag without feeling broken
@@ -48,7 +50,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   if (!ctx || silent() || tick++ % 3) return
   const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .07)
   set(loops.rain.g, wet * .07)
-  canopy.forEach((c, i) => set(c.frequency, cockpit && alive ? i < 2 ? 340 : 1000 : 2e4))
+  deaf = Math.max(0, deaf - .035); thin = !!f.space; canopy.forEach((c, i) => set(c.frequency, (cockpit && alive ? i < 2 ? 340 : 1000 : 2e4) * (i < 2 ? .012 ** deaf : 1)))
   if (f.tank) { // diesel clatter and a turret motor instead of a jet
     const on = alive && !f.spec.foot ? 1 : 0, r = f.throttle, k = f.spec.ship ? .5 : cockpit ? .6 : 1
     set(loops.roar.f, (170 + r * 300 + f.speed * 2) * k); set(loops.roar.g, on * (.05 + r * .09)); set(loops.burner.g, 0); set(loops.wind.g, 0)
@@ -77,7 +79,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
 // Filtered noise hit that falls from f0 to f1, plus an optional falling sine thump.
 function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack = .003, range = 260, wait = 0 }) {
   if (!ctx || silent() || voices > 28) return
-  let v = vol, pan = 0, delay = 0, far = 0
+  let v = vol, pan = 0, delay = 0, far = 0; if (thin && p) { type = 'lowpass'; q = .7; f0 = Math.min(f0, 260); f1 = Math.min(f1, 50); range *= 1.6 } // no air: a thump and nothing else
   if (p) {
     d.subVectors(p, ear); const dist = d.length()
     far = clamp(dist / 1500, 0, .85); v /= 1 + (dist / range) ** 1.5; delay = dist / SOUND_SPEED; pan = clamp(d.dot(right) / (dist + 40), -.8, .8)
@@ -97,7 +99,7 @@ function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack 
 }
 const every = (k, s) => { if (!ctx || ctx.currentTime - (last[k] ?? -9) < s) return false; last[k] = ctx.currentTime; return true }
 
-export const gun = () => hit({ vol: .3, dur: .085, f0: 3400, f1: 500, thump: 170 })
+export const gun = () => hit({ vol: .44, dur: .13, f0: 2900, f1: 260, thump: 105 })
 // The A-10's gun: 65 rounds a second run together into one long tearing growl. Called for every round, and rumbles away by itself after the last one
 const growl = {}
 export function brrt(p) { // p: somebody else's, heard from there
@@ -158,4 +160,6 @@ export const fanfare = boss => (boss ? [[0, 196], [160, 185], [320, 175], [480, 
 export const alarm = () => { for (const [i, f] of [[0, 620], [1, 880], [2, 620], [3, 880]]) setTimeout(beep, i * 130, f, .09, .1) }
 export const pops = p => { for (let i = 0; i < 5; i++) setTimeout(() => hit({ p, vol: .7, dur: .09, f0: 3800, f1: 700, thump: 190 }), i * 55) }
 export const fooled = () => { beep(660, .08, .1); setTimeout(beep, 90, 990, .16, .1) }
+export const grind = () => every('grind', .1) && hit({ vol: .6, dur: .24, f0: 1700 + Math.random() * 900, f1: 700, type: 'bandpass', q: 7, thump: 60, attack: .01 }) // a saw in the hull
+export const hiss = () => hit({ vol: .3, dur: .55, f0: 3600, f1: 2400, type: 'bandpass', q: .8 }) // a radio with nobody on it any more
 export const reloaded = () => hit({ vol: .1, dur: .07, f0: 1500, f1: 700, type: 'bandpass', q: 4 })

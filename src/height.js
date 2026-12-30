@@ -21,7 +21,7 @@ export function noise(x, z, s) {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v
 }
 export function fbm(x, z, s, o) { let r = 0, a = .5; for (let i = 0; i < o; i++) { r += a * noise(x, z, s + i); x *= 2.03; z *= 2.03; a *= .5 } return r / (1 - a * 2) }
-export function cityAt(x, z) { let m = 1e12, c; for (const t of CITIES) { const a = x - t.x, b = z - t.z, d = a * a + b * b; if (d < m) { m = d; c = t } } return c } // the closest one
+export function cityAt(x, z) { let m = Infinity, c; for (const t of CITIES) { const a = x - t.x, b = z - t.z, d = a * a + b * b; if (d < m) { m = d; c = t } } return c } // the closest one
 export const cityDist = (x, z) => { const c = cityAt(x, z), a = x - c.x, b = z - c.z; return Math.sqrt(a * a + b * b) }
 // The home airbase repeats on a wide grid, so an airstrip is never more than about 4000 units away
 export const SPAN = 6000

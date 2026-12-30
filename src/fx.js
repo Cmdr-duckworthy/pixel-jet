@@ -185,7 +185,7 @@ export function heap(l) { // what is seen of houses coming down, each [x, y, z, 
     if (j < 5) fire(x + R(w * .5), y + 3, z + R(w * .5), w * .4, w * .8, 1 + Math.random(), j * .08)
   })
 }
-export const hooks = { home: null, raze: () => {}, chip: null, score: null, fallen: null, feat: () => {}, crime: null } // endless mode listens in: score(what, how much, where) and fallen(enemy). crime(how bad, where): heat.js
+export const hooks = { home: null, raze: () => {}, chip: null, score: null, fallen: null, feat: () => {}, crime: null, last: null, orbit: null } // endless mode listens in: score(what, how much, where) and fallen(enemy). crime(how bad, where): heat.js
 let cause = 'CHAIN', mine = true // which weapon is doing the damage, and whether it is the player's
 const blame = (what, f) => { cause = what; f(); cause = 'CHAIN' }
 export const wreck = (o, n, light) => { if (o.hp > 0) o.by = cause; o.hp = o.boss || o.ace ? o.hp - (light ? 12 : n * .25) : o.net ? Math.min(o.hp, 1000 - n / 4) : light ? o.hp - 16 : 0 } // n: hull another player loses. Computer ones go down, but a heavy tank takes two homing missiles
@@ -212,7 +212,7 @@ function burst(d, wet) { // a car, a wagon or a piece of a ship goes up in flame
 }
 export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': another player's game already told everyone
   mine = !byFoe; const up = p.y > HIGH; if (up && damage && aloft(p.y) && p.y - surface(p.x, p.z, p.y) < r * .5) bomb(p.x, p.z, r * .62); if (damage && !up) blast(p, r, byFoe === 'net' ? ghostFall : r > VAST ? vastFall : onFall); mine = true
-  if (up) hooks.raze(p, r * .7)
+  if (up) { hooks.raze(p, r * .7); if (!byFoe) hooks.orbit?.(p, r) }
   if (byFoe !== 'net') tell('x', p.x, p.y, p.z, r, +damage)
   if (!byFoe) for (const e of foes) if (!e.ship && gap(p, e) * (e.size ?? 1) < r * .75) { if (e.hp > 0) mark(e, p); wreck(e, r * 1.3) }
   for (const g of guns) if (!g.off && g.p.distanceTo(p) < r * (g.ship ? .4 : .75) && !life.dead.has(g.k)) { if (g.ship && !byFoe && g.hp > 0) g.by = cause; g.hp = 0; if (byFoe === 'net' || g.ship && !g.out) life.dead.set(g.k, life.t + g.back) }
@@ -243,7 +243,7 @@ export function bang(p, r, damage) { // only what it looks and sounds like
   for (let i = 0; i < few(24); i++) chunksPool.add(p.x, p.y + 2, p.z, R(r), r * (.5 + Math.random()), R(r), { size: 1 + Math.random() * 2.4, life: 7, color: wet ? 0x97b6c2 : i % 2 ? 0x6f4c38 : 0x4a3230, g: 38 })
   if (!wet) { embers.push({ p: p.clone().setY(aloft(p.y) ? y : ground(p.x, p.z)), t: 16, big: r >= 60 && embers.filter(e => e.big).length < 3 ? r / 60 : 0 }); const e = embers.at(-1); if (e.big) e.t = 45; if (embers.length > 8) embers.shift() }
   if (r > 200) cloud(p, y, r, wet)
-  jolt(1.6 / (1 + p.distanceTo(ear) / (r > 200 ? 1500 : 300)))
+  const far = p.distanceTo(ear); jolt(1.6 / (1 + far / (r > 200 ? 1500 : 300))); if (far < r * 5) sfx.deafen(1.15 - far / (r * 5)) // close enough to lose your hearing for a moment
 }
 function cloud(p, y, r, wet) { // the biggest bomb: a fireball that climbs, then the cloud it drags up behind it
   const tones = wet ? [0xf3f0f6, 0xdbd2d0, 0xb8a8b4] : [0x8b8396, 0x6f6488, 0xb8a8b4]
@@ -279,7 +279,7 @@ function shoot(f) {
   const e = shots[next = (next + 1) % SHOTS]; side = -side; e.foe = e.ghost = false
   const { power = 1, gatling, nose } = f.spec; e.power = power; e.big = gatling
   e.plasma = !!f.spec.orbit
-  if (e.plasma) sfx.plasma(); else if (gatling) { sfx.brrt(); jolt(.13); if (next % 4 === 0) rumble(150, .7) } else sfx.gun()
+  if (e.plasma) sfx.plasma(); else if (gatling) { sfx.brrt(); jolt(.13); if (next % 4 === 0) rumble(150, .7) } else { sfx.gun(); jolt(.09) }
   e.p.set(gatling ? 0 : f.spec.ship ? side * 7 : side * (nose ? .13 : .9), gatling ? -.36 : f.spec.ship ? -12 : .1, gatling ? -9 : -5).applyQuaternion(f.q).add(f.pos)
   e.v.set(R(.004), R(.004) + (f.spec.ship ? .02 : 0), -1).applyQuaternion(f.q).multiplyScalar(SPEED).add(f.vel); e.life = 1.7
   if (!e.plasma && next % 3 === 0 && !detail.saver) { v.set(side * 9 + R(3), -6 + R(2), 5).applyQuaternion(f.q).add(f.vel); chunksPool.add(e.p.x, e.p.y, e.p.z, v.x, v.y, v.z, { size: gatling ? .5 : .32, life: 1.6, color: 0xd9a93c, g: 34, spin: 14 }) } // spent shells
@@ -289,7 +289,7 @@ function shoot(f) {
 export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's round, which can only hurt this player
   if (!ghost) tell('g', ...o.p, ...o.d)
   const e = shots[next = (next + 1) % SHOTS]; e.foe = true; e.ghost = ghost; e.big = false; e.life = 1.6; sfx.foeGun(o.p)
-  e.p.copy(o.p).addScaledVector(o.d, 7); e.v.copy(o.d).add(v.set(R(.016), R(.016), R(.016))).multiplyScalar(620)
+  e.p.copy(o.p).addScaledVector(o.d, 7); e.v.copy(o.d).add(v.set(R(.016), R(.016), R(.016))).multiplyScalar(620); if (o.base) e.v.add(o.base) // out in space it keeps the speed of the plane it came from
 }
 export function showShot(m, vel, own = false, big = false) { // another player's round: only for show, their own game decides what it hits
   const e = shots[next = (next + 1) % SHOTS]; e.foe = !own; e.plasma = false; e.ghost = true; e.big = big; e.life = 1.7; big ? sfx.brrt(m.pos) : sfx.foeGun(m.pos)

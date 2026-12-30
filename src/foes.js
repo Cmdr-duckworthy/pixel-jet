@@ -7,6 +7,8 @@ import { surface, ground, solid, blockAt, chunks, BH } from './world.js'
 import { lockedBy } from './threat.js'
 import { foes, hooks, foeMissile, tell as send, foeShoot, foeShell, explode, trail, dust, say, tell, showWear, scraps, hold } from './fx.js'
 import { wreckage, tear, mend } from './wear.js'
+import { HIGH } from './flight.js'
+import { gale } from './gale.js'
 import * as sfx from './audio.js'
 
 // Everyone the computer flies or drives: the police (heat.js sends them), the waves of endless mode (rush.js) and the raiders of a quest (quests.js).
@@ -20,7 +22,11 @@ export function setMode(m) { const share = ['host', 'guest'], was = war.mode; if
 const all = () => [...pool.slice(0, 3), ...armour.slice(0, 3), ...pool.slice(3), ...armour.slice(3), ...birds]
 export const clearFoes = () => all().forEach(remove)
 const RED = { name: 'Factory', c: [0, 0, 0] }, POLICE = { name: 'Police', c: [0xe6e9f2, 0x2b3a68, 0x3f6fc0], kind: 5 }
-const dress = (e, cop) => { e.cop = cop; e.quit = false; e.coat = cop ? POLICE : RED; if (!e.bird) paint(e.jet ?? e.m, e.coat, e.ground ? TINT[1] : TINT[0]) }
+// Everybody in a uniform has a name
+const NAMES = ['OKAFOR', 'DUNNE', 'VESELY', 'TRAN', 'HOLLIS', 'ABADI', 'PRICE', 'KOWAL', 'NAIR', 'FITCH', 'REYES', 'HADDAD', 'SORENSEN', 'GALLO', 'MBEKI', 'LINDT']; let turn = Math.random() * 16 | 0
+export const roll = { next: null } // next: who has asked to come
+const sign = () => { const n = roll.next ?? NAMES[turn++ % NAMES.length]; roll.next = null; return n }
+const dress = (e, cop) => { e.name = cop && war.mode !== 'guest' ? sign() : ''; e.cop = cop; e.quit = false; e.coat = cop ? POLICE : RED; if (!e.bird) paint(e.jet ?? e.m, e.coat, e.ground ? TINT[1] : TINT[0]) }
 export const TINT = [0xb0506a, 0xc8606c]
 const plain = e => { if (e.era) uncast(e); e.raid = null; e.war = false; e.prey = e.ace = null; e.wing = false; e.turn = e.quick = 1; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
 // era: an enemy in some other plane, for the missions: { slow: how fast it is next to a jet, skill, guns: no missiles }. It keeps the pace of that plane
@@ -31,9 +37,10 @@ export function cast(e, kind, era) {
   e.first ??= [e.jet, e.make]; swap(e, (e.casts ??= {})[kind] ??= jetModel(kind, true), ['jet', kind]); e.era = era; mend(e.jet); paint(e.jet, RED, TINT[0]); e.v.multiplyScalar(era.slow)
   e.pilot = { pos: e.p, vel: e.v, q: e.o.quaternion, barrel: 0, gear: 0, fan: 0, cut: 0, throttle: .6, speed: 100, spec: {}, wings: 1 }
 }
+export const patrol = e => { cast(e, 61, { slow: 1.7, skill: .55 }); e.turn = 1.5; paint(e.jet, POLICE, TINT[0]) } // what the police fly in space
 const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { make: ['bird', 0], jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
 const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
-const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) downed(e); foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else say('TARGET DOWN'); if (e.by) hold(.06) }
+const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) { downed(e); hooks.last?.(e) } foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else if (!e.name || !e.by) say('TARGET DOWN'); if (e.by) hold(.06) }
 const remove = e => { plain(e); e.cut = 0; e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 
 export function spawn(f, ahead = 1300, cop = false, from = pool) {
@@ -52,7 +59,7 @@ const armour = [0, 1, 1, 0].map(kind => { const m = tankModel(kind); m.material.
 // Now and then an enemy with a clear view locks on for a moment, then lets a homing missile go
 function menace(e, dt, f, alive, dist, sees, dir) {
   if (e.prey || e.era?.guns) return // after somebody else than a player
-  if (!alive || !sees || dist < 200 || dist > (f.spec.stealth ? 450 : 1050)) { e.aims = 0; return }
+  if (gale.k > .5 || !alive || !sees || dist < 200 || dist > (f.spec.stealth ? 450 : 1050)) { e.aims = 0; return }
   if ((e.next -= dt) > 0) return
   if (e.aims % .7 < dt) f.id ? send('l', e.slot, f.id) : lockedBy(e.p)
   if ((e.aims += dt) < 1.6) return
@@ -158,15 +165,15 @@ export function stepFoes(dt, T) { // T: the players, this one first
     const { f, alive } = prey(e, T), dark = e.cut > 0, hunt = alive && !dark && !(e.cop && war.ghost) && !e.quit; e.t += dt; if (e.bird && e.hp > 0) e.jet.spin(e.t * 23); if (dark) e.burst = 0 // struck by lightning: no engine and nothing to shoot with
     if (e.hp <= 0) { // shot down: burn, spin and hit the ground
       if (!e.down) { e.down = .01; e.pop = Math.random() < .5 ? .5 + Math.random() : 99; blowUp(e); down(e); explode(e.p.clone(), 26, false, war.mode !== 'solo') }
-      e.down += dt; if (e.down > e.pop) { e.pop = 99; scraps(e.p, e.v); tear(e.jet, -(e.side ?? 1), 1.5, e.v); explode(e.p.clone(), 22, false, war.mode !== 'solo') } /* what is left of the fuel */ e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(-7 * (e.side ?? 1) * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
-      if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > 9) { explode(e.p.clone(), 38, true, war.mode !== 'solo'); remove(e) }
+      e.down += dt; if (e.down > e.pop) { e.pop = 99; scraps(e.p, e.v); tear(e.jet, -(e.side ?? 1), 1.5, e.v); explode(e.p.clone(), 22, false, war.mode !== 'solo') } /* what is left of the fuel */ if (e.p.y < HIGH) e.v.y -= 34 * dt; e.p.addScaledVector(e.v, dt); e.o.rotateZ(-7 * (e.side ?? 1) * dt); e.o.rotateX(-.5 * dt); e.o.position.copy(e.p); trail(e.p, true)
+      if (e.p.y < surface(e.p.x, e.p.z) || solid(e.p.x, e.p.y, e.p.z) || e.down > (e.p.y > HIGH ? 3 : 9)) { explode(e.p.clone(), 38, true, war.mode !== 'solo'); remove(e) }
       continue
     }
     if (e.wing) continue // the rival, still only flying alongside: rival.js moves it
-    showWear(e.jet, e, e.hp / e.full, e.v); if (e.era) e.jet.pose(e.pilot, HANDS_OFF, LOOSE, e.t, 0, 0)
+    e.base = e.cop && e.p.y > HIGH ? e.v : null; showWear(e.jet, e, e.hp / e.full, e.v); if (e.era) e.jet.pose(e.pilot, HANDS_OFF, LOOSE, e.t, 0, 0)
     if (e.raid) continue // on its way to something: eras.js flies it
     rel.subVectors(f.pos, e.p); const dist = rel.length()
-    if (dist > 3400 && !e.raid) { remove(e); continue }
+    if (dist > (e.p.y > HIGH ? 7000 : 3400) && !e.raid) { remove(e); continue }
     if (e.bird) { // it can hang back and still see everything, so it shoots less often
       const off = flyChopper(e, dt, f); e.cool -= dt; e.d.copy(rel).addScaledVector(f.vel, dist / 620).normalize()
       if (war.fierce > .9) menace(e, dt, f, hunt, dist, e.eye && off < .4, e.d)
@@ -176,18 +183,18 @@ export function stepFoes(dt, T) { // T: the players, this one first
     }
     if (e.away > 0) { e.away -= dt; goal.copy(e.out) }
     else {
-      goal.copy(rel).addScaledVector(f.vel, dist / 620)
-      if (dist < 150 * Math.max(.5, e.era?.slow ?? 1) || !alive) { e.away = 2 + Math.random() * 1.5; e.out.set(Math.random() - .5, .25 + Math.random() * .3, Math.random() - .5).addScaledVector(e.d, .3).addScaledVector(f.vel, .004) }
+      goal.copy(rel).addScaledVector(f.vel, e.base && dist > 700 ? 0 : dist / 620); if (e.base && dist < 700) goal.addScaledVector(e.v, -dist / 620)
+      if (dist < (e.base ? 110 : 150 * Math.max(.5, e.era?.slow ?? 1)) || !alive) { e.away = (e.base ? .8 : 2) + Math.random() * 1.5; e.out.set(Math.random() - .5, .25 + Math.random() * .3, Math.random() - .5).addScaledVector(e.d, .3).addScaledVector(f.vel, .004) }
     }
     goal.normalize(); if (dark) goal.y = Math.min(goal.y, -.12)
     if (e.chased > 0) { e.chased -= dt; side.crossVectors(e.d, UP).normalize(); goal.copy(e.d).addScaledVector(side, Math.sin(e.t * 1.7) * 1.5).normalize() } // weave when a missile is on it
-    const look1 = Math.max(surface(e.p.x + e.d.x * 260, e.p.z + e.d.z * 260), surface(e.p.x + e.d.x * 90, e.p.z + e.d.z * 90))
+    const up = e.p.y > HIGH ? e.p.y : undefined, look1 = Math.max(surface(e.p.x + e.d.x * 260, e.p.z + e.d.z * 260, up), surface(e.p.x + e.d.x * 90, e.p.z + e.d.z * 90, up))
     if (e.p.y < look1 + 80 || solid(e.p.x + e.d.x * 150, e.p.y + e.d.y * 150 - 12, e.p.z + e.d.z * 150)) { goal.y = Math.max(goal.y, 0) + 1.1; goal.normalize() }
     const angle = e.d.angleTo(goal), keen = e.ace || e.era ? !(e.away > 0) : !e.away // shortcut: away ends just below 0, so ordinary jets hold their guns after their first pass. The police are tuned around that, so only the ace and the missions get it right
     side.copy(goal).addScaledVector(e.d, -goal.dot(e.d)) // direction of the turn, which is where the canopy points
     if (angle > .001) e.d.lerp(goal, Math.min(1, .95 * e.turn * dt / angle)).normalize()
     e.up.lerp(rel.copy(UP).multiplyScalar(.5).addScaledVector(side, 1.6), 3 * dt).normalize()
-    e.v.copy(e.d).multiplyScalar(e.era && !dark ? (keen ? THREE.MathUtils.clamp(f.vel.length() * (dist > 260 ? 1.25 : .95), 110 * e.era.slow, 310 * e.era.slow) : 170 * e.era.slow) : dark ? Math.max(90, e.v.length() - 25 * dt) : e.ace && keen ? Math.min(330, Math.max(150, f.vel.length() * (dist > 260 ? 1.25 : .95)) * e.quick) : keen && dist > 500 ? 290 : 150 * e.quick); e.p.addScaledVector(e.v, dt)
+    e.v.copy(e.d).multiplyScalar(e.base ? dark ? e.v.length() : angle > 1 ? 260 : Math.min(4500, Math.max(180, f.vel.length() + (keen ? THREE.MathUtils.clamp((dist - 180) * .7, -200, 1500) : 80))) : e.era && !dark ? (keen ? THREE.MathUtils.clamp(f.vel.length() * (dist > 260 ? 1.25 : .95), 110 * e.era.slow, 310 * e.era.slow) : 170 * e.era.slow) : dark ? Math.max(90, e.v.length() - 25 * dt) : e.ace && keen ? Math.min(330, Math.max(150, f.vel.length() * (dist > 260 ? 1.25 : .95)) * e.quick) : keen && dist > 500 ? 290 : 150 * e.quick); e.p.addScaledVector(e.v, dt)
     e.o.position.copy(e.p); e.o.quaternion.slerp(q.setFromRotationMatrix(look.lookAt(O, e.d, e.up)), .2)
     if (solid(e.p.x, e.p.y, e.p.z)) { e.hp = 0; continue }
     e.cool -= dt; menace(e, dt, f, hunt, dist, angle < .35, e.d)
