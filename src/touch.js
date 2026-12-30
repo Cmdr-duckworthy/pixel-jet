@@ -3,7 +3,7 @@ import { real } from './harm.js'
 import { levelling } from './flight.js'
 import { career, next, planeOf, CHAPTERS } from './career.js'
 import { chaff } from './fx.js'
-import { PAINTS, TRAILS, got, progress, worn, seat } from './looks.js'
+import { PAINTS, TRAILS, got, progress, nearest, kindOf, worn, seat } from './looks.js'
 import { seasonCode } from './season.js'
 import { turnSeason, detail, setDetail } from './world.js'
 import { front } from './frontline.js'
@@ -20,6 +20,7 @@ export const opts = { ride: saved.ride ?? 0, action: saved.action ?? !matchMedia
 export const menu = $('menu')
 export const volume = k => saved[k] ?? 1 // k: engine or effects
 export let openMenu = () => {}
+let today = () => ''
 const note = s => { $('note').textContent = s }
 
 // Tilt: gravity in screen axes, so it works whichever way round the phone is held
@@ -64,7 +65,7 @@ async function askPage() { // the artifact page has its own permission; allowing
 }
 
 // Main menu: Start leads to the vehicle picker. The page does the work: radios move with the arrow keys and Enter submits.
-const slot = () => opts.ride > 3 ? opts.ride + 1 : opts.ride // where a ride keeps its best score: 4 is the one with friends
+export const slot = () => opts.ride > 3 ? opts.ride + 1 : opts.ride // where a ride keeps its best score: 4 is the one with friends
 let room = { on: false }
 export function roomUi() { // the pause menu's room line and buttons
   document.body.classList.toggle('room', room.on); $('m-season').disabled = room.on; $('m-main').textContent = room.on ? 'Leave room' : 'Main menu'
@@ -84,6 +85,8 @@ export function showEnd(r, stunt, { again, home }) {
   $('e-best').textContent = up ? best ? 'New best! It was ' + n(best) : 'Your first score ' + which : `Best ${which}: ` + n(best)
   $('e-wave').textContent = r.wave; $('e-kills').textContent = r.kills; $('e-mult').textContent = 'x' + r.best
   $('e-fact').textContent = [r.coop && `You got ${r.mine} of them.`, r.biggest && `Biggest single score: ${n(r.biggest)}.`, stunt && `Favourite move: ${stunt[0].toLowerCase()}, ${stunt[1]} time${stunt[1] > 1 ? 's' : ''}.`].filter(Boolean).join(' ')
+  const near = nearest(), names = r.got.map(l => `${l.name} ${kindOf(l)}`); $('e-got').textContent = names.length ? `Earned: ${names.join(', ')}` : ''
+  $('e-near').hidden = !near; if (near) { $('e-goal').textContent = `Next: ${near.l.name} ${kindOf(near.l)}. ${near.l.how}${progress(near.l)}`; $('e-bar').value = near.u }
   $('e-again').onclick = () => { end.close(); again() }; $('e-main').onclick = () => { end.close(); home() }; end.oncancel = e => { e.preventDefault(); $('e-main').click() }
   $('e-next').hidden = true; end.showModal(); $('e-again').focus({ focusVisible: false })
 }
@@ -194,8 +197,8 @@ export function setupTitle({ newest, opened, onward, mission, missions, icon, co
 
 // Double tap the stick for a barrel roll, towards the side that was tapped
 let tapAt = -1e9, tapEnd = -1e9
-export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMuted, setLevel }) {
-  press = act
+export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSound, isMuted, setLevel }) {
+  press = act; today = daily
   const show = () => { if (pad.on) return; pad.on = true; document.body.classList.add('touch') }
   if (matchMedia('(pointer: coarse)').matches) show()
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch') show() }, true)
@@ -236,7 +239,7 @@ export function setupTouch({ act, tick, name, swap, keys, ride, startSound, isMu
   hold($('throttle'), () => { pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); ride().throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1) }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
-  openMenu = want => { if (menu.open) return want && tab(want); menu.classList.remove('still'); $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal(); menu.style.pointerEvents = 'none'; setTimeout(() => { menu.style.pointerEvents = '' }, 350); /* the tap that opened it must not press what now lies under the thumb */ tab(want ?? (!playing ? 'settings' : room?.on ? 'room' : front.on ? 'ride' : 'map')) }
+  openMenu = want => { if (menu.open) return want && tab(want); $('m-daily').textContent = today(); menu.classList.remove('still'); $('m-hangar').textContent = career.job ? 'Go to hangar, drop the job' : 'Go to hangar'; keys.clear(); note(''); const playing = $('title').hidden; const head = playing ? 'Paused' : 'Settings'; name($('m-title'), head.toUpperCase()); $('m-title').ariaLabel = head; $('m-close').textContent = playing ? 'Keep playing' : 'Done'; $('m-sound').checked = !isMuted(); $('m-flip').checked = saved.flip ?? (pad.on && !pad.tilting); menu.showModal(); menu.style.pointerEvents = 'none'; setTimeout(() => { menu.style.pointerEvents = '' }, 350); /* the tap that opened it must not press what now lies under the thumb */ tab(want ?? (!playing ? 'settings' : room?.on ? 'room' : front.on ? 'ride' : 'map')) }
   for (const b of nav.children) b.onclick = () => { if (garage.open) $('t-back').click(); tab(b.dataset.tab, true) }
   menu.addEventListener('close', () => { chart.on = false })
   const home = () => { if (garage.open || nav.parentElement !== garage) return; menu.querySelector('h1').after(nav); if (menu.open) tab(before) }
