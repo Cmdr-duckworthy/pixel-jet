@@ -33,7 +33,7 @@ const FLAG = [0x34507a, 0xf4f1e4]
 
 // The car. time: with the time machine's gear, which only the Xtreme has. Without it the wheels tuck in and wings slide out
 const delorean = time => (mat, T) => {
-    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0x9fdcff, AMB = 0xf0b850, WIRE = 0xc5cad6, side = ([a, t, z]) => [t, a, z], STRIP = 0x34353f
+    const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0x9fdcff, AMB = 0xf0b850, WIRE = 0xc5cad6, side = ([a, t, z]) => [t, a, z], STRIP = 0x34353f, PANE = 0x222a48, GLINT = 0x55799a // dark windows, or a low sun turns them the colour of the steel
     const box = (x0, x1, y0, y1, z0, z1, c, c2 = c) => k.b.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], (y0 + y1) / 2, y1 - y0, c, c2)
     const tube = (pts, r, c, b = k.b) => { for (let i = 1; i < pts.length; i++) { const [x, y, z] = pts[i - 1], [X, Y, Z] = pts[i]; b.poly([[x - r, y, z], [x + r, y, z], [X + r, Y, Z], [X - r, Y, Z]], c).poly([[x, y - r, z], [x, y + r, z], [X, Y + r, Z], [X, Y - r, Z]], c) } }
     // the body: an outline of [height, z], extruded from side to side
@@ -50,7 +50,8 @@ const delorean = time => (mat, T) => {
     })
     // the cabin: windscreen, roof, the long back window under its louvres, and dark inside where the doors are
     const P = s => [[s * 1.24, .38, -1.25], [s * .82, 1.12, -.25], [s * .82, 1.12, .95], [s * 1.2, .48, 2.9]], [l, r] = [P(-1), P(1)]
-    k.b.poly(l, T[1]).poly(r, T[1]).poly([l[0], r[0], r[1], l[1]], GLASS).poly([l[1], r[1], r[2], l[2]], T[0]).poly([l[2], r[2], r[3], l[3]], DEEP)
+    k.b.poly(l, T[1]).poly(r, T[1]).poly([l[0], r[0], r[1], l[1]], PANE).poly([l[1], r[1], r[2], l[2]], T[0]).poly([l[2], r[2], r[3], l[3]], PANE)
+    k.b.poly([[-.82, .57, -1], [-.55, .57, -1], [-.05, 1.08, -.33], [-.32, 1.08, -.33]].map(([x, y, z]) => [x, y + .02, z - .01]), GLINT) // one glint across the windscreen
     for (let z = 1.15; z < 2.7; z += .3) box(-.72, .72, 1.1 - (z - .95) * .33, 1.17 - (z - .95) * .33, z, z + .16, INK)
     mirror(s => {
       k.b.poly([[s * 1.26, .42, -1], [s * .87, 1.09, -.22], [s * .87, 1.09, .9], [s * 1.26, .45, 1.15]], HOLE).poly([[s * 1.36, -.12, -1], [s * 1.36, .42, -1], [s * 1.36, .44, 1.15], [s * 1.36, -.12, 1.15]], HOLE)
@@ -58,7 +59,7 @@ const delorean = time => (mat, T) => {
       const d = new Build(), X = s * 1.385
       d.poly([[s * .06, 1.17, -.24], [s * .84, 1.16, -.24], [s * .84, 1.16, .94], [s * .06, 1.17, .94]], T[0])
         .poly([[s * .84, 1.16, -.24], [s * 1.29, .44, -1.02], [s * 1.29, .46, 1.18], [s * .84, 1.16, .94]], T[0])
-        .poly([[s * .9, 1.09, -.2], [s * 1.25, .53, -.82], [s * 1.25, .53, .92], [s * .9, 1.09, .78]].map(([x, y, z]) => [x + s * .03, y + .02, z]), GLASS)
+        .poly([[s * .9, 1.09, -.2], [s * 1.25, .53, -.82], [s * 1.25, .53, .92], [s * .9, 1.09, .78]].map(([x, y, z]) => [x + s * .03, y + .02, z]), PANE)
         .poly([[s * 1.29, .44, -1.02], [X, .42, -1.02], [X, .44, 1.18], [s * 1.29, .46, 1.18]], T[0]).poly([[X, .42, -1.02], [X, -.1, -1], [X, -.1, 1.16], [X, .44, 1.18]], T[0])
         .poly([[X + s * .01, -.01, -1], [X + s * .01, .05, -1], [X + s * .01, .05, 1.16], [X + s * .01, -.01, 1.16]], T[1])
       const door = pivot(d.mesh(mat), s * .06, 1.17, 0); k.surf.push({ m: door, move: f => { door.rotation.z += ((f.landed && Math.abs(f.v ?? 0) < 1 ? s * 1.25 : 0) - door.rotation.z) * .15 } })
