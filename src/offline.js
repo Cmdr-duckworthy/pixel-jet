@@ -21,7 +21,7 @@ async function update() {
   try {
     if (!(await fetchAll(await caches.open('pixel-jet'))).includes(version)) return location.reload() // against the game that is running, not the kept one: they differ if a reload once went wrong
     say('You have the newest version.')
-  } catch { say('No connection just now. The game stays as it is.') }
+  } catch (e) { window.note?.(`update failed: ${e?.message ?? e}`); say(navigator.onLine ? 'The site could not be reached. The game stays as it is.' : 'No connection just now. The game stays as it is.') }
   button.disabled = false
 }
 if (matchMedia('(pointer: coarse)').matches && navigator.serviceWorker && window.caches) { button.onclick = update; keep().catch(() => {}) } // not everywhere it is shown lets it: then it is an ordinary page
