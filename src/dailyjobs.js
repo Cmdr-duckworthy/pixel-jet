@@ -25,16 +25,16 @@ const add = o => { o.visible = false; scene.add(o); return o }
 const CITY = CITIES[0]
 
 // 1. The biggest bomb there is comes down over the city under a parachute. Catch it by the cords, tow it out to sea, let go, and get away
-const ROPE = 30, bomb = once(() => { const o = add(bombMesh(makeMat(0xffffff))), cloth = add(canopy()), rope = new Build(); o.scale.setScalar(1.7); cloth.scale.setScalar(3.2); box(rope, 0, 0, -.5, .35, .35, 1, 0xf3e4cf); return { o, cloth, rope: add(rope.mesh(makeMat(0xffffff))), p: V(), v: V() } })
+const ROPE = 20, bomb = once(() => { const o = add(bombMesh(makeMat(0xffffff))), cloth = add(canopy()), rope = new Build(); o.scale.setScalar(2.2); cloth.scale.setScalar(3.2); box(rope, 0, 0, -.5, .35, .35, 1, 0xf3e4cf); return { o, cloth, rope: add(rope.mesh(makeMat(0xffffff))), p: V(), v: V() } })
 const big = {
   name: 'The Big One', at: { x: CITY.x, z: -900 }, far: 9000, call: 'THE BIGGEST BOMB THERE IS, OVER THE CITY. CATCH IT BY THE CORDS', dare: 'BET YOU CANNOT DROP IT DOWN THE VOLCANO',
   start() {
-    const b = bomb(); b.p.set(CITY.x, 950, CITY.z); b.v.set(0, 0, 0); Object.assign(b, { held: false, free: 0, tick: 0, over: 0, gold: false, down: false }); hands.full = hands.let = false; volcano.hold = null
-    return { p: V(this.at.x, 760, this.at.z), a: 0, v: 170 }
+    const b = bomb(); b.p.set(CITY.x, 620, CITY.z); b.v.set(0, 0, 0); Object.assign(b, { held: false, free: 0, tick: 0, over: 0, sink: 0, gold: false }); hands.full = hands.let = false; volcano.hold = null
+    return { p: V(this.at.x, 500, this.at.z), a: 0, v: 170 }
   },
   step(dt, t, f, alive) {
     const b = bomb(); if (b.over) { b.over += dt; if (b.gold && volcano.hold !== null) volcano.hold += dt; return b.over > 8 && alive ? { won: b.gold ? 'STRAIGHT DOWN ITS THROAT. YOU ARE INSANE' : 'THE CITY NEVER EVEN WOKE UP', gold: b.gold } : null }
-    if ((b.tick -= dt) <= 0) { b.tick = b.free ? .28 : b.held ? .7 : 1.1; sfx.beep(b.free ? 1500 : 1150, .05, .06, b.p) }
+    if ((b.tick -= dt) <= 0) { b.tick = b.free ? .28 : b.held ? .7 : 1.1; sfx.beep(b.free ? 1500 : 1150, .05, .06, b.p); spark(b.p.x, b.p.y + 6, b.p.z, 0, 0, 0, { size: b.held ? 2 : 9, life: .22, color: 0xff4030, spin: 0 }) }
     let say; const floor = surface(b.p.x, b.p.z)
     if (b.held) {
       if (!alive) { b.held = hands.full = false; b.free = .01 } else {
@@ -44,12 +44,13 @@ const big = {
         if (hands.let) { b.held = hands.full = false; b.free = .01; sfx.snap(); sfx.whoosh(); jolt(.5); buzz(60, 1); f.vel.y += 8; say = 'NOW GET OUT OF THERE' } }
     } else {
       if (b.free) b.free += dt
-      b.v.x *= 1 - dt * .6; b.v.z *= 1 - dt * .6; b.v.y += ((b.free ? b.free > 1 ? -34 : -60 : -7.5) - b.v.y) * Math.min(1, dt * 1.4); b.p.addScaledVector(b.v, dt)
+      b.v.x *= 1 - dt * .6; b.v.z *= 1 - dt * .6; b.v.y += ((b.free ? b.free > 1 ? -40 : -60 : -7.5) - b.v.y) * Math.min(1, dt * 1.4); b.p.addScaledVector(b.v, dt)
       if (!b.free && alive && flat(f.pos, b.p) < 23 && f.pos.y > b.p.y - 5 && f.pos.y < b.p.y + 36) { b.held = hands.full = true; b.v.copy(f.vel).multiplyScalar(.4); f.vel.multiplyScalar(.72); sfx.ratchet(); sfx.clunk(); sfx.whoosh(); jolt(1); buzz(140, 1); say = 'YOU HAVE IT. TOW IT OUT TO SEA. THE GUN BUTTON LETS GO' }
     }
     hands.let = false
     const drop = b.p.y < floor + (b.free || b.held ? 5 : 130)
-    if (drop) { // where it went off decides how it went
+    if (drop && b.sink < 4 && flat(b.p, VOLCANO) < 330 && b.free) { b.sink += dt; b.p.y = floor + 4; b.v.set(0, 0, 0); b.tick = Math.min(b.tick, .12); fire(b.p.x + R(12), b.p.y, b.p.z + R(12), 9, 20, .8) } // it sinks into the lava first
+    else if (drop) { // where it went off decides how it went
       const p = b.p.clone(), hole = flat(p, VOLCANO) < 330, far = flat(p, CITY); this.hide(); b.over = .01; hands.full = false; b.gold = hole; explode(p.setY(Math.max(p.y, floor + 20)), 1100); if (hole) volcano.hold = 0
       if (!hole && far < 1750) { this.ruin = true; return { lost: 'THERE WAS A CITY THERE' } } if (!hole && height(p.x, p.z) > 0) { this.ruin = true; return { lost: 'SOMEBODY LIVED THERE. THE SEA, I SAID' } }
       return { say }
@@ -59,6 +60,7 @@ const big = {
     if (b.rope.visible = b.held) { b.rope.position.copy(f.pos); v.subVectors(b.p, f.pos); b.rope.scale.set(1, 1, v.length()); b.rope.quaternion.setFromUnitVectors(w.set(0, 0, -1), v.normalize()) }
     return { say }
   },
+  peek: bomb,
   hide() { const b = bomb(); b.o.visible = b.cloth.visible = b.rope.visible = false; hands.full = false }, stop() { this.hide(); if (volcano.hold !== null) volcano.rest = true },
 }
 
@@ -71,9 +73,9 @@ const hook = once(() => { const b = new Build(); box(b, 0, 1.8, 0, 3, 1.6, 3.4, 
 const train = {
   name: 'Do Not Stop The Train', get at() { const p = railAt(FROM - 20); return { x: p[0], z: p[2] } }, far: 9000, call: 'A BOMB IN THE LAST WAGON. IF THE TRAIN SLOWS DOWN IT GOES OFF. CLEAR THE TRACK AHEAD', dare: 'NOW FLY THROUGH EVERY TUNNEL RIGHT IN FRONT OF THE TRAIN',
   start() {
-    life.dead.delete('t' + T); loose.n = T; loose.s = FROM * POST; loose.cut = false; Object.assign(ring, { off: 0, hp: 9, told: false, done: 0, inside: new Set(), fell: false })
+    life.dead.delete('t' + T); loose.n = T; loose.s = FROM * POST; loose.cut = false; Object.assign(ring, { off: 0, hp: 14, told: false, done: 0, inside: new Set(), fell: false })
     HEAPS.forEach((i, k) => { const o = heaps[k] ??= { o: heap() }, p = railAt(i); Object.assign(o, { i, hp: 26, x: p[0], y: p[1], z: p[2], up: true }); o.o.position.set(...p); o.o.rotation.y = k; o.o.visible = true })
-    const a = railAt(FROM - 18), d = slope(FROM - 18); return { p: V(a[0], a[1] + 46, a[2]), a: Math.atan2(d[0], -d[1]), v: 130 }
+    const a = railAt(FROM - 11), d = slope(FROM - 11); return { p: V(a[0], a[1] + 46, a[2]), a: Math.atan2(d[0], -d[1]), v: 130 }
   },
   step(dt, t, f, alive) {
     if (ring.fell) { // the wagon on its way down
@@ -93,12 +95,13 @@ const train = {
     wagon(life.t, T, WAGONS - 1, seat); const l = lamps(), s = Math.sin(seat.a), c = -Math.cos(seat.a); l.visible = t % .5 < .25; l.position.set(seat.x, seat.y, seat.z); l.rotation.set(0, -seat.a, 0)
     const k = hook(), here = (loose.s - WAGONS / 2 * 25) / POST, span = spanOf(Math.floor(here / STRETCH)), over = span?.kind === 'bridge' && here > span.from - .5 && here < span.to + .5; k.visible = true; k.position.set(seat.x + s * 12.5, seat.y, seat.z + c * 12.5); k.rotation.y = -seat.a; k.material.color.setHex(over ? t % .16 < .08 ? 0xffffff : 0xff6040 : 0x8a7040)
     if (post > 250 && !ring.told) { ring.told = true; say = 'BRIDGES AHEAD. ON A BRIDGE, SHOOT THE LAST WAGON LOOSE' }
-    if (post > 250) life.things.push({ k: 'hook', kind: 'hook', x: k.position.x, y: seat.y - 1, z: k.position.z, w: 7, h: 9, boom: 1, back: 1, frail: false, chip: n => { if (over) ring.hp -= n; spark(k.position.x, seat.y + 3, k.position.z, R(22), 12, R(22), { size: .5, life: .4, g: 30 }); return false }, bear: () => true })
+    if (post > 250) life.things.push({ k: 'hook', kind: 'hook', x: seat.x, y: seat.y - 1, z: seat.z, w: 13, h: 10, boom: 1, back: 1, frail: false, chip: n => { if (over) ring.hp -= n; spark(k.position.x, seat.y + 3, k.position.z, R(22), 12, R(22), { size: .5, life: .4, g: 30 }); return false }, bear: () => true })
     if (ring.hp <= 0) { const g = wagonMesh(), side = Math.random() < .5 ? 1 : -1; loose.cut = ring.fell = true; k.visible = false; g.o.visible = true; g.o.position.set(seat.x, seat.y, seat.z); g.o.rotation.set(0, -seat.a, 0); g.v.set(s * PACE * .8 - c * side * 17, 12, c * PACE * .8 + s * side * 17); g.w.set(-.6, 0, -side * 1.7); bang(k.position.clone(), 12, false); sfx.snap(); sfx.ratchet(); return { say: 'IT IS OFF. LOOK AT THAT' } }
     if (post > LAST) { explode(v.set(seat.x, seat.y, seat.z).clone(), 80, false, true); life.dead.set('t' + T, life.t + 40); return { lost: 'THAT WAS THE LAST BRIDGE' } }
     if (flat(f.pos, front) < 900 && Math.random() < .5) spark(front.x + R(3), seat.y + .6, front.z + R(3), R(10), 5 + Math.random() * 8, R(10), { size: .5, life: .4, g: 30 })
     return { say }
   },
+  heaps, ring, seat,
   roll(dt) { loose.s += PACE * dt },
   stop() { for (const h of heaps) h.o.visible = false; lamps().visible = hook().visible = wagonMesh().o.visible = false; loose.cut = false; if (loose.n === T) runaway.halt(PACE) },
 }
@@ -123,7 +126,7 @@ const airship = once(() => {
   o.traverse(m => { m.frustumCulled = false }); return { o: add(o), petals, tanks, c: V(), hp: [], open: 0, end: 0 }
 })
 const inside = {
-  name: 'Inside The Airship', at: { x: 3500, z: -1050 }, far: 6500, call: 'IT IS ON FIRE AND DRIFTING AT THE CITY. IN AT THE TAIL, FOUR GAS TANKS, OUT THROUGH THE NOSE', dare: 'UPSIDE DOWN. THE WHOLE WAY THROUGH',
+  name: 'Inside The Airship', at: { x: 3500, z: -1050 }, far: 6500, call: 'IT IS ON FIRE AND DRIFTING AT THE CITY. IN AT THE TAIL, FOUR GAS TANKS, OUT THROUGH THE NOSE', dare: 'NEXT TIME UPSIDE DOWN. THE WHOLE WAY THROUGH',
   start() {
     const s = airship(), to = V(CITY.x, 0, CITY.z); s.c.set(2250, 330, -1700); s.a = Math.atan2(to.x - s.c.x, -(to.z - s.c.z)); Object.assign(s, { open: 0, end: 0, was: null, inn: false, flip: false, told: 0 }); s.hp = TANKS.map(() => 9); for (const m of s.tanks) m.visible = true; s.o.visible = true; s.o.rotation.set(0, -s.a, 0)
     const p = V(0, 10, 1500).applyQuaternion(s.o.quaternion).add(s.c); return { p, a: s.a, v: 150 }
@@ -155,20 +158,21 @@ const inside = {
     if (s.open && !s.inn && (s.wait -= dt) <= 0 && left) s.open = Math.max(0, s.open - dt); else if (s.open) s.open = Math.min(1, s.open + dt * 1.6)
     for (const g of s.petals) g.quaternion.setFromAxisAngle(g.userData.axis, -1.9 * s.open * (2 - s.open))
     if (!detail.saver || Math.random() < .3) { // fire along the back, and inside wherever the jet is
-      const u = 120 + Math.random() * 420, a = Math.random() * TAU, p = o.localToWorld(w.set(Math.cos(a) * girth(u), Math.sin(a) * girth(u), u)); if (p.distanceTo(f.pos) < 2600) { fire(p.x, p.y, p.z, 10, 30, 1.4); if (Math.random() < .5) puff(p.x, p.y + 20, p.z, 60, 6, 0x3a3042, 26) }
+      const u = 120 + Math.random() * 300, a = Math.random() * TAU, p = o.localToWorld(w.set(Math.cos(a) * girth(u), Math.sin(a) * girth(u), u)); if (p.distanceTo(f.pos) < 2600) { fire(p.x, p.y, p.z, 10, 30, 1.4); if (Math.random() < .5) puff(p.x, p.y + 20, p.z, 60, 6, 0x3a3042, 26) }
       if (s.inn) for (let i = 0; i < 2; i++) { const u = clamp(s.was.z - 90 - Math.random() * 200, -500, 540), a = Math.random() * TAU, p = o.localToWorld(w.set(Math.cos(a) * girth(u) * .86, Math.sin(a) * girth(u) * .86, u)); fire(p.x, p.y, p.z, 8, 17, .9) } }
     if (!s.told && s.inn) s.told = 1; return { say }
   },
+  peek: airship,
   stop() { airship().o.visible = false },
 }
 
 // 4. The engine stops high up, the ship is a long way off, and there is a storm in between
-const cell = V(1850, 1500, 3100)
+const cell = V(1850, 950, 3100)
 const glide = {
-  name: 'No Engine', at: { x: 1850, z: 1500 }, far: 12000, call: 'YOUR ENGINE JUST QUIT. THE CARRIER IS STRAIGHT AHEAD. ONE TRY', dare: 'AND NOW CATCH THE VERY FIRST WIRE', late: 0,
-  start() { this.hit = -1; this.next = 2; this.ice = 0; return { p: V(1850, 3300, 7300), a: 0, v: 165 } },
+  name: 'No Engine', at: { x: 1850, z: 1500 }, far: 12000, call: 'YOUR ENGINE JUST QUIT. THE CARRIER IS STRAIGHT AHEAD. ONE TRY', dare: 'NOW DO IT ON THE VERY FIRST WIRE', late: 0,
+  start() { this.hit = -1; this.next = 2; this.ice = 0; return { p: V(1850, 1250, 7300), a: 0, v: 165 } },
   step(dt, t, f, alive) {
-    if (!alive) return; f.cut = 9; let say
+    if (!alive) return; f.cut = 9; let say; if (!f.landed) f.vel.addScaledVector(v.copy(f.vel).normalize(), 7.5 * clamp((f.pos.y - 30) / 120, 0, 1) * dt) // a dead engine brakes much harder than a glider would like
     if (this.next > 0 && (this.next -= dt) <= 0) this.next = 1.6 + Math.random() * 3.5, sfx.creak(clamp(f.speed / 260, .2, 1))
     const d = f.pos.distanceTo(cell), k = clamp(1.3 - d / 620, 0, 1)
     if (d < 5000 && Math.random() < (detail.saver ? .12 : .4)) { const a = Math.random() * TAU, r = Math.sqrt(Math.random()) * 430; puff(cell.x + Math.cos(a) * r, cell.y + R(560), cell.z + Math.sin(a) * r, 190, 9, [0x4a4660, 0x3a3650, 0x5a5670][Math.random() * 3 | 0], 4) }
@@ -186,11 +190,11 @@ const plugMesh = once(() => { const b = new Build(), N = 12, q = (i, k) => { con
   const crack = new Build(); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; for (let k = 0; k < 3; k++) { const A = [94, 66, 34, 6], y = [2, 19, 29, 33], e = a + .16 * (k % 2 ? 1 : -1), g = a + .16 * (k % 2 ? -1 : 1); crack.poly([[Math.cos(e) * A[k], y[k] + 1, Math.sin(e) * A[k]], [Math.cos(e + .06) * A[k], y[k] + 1, Math.sin(e + .06) * A[k]], [Math.cos(g + .06) * A[k + 1], y[k + 1] + 1, Math.sin(g + .06) * A[k + 1]], [Math.cos(g) * A[k + 1], y[k + 1] + 1, Math.sin(g) * A[k + 1]]], 0xff8a30) } }
   const o = add(b.mesh(makeMat(0xffffff))), glow = crack.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); o.add(glow); o.position.set(VOLCANO.x, VOLCANO.lake, VOLCANO.z); return { o, glow, hp: 0, blow: 0, rocks: [] } })
 const FULL = 250, plug = {
-  name: 'The Plug', at: { x: VOLCANO.x - 1500, z: VOLCANO.z + 500 }, far: 6500, call: 'THE CRATER IS BLOCKED AND THE PRESSURE IS RISING. BREAK THE ROCK, THEN GET OUT', dare: 'STAY IN THE CRATER UNTIL IT STARTS TO BLOW',
+  name: 'The Plug', at: { x: VOLCANO.x - 1500, z: VOLCANO.z + 500 }, far: 6500, call: 'THE CRATER IS BLOCKED AND THE PRESSURE IS RISING. BREAK THE ROCK, THEN GET OUT', dare: 'NEXT TIME STAY IN THERE UNTIL IT STARTS TO BLOW',
   start() { const p = plugMesh(); Object.assign(p, { hp: FULL, blow: 0, gold: false }); p.rocks.length = 0; p.o.visible = true; p.o.scale.setScalar(1); volcano.hold = -1000; return { p: V(this.at.x, 780, this.at.z), a: Math.atan2(1500, 500), v: 170 } },
   step(dt, t, f, alive) {
     const p = plugMesh(), d = flat(f.pos, VOLCANO), crater = d < 150 && f.pos.y < VOLCANO.top + 90, broken = p.hp / FULL; let say
-    p.glow.visible = broken < .8 || p.blow > 0; p.glow.material.color.setScalar(p.blow ? 1.2 + .5 * Math.sin(t * 20) : (1 - broken) * (.9 + .3 * Math.sin(t * 5)))
+    p.glow.material.color.setScalar(p.blow ? 1.2 + .5 * Math.sin(t * 20) : (.4 + .6 * (1 - broken)) * (.9 + .3 * Math.sin(t * 5)))
     if (!p.blow) {
       life.things.push({ k: 'plug', kind: 'rocks', x: VOLCANO.x, y: VOLCANO.lake - 20, z: VOLCANO.z, w: 84, h: 38, boom: 1, back: 1, frail: false, chip: n => { p.hp -= n * .5; return false }, bear: r => { p.hp -= r; return true } })
       if (Math.random() < .3) puff(VOLCANO.x + R(80), VOLCANO.lake + 22, VOLCANO.z + R(80), 16, 3, 0x8b8396, 24)
@@ -205,11 +209,12 @@ const FULL = 250, plug = {
     for (const r of p.rocks) { if (!r.v) continue; r.v.y -= 30 * dt; r.p.addScaledVector(r.v, dt); if (Math.random() < .8) { fire(r.p.x, r.p.y, r.p.z, 3, 13, .5); puff(r.p.x, r.p.y, r.p.z, 9, 2.4, 0x4a4252, 4) } if (alive && r.p.distanceTo(f.pos) < 13) { hurt(30, f, r.p); jolt(1); r.v = null } else if (r.p.y < surface(r.p.x, r.p.z)) { explode(r.p.clone(), 34, false, true); r.v = null } }
     return T > DEADLY + 5 && alive && d > 420 ? { won: p.gold ? 'YOU WAITED FOR IT. WHAT IS WRONG WITH YOU' : 'THE ISLAND IS STILL THERE. SO ARE YOU', gold: p.gold } : null
   },
+  peek: plugMesh,
   stop() { plugMesh().o.visible = false; if (volcano.hold < 0) volcano.hold = null; else volcano.rest = true },
 }
 
 // 6. Kestrel draws a line of smoke through the canyon. Stay in it
-const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }, NONE = Array(6).fill(false), ace = once(() => { const jet = jetModel(4, 0xffffff), line = new THREE.CatmullRomCurve3(COURSES[0].at.map(([x, z, y]) => V(x, y, z)), false, 'centripetal'); paint(jet, LOOK); return { jet, line, long: line.getLength(), p: V(), v: V(), trail: [], e: { barrel: 0, gear: 0, fan: 0, cut: 0, throttle: 1, speed: 0, spec: {}, bank: 0 } } }), look = new THREE.Matrix4(), on = V()
+const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }, NONE = Array(6).fill(false), ace = once(() => { const jet = jetModel(4, 0xffffff), line = new THREE.CatmullRomCurve3(COURSES[0].at.map(([x, z, y]) => V(x, y, z)), false, 'centripetal'); paint(jet, LOOK); return { jet, line, long: line.getLength(), p: V(), v: V(), trail: [], e: { barrel: 0, gear: 0, fan: 0, cut: 0, throttle: 1, speed: 0, spec: {}, bank: 0, aoa: 0, g: 1 } } }), look = new THREE.Matrix4(), on = V()
 const follow = {
   name: 'Follow Kestrel', at: { x: -4330, z: -4750 }, far: 11000, call: 'KESTREL HERE. STAY IN MY SMOKE, IF YOU CAN', dare: 'FINE. THEN BE IN FRONT OF ME AT THE END',
   start() { const k = ace(), p = k.line.getPointAt(0), n = k.line.getTangentAt(0); Object.assign(k, { s: 140, speed: 120, out: -5, me: 0, spin: 0, roll: 9 }); k.trail.length = 0; k.jet.o.visible = true; return { p: p.clone().addScaledVector(n, -170).setY(p.y + 4), a: Math.atan2(n.x, -n.z), v: 135 } },
@@ -220,11 +225,12 @@ const follow = {
     if (k.s >= k.long - 5) { k.jet.o.visible = false; const gold = k.me > k.long - 160 && k.me > k.s - 20; return { won: gold ? 'IN FRONT. THIS STAYS BETWEEN US' : 'STILL THERE. NOT BAD', gold: gold || k.me > k.s } }
     const u = k.s / k.long, dir = k.line.getTangentAt(u), next = k.line.getTangentAt(Math.min(1, (k.s + 90) / k.long)), turn = dir.x * next.z - dir.z * next.x; k.line.getPointAt(u, k.p); const wob = V(Math.sin(k.s / 95) * 13, Math.sin(k.s / 140 + 1) * 8, Math.cos(k.s / 95) * 13); k.p.add(wob) // not quite the middle, so just holding the line is not enough
     if ((k.roll -= dt) < 0) { k.roll = 7 + Math.random() * 6; k.spin = 1 } k.spin = Math.max(0, k.spin - dt * .9)
-    Q.setFromRotationMatrix(look.lookAt(w.set(0, 0, 0), dir, v.set(-dir.z * turn * 4, 1, dir.x * turn * 4))); k.jet.o.quaternion.slerp(Q, 1 - Math.exp(-7 * dt)); k.jet.o.position.copy(k.p); k.e.speed = k.speed; k.jet.pose(k.e, STILL, NONE, t, 0, 0); if (k.spin) k.jet.o.rotateZ(k.spin * TAU)
-    const last = k.trail.at(-1); if (!last || last.distanceTo(k.p) > 9) { k.trail.push(k.p.clone()); if (k.trail.length > 90) k.trail.shift(); spray(k.p.x, k.p.y, k.p.z, R(1), R(1), R(1), { size: 5, end: 13, life: 5.5, color: k.trail.length % 2 ? 0xe8b050 : 0xf3e4cf, drag: .4, spin: 0 }) }
-    if (alive) { const here = k.trail.some(p => p.distanceToSquared(f.pos) < 34 * 34) || k.p.distanceTo(f.pos) < 40, ahead = k.me > k.s && k.long - k.s < 900; k.out = here ? Math.min(0, k.out + dt * 9) : ahead ? k.out : k.out + dt; if (k.out > 3) { sfx.beep(520, .12, .1); return { lost: 'HA. LOST YOU ALREADY' } } }
+    Q.setFromRotationMatrix(look.lookAt(w.set(0, 0, 0), dir, v.set(-dir.z * turn * 4, 1, dir.x * turn * 4))); k.jet.o.quaternion.slerp(Q, 1 - Math.exp(-7 * dt)); k.jet.o.position.copy(k.p); k.e.speed = k.speed; k.e.pos = k.p; k.e.q = k.jet.o.quaternion; k.e.vel = k.v.copy(dir).multiplyScalar(k.speed); k.jet.pose(k.e, STILL, NONE, t, 0, 0); if (k.spin) k.jet.o.rotateZ(k.spin * TAU)
+    const last = k.trail.at(-1); if (!last || last.distanceTo(k.p) > 7) { k.trail.push(k.p.clone()); if (k.trail.length > 110) k.trail.shift(); for (const [x, color] of [[-5.5, 0xe8b050], [5.5, 0xf3e4cf]]) { w.set(x, 0, 2).applyQuaternion(k.jet.o.quaternion).add(k.p); spray(w.x, w.y, w.z, 0, 0, 0, { size: 1.6, end: 2.8, life: 5.5, color, drag: .4, spin: 0 }) } }
+    if (alive) { const here = k.trail.some(p => p.distanceToSquared(f.pos) < 34 * 34) || k.p.distanceTo(f.pos) < 40, ahead = k.me > k.s && k.long - k.s < 2200; k.out = here ? Math.min(0, k.out + dt * 9) : ahead ? k.out : k.out + dt; if (k.out > 3) { sfx.beep(520, .12, .1); return { lost: 'HA. LOST YOU ALREADY' } } }
     return { say }
   },
+  peek: ace,
   stop() { ace().jet.o.visible = false },
 }
 export const LIST = [big, train, inside, glide, plug, follow]

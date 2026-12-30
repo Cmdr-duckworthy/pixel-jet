@@ -13,7 +13,7 @@ import { feat } from './looks.js'
 import { hooks, jolt, buzz } from './fx.js'
 import * as sfx from './audio.js'
 
-export const daily = { day: null, i: 0, job: LIST[0], on: false, wait: 0, armed: true, up: 0 } // on: the job is going on. wait: seconds until it begins again after it was lost. armed: false until the jet has left the smoke once
+export const daily = { day: null, i: 0, job: LIST[0], on: false, wait: 0, armed: true, calm: 0, up: 0 } // on: the job is going on. wait: seconds until it begins again after it was lost. armed: false until the jet has left the smoke once. calm: seconds after a job in which the smoke is only smoke
 export const today = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5) } // turns over at midnight where the player is
 const KEY = () => 'mark' + 'ABCDEF'[daily.i], how = () => saved.tally?.[KEY()] ?? 0
 export const done = () => saved.tally?.today === daily.day
@@ -40,7 +40,7 @@ JOBS.today = {
     }
     return r
   },
-  stop() { if (daily.on) daily.job.stop(daily.f); daily.on = daily.armed = false; daily.wait = 0; return [] },
+  stop() { if (daily.on) daily.job.stop(daily.f); daily.on = daily.armed = false; daily.wait = 0; daily.calm = 15; return [] },
 }
 FIGHTS.push('today') // so nothing else turns up meanwhile
 
@@ -72,8 +72,8 @@ export function stepDaily(dt, t, f, alive, on) { // on: free flight by yourself
   if (!on) { daily.up = 0; return }
   if (smoke.visible) base.value.set(at.x, Math.max(0, surface(at.x, at.z)) - 8, at.z)
   if (!alive || f.landed || daily.on || !fits(f)) return
-  const d = Math.hypot(f.pos.x - at.x, f.pos.z - at.z); if (d > 260) daily.armed = true
-  if (d < 62 && daily.armed && f.pos.y < 1100 && quest.stage !== 'go' && !quest.hold) { sfx.whoosh(); jolt(.6); buzz(60, .6); return hooks.again() }
+  const d = Math.hypot(f.pos.x - at.x, f.pos.z - at.z); daily.calm -= dt; if (d > 260) daily.armed = true
+  if (d < 62 && daily.armed && daily.calm <= 0 && f.pos.y < 1100 && quest.stage !== 'go' && !quest.hold) { sfx.whoosh(); jolt(.6); buzz(60, .6); return hooks.again() }
   if ((daily.up += dt) < 7 || done() || saved.daily?.told === daily.day || quest.stage || quest.hold || heat.stars || !tempo.free) return
   saved.daily = { told: daily.day }; save(); offer(f, 'today') // it rings once a day
 }
