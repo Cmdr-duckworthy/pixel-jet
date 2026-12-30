@@ -246,6 +246,7 @@ const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ?
 const FOOT_KEYS = 'W/A/S/D WALK   MOUSE LOOK   SPACE JUMP   H OPEN, TALK, GET IN   P MENU', footPad = ps => `L STICK WALK   R STICK LOOK   ${ps ? 'CROSS' : 'A'} JUMP   D-PAD DOWN OPEN, TALK, GET IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const WALK_KEYS = 'W/A/S/D TURN   SPACE MORE GAS   Q STOP   H REEL IN   P MENU', walkPad = ps => `L STICK TURN   ${ps ? 'R2' : 'RT'} MORE GAS   D-PAD DOWN REEL IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
+let odSeen = 0, odAt = -9 // the overdrive step last drawn, and when it changed
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock }) { // out: on a spacewalk
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
@@ -291,6 +292,8 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     big(pad(kt, 3) + ' KT' + quick, 10, 10, CREAM); big(pad(ft, 4) + ' ' + units.tall, 10, 21, CREAM); text('G ' + pull, 10, 32, CREAM, 0, true); text('HDG ' + pad(hd, 3), 34, 32, CREAM, 0, true)
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
+  if ((f.od | 0) !== odSeen) { odSeen = f.od | 0; odAt = t }
+  if (alive && odSeen && !dark && t - odAt < 1.8) { g.save(); g.translate(W / 2, touch ? Math.round(H * .34) : H - 60); g.scale(2, 2); const s = 'OVERDRIVE M' + odSeen * 2; big(s, -s.length * 2, 0, odSeen === 4 && blink ? CREAM : '#9fdcff'); for (let i = 0; i < 4; i++) px(i * 9 - 17, 10, 7, 3, i < odSeen ? '#9fdcff' : INK); g.restore() }
   const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
   if (alive) {
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
