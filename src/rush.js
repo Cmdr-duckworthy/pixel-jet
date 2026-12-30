@@ -10,6 +10,7 @@ import * as sfx from './audio.js'
 
 export const TOP = 25, TIERS = [[5, 'HOT STREAK'], [10, 'ON FIRE'], [15, 'UNSTOPPABLE'], [20, 'LEGENDARY'], [25, 'MAXIMUM']]
 // heat: 1 right after a kill, 0 costs a step of the multiplier. feed: the latest kill and its bonuses. calls: big announcements. pops: points floating where they were earned
+// record: the score to beat, until it is beaten. got: paint jobs and trails earned in this run
 // done: time for the results. back: a new wave, so whoever was shot down returns. run: how many times a room has started over
 // free: the combo of free flight, running while heat is above 0. fill: how close wrecking things has come to the next step of its multiplier
 export const rush = { free: false, fill: 0, coop: false, run: 0, on: false, over: false, rate: 1, punch: 0, feed: null, calls: [], pops: [], boss: null }
@@ -21,7 +22,7 @@ const count = (o, k) => { o[k] = (o[k] ?? 0) + 1 }
 
 function fresh(free, coop, run) {
   hooks.score = score; hooks.fallen = fallen
-  Object.assign(rush, { free, fill: 0, coop, run, on: !free, over: false, done: false, back: false, mine: 0, rate: 1, punch: 0, wave: 0, score: 0, shown: 0, mult: 1, best: 1, heat: 0, kills: 0, biggest: 0, stunts: {}, feed: null, calls: [], pops: [], boss: null, t: 0, bump: 0 })
+  Object.assign(rush, { free, fill: 0, coop, run, on: !free, over: false, done: false, back: false, mine: 0, rate: 1, punch: 0, wave: 0, score: 0, shown: 0, mult: 1, best: 1, heat: 0, kills: 0, biggest: 0, stunts: {}, feed: null, calls: [], pops: [], boss: null, t: 0, bump: 0, got: [], record: 0 })
   queue = []; mine.clear(); open = synced = false; leading = true; wait = 0; slow = calm = low = lowGap = combo = 0; last = {}; arms = []
 }
 export function startRush(coop = false, run = 0) { clearFoes(); war.rush = true; war.fierce = 1; fresh(false, coop, run) }
@@ -138,6 +139,7 @@ export function stepRush(dt, f, alive, T = [{ f, alive }], team = +alive) {
   tick(dt, f, alive)
   if (rush.over) return
   if (lead()) runWaves(dt, f, alive, T, team); else leading = false
+  if (rush.record && rush.score > rush.record) { rush.record = 0; call('NEW BEST', 'gold', 3); sfx.fanfare() }
   if (alive) style(dt, f)
 }
 export function stepFree(dt, f, alive) {
@@ -169,6 +171,7 @@ function runWaves(dt, f, alive, T, team) {
   if (busy) { if (queue.length && out.length && mine.size < Math.min(7, Math.min(5, 2 + Math.floor(rush.wave / 3)) + team - 1) && (wait -= dt) <= 0) { wait = 1.6 / team; const t = out[Math.floor(Math.random() * out.length)].f; send(t, t === f || t.pos.distanceTo(f.pos) < 1500, team) } }
   else if (open) {
     open = false; wait = 0; cleared(); apply(400 + rush.wave * 100, 0, 1, 1); sfx.combo(rush.mult, 4)
+    const d = hooks.wave?.(rush.score); if (d) call(`${Math.abs(d).toLocaleString('en')} ${d > 0 ? 'AHEAD' : 'BEHIND'}`, d > 0 ? 'cyan' : 'cream', 2, 1.8) // of the best run
   } else if (out.length && (wait += dt) > (rush.wave ? 3 : 1.5)) nextWave(team)
   // The multiplier holds between waves, then drains, faster the higher it is
   if (busy && rush.mult > 1 && (rush.heat -= fade(dt, f)) <= 0) { setMult(rush.mult - 1); rush.heat = rush.mult > 1 ? .22 : 0 }

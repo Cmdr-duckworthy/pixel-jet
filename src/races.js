@@ -27,7 +27,7 @@ export function putBest(i, b) { if (bests[i] && bests[i].t <= b.t) return; bests
 export const time = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`
 const ROW = 7, last = new THREE.Vector3(), way = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion()
 let rec = [], ticks = 0, pop = 0, popped = null, crown = 0
-const row = f => rec.push(...f.pos.toArray().map(v => Math.round(v * 10)), ...f.q.toArray().map(v => Math.round(v * 500)))
+export const row = (f, to = rec) => to.push(...f.pos.toArray().map(v => Math.round(v * 10)), ...f.q.toArray().map(v => Math.round(v * 500)))
 
 // Rings: the next one bright, two more behind it dim, and the one just flown through swelling away
 const lit = tint => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: tint, fog: false }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor.a=.5; // ink outline') }; return m }
@@ -55,13 +55,13 @@ for (const t of BORES) {
 // The ghost: the same jet as a loose weave of cream pixels, flying the best run
 const veil = new THREE.MeshBasicMaterial({ color: 0xf3e4cf, fog: false }), ghosts = []
 veil.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'if(mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.)<.5)discard;') }
-function ghostOf(ride) { return ghosts[ride] ??= (() => { const m = jetModel(ride, true); m.o.traverse(o => { if (o.isMesh) { o.material = veil; o.castShadow = false } }); return m.o })() }
-function showGhost(b, t) {
-  const k = t / (DT * EVERY), i = Math.floor(k) * ROW, u = k % 1, o = b.o ?? ghostOf(b.ride), a = b.at; o.visible = i + ROW * 2 <= a.length; if (!o.visible) return
+export function ghostOf(ride, model = () => jetModel(ride, true)) { return ghosts[ride] ??= (() => { const m = model(); m.o.traverse(o => { if (o.isMesh) { o.material = veil; o.castShadow = false } }); return m.o })() }
+export function showGhost(b, t, gap = DT * EVERY) {
+  const k = t / gap, i = Math.floor(k) * ROW, u = k % 1, o = b.o ?? ghostOf(b.ride), a = b.at; o.visible = i + ROW * 2 <= a.length; if (!o.visible) return
   for (const [n, x] of ['x', 'y', 'z'].entries()) o.position[x] = (a[i + n] + (a[i + ROW + n] - a[i + n]) * u) / 10
   o.quaternion.copy(qa.fromArray(a, i + 3).normalize()).slerp(qb.fromArray(a, i + ROW + 3).normalize(), u)
 }
-const hide = () => { if (race.rival) race.rival.o.visible = false; for (const o of ghosts) if (o) o.visible = false }
+export const hide = () => { if (race.rival) race.rival.o.visible = false; for (const o of ghosts) if (o) o.visible = false }
 
 // Where to put the jet for a start: well before the first ring, facing it
 export function grid(i, slot = 0, back = 900) { const c = COURSES[i], n = c.n[0], p = c.p[0].clone().addScaledVector(n, -back); p.x -= n.z * slot * 28; p.z += n.x * slot * 28; p.y = Math.max(c.p[0].y, ground(p.x, p.z) + 60); return { p, heading: Math.atan2(n.x, -n.z) } }

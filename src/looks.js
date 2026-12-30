@@ -30,6 +30,7 @@ export const PAINTS = [ // base, pattern colour, accent (fins and tips), pattern
   { name: 'Halcyon Yellow', c: [0xf0bc42, 0xf0bc42, 0x343543], kind: 0, car: true },
   { name: 'Halcyon Orange', c: [0xe67a35, 0xe67a35, 0x343543], kind: 0, car: true },
   { name: 'Halcyon Teal', c: [0x2f9aa0, 0x2f9aa0, 0xe67a35], kind: 0, car: true },
+  { name: 'Early Bird', c: [0xf2a7a0, 0x5b4a86, 0xffe9a0], kind: 8, need: ['daily', 7], how: 'Do 7 daily challenges' },
 ]
 export const TRAILS = [ // colours one after another along the trail. fire: they follow its length instead
   { name: 'Vapour', c: [0xffffff] },
@@ -44,10 +45,13 @@ export const TRAILS = [ // colours one after another along the trail. fire: they
   { name: 'Neon', c: [0xff6fb0, 0x86f0a8], need: ['gap', 10], how: 'Fly between buildings 10 times' },
   { name: 'Royal', c: [0x7a5ab8, 0xf0b850], need: ['combo', 100000], how: 'Free flight: make a 100,000 point combo' },
   { name: 'Sunset', c: [0xffe9a0, 0xf08a70, 0xb0506a, 0x5a4a86], fire: true, need: ['points', 1000000], how: 'Score 1,000,000 points altogether' },
+  { name: 'Daybreak', c: [0xffd9a0, 0xf2a7a0, 0x9fc8f0], need: ['daily', 3], how: 'Do 3 daily challenges' },
 ]
 const count = k => saved.tally?.[k] ?? 0
 export const got = l => !l?.need || count(l.need[0]) >= l.need[1]
 export const progress = l => got(l) ? '' : l.need[1] > 1 && !['mult', 'wave', 'flee'].includes(l.need[0]) ? ` (${Math.min(count(l.need[0]), l.need[1]).toLocaleString('en')} of ${l.need[1].toLocaleString('en')})` : ''
+export const kindOf = l => PAINTS.includes(l) ? 'paint' : 'trail'
+export const nearest = () => [...PAINTS, ...TRAILS].filter(l => !got(l) && count(l.need[0])).map(l => ({ l, u: count(l.need[0]) / l.need[1] })).sort((a, b) => b.u - a.u)[0] // the next one to be earned, and how far along it is
 export const seat = { car: false } // in the Halcyon? It keeps a paint job of its own, and until one is picked it wears what the planes wear
 export const worn = (car = seat.car) => { const p = car ? saved.coat ?? saved.paint : saved.paint, l = PAINTS[p]; return [l && got(l) && (car || !l.car) ? p : 0, got(TRAILS[saved.trail]) ? saved.trail ?? 0 : 0] }
 let dirty = false
