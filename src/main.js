@@ -262,6 +262,7 @@ const padButtons = { // standard layout: bottom, right, left and top buttons, th
   11: () => ability() ? act('KeyH') : stepZoom(),
 }
 const CARD = { 0: () => fireCard(f), 1: shutCard, 14: () => turnCard(-1), 15: () => turnCard(1) }, ringing = () => quest.stage === 'ring' || phone.ring; setupCard(() => fireCard(f)); setupWarp(RIDES.find(r => r.f.spec.warp).model.o, RIDES[34].model.o); for (const r of RIDES) if (r.f.spec.orbit) setupShield(r)
+for (const r of RIDES) r.f.snout = r.model.nose
 const padHooks = { press: i => { if (tape.on) ({ 0: playTape, 1: closeTape, 9: closeTape, 2: keepFlight, 14: () => seekTape(tape.u - 2), 15: () => seekTape(tape.u + 2) })[i]?.(); else if (photo.on) [() => act('Space'), closePhoto][i === 9 ? 1 : i]?.(); else if (document.body.classList.contains('signals') && i > 0 && i < 4) wave([2, 3, 1].indexOf(i)); else if (card.on && !title && i in CARD && !(i === 14 && ringing())) CARD[i](); else if (!title) padButtons[i]?.() }, wake: () => { active = true; sfx.start() }, found: fx.say }
 const USED = ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyC', 'KeyV', 'KeyH', 'KeyJ', 'KeyR', 'KeyM', 'KeyT', 'KeyX', 'KeyZ', 'KeyP', 'KeyB', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6']
 addEventListener('keydown', e => {
@@ -552,7 +553,7 @@ setupChart({ ship: () => f, route: (w, who) => { menu.close(); openOffice('lend'
 function sendShip(star, w) {
   menu.close(); const kind = star ? 'settle' : 'convoy', at = { star, w }, { pay, who, rides, title } = JOBS[kind], own = career.on && rides.filter(r => career.data.own.includes(r) && !hired(r)); if (career.on) return flyJob({ kind, at, who, pay, title: title(at), ride: own.includes(career.data.at) ? career.data.at : own[0] })
   forget(); course(null); const k = known(w, star); k.beacon ??= stars.landing(star, w); career.sent = { kind, at }; race.home = -1
-  if (!star) { travel(0, 0); setRide(f.spec.orbit ? RIDES.indexOf(ride) : 14) } else if (f.spec.warp !== true || dead) setRide(14)
+  if (!star) { travel(0, 0); setRide(f.spec.orbit ? RIDES.indexOf(ride) : 14) } else if (![true, 'time'].includes(f.spec.warp) || dead) setRide(14)
   if (star && star === away.at && globe.i === w) { f.landed = false; jump.arrive({ id: star, i: w }) } // here already: from high up, or the ship has nowhere to come from
   offer(f, kind); quest.mark.plate = true; answer(f)
 }
@@ -960,7 +961,7 @@ const lowest = (x, z) => { // with the wheels down over water: just above the ca
 }
 const way = new THREE.Vector3(); let under = false, looping = false, sense = 0
 const clampT = v => THREE.MathUtils.clamp(v, .05, 1), aimed = new THREE.Vector3()
-let notch = 0
+let notch = 0, gear = 0
 const turrets = m => m.turret ? [m.o, m.turret, ...m.turret.children] : m.crew ? [m.o, m.crew.head, m.crew.gun] : [m.o]
 let height = 0 // the last mark passed on the way up
 function reach(y) { const n = y > 110000 ? 2 : y > 26000 ? 1 : y < 9000 ? 0 : Math.min(height, 1); if (n > height) { fx.say(['', 'EDGE OF SPACE', 'YOU ARE IN SPACE'][n]); sfx.fanfare() } height = n }
@@ -999,6 +1000,8 @@ export function step() {
   else if (dead) { dead -= DT; if (dead <= 0) { if (era.over) dead = .5; else if (!rush.on) begin(); else { dead = 1e9; if (!rush.coop) finish() } } if (dead > 1e8 && rush.coop) watch() }
   else { if (!f.tank) { fly(); if (!gun.on && !f.spec.rocket && !waiting()) collide()
     const n = Math.floor(f.throttle * 4 + .001); if (n !== notch) { if (pad.sliding || input.throttle) n >= 3 && notch < 3 ? (sfx.clunk(), fx.buzz(22)) : tick(); notch = n } } // detents, with a heavier one into the burner
+    const od = f.od | 0; if (od !== gear) { if (od > gear) { sfx.gate(od); fx.buzz([40 + od * 10, 50, 30], 1); fx.jolt(.5 + od * .2); punch(6 + od * 3); fx.say('OVERDRIVE MACH ' + od * 2) } else { sfx.clunk(); fx.buzz(18); fx.jolt(.15) }
+      document.getElementById('throttle').animate([{ transform: `translateY(${od > gear ? -12 - od * 2 : 7}px) scaleX(1.35)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,2.2,.4,1)' }); gear = od } // the lever itself bangs into the gate // one clunk for each step of overdrive
     if (parked()) { if (rush.on && !rush.coop && fx.player.hp < 100) rush.heat -= DT * .2; fx.repair(rush.on && f.tank ? DT * .4 : DT) } // in an endless run repairs cost the multiplier, and a tank can't just sit there
     if (!dead && fx.player.hp <= 0) f.spec.foot ? faint() : f.tank || f.spec.rocket || f.landed ? crash() : shotDown() }
   stepStorm(net.on ? Date.now() / 1000 : t, DT, f, detail.level, [

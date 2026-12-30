@@ -158,6 +158,8 @@ export const dry = () => hit({ vol: .22, dur: .04, f0: 2600, f1: 1400, type: 'ba
 export const ratchet = () => { hit({ vol: .5, dur: .035, f0: 4200, f1: 1800, type: 'bandpass', q: 3 }); hit({ vol: .3, dur: .05, f0: 900, f1: 400, type: 'bandpass', q: 4 }) }
 export const creak = k => { hit({ vol: .22 + .3 * k, dur: .3, f0: 190 + Math.random() * 90, f1: 120, type: 'bandpass', q: 14, attack: .05 }); hit({ vol: .2 * k, dur: .16, f0: 620, f1: 480, type: 'bandpass', q: 18, attack: .03, wait: .1 }) } // the frame, bending
 export const clunk = () => { hit({ vol: .65, dur: .13, f0: 1500, f1: 160, thump: 150 }); hit({ vol: .35, dur: .05, f0: 3600, f1: 2200, type: 'bandpass', q: 6 }) }
+// overdrive going into step n: the lever hits its gate, then the latch drops behind it. Higher and harder each step
+export const gate = n => { const k = 1 + n * .12; hit({ vol: 1.1, dur: .2, f0: 900 * k, f1: 70, thump: 70 + n * 12 }); hit({ vol: .7, dur: .06, f0: 4200 * k, f1: 1800, type: 'bandpass', q: 5 }); hit({ vol: .6, wait: .07, dur: .1, f0: 1600 * k, f1: 200, thump: 120 }) }
 export const chirp = () => { for (const [vol, wait] of [[.6, 0], [.45, .09]]) hit({ vol, wait, dur: .2, f0: 3400, f1: 1500, type: 'bandpass', q: 8, attack: .01 }) } // tyres that were standing still meet the runway
 export const foeGun = p => every('foeGun', .07) && hit({ p, vol: .4, dur: .09, f0: 2200, f1: 380, thump: 130, range: 300 })
 export const struck = () => hit({ vol: .8, dur: .2, f0: 2400, f1: 180, thump: 110 })

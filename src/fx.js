@@ -413,7 +413,7 @@ export function swapAmmo(dir) {
   sel = (sel + dir + AMMO.length) % AMMO.length; loaded = racks[sel]; reel.to += dir; reel.v += dir * 9; swapping = SWAP; sfx.ratchet(); jolt(.12); buzz(12)
 }
 export const swapTo = i => { const L = AMMO.length, d = (i - sel + L + (L >> 1)) % L - (L >> 1); if (i !== sel && AMMO[i]) swapAmmo(d || 1) }
-export const buzz = (p, s = .35) => { rumble(p * 4, Math.min(1, s * (detail.calm ? 1 : 1.15))); try { navigator.vibrate?.(p) } catch {} } // Android only; iPhones ignore it
+export const buzz = (p, s = .35) => { rumble((p[0] ?? p) * 4, Math.min(1, s * (detail.calm ? 1 : 1.15))); try { navigator.vibrate?.(p) } catch {} } // Android only; iPhones ignore it
 function stepReel(dt) {
   for (let i = 0; i < 2; i++) { reel.v += ((reel.to - reel.pos) * 420 - reel.v * 21) * dt / 2; reel.pos += reel.v * dt / 2 }
   if (swapping > 0 && (swapping -= dt) <= 0) { swapping = 0; sfx.clunk(); jolt(.22); buzz(28) }
@@ -579,7 +579,7 @@ export function stepTrail(o, look, f, on, cam = ear) { // a friend's: only made 
 }
 export function dropTrail(o) { for (const r of o.ribbons ?? []) { r.o.removeFromParent(); r.o.geometry.dispose(); r.o.material.dispose() } o.ribbons = null }
 function stepRibbons(f, alive, cam, ribbons, look, pull = alive && !f.landed && f.pos.y < 4e4 ? THREE.MathUtils.clamp(Math.max((Math.abs(f.g) - 1.7) / 3.5, (f.aoa - .09) / .14), 0, 1) : 0) {
-  const plain = look.name === 'Vapour', { high } = look, cols = tints(look), end = ribbons !== tip && !high && f.spec?.tip, still = high && look.wait; laid++
+  const plain = look.name === 'Vapour', { high } = look, cols = tints(look), swept = f.spec?.sweep, end = ribbons === tip ? f.snout : !high && (swept ? f.spec.tip.map((n, i) => n + (swept[i] - n) * (f.wings ?? 0)) : f.spec?.tip), still = high && look.wait; laid++ // swinging wings take their tips with them
   if (end) ribbons.forEach((r, i) => r.at.set(i ? end[0] : -end[0], end[1], end[2]))
   for (const r of ribbons) {
     const LEN = r.pts.length, head = still ? r.pts[0] : r.pts.pop(); if (!still) r.pts.unshift(head)

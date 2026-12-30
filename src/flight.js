@@ -1,3 +1,4 @@
+const MACH = 222 // as in sonic.js, which needs a page to load
 import { Vector3, Quaternion, Matrix4, Euler } from 'three'
 import { CARRIER, deck, deckNear } from './height.js'
 import { MOON, aloft } from './lunar.js'
@@ -101,7 +102,7 @@ export class Flight {
     this.q.setFromAxisAngle(axis.set(0, 1, 0), -heading)
     this.vel.set(0, 0, -140 * this.spec.slow).applyQuaternion(this.q)
     this.flat = this.q.clone(); this.was = this.q.clone() // coast(): the way it points, without the lean, and how it was left
-    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, whirl: 0, sr: 0, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, sit: false, slowly: false, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, armed: 0, flip: 0, loose: 0, strain: 0, spun: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity, fold: undefined, wings: this.spec.fold ? 0 : undefined })
+    Object.assign(this, { throttle: 0.55, pr: 0, rr: 0, yr: 0, g: 1, aoa: 0, bank: 0, edge: 0, stalled: false, barrel: 0, barrelDir: 1, speed: 140 * this.spec.slow, whirl: 0, sr: 0, gear: 0, wheels: false, landed: false, away: 0, hover: !!this.spec.heli, sit: false, slowly: false, fan: +!!this.spec.heli, rise: 0, cut: 0, lever: 0, od: 0, rush: 0, gate: false, held: 0, armed: 0, flip: 0, loose: 0, strain: 0, spun: 0, shut: false, kick: 0, space: false, retro: 0, sink: 0, sx: 0, sy: 0, limit: Infinity, fold: undefined, wings: this.spec.fold ? 0 : undefined })
   }
   // Struck by lightning: the engine is dead for a few seconds, then picks up from wherever the lever is by then
   strike(seconds) { this.lever = this.throttle; this.cut = seconds; this.throttle = 0 }
@@ -203,12 +204,23 @@ export class Flight {
     Object.assign(this, { speed: v, g: 1, aoa: 0, stalled: false, edge: 0, armed: 0, flip: 0, loose: 0, shut: false })
   }
   // pitch +1 = nose up, roll +1 = right, yaw +1 = right. load: with no pitch, how many g to pull along the jet's own up
-  step({ pitch, roll, yaw, throttle, load: want, steer }) {
+  step(input) { this.fly(input); if (this.spec.wild) this.boost(input.throttle) }
+  // Overdrive: past the top of the throttle, and hard to do by accident. At full, let go, then push all the way again and hold. od: which clunk it is in, 1 to 4: Mach 2, 4, 6 and 8 at any height
+  boost(throttle) {
+    if (this.throttle < .999 || this.landed || this.cut > 0) { this.gate = false; this.held = 0; this.od = 0 }
+    else if (throttle <= .05) { this.gate = true; this.held = 0 }
+    else if (throttle > .9 && this.gate && this.od < 4 && (this.held += DT) > .5) { this.od++; this.held = -.25 }
+    const want = this.od > 0 ? Math.min(2 * MACH * this.od, this.space ? this.limit ?? Infinity : Infinity) : 0
+    this.rush = Math.max(0, (this.rush ?? 0) + clamp(want - (this.rush || this.speed), -700 * DT, 700 * DT)); if (!want && this.rush < 300 || this.landed) this.rush = 0
+    if (!this.rush) return
+    const v = Math.max(this.vel.length(), this.rush); f.set(0, 0, -1).applyQuaternion(this.q); this.vel.normalize().lerp(f, 1 - Math.exp(-4 * DT)).setLength(v); this.speed = v // it goes where the nose points
+  }
+  fly({ pitch, roll, yaw, throttle, load: want, steer }) {
     const { poise: before, hold: kept } = this; this.poise = this.hold = null
     if (this.spec.hop && !this.leap && this.throttle < .05 && throttle <= 0 && !(this.away > 0) && (this.pos.y < EDGE || aloft(this.pos.y) && this.pos.y < MOON + 3500)) this.leap = this.falls = true // no wings: with the engine shut there is nothing to hold it up
     if (this.leap) return this.spring({ roll, yaw, throttle, steer }); this.crouch *= .9
     if (this.hovering) return this.float({ pitch, roll, yaw, throttle })
-    if (this.spec.car && this.speed < (this.slowly ? 75 : 60)) { this.slowly = true; return this.hang({ pitch, roll, yaw, throttle }) } this.slowly = false
+    if (this.spec.car && this.speed < (this.slowly ? 75 : 60) && !(this.spec.orbit && this.pos.y > EDGE)) { this.slowly = true; return this.hang({ pitch, roll, yaw, throttle }) } this.slowly = false
     if (this.spec.orbit && (this.pos.y > EDGE || this.spec.any)) return this.coast({ pitch, roll, yaw, throttle, steer })
     this.space = false; this.retro = 0
     this.fan = Math.max(0, this.fan - DT); this.power(throttle)

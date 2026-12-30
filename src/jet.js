@@ -706,8 +706,10 @@ const LONGER = new THREE.Vector3(1.25, 1.25, 2.1)
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
   const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : makeMat(0xffffff), { body, surf, pylons, flames: F, swing = 0, low = -.03, prop: P = [], rotors = [], crew } = SHAPES[kind](m), props = [P].flat(), o = new THREE.Group()
   const flames = F.map(([x, z, k, wide = 1, tall = 1, y = low]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), JETS[kind].plum ? plumMat : flameMat); o.position.set(x, y, z); o.userData.y = y; return o })
-  o.add(body.mesh(m), ...surf.map(s => s.m), ...flames, ...props.map(p => p.m), ...rotors.map(r => r.m), ...crew ? [crew.head] : [], ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
+  const hull = body.mesh(m); o.add(hull, ...surf.map(s => s.m), ...flames, ...props.map(p => p.m), ...rotors.map(r => r.m), ...crew ? [crew.head] : [], ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
   const sums = o.updateMatrixWorld; o.updateMatrixWorld = function (force) { if (this.visible) sums.call(this, force) } // sixty planes nobody sees cost nothing
+  const nose = [.15, 0, 0], at = hull.geometry.attributes.position
+  for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i)) < .6 && at.getZ(i) < nose[2]) { nose[1] = at.getY(i); nose[2] = at.getZ(i) } // the nose's own vortices start here
   const brakes = JETS[kind].orbit ? [-1, 1].map(s => { const l = new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 8).scale(1, 1, 7).translate(0, 0, 1.6), ionMat); l.position.set(s * .32, -.08, JETS[kind].bow ?? -7.7); l.rotation.y = Math.PI + s * -.22; l.visible = false; return l }) : [] // fire forwards out of the nose
   if (brakes.length) o.add(...brakes)
   const rails = [2, 5, 1, 4, 0, 3].map(i => pylons[i]) // launch order alternates wings, outermost first
@@ -748,5 +750,5 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     if (mist) { const u = mist.material.uniforms, to = vapour(f); u.k.value += (to - u.k.value) * (to > u.k.value ? .2 : .07); u.t.value = t % 100; mist.visible = u.k.value > .02 }
   }
   for (const m of pylons) m.userData.arm = true
-  return primed({ o, pose, crew, park, stand, rails: rails.map(m => m.home), material: m }, ...TONES[kind])
+  return primed({ o, pose, crew, park, nose, stand, rails: rails.map(m => m.home), material: m }, ...TONES[kind])
 }

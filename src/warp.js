@@ -13,12 +13,13 @@ import { fuel } from './yard.js'
 import { career } from './career.js'
 import { nameOf, been } from './scan.js'
 import { hudParts, text, line, px, disc, safe, toScreen, scale } from './hud.js'
-import { say, jolt, buzz, spark } from './fx.js'
+import { say, jolt, buzz, spark, fire } from './fx.js'
 import * as sfx from './audio.js'
 
 const SPIN = 2.6, WAY = 5, SHUT = .8, IN = 2.4, WIDE = Math.cos(.2), { smoothstep, clamp } = THREE.MathUtils // seconds to spin up, on the way, for the stars to close round, and to come in at the other end. WIDE: how well it has to point
 export const warp = { to: null, stage: 0, t: 0, spin: 0, out: 0, off: 1, moved: false, held: false, ready: false, seat: false, get lined() { return warp.off > WIDE } } // to: { id, i } the star and which of its worlds, 0 for our station. stage 1: the stars are wrapped round. spin: how far the rings are up, 0 to 1. out: how far they are folded out. off: how well the nose points at it. ready: high enough for the rings. held: just arrived, with the throttle still open, see stepBurn(). seat: seen from the cockpit. They only come out while a jump charges up or is on
-export const SHORT = .9, crude = f => f.spec.warp === 'short', hasDrive = f => !!f.spec.warp && (crude(f) || !career.on || career.data.drive > 3) // SHORT: how far a crude engine jumps, in cells. The rings do TANK
+export const SHORT = .9, crude = f => f.spec.warp === 'short', timey = f => f.spec.warp === 'time', // timey: no rings, the car arcs blue and punches through, leaving two lines of fire
+   hasDrive = f => !!f.spec.warp && (crude(f) || timey(f) || !career.on || career.data.drive > 3) // SHORT: how far a crude engine jumps, in cells. The rings do TANK
 export const within = (f, id) => id === sky.at || (crude(f) ? apart(sky.at, id) <= SHORT : been(id) || apart(sky.at, id) <= TANK * fuel())
 export const course = (id, i = 1) => { warp.to = id === null ? null : { id, i } }
 export const label = ({ id, i }) => id === sky.at && id ? nameOf(i) : id ? star(id).name : i ? nameOf(i) : 'HOME'
@@ -34,19 +35,20 @@ let hum = 0
 export const foldWarp = dt => { warp.out = Math.max(0, warp.out - dt / 1.5) } // every tick, whatever else is going on, so they can never be left standing out
 export function stepWarp(dt, f, alive, go) {
   const w = warp, mine = alive && hasDrive(f), held = f.throttle >= (w.stage ? .6 : .95); w.ready = mine && clear(f) && !(w.to && !w.stage && !within(f, w.to.id)); if (w.to) w.off = nose.set(0, 0, -1).applyQuaternion(f.q).dot(heading())
-  const on = !w.stage && !!w.to && w.ready && held && w.lined, rough = crude(f), open = mine && !rough && (w.stage || on); if (open) w.out = Math.min(1, w.out + dt / 2.4 + dt / 1.5); if (!mine) { w.stage = w.spin = 0; return false }
+  const on = !w.stage && !!w.to && w.ready && held && w.lined, rough = crude(f), time = timey(f), open = mine && !rough && !time && (w.stage || on); if (open) w.out = Math.min(1, w.out + dt / 2.4 + dt / 1.5); if (!mine) { w.stage = w.spin = 0; return false }
   if (planet.dark && !w.stage) f.pos.y = MOON + 26000 // nothing is near, so nothing moves
   if (!w.to) { w.spin = Math.max(0, w.spin - dt); return false }
   if (!w.stage) {
-    const was = w.spin; w.spin = clamp(w.spin + (on ? dt / (rough ? 1.7 : SPIN) : -dt), 0, 1); if (on) { jolt(w.spin * (rough ? .7 : .3)); if (rough) { f.kick = .1; for (let i = 0; i < 3; i++) { a.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(16); spark(f.pos.x + a.x, f.pos.y + a.y, f.pos.z + a.z, f.vel.x - a.x * 3.4, f.vel.y - a.y * 3.4, f.vel.z - a.z * 3.4, { size: .5 + w.spin * .6, life: .26, color: i ? 0xffc860 : 0xe89aae, spin: 0 }) } } if ((hum -= dt) <= 0) { hum = .2; sfx.beep(90 * 2 ** (w.spin * 2.6), .24, .05 + w.spin * .05) } } else if (was && !w.spin) sfx.drain()
-    if (w.spin < 1 || !rough && w.out < 1) return false
+    const was = w.spin; w.spin = clamp(w.spin + (on ? dt / (rough ? 1.7 : SPIN) : -dt), 0, 1); if (on) { jolt(w.spin * (rough ? .7 : .3)); if (time) { for (let i = 0; i < 2 + w.spin * 8; i++) { a.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(3 + Math.random() * 3); spark(f.pos.x + a.x, f.pos.y + a.y, f.pos.z + a.z, f.vel.x, f.vel.y, f.vel.z, { size: .25 + w.spin * .5, life: .1, color: i % 3 ? 0x9fdcff : 0xfffdf5, spin: 0 }) } } if (rough) { f.kick = .1; for (let i = 0; i < 3; i++) { a.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(16); spark(f.pos.x + a.x, f.pos.y + a.y, f.pos.z + a.z, f.vel.x - a.x * 3.4, f.vel.y - a.y * 3.4, f.vel.z - a.z * 3.4, { size: .5 + w.spin * .6, life: .26, color: i ? 0xffc860 : 0xe89aae, spin: 0 }) } } if ((hum -= dt) <= 0) { hum = .2; sfx.beep(90 * 2 ** (w.spin * 2.6), .24, .05 + w.spin * .05) } } else if (was && !w.spin) sfx.drain()
+    if (w.spin < 1 || !rough && !time && w.out < 1) return false
     w.stage = 1; w.t = 0; w.moved = false; sfx.ignite(); sfx.whoosh(); jolt(1); buzz(160, 1); say(label(w.to))
+    if (time) { nose.set(0, 0, -1).applyQuaternion(f.q); a.set(1, 0, 0).applyQuaternion(f.q); for (let i = 1; i < 28; i++) for (const s of [-1.6, 1.6]) { q.copy(f.pos).addScaledVector(a, s).addScaledVector(nose, 8 - i * 2.2); fire(q.x, q.y - .5, q.z, .3, 1.8, .5 + i * .03) } sfx.ignite(); buzz(90, 3) } // the two lines it leaves behind
   }
   w.t += dt; f.space = true; f.retro = 0; f.kick = Math.max(0, f.kick - dt); f.vel.copy(nose).multiplyScalar(1); f.speed = 0; jolt(rough ? .22 : .06)
   if (!w.moved && w.t > SHUT) { w.moved = true; go.dark() }
   if (!held && w.t < WAY - IN) { w.stage = 0; w.spin = .4; if (!w.moved) go.dark(); say('BETWEEN THE STARS'); sfx.drain(); buzz(60); return true } // let go early: out in the dark, free to try again
   if (w.t > WAY - IN && planet.dark) { go.arrive(w.to); come(f, WAY - w.t) }
-  if (w.t > WAY) { w.stage = w.spin = 0; w.to = null; sfx.fanfare(); buzz(60, 1) }
+  if (w.t > WAY) { if (time) { for (let i = 0; i < 70; i++) { a.set(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize().multiplyScalar(30 + Math.random() * 30); spark(f.pos.x, f.pos.y, f.pos.z, f.vel.x + a.x, f.vel.y + a.y, f.vel.z + a.z, { size: .7, life: .6, color: i % 3 ? 0x9fdcff : 0xfffdf5, spin: 0 }) } jolt(1); sfx.whoosh() } w.stage = w.spin = 0; w.to = null; sfx.fanfare(); buzz(60, 1) }
   return true
 }
 
@@ -88,7 +90,7 @@ function spread(out) {
 }
 function pose(f) {
   const out = warp.out, fan = f.ride === SHRIKE, on = out > 0 && !fan; blades.visible = edges.visible = out > 0 && fan; if (blades.visible) spread(out); { const o = fan ? fanned : ringed; if (bubble.parent !== o) o.add(bubble) }
-  links.visible = legs.visible = lights.visible = on; bubble.visible = warp.spin > .55 || !!warp.stage; if (!on) return
+  links.visible = legs.visible = lights.visible = on; bubble.visible = !timey(f) && (warp.spin > .55 || !!warp.stage); if (!on) return
   const swing = ease(clamp(out / .45, 0, 1)) * Math.PI / 2, fold = clamp((out - .38) / .62, 0, 1), L = 2.4 + (R - 2.4) * ease(clamp((out - .12) / .4, 0, 1)), fat = .16 + .74 * ease(fold); let n = 0, l = 0
   for (const z of [-2.5, 2.1]) for (let i = 0; i < ARMS; i++) {
     const g = (i + .5) / ARMS * Math.PI * 2, c = Math.cos(g), s = Math.sin(g), back = z < 0 ? 1 : -1; e1.set(c * Math.sin(swing), s * Math.sin(swing), back * Math.cos(swing)); e2.set(-s, c, 0); e3.crossVectors(e1, e2)
@@ -113,11 +115,11 @@ const veil = new THREE.Mesh(new THREE.SphereGeometry(1400, 32, 20), new THREE.Sh
     for(int i=0;i<2;i++){float w=i<1?170.:90.,s=floor(az*w),h=hs(vec2(s,float(i)*7.+3.)),v=e*(1.1+h*.9)-t*(1.1+h)+h*9.,f=fract(v),len=mix(.05,.7,smoothstep(.4,2.8,e));
       if(hs(vec2(s,floor(v)))>.45&&f<len&&abs(fract(az*w)-.5)<mix(.34,.2,smoothstep(.5,3.,e)))q=e<1.5?(h>.5?hex(0xfffdf5):hex(0xbfffe0)):e<2.5?hex(0xcbe8ff):h>.5?hex(0xe07060):hex(0x9a3a4a);}
     float glow=smoothstep(.24,.03,g);if(bayer(gl_FragCoord.xy)<glow)q=g<.05?hex(0xfffdf5):raw>.5?hex(0xffc860):hex(0x86f0a8);
-    if(raw>.5&&g>=.05)q=q.r+q.g+q.b<.1?hex(0x241226):g>.4&&hs(vec2(floor(az*70.),floor(t*24.)))>.93?hex(0xfffdf5):q.b>q.r*1.2?hex(0xe89aae):hex(0xf0a050);if(abs(g-k*3.3)<.05&&k<1.)q=hex(0x7fe8ff);gl_FragColor=vec4(q,1.);}` }))
+    if(raw>.5&&raw<1.5&&g>=.05)q=q.r+q.g+q.b<.1?hex(0x241226):g>.4&&hs(vec2(floor(az*70.),floor(t*24.)))>.93?hex(0xfffdf5):q.b>q.r*1.2?hex(0xe89aae):hex(0xf0a050);if(raw>1.5){float z=fract(1.2/(g+.08)-t*4.),j=vn(vec2(az*40.,g*9.-t*11.));q=g<.12?hex(0xfffdf5):z<.14+j*.1?hex(0x9fdcff):abs(vn(vec2(az*24.+floor(t*18.)*7.,g*4.))-.5)<.025?hex(0xfffdf5):mix(hex(0x0b0a16),hex(0x2a4a9a),step(.6,j));}if(abs(g-k*3.3)<.05&&k<1.)q=hex(0x7fe8ff);gl_FragColor=vec4(q,1.);}` }))
 veil.frustumCulled = false; veil.visible = false; veil.renderOrder = 1; scene.add(veil)
 export function showWarp(f, now, shown) {
   const w = warp; run.t.value = now * (.4 + w.spin * 3) % 60; run.k.value = w.stage ? 1 : w.spin; pose(f); veil.visible = shown && !!w.stage; if (!veil.visible) return
-  round.t.value = w.t; round.raw.value = +crude(f); round.k.value = Math.min(1, smoothstep(w.t, 0, SHUT), 1 - smoothstep(w.t, WAY - IN + .15, WAY - IN + .15 + SHUT)); round.ahead.value.set(0, 0, -1).applyQuaternion(f.q); round.side.value.set(1, 0, 0).applyQuaternion(f.q); veil.position.copy(camera.position)
+  round.t.value = w.t; round.raw.value = timey(f) ? 2 : +crude(f); round.k.value = Math.min(1, smoothstep(w.t, 0, SHUT), 1 - smoothstep(w.t, WAY - IN + .15, WAY - IN + .15 + SHUT)); round.ahead.value.set(0, 0, -1).applyQuaternion(f.q); round.side.value.set(1, 0, 0).applyQuaternion(f.q); veil.position.copy(camera.position)
 }
 
 // Where to point, and how far the rings are up. No words but the name: a ring that fills says the rest
