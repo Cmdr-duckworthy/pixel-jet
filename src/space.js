@@ -60,22 +60,29 @@ export function showDust(f, on, eye, scene) {
   for (let i = 0, k = 0; i < MOTES * 3; i += 3) { const x = wrap(motes[i], eye.x), y = wrap(motes[i + 1], eye.y), z = wrap(motes[i + 2], eye.z); a[k++] = x; a[k++] = y; a[k++] = z; a[k++] = x - vx * l; a[k++] = y - vy * l; a[k++] = z - vz * l }
   dust.position.copy(eye); p.needsUpdate = true
 }
-// The car is short, square and blunt, so it has a sheath of its own: same length of numbers, scaled down onto it
-const shell = car => { const g = new THREE.SphereGeometry(1, 20, 14), p = g.attributes.position, sq = v => car ? Math.sign(v) * Math.abs(v) ** .6 : v
-  for (let i = 0; i < p.count; i++) { const z = p.getZ(i), u = (z + 1) / 2, w = (car ? Math.min(1, u * 4) ** .35 * (1 - .35 * u) : Math.sqrt(u)) * (z > 0 && !car ? 1.15 : 1), l = Math.hypot(p.getX(i), p.getY(i)) || 1; p.setXYZ(i, sq(p.getX(i) / l) * w * 4.4, sq(p.getY(i) / l) * w * 1.7, -8.4 + u * 20) }
-  return g
+// The car is no shape for a sheath. Its glow is its own body, drawn a little bigger and before it, so only the rim round it shows, from every side
+let sheath = null, halo = null, hotness = 0
+const rim = (NOISE, clock, grow, thick) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { k: clock.k, t: clock.t, grow: { value: grow }, thick: { value: thick } },
+  vertexShader: 'uniform float grow;varying vec3 p;void main(){p=position;float m=mix(-.2,.35,smoothstep(-3.5,0.,p.z));vec3 q=p+vec3(p.x*.13,(p.y-m)*.28,p.z*.05-.2*smoothstep(0.,-3.,p.z))*grow;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}',
+  fragmentShader: `uniform float k,t,thick;varying vec3 p;${NOISE}\nvoid main(){float u=clamp((p.z+3.6)/7.2,0.,1.),n=vn(vec2(p.x*3.+p.y*4.+9.,p.z*1.2-t*30.)),h=k*(1.3-u*.75)*(.5+n);if(bayer(gl_FragCoord.xy)>h*thick)discard;gl_FragColor=vec4(h>.95?hex(0xfffdf5):h>.7?hex(0xffe9a0):h>.45?hex(0xf08a50):hex(0xd9542f),1.);}` })
+function carGlow(dt, o, hot, NOISE) {
+  if (!halo) { if (!hot) return 0
+    const clock = { k: { value: 0 }, t: { value: 0 } }; halo = { clock, parts: [[1, 1], [2.2, .4]].map(([grow, thick]) => { const m = new THREE.Mesh(o.children[0].geometry, rim(NOISE, clock, grow, thick)); m.renderOrder = -1; m.frustumCulled = false; m.userData.gear = true; return m }) } }
+  const { k, t } = halo.clock; k.value += (hot - k.value) * Math.min(1, dt * 3); t.value = (t.value + dt) % 100
+  for (const m of halo.parts) { if (m.parent !== o) { o.add(m); m.geometry = o.children[0].geometry } m.visible = k.value > .03 }
+  return k.value > .03 ? k.value : 0
 }
-let sheath = null, shells
 export function stepGlow(dt, f, o, NOISE) { // o: the plane's model. Returns how hot it is, 0 to 1
   const hot = o ? heatOf(f) : 0
+  if (f.spec.car) { if (sheath) sheath.visible = false; return o ? carGlow(dt, o, hot, NOISE) : 0 }
+  if (halo) for (const m of halo.parts) m.visible = false
   if (!sheath) { if (!hot) return 0
-    shells = [shell(false), shell(true)]
-    sheath = new THREE.Mesh(shells[0], new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { k: { value: 0 }, t: { value: 0 } },
+    const g = new THREE.SphereGeometry(1, 20, 14), p = g.attributes.position
+    for (let i = 0; i < p.count; i++) { const z = p.getZ(i), u = (z + 1) / 2, w = Math.sqrt(u) * (z > 0 ? 1.15 : 1); const l = Math.hypot(p.getX(i), p.getY(i)) || 1; p.setXYZ(i, p.getX(i) / l * w * 4.4, p.getY(i) / l * w * 1.7, -8.4 + u * 20) }
+    sheath = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { k: { value: 0 }, t: { value: 0 } },
       vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',
       fragmentShader: `uniform float k,t;varying vec3 p;${NOISE}\nvoid main(){float u=(p.z+8.4)/20.,a=atan(p.y*3.,p.x),n=vn(vec2(a*3.+9.,p.z*.35-t*26.))*.6+vn(vec2(a*9.,p.z*1.1-t*47.))*.4,h=k*(1.5-u*1.45)*(.3+n);if(bayer(gl_FragCoord.xy)>h*.62)discard;gl_FragColor=vec4(h>.72?hex(0xfffdf5):h>.5?hex(0xffe9a0):h>.3?hex(0xf08a50):hex(0xd9542f),1.);}` }))
     sheath.frustumCulled = false; sheath.renderOrder = 3 }
   const u = sheath.material.uniforms; u.k.value += (hot - u.k.value) * Math.min(1, dt * 3); u.t.value = (u.t.value + dt) % 100
-  if (o && sheath.parent !== o) o.add(sheath)
-  const car = !!f.spec.car; sheath.geometry = shells[+car]; sheath.scale.set(car ? .48 : 1, car ? .72 : 1, car ? .52 : 1); sheath.position.set(0, car ? .3 : 0, car ? .2 : 0)
-  sheath.visible = !!o && u.k.value > .03; return sheath.visible ? u.k.value : 0
+  if (o && sheath.parent !== o) o.add(sheath); sheath.visible = !!o && u.k.value > .03; return sheath.visible ? u.k.value : 0
 }
