@@ -22,7 +22,7 @@ const nose = await burn(1), tail = await burn(-1); ok('nose to the sun it burns 
 await g(() => { up(); for (let i = 0; i < 200; i++) { face(1); game.step() } }); await shot('storm-nose')
 ok('it is over on the ground', await g(() => { game.gale.hold = null; game.gale.t = 20; game.begin(); run(5); return !game.gale.k && !game.grit.value.y }))
 // Breakers
-await g(() => { up(); quietly(); game.f.throttle = 1; run(200); game.breakers.wait = 0 }); const fast = await g(() => game.f.speed)
+await g(() => { up(); quietly(); game.f.throttle = 1; run(200); game.tempo.quiet = 0; game.breakers.wait = 0 }); const fast = await g(() => game.f.speed)
 const hook = await g(() => { let n = 0; while (!game.breakers.held && n < 1800) { run(1, true); n++ } run(60, true); return [n, game.breakers.held, game.fx.foes.length] }); ok('a cable is the first anybody hears of them', hook[0] < 1200 && hook[1] > 0 && hook[2] === hook[1], hook)
 const slow = await g(() => { run(500, true); return [Math.round(game.f.speed), game.breakers.held] }); ok('cables hold it back', slow[0] < 700 && fast > 2000, [fast, slow]); await shot('hooked')
 const saw = await g(() => { run(300, true); game.fx.player.hp = 100; run(240); return hp() }); ok('then they start to saw, and there is time to do something about it', saw < 97 && saw > 60, saw); await shot('saw')

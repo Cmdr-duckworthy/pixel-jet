@@ -5,6 +5,7 @@ import { MOON, aloft, lunar, under } from './lunar.js'
 import { world } from './worlds.js'
 import { stuff } from './planet.js'
 import { foes, hurt, explode, bang, puff, spark, say, jolt } from './fx.js'
+import { tempo } from './tempo.js'
 import * as sfx from './audio.js'
 
 const MOST = 24, R = n => (Math.random() - .5) * n, V = () => new THREE.Vector3()
@@ -23,7 +24,7 @@ export function shower(f) { // one more, somewhere ahead of the plane
 export function stepMeteors(dt, f, alive) {
   const here = world.i && !world.card.gas && !under(f.pos.y) && aloft(f.pos.y) && (meteors.high || f.pos.y - MOON < 4000); if (!here) { if (mesh.visible || meteors.left) clearMeteors(); return }
   if (meteors.left > 0) { if ((meteors.left -= dt) <= 0) meteors.wait = 100 + Math.random() * 140; else if ((meteors.n -= dt) <= 0) { meteors.n = .9 + Math.random() * 1.4; shower(f) } }
-  else if (alive && !f.landed && !meteors.high && (meteors.wait -= dt) <= 0) { meteors.left = 24; meteors.n = 0; say('METEORS'); sfx.beep(330, .4, .08) }
+  else if (alive && !f.landed && !meteors.high && tempo.free && (meteors.wait -= dt) <= 0) { meteors.left = 24; meteors.n = 0; say('METEORS'); sfx.beep(330, .4, .08) }
   for (const m of pile) {
     if (!m.on) continue; m.p.addScaledVector(m.v, dt); m.a += dt * 2; const r = m.big ? 7 : 3
     if (Math.random() < (m.big ? .9 : .5)) puff(m.p.x + R(r), m.p.y + R(r), m.p.z + R(r), m.big ? 7 : 3.4, m.big ? 2.4 : 1.2, Math.random() < .5 ? 0xe8b050 : 0xd9542f)

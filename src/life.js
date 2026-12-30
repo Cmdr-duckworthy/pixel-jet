@@ -6,6 +6,7 @@ import { Build, makeMat } from './jet.js'
 import { CITY, CITIES, CARRIER as C, cityAt, height, hash, clamp } from './height.js'
 import { POSTS, HALF, TRACKS, WAGONS, TRAINS, STATION, STOPS, at, slope, wagon, loose, armour, railNear, atStation } from './rail.js'
 import { pointsNear, clear } from './roads.js'
+import { STRETCH, dress, spanAt } from './spans.js'
 
 const TAU = Math.PI * 2, INK = 0x303048
 export const box = (b, x, y, z, w, h, l, top, side = top) => { // x, z: middle, y: underside
@@ -16,7 +17,7 @@ export const box = (b, x, y, z, w, h, l, top, side = top) => { // x, z: middle, 
 }
 export const paint = makeMat(0xffffff), copies = makeMat(0xffffff) // copies: the same for instanced meshes, always with a colour each, so neither ever changes shader
 paint.onBeforeCompile = copies.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', 'if(length(vFogP)<800.)gl_FragColor.a=.5; // far off the ink outline would show through the haze') }
-const glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), lamps = []
+const glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), lining = glow.clone(), lamps = []
 export const many = (b, n, m = paint) => { const o = new THREE.InstancedMesh(b.mesh().geometry, m === paint ? copies : m, n); o.frustumCulled = o.matrixAutoUpdate = false; if (o.castShadow = m === paint) { o.customDepthMaterial = DEEP; o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3) } scene.add(o); if (m === glow) lamps.push(o); return o }
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0)
 export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is north
@@ -49,7 +50,7 @@ export const PAINT = [0xf4f1e4, 0xd9482f, 0x4d7792, 0xe0a85c, 0x7d7b85, 0xf0b850
 for (let i = 0; i < CARS; i++) cars.setColorAt(i, PAINT[hash(i, 3, 93) * 6 | 0])
 
 // Trains between the big cities, on a viaduct with a track each way. It is built in stretches, as they come into sight
-const STRETCH = 24, SEEN = 2900, stretches = Array.from({ length: Math.ceil(POSTS / STRETCH) }, (_, n) => ({ n, o: null, p: at(n * STRETCH + STRETCH / 2) }))
+const SEEN = 2900, stretches = Array.from({ length: Math.ceil(POSTS / STRETCH) }, (_, n) => ({ n, o: null, p: at(n * STRETCH + STRETCH / 2) }))
 function viaduct({ n }) {
   const b = new Build()
   for (let i = n * STRETCH; i < Math.min(POSTS, (n + 1) * STRETCH); i++) {
@@ -60,7 +61,7 @@ function viaduct({ n }) {
     if (i % 2 || clear(pointsNear(Math.floor(p[0] / 480), Math.floor(p[2] / 480)), p[0], p[2]) < 17) continue // no pillar on a road
     const g = Math.max(height(p[0], p[2]), -30); box(b, p[0], g - 14, p[2], 6, y - g + 11, 6, 0xa89aa8)
   }
-  const o = b.mesh(paint); o.matrixAutoUpdate = false; scene.add(o); return o
+  const inner = dress(n, b), o = b.mesh(paint); o.matrixAutoUpdate = false; if (inner) { const i = inner.mesh(lining); i.matrixAutoUpdate = false; o.add(i) } scene.add(o); return o
 }
 { // a platform and a roof on both sides
   const b = new Build(), e = new Build(), l = STATION * 48 - 6
@@ -158,7 +159,7 @@ export function lifeAt(x, y, z) {
   for (const o of life.things) if (Math.abs(x - o.x) < o.w && Math.abs(z - o.z) < o.w && y > o.y && y < o.y + o.h && Math.hypot(x - o.x, z - o.z) < o.w) return o
   if (y > 200) return null
   if (x > 1500) { const w = y < 62 && life.fleet.at(x, y, z); if (w) return w; if (z < -6000) return life.odd(x, y, z); if (y < 26) for (let i = 0; i < SHIPS.length; i++) { const e = solids[i]; if (e.on && y < e.y1 && Math.abs(x - e.x) < 70 && Math.abs(z - e.z) < 70 && !reach(e, x, z)) return e } return null }
-  const r = railNear(x, z); if (!r || r.d > 16) return null
+  const r = railNear(x, z), s = r && spanAt(r, y); if (s) return s; if (!r || r.d > 16) return null
   if (y > r.y - 3 && y < r.y + 1 && r.d < HALF || r.d > HALF && r.d < 15.5 && y > r.y - 3 && y < r.y + 9.8 && atStation(r.i)) return { kind: 'track' }
   for (let i = SHIPS.length; i < solids.length; i++) { const e = solids[i]; if (e.on && y > e.y && y < e.y + e.y1 && !reach(e, x, z)) return e }
   return null

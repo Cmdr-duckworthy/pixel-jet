@@ -12,13 +12,16 @@ import { spawn, spawnTank } from './foes.js'
 import { heat } from './heat.js'
 import { escort, runaway, blaze } from './missions.js'
 import { duel } from './rival.js'
+import { thief } from './thief.js'
+import { tempo } from './tempo.js'
 import { rooftop, flood, overboard, ruins } from './winch.js'
 import { explode, puff, fire, buzz, jolt, hooks } from './fx.js'
 import * as sfx from './audio.js'
 
 const NAMES = ['FERNWICK', 'OAKHOLLOW', 'MAPLETON', 'EMBERLY', 'REDCOMBE', 'ASHFORD', 'BRACKEN', 'THISTLEBY', 'LOWMOOR', 'AMBERDALE', 'HAZELTON', 'WINDLEY', 'CINDERTON', 'LARKFIELD']
 export const nameOf = (x, z) => NAMES[Math.floor(hash(Math.floor((x + 45) / SIZE), Math.floor((z + 45) / SIZE), 75) * NAMES.length)]
-export const JOBS = { escort, runaway, blaze, duel, rooftop, flood, overboard, ruins } // harrow.js adds its own
+export const JOBS = { escort, runaway, thief, blaze, duel, rooftop, flood, overboard, ruins } // harrow.js adds its own
+export const FIGHTS = ['attack', 'escort', 'runaway', 'thief', 'duel']
 const RING = 30, LIMIT = { attack: 150, parcel: 150, wreck: 240, sea: 180 } // seconds to answer, and to get there or get it done
 const HOOK = 48, DROP = 140 // how close the jet passes to catch the parcel, and to let it go
 // stage: null, 'ring', 'go' once answered, or 'bye' for the last words. mark: where the marker points. left: seconds before they give up
@@ -50,7 +53,8 @@ const houses = t => chunks.get(t.k)?.buildings.filter(b => b.alive && b.ny === 1
 const range = f => f.tank ? [400, 1500] : [1000, 2800]
 
 export function offer(f, kind, given) { // given: { town, to } for a parcel, instead of any two towns
-  heavy = quick = false; plea = ''; const [near, far] = range(f), kinds = kind ? [kind] : (f.spec.heli ? ['rooftop', 'flood', 'overboard'] : f.tank ? ['attack', 'parcel', 'wreck'] : ['attack', 'parcel', 'wreck', 'sea', 'escort', 'runaway', 'blaze']).filter(k => k !== quest.kind).sort(() => Math.random() - .5)
+  heavy = quick = false; plea = ''; const [near, far] = range(f), kinds = kind ? [kind] : (f.spec.heli ? ['rooftop', 'flood', 'overboard'] : f.tank ? ['attack', 'parcel', 'wreck'] : ['attack', 'parcel', 'wreck', 'sea', 'escort', 'runaway', 'thief', 'blaze']).filter(k => k !== quest.kind).sort(() => Math.random() - .5)
+  if (!kind) kinds.sort((a, b) => (FIGHTS.includes(b) - FIGHTS.includes(a)) * (FIGHTS.includes(quest.kind) ? -1 : 1)) // a fight, then something gentler, by turns
   for (const k of kinds) { // the first one there is a place for around here
     let town, to = null, job
     if (JOBS[k]) { if (!(job = JOBS[k].find(f))) continue }
@@ -142,7 +146,7 @@ export function stepQuests(dt, t, f, alive, on) { // on: free flight by yourself
   const q = quest; tick++; me.copy(f.pos); if (q.kind !== 'runaway' || !q.stage || q.stage === 'bye') runaway.rest(dt); duel.rest(dt, t)
   ;[q.rise, up] = spring(q.rise, up, q.stage ? 1 : 0, dt); [q.open, lid] = spring(q.open, lid, q.stage && q.talk > 0 ? 1 : 0, dt); q.push = Math.max(0, q.push - dt * 6)
   if (!on) { if (q.stage) clear(); wait(true); q.rise = q.open = up = lid = 0; return }
-  if (!q.stage) { if (heat.stars || q.hold || f.pos.y > HIGH) return; if (!f.tank && !f.spec.heli && duel.ripe(dt)) { if (!offer(f, 'duel')) duel.due = 20 } else if ((next -= dt) <= 0) offer(f); return }
+  if (!q.stage) { if (heat.stars || q.hold || f.pos.y > HIGH) return; next -= dt; const ripe = !f.tank && !f.spec.heli && duel.ripe(dt); if (!tempo.free) return; if (ripe) { if (!offer(f, 'duel')) duel.due = 20 } else if (next <= 0) offer(f); return }
   const was = q.age; q.age += dt; q.talk -= dt
   if (q.said < q.text.length) { const n = Math.floor(q.said / 3); q.said += dt * 24; if (Math.floor(q.said / 3) > n) sfx.beep(210 + Math.random() * 130, .03, .035) } // a voice too far away to make out
   const job = q.stage !== 'bye' && JOBS[q.kind]; let said
