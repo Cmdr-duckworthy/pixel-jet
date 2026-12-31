@@ -5,7 +5,7 @@ import { MOON, aloft } from './lunar.js'
 import { world } from './worlds.js'
 import { ROSTER } from './roster.js'
 // Pure flight model: no rendering, so test.js can run it in Node.
-export const TICK = 1 / 60, G = 20
+export const TICK = 1 / 60, G = 20, FALL = 450 // FALL: how fast the car drops at most
 export const HIGH = 4700 // from here up the ground is only part of the sky (render.js), so the world below can stand still
 export const NEAR = .09 // about 5 degrees: this close to level it settles by itself, further off it stays as it was left. With auto levelling on it always comes back
 export const levelling = { on: true } // the switch, set by touch.js. On for whoever only imports this
@@ -165,7 +165,7 @@ export class Flight {
   }
   plummet() {
     const { vel } = this, k = Math.exp(-.4 * DT), e = 1 - Math.exp(-.9 * DT); this.power(0); this.throttle = 0
-    vel.set(vel.x * k, Math.max(vel.y - 1.5 * G * DT, -130), vel.z * k); this.pos.addScaledVector(vel, DT); this.speed = vel.length(); this.fan = Math.max(0, this.fan - 3 * DT)
+    vel.set(vel.x * k, Math.max(vel.y - 6 * G * DT, -FALL), vel.z * k); this.pos.addScaledVector(vel, DT); this.speed = vel.length(); this.fan = Math.max(0, this.fan - 3 * DT)
     this.pr += (this.spin[0] - this.pr) * e; this.yr += (this.spin[1] - this.yr) * e; this.rr += (this.spin[2] - this.rr) * e
     axis.set(this.pr, -this.yr, -this.rr); const w = axis.length(); if (w > 1e-6) this.q.multiply(dq.setFromAxisAngle(axis.divideScalar(w), w * DT)).normalize()
     this.calm()
@@ -173,8 +173,8 @@ export class Flight {
   // On again: it levels out, and only the right way up can the fans stop the fall. That takes height
   recover({ roll, yaw, throttle }) {
     const { vel } = this, k = Math.exp(-.8 * DT); this.power(throttle); this.fan = Math.min(1, this.fan + 3 * DT); this.face += clamp(roll + yaw, -1, 1) * 2 * DT
-    u.set(0, 1, 0).applyQuaternion(this.q); vel.set(vel.x * k, Math.min(vel.y + (Math.max(u.y, 0) * 120 - 1.5 * G) * DT, Math.max(vel.y, 0)), vel.z * k); this.pos.addScaledVector(vel, DT); this.speed = vel.length()
-    iq.setFromEuler(angles.set(0, -this.face, 0, 'YXZ')); this.q.rotateTowards(iq, Math.min(2.4, .1 + 4 * this.q.angleTo(iq)) * DT); this.pr = this.yr = this.rr = 0; this.calm()
+    u.set(0, 1, 0).applyQuaternion(this.q); vel.set(vel.x * k, Math.min(vel.y + (Math.max(u.y, 0) * (120 - vel.y * 1.6) - 1.5 * G) * DT, Math.max(vel.y, 0)), vel.z * k); this.pos.addScaledVector(vel, DT); this.speed = vel.length()
+    iq.setFromEuler(angles.set(0, -this.face, 0, 'YXZ')); this.q.rotateTowards(iq, Math.min(5, .1 + 6 * this.q.angleTo(iq)) * DT); this.pr = this.yr = this.rr = 0; this.calm()
     if (vel.y > -8 && u.y > .95) this.caught()
   }
   caught() { this.catching = false; this.face = undefined; this.slowly = true; this.vel.clampLength(0, 60) }
@@ -373,10 +373,10 @@ export class Flight {
     if (this.spec.hop) return this.light(ground)
     if (this.sunk || this.harm?.stuck) { this.wheels = false; this.gear = 0; return false }
     const { pos, vel } = this, bed = ground(pos.x, pos.z); this.wet = bed < 0 && !!this.spec.float; const y = this.spec.float ? Math.max(bed, 0) : bed, up = pos.y - this.spec.stand - y, v = this.speed / this.spec.slow, dry = y > 1 || this.spec.float, sea = !dry && deckNear(pos.x, pos.z), high = sea ? up + y - CARRIER.y : up // over water they come down for the carrier
-    if ((this.sit || this.catching) && !this.spaced) { // whichever part of it is lowest. Any fall is fine on its wheels, on its side or roof only a short one
+    if ((this.sit || this.catching) && !this.spaced) { // whichever part of it is lowest. Any fall is fine on its wheels, on its side or roof only a short one, unless its shield takes it (tough)
       this.wheels = this.sit; this.gear = clamp(this.gear + (this.sit ? 4 : -4) * DT, 0, 1); f.set(0, 0, -1).applyQuaternion(this.q); u.set(0, 1, 0).applyQuaternion(this.q); r.set(1, 0, 0).applyQuaternion(this.q)
       const deep = pos.y - y - 3.2 * Math.abs(f.y) - 1.5 * Math.abs(r.y) - (u.y > 0 ? this.spec.stand : -.9) * u.y; if (deep > 0) return false
-      this.hit = -vel.y; if (u.y < .7) { this.smash = this.hit; if (this.hit > 25) return false }
+      this.hit = -vel.y; if (u.y < .7 && !this.tough) { this.smash = this.hit; if (this.hit > 25) return false }
       pos.y = y + this.spec.stand; if (this.sit && (dry || sea)) { this.settle(Math.atan2(f.x, -f.z), vel.x * f.x + vel.z * f.z); return true }
       pos.y += 1.5; vel.y = 0; this.sit = this.wheels = false; this.caught(); return false // switched on, or over water: it hangs there
     }

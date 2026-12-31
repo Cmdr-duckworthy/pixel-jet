@@ -18,7 +18,8 @@ import { land } from './landmap.js'
 import { setupDesign, stepDesign, design } from './design.js'
 import { yard, stepYard, drawYard, hideYard, berth as own, siteOf, stateOf, spy, ringOf, partner } from './yard.js'
 import { KINDS, cost } from './modules.js'
-import { shield, setupShield } from './shield.js'
+import { shield, setupShield, full } from './shield.js'
+import { thud as quake } from './heavy.js'
 import { warp, hasDrive, course, heading, setupWarp, stepWarp, stepCome, stay, foldWarp, showWarp, drawWarp } from './warp.js'
 import { stepScan, drawScan, scan, reached, trip, known, nameOf, placeName, canName } from './scan.js'
 import { strange, stepStrange, drawStrange, hideStrange, hit as struckOdd } from './strange.js'
@@ -767,6 +768,14 @@ function thud() {
   const p = f.pos.clone(), up = aloft(p.y); p.y -= f.spec.stand
   fx.explode(p, Math.min(12 + f.hit * .12, 120), !up || !globe.i || !wet(lunar(p.x, p.z, p.y)) && !(globe.card.hollow && !roofed(p.y))) // no holes in a sea, nor in the thin roof of a hollow world
 }
+// The Xtreme behind its own shield comes down like a meteor from any height, whichever way up: through whatever stands there, and into the ground
+const tough = () => !!f.spec.car && (f.sit || f.catching) && !f.landed && full(f) > 1000 && shield.left > 1
+function meteor() {
+  const v = f.hit, p = f.pos.clone(), wet = surface(p.x, p.z, p.y) < 1; p.y = wet ? 0 : p.y - f.spec.stand; f.fall = false; f.hit = 0
+  const low = p.y < 34, r = Math.min(30 + v * .25, 120); fx.explode(p, !low ? r : p.y > 13.5 && v > 300 ? 200 : Math.min(r, Math.max(20, (p.y - 2) / .26)), !wet); updateWorld(f.pos, 0) // near the sea wide instead of deep, or it would fill with water
+  quake(p, 2 + v / 60, p, wet ? 0xf3f8f8 : undefined); fx.hurt(Math.min(v * 3, shield.left - 1), f, p) // height alone never breaks it
+  if (f.landed) f.pos.y = tread(p.x, p.z) + f.spec.stand; sfx.sonic(); fx.hold(.12); fx.jolt(1.7); fx.buzz(200, 1); punch(16)
+}
 function collide() {
   if (dock) return docking()
   if (aloft(f.pos.y)) return touchdown()
@@ -781,7 +790,7 @@ function collide() {
     else if (!f.landed && (!f.sit && !f.catching && o.y < surface(o.x, o.z, o.y) - slack || hits(o))) return !hits(o) && soft(f, o) ? bellyDown(f, ride.model) : crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.spec.heli && (f.landed || f.speed < 24)) { if (f.landed) continue; f.pos.copy(wasAt); f.vel.multiplyScalar(-.5); sfx.impact(o); fx.jolt(.3); return } // a slow brush with a wall only pushes it back
-    if (h && f.spec.car && (f.landed || f.slowly)) { // walls only throw it back, and it pays for what it did over 24
+    if (h && f.spec.car && !f.fall && (f.landed || f.slowly)) { // walls only throw it back, and it pays for what it did over 24
       if ((f.sit || f.catching) && (f.wedged = (f.wedged ?? 0) + 1) > 12) { f.wedged = 0; f.pos.copy(wasAt); return void f.settle(f.face ?? 0) } // jammed between two walls
       if (f.sit || f.catching) { f.pos.copy(wasAt); o.sub(f.pos).setY(0).setLength(-9); f.vel.set(o.x, Math.min(f.vel.y, 0) * .3, o.z); sfx.impact(f.pos); return } // falling past an edge: off it slides
       const v = Math.abs(f.landed ? f.v : f.speed); if (v > 24) { fx.hurt((v - 24) * .9, f, o.clone()); punch(5) } if (v > 3) { sfx.impact(o); fx.jolt(.3) }
@@ -862,7 +871,9 @@ function fly() {
   if (!net.on) stepWarp(DT, f, true, jump)
   f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid(), slowCutter(), slowBreakers()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && !f.wheels && !f.sit && !f.catching && !dock && !aloft(f.pos.y)) f.skim(s => { const x = f.pos.x + f.vel.x * s, z = f.pos.z + f.vel.z * s; return Math.max(tread(x, z), surface(x, z, f.pos.y), 0) + f.spec.stand + 1.5 }); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out && !f.spec.any) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
-  const onto = f.touch(f.spec.car && !dock && !aloft(f.pos.y) && (f.sit || f.catching ? bored(f.pos.x, f.pos.y, f.pos.z) === undefined : !race.active) ? tread : level); if (f.smash) { const v = f.smash; f.smash = 0; if (v > 25) return crash(); fx.hurt(v, f, f.pos.clone()) }
+  if (f.spec.car) { f.tough = tough(); f.fall = f.tough && f.vel.y < -80 } const falling = !!f.spec.car && f.fall
+  const onto = f.touch(f.spec.car && !falling && !dock && !aloft(f.pos.y) && (f.sit || f.catching ? bored(f.pos.x, f.pos.y, f.pos.z) === undefined : !race.active) ? tread : level); if (f.smash) { const v = f.smash; f.smash = 0; if (v > 25) return crash(); fx.hurt(v, f, f.pos.clone()) }
+  if (falling && (onto || !f.catching && !f.sit)) meteor()
   if (onto) { if (f.spec.hop) thud(); else if (f.spec.car && f.hit > 25) { fx.jolt(f.hit / 50); punch(f.hit / 12); f.hit = 0 } fx.hooks.feat('land'); if (dock) { fx.say(dock === yard.dock ? 'YOUR STATION' : 'HALO STATION'); if (dock === yard.dock && !career.on) spy(); sfx.fanfare() } else if (aloft(f.pos.y)) { fx.say(globe.i ? nameOf() : luna.onStrip(f.pos) ? 'MOON BASE' : 'ON THE MOON'); sfx.fanfare() } else if (f.wire) hear('deck', 'CARRIER'); else if (!baseDist(f.pos.x, f.pos.z)) hear('land', 'AIRSTRIP'); if (f.space) f.throttle = 0; fx.jolt(.5); sfx.clunk(); tyres(f); if (f.wire) { sfx.ratchet(); fx.hooks.feat('deck'); fx.buzz(60, 1); fx.jolt(.9); punch(5); fx.say('ON DECK') } if (!dock) for (let i = 0; i < 8; i++) fx.dust(f, regolith); if (f.throttle > .1) fx.say('THROTTLE DOWN TO BRAKE') }
   else if (f.wheels !== down && !f.spec.fixed && !f.sit) { sfx.clunk(); if (f.wheels) fx.say('WHEELS DOWN') }
   if (f.wheels && !f.spec.fixed && Math.floor((f.gear + .03) * 3) > lamp) tick(14) // each wheel locks with a click
