@@ -288,8 +288,15 @@ addEventListener('keyup', e => { keys.delete(e.code); photo.keys.delete(e.code) 
 addEventListener('blur', () => { if (!pad.on) sleep() })
 addEventListener('focus', () => { active = true; sfx.resume() })
 const orbit = { x: 0, y: 0, idle: 9, drag: false, zoom: 0 }
+// Right round, over the top and under. On the ground it only goes from just below, looking up, to the same the other side
+function swingRound(dx, dy) {
+  const y = orbit.y + dy
+  if (walk.on) { orbit.x -= dx; orbit.y = THREE.MathUtils.clamp(y, -1.5, 1.1); return } // the walk outside has its own camera
+  orbit.x -= dx * (Math.cos(ELEV + orbit.y) < 0 ? -1 : 1) // upside down over the top, sideways is still the way the thumb goes
+  orbit.y = f.landed ? THREE.MathUtils.clamp(y, -ELEV - 1, Math.PI - ELEV + 1) : Math.atan2(Math.sin(y), Math.cos(y))
+}
 screen.addEventListener('pointerdown', e => { window.focus(); sfx.start(); if (orbit.drag) return; screen.setPointerCapture(e.pointerId); orbit.drag = true; orbit.id = e.pointerId; orbit.px = e.clientX; orbit.py = e.clientY })
-screen.addEventListener('pointermove', e => { if (e.pointerId !== orbit.id || !orbit.drag) return; if (tape.on) { if (touches.size < 2) turnTape(e.clientX - orbit.px, e.clientY - orbit.py) } else if (photo.on) { if (touches.size < 2) turnPhoto(e.clientX - orbit.px, e.clientY - orbit.py) } else if (f.tank) { if (touches.size < 2) turnGun((e.clientX - orbit.px) * .004, (orbit.py - e.clientY) * .003) } else if (!cockpit && touches.size < 2) { orbit.x -= (e.clientX - orbit.px) * .007; orbit.y = THREE.MathUtils.clamp(orbit.y + (e.clientY - orbit.py) * .006, -1.5, 1.1) } orbit.px = e.clientX; orbit.py = e.clientY })
+screen.addEventListener('pointermove', e => { if (e.pointerId !== orbit.id || !orbit.drag) return; if (tape.on) { if (touches.size < 2) turnTape(e.clientX - orbit.px, e.clientY - orbit.py) } else if (photo.on) { if (touches.size < 2) turnPhoto(e.clientX - orbit.px, e.clientY - orbit.py) } else if (f.tank) { if (touches.size < 2) turnGun((e.clientX - orbit.px) * .004, (orbit.py - e.clientY) * .003) } else if (!cockpit && touches.size < 2) swingRound((e.clientX - orbit.px) * .007, (e.clientY - orbit.py) * .006); orbit.px = e.clientX; orbit.py = e.clientY })
 for (const n of ['pointerup', 'pointercancel']) screen.addEventListener(n, e => { if (e.pointerId !== orbit.id) return; orbit.drag = false; orbit.idle = 0 })
 const zoom = n => { if (tape.on) return zoomTape(n); if (photo.on) return zoomPhoto(n); orbit.zoom = THREE.MathUtils.clamp(orbit.zoom + n, -1, 1) }
 addEventListener('wheel', e => { e.preventDefault(); zoom(THREE.MathUtils.clamp(e.deltaY / 800, -.1, .1)) }, { passive: false })
@@ -673,7 +680,7 @@ function jetChase(wide) {
   const dist = ride.span / share / (2 * Math.tan(wide * Math.PI / 360) * W / H) * (1 + .33 * Math.abs(Math.sin(yaw))) // side-on the exhaust makes it longer
   const roofed = f.pos.y < 200 && !!inTunnel(railNear(f.pos.x, f.pos.z), f.pos.y), inside = roofed || bored(f.pos.x, f.pos.y, f.pos.z) !== undefined
   const low = !inside && !down.on && (f.landed || orbit.y < -.05 || f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 8), rise = wide * Math.PI / 360 * .75 // rise: how far above the jet it can look with the jet still in the picture
-  if (low && f.landed) orbit.y = Math.max(orbit.y, -ELEV - rise)
+  if (low && f.landed) orbit.y = THREE.MathUtils.clamp(orbit.y, -ELEV - rise, Math.PI - ELEV + rise)
   let elev = ELEV + orbit.y + dip.x + peer * (f.falling ? 1.15 * Math.min(1, f.high / 220) : .32) * (1 - smoothstep(-fwd.y, .15, .6)) + below * 1 // already diving: the ground is in view
   const blocked = (x, y, z) => solid(x, y, z) && lifeAt(x, y, z)?.kind !== 'beam' || roofed && inTunnel(railNear(x, z), y) === false, first = elev, lift = inside ? -.08 : .08; let clear = false // in a tunnel the way out is down
   for (let i = 0; i < 24; i++, elev += lift) { // swing up over terrain instead of clipping through it
@@ -694,7 +701,12 @@ function jetChase(wide) {
   room = snap ? reach : room + (reach - room) * (wall && reach < room ? .3 : .08)
   camera.position.copy(f.pos).addScaledVector(off, Math.max(Math.min(1, share * 2.2), room))
   const free = Math.min(1, Math.hypot(orbit.x, orbit.y) * 2); let pitch = -elev + TILT * (1 - free) * (1 - peer * +down.on)
-  if (low) { const c = camera.position; c.y = Math.max(c.y, floor(c.x, c.z)); pitch = Math.min(pitch, Math.atan2(f.pos.y - c.y, Math.hypot(f.pos.x - c.x, f.pos.z - c.z)) + rise) }
+  if (low) {
+    const c = camera.position; c.y = Math.max(c.y, floor(c.x, c.z))
+    o.copy(f.pos).sub(c).applyQuaternion(q.copy(rig).invert()).applyQuaternion(q.setFromEuler(e.set(0, -yaw, 0)))
+    const to = Math.atan2(o.y, -o.z), past = Math.atan2(Math.sin(pitch - to), Math.cos(pitch - to))
+    if (past > rise) pitch = to + rise
+  }
   camera.quaternion.copy(rig).multiply(q.setFromEuler(e.set(pitch, yaw, -lean.x)))
 }
 // Behind the turret, looking where it is told to point; the gun catches up. Slides closer when a wall is in the way.
@@ -938,12 +950,12 @@ function flyTo(x, y) {
   if (x || y) mark = aimed.copy(f.pos).addScaledVector(go, 300).addScaledVector(side, x * 110).addScaledVector(over, y * 80)
   if (f.loose > .3 && y <= .92) { held = 0; mark = null; return } // an F-22 or F-35B with its nose off the flight path: hands off until it flies again
   const room = f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y), need = Math.max(330 * k, v * v / 90)
-  looping = y > (looping ? .4 : Math.abs(Math.sin(f.bank)) < .35 ? .8 : .92) && !f.spec.steady && !f.spec.orbit && !f.spec.hyper && f.away <= 0 && (looping && (body.y < .5 || Math.abs(go.y) > .3) || room > (body.y > 0 ? need : need * 2)) // once it is on its way over, a thumb that slips back a little does not stop it. From a bank, most of the way up still only climbs. Already upside down it goes round through the bottom, which takes more height
+  looping = y > (looping ? .4 : Math.abs(Math.sin(f.bank)) < .35 ? .8 : .92) && !f.spec.steady && (f.spec.car || !f.spec.orbit && !f.spec.hyper) && f.away <= 0 && (looping && (body.y < .5 || Math.abs(go.y) > .3) || room > (body.y > 0 ? need : need * 2)) // once it is on its way over, a thumb that slips back a little does not stop it. From a bank, most of the way up still only climbs. Already upside down it goes round through the bottom, which takes more height
   if (looping) { held = 0; input.pitch = 1; under = false; return } // nearly all the way up keeps pulling, right over into a loop, where there is room for one. The space plane and the SR-72 just climb
   const free = !levelling.on && !f.spec.steady && !f.wheels && f.away <= 0 && !photo.on
   if (free && !x && !y) { held = clamp(go.y, -.5, .5); under = false; return } // let go: it stays as it is, see flight.js
   held = f.wheels ? 0 : y ? clamp(go.y, -.5, .5) : free && Math.abs(held) > NEAR ? held : held * Math.exp(-DT / 3) // drifts back to level over a few seconds
-  let climb = y > 0 ? y * .95 : y * .85 || held
+  let climb = y > 0 ? y * .95 : y * (f.spec.car ? .995 : .85) || held
   if (!y && f.away > 0) climb = .22
   // With auto levelling it is never flown into the ground: it levels off just above it, and pushing down puts that off as long as there is room. Off, only the wheels still settle gently. Rolled past the vertical it needs longer to come round
   const safe = watched(), near = f.wheels || race.active || y >= 0 || go.y < -.3 ? 1 : 1 - .45 * clamp(-y * 1.5, 0, 1) * Math.min(1, (150 / v) ** 4) * clamp((f.pos.y - lowest(f.pos.x, f.pos.z)) / 40, 0, 1)
@@ -1027,7 +1039,7 @@ export function step() {
     if (gp.name) {
       const add = (k, v) => { input[k] = THREE.MathUtils.clamp(input[k] + v, -1, 1) }
       add('pitch', gp.y * Math.abs(gp.y)); add('roll', gp.x * Math.abs(gp.x)); add('yaw', gp.yaw); add('throttle', gp.throttle) // squared, for fine aim near the middle
-      if (!cockpit && (gp.lookX || gp.lookY)) { orbit.x -= gp.lookX * .045; orbit.y = THREE.MathUtils.clamp(orbit.y + gp.lookY * .03, -1.5, 1.1); orbit.idle = 0 }
+      if (!cockpit && (gp.lookX || gp.lookY)) { swingRound(gp.lookX * .045, gp.lookY * .03); orbit.idle = 0 }
     }
     if (pad.flip && !f.hovering && !f.driving && !f.spec.heli && !f.spec.rocket && !(pad.point && !gp.name)) input.pitch = -input.pitch
     // Only with a thumb on the glass: seen from behind, up on the stick is up on the screen, also when the plane lies on its back. Keys and controllers pull the nose the way a pilot would. Settled when the stick leaves the middle, so a loop held on keeps going over

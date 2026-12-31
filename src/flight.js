@@ -153,9 +153,9 @@ export class Flight {
   hang({ pitch, roll, yaw, throttle }) {
     this.power(throttle); this.rise -= DT; const { vel } = this, dead = this.cut > 0; f.set(0, 0, -1).applyQuaternion(this.q); const turn = clamp(roll + yaw, -1, 1) * 2, heading = Math.atan2(f.x, -f.z) + turn * DT, go = dead || this.throttle < .05 ? 0 : this.throttle * 140, k = 1 - Math.exp(-2.5 * DT)
     const ahead = vel.x * Math.sin(heading) - vel.z * Math.cos(heading), on = ahead + clamp(go - ahead, -26 * DT, 45 * this.spec.thrust * DT), side = (vel.x * Math.cos(heading) + vel.z * Math.sin(heading)) * (1 - k)
-    vel.set(Math.sin(heading) * on + Math.cos(heading) * side, vel.y + ((dead ? -14 : this.rise > 0 ? 6 : pitch * (16 + Math.max(on, 0) * .3)) - vel.y) * k, Math.sin(heading) * side - Math.cos(heading) * on)
+    vel.set(Math.sin(heading) * on + Math.cos(heading) * side, vel.y + ((dead ? -14 : this.rise > 0 ? 6 : pitch * (16 + Math.max(on, 0) * .3) * (pitch < 0 ? 2.5 : 1)) - vel.y) * k, Math.sin(heading) * side - Math.cos(heading) * on)
     this.pos.addScaledVector(vel, DT); this.speed = vel.length(); this.fan = Math.min(1, this.fan + DT)
-    this.q.slerp(iq.setFromEuler(angles.set(pitch * .3 + .03, -heading - turn / 4, -(roll * .4 + yaw * .15), 'YXZ')), 1 - Math.exp(-4 * DT)); this.bank = 0
+    this.q.slerp(iq.setFromEuler(angles.set(pitch * (pitch < 0 ? 1.3 : .3) + .03, -heading - turn / 4, -(roll * .4 + yaw * .15), 'YXZ')), 1 - Math.exp(-4 * DT)); this.bank = 0
     Object.assign(this, { g: 1, aoa: 0, stalled: false, pr: 0, rr: 0, yr: 0, away: 0, edge: 0, shut: false, kick: 0, armed: 0, flip: 0, loose: 0, barrel: 0, spun: 0 })
   }
   // The car switched off: nothing holds it up or steers it, and it tumbles more the longer it falls
