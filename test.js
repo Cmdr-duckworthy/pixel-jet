@@ -219,3 +219,8 @@ console.log('folding ok')
 // overdrive eases down a step at a time, and only then does the throttle close
 { const f = new Flight(); Object.assign(f, { spec: { ...f.spec, wild: true }, throttle: 1, od: 4, landed: false }); const run = (throttle, s) => { for (let i = 0; i < s / DT; i++) { f.pos.y = 2000; f.step({ pitch: 0, roll: 0, yaw: 0, throttle }) } }
   run(-1, .1); assert(f.od === 3 && f.throttle === 1, 'one step at once'); run(-1, .55); assert(f.od === 2, 'the next half a second on'); run(0, 1); assert(f.od === 2, 'letting go holds it'); run(-1, .9); assert(f.od === 0 && f.throttle === 1, 'down to none with the throttle still full'); run(-1, 1); assert(f.throttle < .9, 'then the throttle closes'); console.log('ease ok') }
+
+// in overdrive the car holds its height hands off (it used to pitch up to nearly vertical), and the stick still lifts the nose
+{ const { ROSTER } = await import('./src/roster.js'), f = new Flight(ROSTER.find(p => p.name === 'DeLorean Xtreme').spec)
+  for (const od of [1, 4]) { f.reset(new Vector3(0, 900, 0), 0); Object.assign(f, { throttle: 1, od }); run(f, {}, 10); assert(f.od === od && Math.abs(f.pos.y - 900) < 60, `overdrive ${od} keeps its height: ${f.pos.y}`) }
+  const y = f.pos.y; run(f, { pitch: 1 }, 1); assert(f.pos.y > y + 100, 'and still climbs when pulled'); console.log('overdrive level ok') }
