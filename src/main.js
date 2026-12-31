@@ -788,7 +788,22 @@ function meteor() {
   quake(p, 2 + v / 60, p, wet ? 0xf3f8f8 : undefined); fx.hurt(Math.min(v * 3, shield.left - 1), f, p) // height alone never breaks it
   if (f.landed) f.pos.y = tread(p.x, p.z) + f.spec.stand; sfx.sonic(); fx.hold(.12); fx.jolt(1.7); fx.buzz(200, 1); punch(16)
 }
+// Behind the finished shield the car does not go over things, it goes through them: nothing lifts it, and what is in the way comes down
+const ram = () => !!f.spec.car && !f.landed && !f.sit && !f.catching && !f.slowly && !dock && !aloft(f.pos.y) && !race.active && full(f) > 1000 && shield.left > 1 && bored(f.pos.x, f.pos.y, f.pos.z) === undefined
+let bitten = 0
+function plough() { // a cutting along the way it is going, from where it was to a little way ahead
+  const way = fwd.copy(f.vel).normalize(), long = wasAt.distanceTo(f.pos) + 48
+  for (let s = 0; s <= long; s += 24) {
+    const p = o.copy(wasAt).addScaledVector(way, s), floor = Math.max(3, p.y - 6) // never below the sea
+    if (deck(p.x, p.z) || ground(p.x, p.z) <= floor + 4) continue
+    fx.carve(p.clone(), 34, floor)
+    if (t - bitten > 1) { fx.bang(p.clone(), 14, true); fx.buzz(60, 1) } // breaking in
+    bitten = t; fx.jolt(.12)
+    for (const k of [-22, 22]) fx.puff(p.x - way.z * k, floor + 4, p.z + way.x * k, 6, 1.4, 0xc4aa80) // rock dust off both walls
+  }
+}
 function collide() {
+  const through = ram()
   if (dock) return docking()
   if (aloft(f.pos.y)) return touchdown()
   if (f.space && struck(wasAt, f.pos)) return crash()
@@ -797,8 +812,8 @@ function collide() {
   const slack = f.gear === 1 && !f.tank ? Math.max(0, 2.1 - f.spec.stand) : 0 // short legs still land on slopes: the tail and wingtips may brush the ground
   for (const p of f.spec.heli ? HULL : f.spec.car ? CAR : TIPS) {
     o.set(...p).applyQuaternion(f.q).add(f.pos)
-    if (f.spec.car && !f.landed && !f.sit && !f.catching) { const deep = surface(o.x, o.z, o.y) - o.y; if (deep > 0 && deep < 6) { f.pos.y += deep; o.y += deep; f.vel.y = Math.max(f.vel.y, 0) } } // a steep hill lifts the corner that meets it
-    if (f.fall && !f.landed) { if (hits(o)) fx.explode(o.clone(), 16, false) }
+    if (f.spec.car && !through && !f.landed && !f.sit && !f.catching) { const deep = surface(o.x, o.z, o.y) - o.y; if (deep > 0 && deep < 6) { f.pos.y += deep; o.y += deep; f.vel.y = Math.max(f.vel.y, 0) } } // a steep hill lifts the corner that meets it
+    if ((f.fall || through) && !f.landed) { if (hits(o)) fx.explode(o.clone(), 16, false) }
     else if (!f.landed && (!f.sit && !f.catching && o.y < surface(o.x, o.z, o.y) - slack || hits(o))) return !hits(o) && soft(f, o) ? bellyDown(f, ride.model) : crash()
     const h = blockAt(o.x, o.y, o.z)
     if (h && f.spec.heli && (f.landed || f.speed < 24)) { if (f.landed) continue; f.pos.copy(wasAt); f.vel.multiplyScalar(-.5); sfx.impact(o); fx.jolt(.3); return } // a slow brush with a wall only pushes it back
@@ -809,11 +824,11 @@ function collide() {
       f.pos.copy(wasAt); if (f.landed) f.v = -Math.sign(f.v) * Math.min(8, v * .4); else f.vel.multiplyScalar(-.4); return
     }
     if (h && f.landed && f.v < 25) { f.v = f.v < 0 ? 0 : -8; f.throttle = 0; f.pos.copy(wasAt); return } // nudged a wall while taxiing: roll back so there is room to turn
-    if (h && f.fall) { fx.explode(o, 16, false); fx.breakBlock(h, true); continue } // straight through floor after floor
+    if (h && (f.fall || through)) { fx.explode(o, 16, false); fx.breakBlock(h, true); continue } // straight through floor after floor
     if (h) { if (h.b.ny > 1 || h.b.nx * h.b.nz > 1) return crash(); fx.explode(o, 16); fx.breakBlock(h, true); f.vel.multiplyScalar(.8); f.v *= .8 }
   }
   const h = treeAt(f.pos.x, f.pos.y, f.pos.z, 2.5)
-  if (h) { fx.felled(h, f.pos, fwd.copy(f.vel)); f.vel.multiplyScalar(.93); f.v *= .93 }
+  if (h) { fx.felled(h, f.pos, fwd.copy(f.vel)); if (!through) { f.vel.multiplyScalar(.93); f.v *= .93 } }
 }
 
 const small = h => h.b.ny === 1 && h.b.nx * h.b.nz === 1
@@ -881,7 +896,7 @@ function fly() {
   warp.seat = cockpit; if (warp.stage) { f.power(input.throttle); stepWarp(DT, f, true, jump); return void stepCome(DT, f) }
   if (stepCome(DT, f)) return void f.power(input.throttle)
   if (!net.on) stepWarp(DT, f, true, jump)
-  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid(), slowCutter(), slowBreakers()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && !f.wheels && !f.sit && !f.catching && !dock && !aloft(f.pos.y)) f.skim(s => { const x = f.pos.x + f.vel.x * s, z = f.pos.z + f.vel.z * s; return Math.max(tread(x, z), surface(x, z, f.pos.y), 0) + f.spec.stand + 1.5 }); if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid(), slowCutter(), slowBreakers()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && !f.wheels && !f.sit && !f.catching && !dock && !aloft(f.pos.y)) { const through = ram(); f.skim(s => { const x = f.pos.x + f.vel.x * s, z = f.pos.z + f.vel.z * s; return (through ? deck(x, z) || 0 : Math.max(tread(x, z), surface(x, z, f.pos.y), 0)) + f.spec.stand + 1.5 }); if (through) plough() } if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out && !f.spec.any) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
   if (f.spec.car) { f.tough = tough(); f.fall = f.tough && f.vel.y < -80 } const falling = !!f.spec.car && f.fall
   const onto = f.touch(f.spec.car && !falling && !dock && !aloft(f.pos.y) && (f.sit || f.catching ? bored(f.pos.x, f.pos.y, f.pos.z) === undefined : !race.active) ? tread : level); if (f.smash) { const v = f.smash; f.smash = 0; if (v > 25) return crash(); fx.hurt(v, f, f.pos.clone()) }
@@ -976,7 +991,7 @@ function flyTo(x, y) {
 // From the pilot's seat the thumb works like the stick in a real jet: sideways rolls for as long as it is held, up pulls and down pushes whichever way up you are.
 // Let go near level and the wings settle; let go further over, or upside down, and it stays there. Low down, or with the wheels out, flyTo takes over
 let saving = 0 // seconds left of flyTo keeping the jet off the ground
-const roof = new THREE.Vector3(), watched = () => levelling.on || f.wheels || f.away > 0 || photo.on
+const roof = new THREE.Vector3(), watched = () => ram() ? false : levelling.on || f.wheels || f.away > 0 || photo.on
 function tooLow(y) { // Room it takes to come round from here: roll upright, then pull out of the dive. Rising ground ahead counts as well
   const v = Math.max(f.speed, 40 * f.spec.slow), climb = f.vel.y / v, over = Math.abs(f.bank)
   const c = Math.min(climb, 0) + Math.min(roof.set(0, 1, 0).applyQuaternion(f.q).y, 0) * Math.max(y, 0) * .4, drop = v * v / 85 / f.spec.slow * (1 - Math.sqrt(Math.max(0, 1 - c * c))) - (over / 2.4 + .4) * v * c, at = [0, .6, 1.7].map(s => lowest(f.pos.x + f.vel.x * s, f.pos.z + f.vel.z * s))
