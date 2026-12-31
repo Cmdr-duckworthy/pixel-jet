@@ -8,7 +8,7 @@ import { seasonCode } from './season.js'
 import { saved, save } from './touch.js'
 import { odd } from './odd.js'
 import { at as railAt } from './rail.js'
-import { kit, armFor, glare, say, bang, puff, spark, jolt, buzz, hooks } from './fx.js'
+import { kit, armFor, glare, say, bang, puff, spark, jolt, buzz, hooks, player } from './fx.js'
 import { speak } from './radio.js'
 import { tempo } from './tempo.js'
 import { quest, drop } from './quests.js'
@@ -28,7 +28,7 @@ function lines(hello, bye, part) { return { hello, bye, part } }
 const AGAIN = ['NO. THAT IS NOT HOW IT WENT. AGAIN', 'I REMEMBER THIS ONE HURTING. AGAIN', 'YOU GET IT IN THE END. I SHOULD KNOW']
 // on: a boss is there. n: which one. bolt: seconds since the part went on. mark: where to go, for the HUD, or null
 export const xtreme = { on: false, n: 0, bolt: 0, mark: null, get boss() { return BOSS[xtreme.n].it }, BOSS, won }
-let back = null, day = 0, tries = 0, talk = 0, told = -1, spoke = [], flash = 0, seen = false, tracks = null, path = null, wait = 6
+let back = null, day = 0, tries = 0, talk = 0, told = -1, spoke = [], flash = 0, seen = false, tracks = null, path = null, wait = 6, had = 100, calm = 0
 const flat = (p, x, z) => hypot(p.x - x, p.z - z)
 const hear = (text, after = 0) => spoke.push({ text, after })
 
@@ -58,21 +58,23 @@ function trail(dt, f) {
 export function startXtreme(f) {
   const { it, hello } = BOSS[xtreme.on ? xtreme.n : won()]; if (xtreme.on) { it.stop(); tries++ } else { xtreme.n = won(); xtreme.on = true; day = clock.t; tries = 0 }
   drop(); setHeat(0); kit.fight = true; armFor(67, f); xtreme.bolt = 0; back?.(); clearing.at = it.bare; back = swapWorld([]); turnSeason(it.season); setClock(it.clock); spoke = []; radioOff(); flash = detail.calm ? .5 : 1; sfx.sonic(); jolt(1); buzz(120, 1); xtreme.mark = null; hide()
-  hear(tries ? AGAIN[(tries - 1) % AGAIN.length] : hello, 1.2); return it.start(f)
+  hear(tries ? AGAIN[(tries - 1) % AGAIN.length] : hello, 1.2); return it.start(f, tries > 0)
 }
 const radioOff = () => { talk = 0 }
 const hide = () => { if (tracks) tracks.visible = false; if (ghost.on) { ghost.on = false; flock.lone.hide() } }
 // Back to today, with the world as it was. f: also gives the car all its gear again
 export function stopXtreme(f) {
   hide(); xtreme.mark = null; spoke = []; if (!xtreme.on) return
-  BOSS[xtreme.n].it.stop(); xtreme.on = false; xtreme.bolt = 0; kit.fight = false; clearing.at = null; back?.(); back = null; turnSeason(seasonCode(saved.season)); setClock(day); glare.k = flash = 0; wait = 40; seen = false; if (f?.spec.wild) armFor(67, f)
+  BOSS[xtreme.n].it.stop(); xtreme.on = false; xtreme.bolt = 0; kit.fight = false; player.guard = 1; clearing.at = null; back?.(); back = null; turnSeason(seasonCode(saved.season)); setClock(day); glare.k = flash = 0; wait = 40; seen = false; if (f?.spec.wild) armFor(67, f)
 }
 export function stepXtreme(dt, t, f, alive, on) { // on: in the Xtreme, in free flight by yourself, low enough to see the ground
   if (flash > 0) { flash = max(0, flash - dt * .8); glare.k = flash ** 1.5 }
   if (!on) return stopXtreme(f)
   if (spoke.length && (talk -= dt) <= 0) { if (spoke[0].after > 0) { spoke[0].after -= dt; talk = 0 } else { const s = spoke.shift(); speak(VOICE, s.text); talk = s.text.length / 26 + 2.4 } }
   if (!xtreme.on) return sign(dt, t, f, alive)
-  const { it, bye, part } = BOSS[xtreme.n]; setClock(it.clock)
+  const { it, bye, part } = BOSS[xtreme.n]; setClock(it.clock); player.guard = max(.25, .5 - tries * .08) // a little kinder after every crash
+  if (player.hp < had) calm = 0; else if ((calm += dt) > 1.8 && alive) player.hp = min(100, player.hp + 7 * dt) // left alone, it mends itself
+  had = player.hp
   if (xtreme.bolt) { // the part comes flying and bolts itself on
     const u = xtreme.bolt += dt, k = Math.floor(u / .28); if (u < 2 && k !== Math.floor((u - dt) / .28)) { sfx.ratchet(); if (k % 2) sfx.clunk(); jolt(.25); buzz(25); for (let i = 0; i < 9; i++) spark(f.pos.x + R(2), f.pos.y + 1, f.pos.z + R(2), f.vel.x + R(26), f.vel.y + Math.random() * 22, f.vel.z + R(26), { size: .9, life: .7, color: i % 2 ? 0x9fdcff : 0xffd070, g: 30 }) }
     if (u >= 2 && u - dt < 2) { hooks.feat('xpart', xtreme.n + 1, true); save(); armFor(67, f); say(part); sfx.gate(4); sfx.fanfare(); jolt(1.2); buzz(150, 1); hear(bye); if (won() >= BOSS.length) hear('THE NEXT ONE IS WHERE THE SEA USED TO BE. NOT TODAY', .5) }

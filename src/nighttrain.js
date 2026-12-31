@@ -59,7 +59,7 @@ const built = once(() => {
 
 const kindOf = i => i % SECTION === 0 ? 2 : i % 3 === 1 ? 1 : 0
 const wagons = Array.from({ length: N }, (_, i) => ({ i, kind: kindOf(i), p: V(), v: V(), q: new THREE.Quaternion(), spin: V(), off: false, wait: 0, rest: 0, hits: 0, foe: { p: V(), v: V(), hp: 0, full: 1, size: 1.75, side: 1, z: 1, foe: true, boss: true, ground: true, small: kindOf(i) < 2, name: kindOf(i) < 2 ? '' : 'POWDER', o: null } }))
-const engine = { p: V(), v: V(), a: 0, hp: 0, full: 460, size: 3.4, side: 1, z: 1, foe: true, boss: true, ground: true, name: 'THE NIGHT TRAIN', o: null }
+const engine = { p: V(), v: V(), a: 0, hp: 0, full: 330, size: 3.4, side: 1, z: 1, foe: true, boss: true, ground: true, name: 'THE NIGHT TRAIN', o: null }
 const list = (e, on) => { const i = foes.indexOf(e); if (on && i < 0) foes.push(e); else if (!on && i >= 0) foes.splice(i, 1) }
 const coals = Array.from({ length: 6 }, () => ({ p: V(), v: V(), on: false }))
 let S = 0, speed = 0, left = N, land = null, rails = null, wild = 0, over = 0, tick = 0, clack = 0, beat = 0, shots = 0, cool = 0, blow = 0, told = 0, said = null
@@ -81,16 +81,16 @@ const spot = i => S - HEAD - i * STEP
 
 export const train = {
   get mark() { return engine }, get left() { return left }, get engine() { return engine }, get wild() { return wild }, get over() { return over }, wagons, clock: 340, season: 5, far: 2600, at: RING, bare: (x, z) => { const d = abs(hypot(x - RING.x, z - RING.z) - RING.r); return d < 170 || d < 700 && hash(x | 0, z | 0, 403) < .72 }, // it has burnt down most of the wood
-  start() {
-    built(); Object.assign(engine, { hp: engine.full, o: built().o }); S = 0; speed = 46; left = N; land = null; wild = over = tick = clack = beat = shots = blow = told = 0; cool = 3; said = null
-    for (const w of wagons) { Object.assign(w, { off: false, wait: 0, rest: 0, hits: 0 }); w.foe.hp = w.foe.full = w.kind === 2 ? 60 : 30; w.foe.o = { quaternion: w.q, visible: true } } for (const c of coals) c.on = false
-    const s = spot(N - 1) - 120, u = s / RING.r; return { p: V(RING.x + sin(u) * (RING.r + 9), 0, RING.z - cos(u) * (RING.r + 9)), a: u + PI / 2, v: 62, ground: true }
+  start(f, on) { // on: once more, from the wagons that were left
+    built(); const keep = on ? max(SECTION, Math.ceil(left / SECTION) * SECTION) : N; Object.assign(engine, { hp: engine.full, o: built().o }); S = 0; speed = 46; left = keep; land = null; wild = over = tick = clack = beat = shots = blow = told = 0; cool = 3; said = null
+    for (const w of wagons) { Object.assign(w, { off: false, wait: 0, rest: 0, hits: 0 }); w.foe.hp = w.foe.full = w.kind === 2 ? 45 : 24; if (w.i >= keep) Object.assign(w, { off: true, rest: 20 }), w.p.set(RING.x, -400, RING.z); w.foe.o = { quaternion: w.q, visible: true } } for (const c of coals) c.on = false
+    const s = spot(keep - 1) - 120, u = s / RING.r; return { p: V(RING.x + sin(u) * (RING.r + 9), 0, RING.z - cos(u) * (RING.r + 9)), a: u + PI / 2, v: 62, ground: true }
   },
   step(dt, t, f, alive) {
     if (!land) lay(); tick++; heal(dt); said = null; burn(t)
     const me = f.pos, lost = N - left
     if (!wild) {
-      speed += (46 + lost * .72 - speed) * dt * .35; S += speed * dt
+      speed += (46 + lost * .5 - speed) * dt * .35; S += speed * dt
       onRails(S - 30, engine.p, Q, 30); engine.o.position.copy(engine.p); engine.o.quaternion.copy(Q); const [x, z] = along(S - 30); engine.v.set(x * speed, 0, z * speed); engine.a = (S - 30) / RING.r + PI / 2
       if (!left && !over) { wild = .01; said = 'IT HAS SEEN YOU. LET IT COME, THEN TURN'; sfx.horn(engine.p); say('IT LEAVES THE RAILS') }
     } else if (!over) this.hunt(dt, f, alive)
@@ -147,20 +147,20 @@ export const train = {
     if (!alive) return; a.subVectors(f.pos, w.p); const d = hypot(a.x, a.z), go = hypot(w.v.x, w.v.z); if (d < 15 && abs(a.y) < 16) { const n = (15.5 - d) / (d || 1); f.pos.x += a.x * n; f.pos.z += a.z * n; if (go > 9 || abs(f.v ?? 0) > 24) ram(f, w.p, go > 9 ? 26 : 7, a.x / (d || 1) * 50, a.z / (d || 1) * 50, 15); else if (f.landed) f.v *= .8 }
   },
   guns(dt, f) { // from the roofs. What drives is hard to hit, what flies is not
-    if ((cool -= dt) > 0) return; const high = !f.landed && f.pos.y - surface(f.pos.x, f.pos.z) > 45, near = wagons.filter(w => !w.off && w.kind === 1 && w.p.distanceTo(f.pos) < (high ? 1100 : 560)).sort((a, b) => a.p.distanceToSquared(f.pos) - b.p.distanceToSquared(f.pos)).slice(0, high ? 4 : 2)
-    if (!near.length) { cool = .4; return } const w = near[shots % near.length], n = high ? 10 : 5; cool = ++shots % n ? .1 : high ? .5 : 1.5
-    a.copy(w.p).y += 17; const d = a.distanceTo(f.pos), miss = high ? .012 : .034; b.copy(f.pos).addScaledVector(f.vel, d / 620).sub(a).normalize(); b.x += R(miss); b.y += R(miss * .5); b.z += R(miss); foeShoot({ p: a.clone(), d: b.normalize().clone() })
+    if ((cool -= dt) > 0) return; const high = !f.landed && f.pos.y - surface(f.pos.x, f.pos.z) > 45, near = wagons.filter(w => !w.off && w.kind === 1 && w.p.distanceTo(f.pos) < (high ? 800 : 480)).sort((a, b) => a.p.distanceToSquared(f.pos) - b.p.distanceToSquared(f.pos)).slice(0, 2)
+    if (!near.length) { cool = .4; return } const w = near[shots % near.length], n = 5; cool = ++shots % n ? .12 : high ? 3 : 2.6
+    a.copy(w.p).y += 17; const d = a.distanceTo(f.pos), miss = high ? .055 : .065; b.copy(f.pos).addScaledVector(f.vel, d / 620).sub(a).normalize(); b.x += R(miss); b.y += R(miss * .5); b.z += R(miss); foeShoot({ p: a.clone(), d: b.normalize().clone() })
   },
   hunt(dt, f, alive) { // off the rails, straight at the player. It cannot turn quickly, and it goes through everything
     wild += dt; const dx = f.pos.x - engine.p.x, dz = f.pos.z - engine.p.z, d = hypot(dx, dz), want = Math.atan2(dx, -dz); let turn = Math.atan2(sin(want - engine.a), cos(want - engine.a)); const past = abs(turn) > 1.5
-    speed += ((past ? 62 : 112) - speed) * dt * (past ? .8 : .45); engine.a += max(-1, min(1, turn * 2)) * (past ? .62 : .34) * dt * min(1, wild / 2); const x = sin(engine.a), z = -cos(engine.a); engine.v.set(x * speed, 0, z * speed); engine.p.x += engine.v.x * dt; engine.p.z += engine.v.z * dt
+    speed += ((past ? 54 : 94) - speed) * dt * (past ? .8 : .45); engine.a += max(-1, min(1, turn * 2)) * (past ? .5 : .27) * dt * min(1, wild / 2); const x = sin(engine.a), z = -cos(engine.a); engine.v.set(x * speed, 0, z * speed); engine.p.x += engine.v.x * dt; engine.p.z += engine.v.z * dt
     const h = n => surface(engine.p.x + x * n, engine.p.z + z * n), y = h(26), y2 = h(-26), sit = max((y + y2) / 2, h(0)) - 1; engine.p.y += (sit - engine.p.y) * min(1, dt * 7)
     Q.setFromEuler(E.set(Math.atan2(y - y2, 52) + sin(wild * 13) * .012, -engine.a, -max(-1, min(1, turn)) * .07)); engine.o.quaternion.slerp(Q, min(1, dt * 5)); engine.o.position.copy(engine.p)
     if (tick % 2 === 0) for (const e of [-1, 1]) { const px = engine.p.x + x * 34 - z * e * 13, pz = engine.p.z + z * 34 + x * e * 13; spray(px, engine.p.y + 2, pz, -z * e * 26 + x * 20, 20, x * e * 26 + z * 20, { size: 3, end: 12, life: 1.4, color: Math.random() < .6 ? SNOW : 0x5a4a4c, drag: 1.1, spin: 0 }); if (Math.random() < .3) chunksPool.add(px, engine.p.y + 2, pz, -z * e * 24, 18 + Math.random() * 16, x * e * 24, { size: 1 + Math.random() * 3, life: 5, color: 0x4a3230, g: 38 }) }
     for (const e of [-9, 0, 9]) { const t = treeAt(engine.p.x + x * 34 - z * e, engine.p.y + 6, engine.p.z + z * 34 + x * e, 9); if (t) { fellTree(t, x, z); sfx.snap(engine.p) } }
     for (const w of wagons) if (w.off && w.rest && hypot(w.p.x - engine.p.x - x * 26, w.p.z - engine.p.z - z * 26) < 24) { w.v.copy(engine.v).multiplyScalar(.9); this.fling(w, 1.6); thud(w.p, 1.6, f.pos, SNOW); bang(w.p.clone().setY(w.p.y + 6), 30, false) } // its own wagons are in the way
     list(engine, true); if (engine.hp < engine.full * .5 && tick % 6 === 0) fire(engine.p.x + R(8), engine.p.y + 24, engine.p.z + R(8), 5, 11, .7)
-    if (alive && d > 120 && d < 900 && (cool -= dt) <= 0) { const c = coals.find(c => !c.on); cool = engine.hp < engine.full * .5 ? 1.1 : 1.9; if (c) { c.on = true; c.p.set(0, 44, -25).applyQuaternion(engine.o.quaternion).add(engine.p); const T = 1.7 + d / 900; c.v.set((dx + f.vel.x * T * .9 + R(22)) / T, 20 * T + (f.pos.y - c.p.y) / T, (dz + f.vel.z * T * .9 + R(22)) / T); sfx.cannon(c.p); jolt(.2) } }
+    if (alive && d > 120 && d < 900 && (cool -= dt) <= 0) { const c = coals.find(c => !c.on); cool = engine.hp < engine.full * .5 ? 1.9 : 2.8; if (c) { c.on = true; c.p.set(0, 44, -25).applyQuaternion(engine.o.quaternion).add(engine.p); const T = 1.7 + d / 900; c.v.set((dx + f.vel.x * T * .9 + R(22)) / T, 20 * T + (f.pos.y - c.p.y) / T, (dz + f.vel.z * T * .9 + R(22)) / T); sfx.cannon(c.p); jolt(.2) } }
   },
   coal(c, dt, f, alive) { // a lump of burning coal the size of a car
     c.v.y -= 40 * dt; c.p.addScaledVector(c.v, dt); spark(c.p.x, c.p.y, c.p.z, 0, 0, 0, { size: 6, life: .12, color: 0xffd070, spin: 6 }); if (tick % 2) { fire(c.p.x, c.p.y, c.p.z, 2, 6, .5); puff(c.p.x, c.p.y, c.p.z, 5, 1.4, 0x3a3042, 2) }

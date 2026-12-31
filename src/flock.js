@@ -36,9 +36,9 @@ for (let i = 0; i < N; i++) {
   else { const k = (i - 340) / 80, a = i * 2.4; FIST.push([cos(a) * (54 + k * 20), 40 + k * 250, 44 + sin(a) * (44 + k * 18) + k * 90]) } // and the arm it hangs from
 }
 function R_(i) { return h(i, 8) * 2 - 1 }
-const HOLE = 78, all = Array.from({ length: N }, (_, i) => ({ i, p: V(), v: V(), q: new THREE.Quaternion(), down: 0, hot: 0, s: 0, tossed: false, lag: .6 + h(i, 9) * .8, wait: 0 })) // down: limp, 1 falling, 2 on the ground. hot: thrown at the player
+const HOLE = 92, all = Array.from({ length: N }, (_, i) => ({ i, p: V(), v: V(), q: new THREE.Quaternion(), down: 0, hot: 0, s: 0, tossed: false, lag: .6 + h(i, 9) * .8, wait: 0 })) // down: limp, 1 falling, 2 on the ground. hot: thrown at the player
 
-const light = { p: V(), v: V(), hp: 0, full: 250, size: 5, side: 1, z: 1, foe: true, boss: true, name: 'THE LIGHT', o: null }, list = on => { const i = foes.indexOf(light); if (on && i < 0) foes.push(light); else if (!on && i >= 0) foes.splice(i, 1) }
+const light = { p: V(), v: V(), hp: 0, full: 170, size: 5, side: 1, z: 1, foe: true, boss: true, name: 'THE LIGHT', o: null }, list = on => { const i = foes.indexOf(light); if (on && i < 0) foes.push(light); else if (!on && i >= 0) foes.splice(i, 1) }
 const body = { p: V(), v: V(), a: 0, bank: 0 }, hole = { x: 0, y: 0 }, STAGE = ['bird', 'bird', 'fist', 'fist', 'wall']
 let who = 0, leap = 0, jumps = 0, t0 = 0, tick = 0, stroke = 0, phase = 0, wait = 0, over = 0, side = 1, landed = 0, said = null
 const from = V(), a = V(), b = V(), c = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), BELLY = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), PI / 2), // the wall stands on its tails, so it is all wing
@@ -50,10 +50,10 @@ const pickNext = () => { const s = shape(), good = all.filter(e => !e.down && !e
 
 export const flock = {
   get mark() { return light }, get over() { return over }, get jumps() { return jumps }, get shape() { return shape() }, body, light, all, hole, clock: 212, season: 4, far: 5200, at: CITY,
-  start() {
-    wrecks(); tick = jumps = stroke = phase = over = leap = landed = 0; t0 = 0; wait = 5; side = 1; said = null
-    for (const e of all) { const u = e.i * 2.4, r = 180 + sqrt(e.i / N) * 900; e.p.set(CITY.x + cos(u) * r, 0, CITY.z + sin(u) * r); e.p.y = max(0, height(e.p.x, e.p.z)) + 1.5; e.v.set(0, 0, 0); e.q.setFromEuler(new THREE.Euler(R(.5), h(e.i, 11) * TAU, R(1.2))); e.down = e.hot = 0; e.tossed = false; e.wait = .8 + h(e.i, 12) * 3.6 }
-    rank(); body.p.set(CITY.x, 330, CITY.z); body.v.set(0, 0, 0); body.a = PI; Object.assign(light, { hp: light.full, o: { quaternion: all[0].q, visible: true } }); who = 40; light.p.copy(all[who].p)
+  start(f, on) { // on: once more, with the jumps it had already made
+    wrecks(); jumps = on ? min(4, jumps) : 0; tick = stroke = phase = over = leap = landed = 0; t0 = 0; wait = jumps > 3 ? 9 : 5; side = 1; said = null
+    for (const e of all) { const u = e.i * 2.4, r = 180 + sqrt(e.i / N) * 900; e.p.set(CITY.x + cos(u) * r, 0, CITY.z + sin(u) * r); e.p.y = max(0, height(e.p.x, e.p.z)) + 1.5; e.v.set(0, 0, 0); e.q.setFromEuler(new THREE.Euler(R(.5), h(e.i, 11) * TAU, R(1.2))); e.down = e.hot = 0; e.tossed = false; e.wait = .8 + h(e.i, 12) * 3.6; if (e.i >= N - jumps * 44) e.down = 2 }
+    rank(); body.p.set(CITY.x, 330, CITY.z); body.v.set(0, 0, 0); body.a = PI; Object.assign(light, { hp: light.full, o: { quaternion: all[0].q, visible: true } }); who = pickNext(); light.p.copy(all[who].p)
     return { p: V(CITY.x, 420, CITY.z + 1500), a: 0, v: 130 }
   },
   step(dt, t, f, alive) {
@@ -83,14 +83,14 @@ export const flock = {
     const far = hypot(f.pos.x - CITY.x, f.pos.z - CITY.z); a.set(f.pos.x, 0, f.pos.z); if (far > 1500) a.set(CITY.x, 0, CITY.z); a.sub(body.p); const want = Math.atan2(a.x, -a.z) + side * .75, d = hypot(a.x, a.z), turn = Math.atan2(sin(want - body.a), cos(want - body.a)); if (Math.random() < dt * .06) side = -side
     body.a += max(-1, min(1, turn * 1.4)) * .27 * dt; body.bank = body.bank + (max(-1, min(1, turn)) * .4 - body.bank) * dt * .8; const v = 128 + (d > 900 ? 90 : 0), y = max(floor(body.p) + 210, min(720, f.pos.y + (jumps ? 40 : 90))); body.v.set(sin(body.a) * v, max(-34, min(26, (y - body.p.y) * .35)), -cos(body.a) * v)
     const was = sin(stroke); stroke += dt * 1.75; if (was > .2 && sin(stroke) <= .2 && cos(stroke) < 0) { // down come the wings
-      sfx.slam(body.p); const g = body.p.distanceTo(f.pos), k = exp(-g / 520), low = body.p.y - floor(body.p); if (k > .1) { jolt(k * 1.1); if (alive && !f.landed && f.pos.y < body.p.y + 60) { a.subVectors(f.pos, body.p).setY(0).normalize(); f.vel.addScaledVector(a, 26 * k); f.vel.y -= 30 * k } }
+      sfx.slam(body.p); const g = body.p.distanceTo(f.pos), k = exp(-g / 520), low = body.p.y - floor(body.p); if (k > .1) { jolt(k * 1.1); if (alive && !f.landed && f.pos.y < body.p.y + 60) { a.subVectors(f.pos, body.p).setY(0).normalize(); f.vel.addScaledVector(a, 15 * k); f.vel.y -= 13 * k } }
       if (low < 420) for (let i = 0; i < few(26); i++) { const s = i % 2 ? 1 : -1, r = 60 + Math.random() * 380, x = body.p.x + cos(body.a) * r * s, z = body.p.z + sin(body.a) * r * s; puff(x, max(0, surface(x, z)) + 3, z, 26, 2.6, 0xcfada1, 7) } }
-    if ((wait -= dt) <= 0 && alive && d < 1300) { wait = jumps ? .75 : 1.15; const near = all.filter(e => !e.down && !e.hot && e.i !== who && e.s > 149); const e = near[Math.random() * near.length | 0]; if (e) { e.hot = 5; e.tossed = true; sfx.graze(e.p, 2) } }
+    if ((wait -= dt) <= 0 && alive && d < 1300) { wait = jumps ? 1.5 : 2.2; const near = all.filter(e => !e.down && !e.hot && e.i !== who && e.s > 149); const e = near[Math.random() * near.length | 0]; if (e) { e.hot = 5; e.tossed = true; sfx.graze(e.p, 2) } }
   },
   // The fist: follows from above, stops, and comes down. Everything under it is flat
   fist(dt, f, alive) {
-    const low = floor(body.p); if (!phase) { a.copy(f.pos).addScaledVector(f.vel, .9); b.set(a.x - body.p.x, max(low, f.pos.y) + 400 - body.p.y, a.z - body.p.z); b.clampLength(0, 260 + f.vel.length() * .35); body.v.lerp(b, dt * 1.5); { const w = Math.atan2(f.vel.x, -f.vel.z) - body.a; body.a += Math.atan2(sin(w), cos(w)) * dt * .5 }
-      if ((wait -= dt) <= 0 && hypot(a.x - body.p.x, a.z - body.p.z) < 240 || wait < -5) { phase = 1; wait = .95; body.v.multiplyScalar(.12); sfx.creak(1); sfx.horn(body.p); jolt(.3) } }
+    const low = floor(body.p); if (!phase) { a.copy(f.pos).addScaledVector(f.vel, .9); b.set(a.x - body.p.x, max(low, f.pos.y) + 400 - body.p.y, a.z - body.p.z); b.clampLength(0, 220 + f.vel.length() * .25); body.v.lerp(b, dt * 1.5); { const w = Math.atan2(f.vel.x, -f.vel.z) - body.a; body.a += Math.atan2(sin(w), cos(w)) * dt * .5 }
+      if ((wait -= dt) <= 0 && hypot(a.x - body.p.x, a.z - body.p.z) < 240 || wait < -5) { phase = 1; wait = 1.5; body.v.multiplyScalar(.12); sfx.creak(1); sfx.horn(body.p); jolt(.3) } }
     else if (phase === 1) { body.v.multiplyScalar(1 - dt * 5); body.v.y = 34; if ((wait -= dt) <= 0) { phase = 2; body.v.set(0, -160, 0); sfx.whoosh() } } // drawn back
     else if (phase === 2) { body.v.y -= 620 * dt; if (body.p.y + body.v.y * dt < low + 118) { body.p.y = low + 118; body.v.set(0, 0, 0); phase = 3; wait = 3.1; hold(.13); a.copy(body.p).setY(low + 3); explode(a.clone(), 118, true, true); thud(a, 6, f.pos); sfx.thunder(a); const d = hypot(f.pos.x - a.x, f.pos.z - a.z); if (alive && d < 420) { const k = 1 - d / 420; if (!f.landed) { f.vel.x += (f.pos.x - a.x) / (d || 1) * 80 * k; f.vel.z += (f.pos.z - a.z) / (d || 1) * 80 * k; f.vel.y += 30 * k } } for (const e of all) if (!e.down) e.v.y -= 40 * Math.random() } }
     else if (phase === 3) { if ((wait -= dt) <= 0) { phase = 4; wait = 3.2; sfx.creak(1) } } // it has to be pulled out again, and that takes a while
@@ -101,12 +101,12 @@ export const flock = {
     if (!phase) { // forms up ahead
       if (wait > 3.3) { a.set(f.vel.x, 0, f.vel.z).normalize(); if (hypot(f.pos.x + a.x * 1500 - CITY.x, f.pos.z + a.z * 1500 - CITY.z) > 3200) a.set(CITY.x - f.pos.x, 0, CITY.z - f.pos.z).normalize(); c.copy(f.pos).addScaledVector(a, 1650); c.y = max(floor(c) + 235, min(700, f.pos.y)); body.a = Math.atan2(-a.x, a.z) }
       body.v.subVectors(c, body.p).multiplyScalar(1.1).clampLength(0, 700); if ((wait -= dt) <= 0) { phase = 1; sfx.horn(body.p) } }
-    else { a.subVectors(f.pos, body.p); const s = sin(body.a), k = -cos(body.a), ahead = a.x * s + a.z * k; if (ahead < -900 || ahead > 2600) { phase = 0; wait = 3.4; return } body.v.set(s * 105, max(-22, min(22, (max(floor(body.p) + 235, min(700, f.pos.y)) - body.p.y) * .2)), k * 105); if (tick % 50 === 0) { sfx.quake(body.p, 1); jolt(.35 * exp(-abs(ahead) / 500)) } }
+    else { a.subVectors(f.pos, body.p); const s = sin(body.a), k = -cos(body.a), ahead = a.x * s + a.z * k; if (ahead < -900 || ahead > 2600) { phase = 0; wait = 3.4; return } body.v.set(s * 80, max(-22, min(22, (max(floor(body.p) + 235, min(700, f.pos.y)) - body.p.y) * .2)), k * 80); if (tick % 50 === 0) { sfx.quake(body.p, 1); jolt(.35 * exp(-abs(ahead) / 500)) } }
     hole.x = sin(t0 * .4) * 210; hole.y = sin(t0 * .31 + 1) * 45
   },
   slot(e, out) { // where this one belongs right now
     const s = shape(), n = sin(body.a), k = cos(body.a); let x, y, z
-    if (s === 'bird') { let w; [x, y, z, w] = BIRD[e.s]; const u = abs(w); if (u) { const l = sin(stroke - u * 1.15) * 1.05 * u; y += l * 215; x *= 1 - abs(l) * .16 } y += x * -sin(body.bank) } else if (s === 'fist') { [x, y, z] = FIST[e.s]; x *= 1.3; y *= 1.1; z *= 1.3; if (phase === 1) y += 26 } else { x = (e.s % WIDE - (WIDE - 1) / 2 + (e.s / WIDE & 1) * .5 - .25) * GAP; y = (Math.floor(e.s / WIDE) - (rows - 1) / 2) * GAP; z = h(e.i, 7) * 20; if (e.i === who) { x = hole.x; y = hole.y; z = 170 } else { const dx = x - hole.x, dy = y - hole.y, d = hypot(dx, dy); if (d < HOLE) { x = hole.x + dx / (d || 1) * HOLE * 1.12; y = hole.y + dy / (d || 1) * HOLE * 1.12 } } }
+    if (s === 'bird') { let w; [x, y, z, w] = BIRD[e.s]; const u = abs(w); if (u) { const l = sin(stroke - u * 1.15) * 1.05 * u; y += l * 215; x *= 1 - abs(l) * .16 } y += x * -sin(body.bank) } else if (s === 'fist') { [x, y, z] = FIST[e.s]; x *= 1.3; y *= 1.1; z *= 1.3; if (phase === 1) y += 26 } else { x = (e.s % WIDE - (WIDE - 1) / 2 + (e.s / WIDE & 1) * .5 - .25) * GAP; y = (Math.floor(e.s / WIDE) - (rows - 1) / 2) * GAP; z = h(e.i, 7) * 20; if (e.i === who) { x = hole.x; y = hole.y; z = 170 } else { const dx = x - hole.x, dy = y - hole.y; if (hypot(dx, dy) < HOLE) { y = hole.y + (dy < 0 ? -1.12 : 1.12) * sqrt(HOLE * HOLE - dx * dx) } } }
     return out.set(body.p.x + x * k - z * n, body.p.y + y, body.p.z + x * n + z * k) // body.a: 0 is north, so ahead is (sin, -cos)
   },
   fly(dt, f, alive) {
@@ -115,7 +115,7 @@ export const flock = {
       if (e.down) { this.drop(e, dt, f, alive); continue }
       if (calm || e.wait > 0) { if ((e.wait -= dt) > 0) { if (e.wait < .7) { e.p.y += dt * 1.5; if (tick % 9 === e.i % 9) puff(e.p.x, e.p.y, e.p.z, 7, 1.6, 0xcfada1, 3) } continue } e.v.y += (95 - e.v.y) * dt * .9; e.v.x *= 1 - dt; e.v.z *= 1 - dt; e.p.addScaledVector(e.v, dt); this.point(e, dt * 1.2); continue }
       if (e.hot > 0) { // thrown: straight at where the player will be
-        e.hot -= dt; a.copy(me).addScaledVector(f.vel, e.p.distanceTo(me) / 330).sub(e.p).normalize().multiplyScalar(330).sub(e.v); a.clampLength(0, 210 * dt); e.v.add(a); if (tick % 3 === 0) puff(e.p.x, e.p.y, e.p.z, 6, 1.3, 0x3a3042, 2); if (e.p.y < floor(e.p) + 4) { this.limp(e, e.p, 0); bang(e.p.clone(), 22, false); continue } if (e.hot <= 0) this.limp(e, e.p, 0)
+        e.hot -= dt; a.copy(me).addScaledVector(f.vel, e.p.distanceTo(me) / 270).sub(e.p).normalize().multiplyScalar(270).sub(e.v); a.clampLength(0, 120 * dt); e.v.add(a); if (tick % 3 === 0) puff(e.p.x, e.p.y, e.p.z, 6, 1.3, 0x3a3042, 2); if (e.p.y < floor(e.p) + 4) { this.limp(e, e.p, 0); bang(e.p.clone(), 22, false); continue } if (e.hot <= 0) this.limp(e, e.p, 0)
       } else { this.slot(e, a).sub(e.p); const w = stiff * e.lag, l = a.length(); a.multiplyScalar(w); if (l > 260) a.multiplyScalar(260 / l); b.copy(e.v).sub(body.v).multiplyScalar(-hard * sqrt(e.lag)); e.v.addScaledVector(a.add(b), dt); e.v.clampLength(0, 620) }
       e.p.addScaledVector(e.v, dt); this.point(e, dt * 6)
       if (alive && hits < 3 && !(s === 'wall' && e.i === who) && abs(e.p.x - me.x) < 20 && abs(e.p.y - me.y) < (s === 'wall' ? 21 : 11) && abs(e.p.z - me.z) < 20) { hits++; if (e.i !== who) { this.limp(e, me, 1.5); bang(e.p.clone(), 16, false) } a.copy(e.v).clampLength(0, 60); ram(f, e.p, s === 'fist' && phase === 2 ? 45 : s === 'wall' ? 30 : 15, a.x, a.z, a.y * .5) }
