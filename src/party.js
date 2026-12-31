@@ -13,7 +13,7 @@ import { text, px, safe, scale } from './hud.js'
 import './heat.js' // sets hooks.crime, which is wrapped below
 import * as sfx from './audio.js'
 
-const KINDS = ['TAG', 'RACE', 'OUTLAW', 'SEA BATTLE'], LIMIT = [180, 300, 180, 240], READY = 6, REACH = 45, AREA = 2600 // READY: seconds before it starts. REACH: how close counts as a touch. AREA: how far from the middle tag is played
+const KINDS = ['TAG', 'RACE', 'OUTLAW', 'SEA BATTLE'], LIMIT = [180, 300, 180, 240], READY = 6, REACH = 45, AREA = 2600 // The last course is too long for a game. READY: seconds before it starts. REACH: how close counts as a touch. AREA: how far from the middle tag is played
 // kind: -1 none, or a place in KINDS. t: seconds since the start. who: the one who is it, the outlaw or the captain. hunt: one against the rest. ship: this player is the captain. at: the middle, or for a race course
 export const party = { kind: -1, t: 0, who: 0, seq: 0, at: new Vector3(), course: 0, score: new Map(), end: null, get on() { return party.kind >= 0 }, get outlaw() { return party.kind === 2 }, get hunt() { return party.kind > 1 }, get ship() { return party.kind === 3 && party.who === net.id }, place: () => {}, changed: () => {} }
 net.party = party
@@ -23,7 +23,7 @@ const send = (...a) => tell('j', ...a), state = () => send(1, party.seq, party.k
 
 export function startGame(kind, f) {
   if (!net.on || net.endless || party.on) return; const all = ids(); if (all.length < 2) return
-  const m = kind === 3 ? sea(f.pos) : f.pos; begin([1 + Math.floor(Math.random() * 1e6), kind, all[Math.floor(Math.random() * all.length)], -READY, m.x, m.z, Math.floor(Math.random() * COURSES.length)]); state()
+  const m = kind === 3 ? sea(f.pos) : f.pos; begin([1 + Math.floor(Math.random() * 1e6), kind, all[Math.floor(Math.random() * all.length)], -READY, m.x, m.z, Math.floor(Math.random() * (COURSES.length - 1))]); state()
 }
 // Open water nearby, deep for a long way round and with no warships about
 function sea(p) {

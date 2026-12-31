@@ -4,11 +4,11 @@ import { Build } from './jet.js'
 import { height, cityDist, baseDist } from './height.js'
 import { HALF, POSTS, at, slope, atStation } from './rail.js'
 import { pointsNear, clear, hamlet } from './roads.js'
-import { COURSES } from './racemap.js'
+import { COURSES, KNOWN } from './racemap.js'
 
 export const STRETCH = 24, R = 34, SKIN = 4 // posts to a stretch of viaduct. R: radius of a tunnel, SKIN: how thick it is
 const WIDE = 24, TALL = 39, SIZE = 480, known = new Map(), { cos, sin, PI, abs, hypot, min } = Math
-const raced = (x, z) => COURSES.some(({ at }) => at.some(([a, b], i) => { const [c, d] = at[i + 1] ?? at[i], X = c - a, Z = d - b, t = Math.max(0, min(1, ((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1))); return hypot(x - a - X * t, z - b - Z * t) < 100 })) // one race goes under the railway again and again: no walls there
+const raced = (x, z) => COURSES.slice(0, KNOWN).some(({ at }) => at.some(([a, b], i) => { const [c, d] = at[i + 1] ?? at[i], X = c - a, Z = d - b, t = Math.max(0, min(1, ((x - a) * X + (z - b) * Z) / (X * X + Z * Z || 1))); return hypot(x - a - X * t, z - b - Z * t) < 100 })) // one race goes under the railway again and again: no walls there. Later courses fly over them, so the line stays as it was
 export function spanOf(n) { // { kind, from, to } in posts, or null. Every other stretch has one
   if (n % 2) return null; if (known.has(n)) return known.get(n)
   const a = n * STRETCH, P = Array.from({ length: STRETCH }, (_, i) => at(a + i)), cell = v => Math.floor(v / SIZE)

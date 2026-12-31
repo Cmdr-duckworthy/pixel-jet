@@ -1,7 +1,10 @@
-// The planet map: the ground of whatever world the player is at, seen from above with north at the top, the weather over it and the markers they put there. The third picture on the map page; chart.js shows it and hands on every touch and key.
-import { aloft, MOON } from './lunar.js'
+// The planet map: the ground of whatever world the player is at, seen from above with north at the top, the weather over it, the air races and the markers they put there. The third picture on the map page; chart.js shows it and hands on every touch and key.
+import { Vector3 } from 'three'
+import { aloft, MOON, lunar } from './lunar.js'
 import { EDGE } from './flight.js'
-import { CITIES, CARRIER, strip, height, cityAt, SPAN } from './height.js'
+import { CITIES, CITY, CARRIER, VOLCANO, strip, height, cityAt, cityDist, SPAN } from './height.js'
+import { COURSES } from './racemap.js'
+import { race, best, time, OWN, own, layOwn, track } from './races.js'
 import { cover } from './render.js'
 import { sky } from './clouds.js'
 import { stormAt, weather } from './storm.js'
@@ -11,15 +14,15 @@ import { nameOf } from './quests.js'
 import { world, landsAt, LANDS } from './worlds.js'
 import { placeOf, sky as stars } from './stars.js'
 import { known, placeName } from './scan.js'
-import { marksAt, setMarks, FULL } from './career.js'
+import { career, marksAt, setMarks, FULL } from './career.js'
 import { season } from './season.js'
 import { units } from './units.js'
 import { shade } from './minimap.js'
 import { hudParts, px, disc, line, text } from './hud.js'
 
-const { abs, round, floor, ceil, min, max, hypot, atan2, sin, cos, PI } = Math, INK = '#110f1c', CREAM = '#fffdf5', AMBER = '#ffd070', PINK = '#ff8fc8', TEAL = '#7ce0cc', BLUE = '#8fb4ff'
+const { abs, round, floor, ceil, min, max, hypot, atan2, sin, cos, PI } = Math, INK = '#110f1c', RUST = '#e0603a', CREAM = '#fffdf5', AMBER = '#ffd070', PINK = '#ff8fc8', TEAL = '#7ce0cc', BLUE = '#8fb4ff'
 const STEPS = [16, 32, 60, 120, 240, 480], T = 32, title = s => s.toLowerCase().replace(/(^| )./g, c => c.toUpperCase())
-export const land = { x: 0, z: 0, span: 60, at: [0, 0], now: () => 0 } // x, z: the middle of the picture. span: how far one dot is, before it snaps to a step. at: the place that is picked
+export const land = { x: 0, z: 0, span: 60, at: [0, 0], now: () => 0, goal: null, live: () => [] } // goal: the place the way is shown to, { place, x, z, name }. live: what else to draw, [where, its name, colour] each. x, z: the middle of the picture. span: how far one dot is, before it snaps to a step. at: the place that is picked
 const l = land, unit = () => STEPS.reduce((a, b) => abs(b - l.span) < abs(a - l.span) ? b : a); let W = 1, H = 1, me = null
 export const landed = f => aloft(f.pos.y) ? f.pos.y - MOON < 9000 : f.pos.y < EDGE // is there a planet under them to look at?
 const up = () => aloft(me.pos.y), place = () => up() ? world.i ? placeOf(stars.at, world.i) : 5 : 0
@@ -69,14 +72,43 @@ export function drawLand(w, h, g, t) {
     for (const c of CITIES) { const [x, y] = spot(c.x, c.z); block(x, y, AMBER); text(nameOf(c.x, c.z), x, y + 7, CREAM, 1, true) }
   } else { const b = world.i ? known().beacon : [0, 0]; if (b) block(...spot(...b), TEAL, 5, 5) }
   { const [x, y] = spot(me.pos.x, me.pos.z), n = me.vel.lengthSq() > 4 ? atan2(me.vel.x, -me.vel.z) : me.heading ?? me.yaw ?? 0, a = sin(n), b = cos(n); for (const [r, col] of [[6, INK], [4, CREAM]]) for (let i = -r; i <= r; i++) { const w = (i + r) * .5; line(x - a * i - b * w, y + b * i - a * w, x - a * i + b * w, y + b * i + a * w, col) } }
+  if (!up()) {
+    const [vx, vy] = spot(VOLCANO.x, VOLCANO.z); disc(vx, vy, 3, INK); disc(vx, vy, 2, RUST); if (u < 100) text('VOLCANO', vx, vy + 7, CREAM, 1, true)
+    if (!career.on) COURSES.forEach((c, i) => { const [x, y] = spot(...c.at[0]); if (i === start()) dots(c.at, AMBER); flag(x, y); if (u < 100 || i === start()) text(c.name.toUpperCase(), x, y + 5, AMBER, 1, true) })
+    if (raceAt() === OWN) dots(marksAt(0), PINK)
+  }
+  for (const [p, tag, col] of l.live()) { const [x, y] = spot(p.x, p.z); disc(x, y, 3, INK); disc(x, y, 2, col); if (tag && u < 100) text(tag, x, y + 6, col, 1, true) }
+  if (goalAt(me)) dots([[me.pos.x, me.pos.z], [l.goal.x, l.goal.z]], CREAM)
   marksAt(place()).forEach(([a, b], i) => pin(...spot(a, b), i + 1, a === l.at[0] && b === l.at[1]))
   const [x, y] = spot(...l.at); for (const a of [-1, 1]) for (const b of [-1, 1]) { px(x + a * 8 - (a > 0 ? 3 : 0), y + b * 8, 4, 1, AMBER); px(x + a * 8, y + b * 8 - (b > 0 ? 3 : 0), 1, 4, AMBER) }
 }
 
+// What shows up in the world itself: every marker while it is in sight, and the place the way is shown to with an arrow as well
+const NEAR = 260; let pins = [], was = []
+const over = (x, z) => up() ? MOON + lunar(x, z) + 45 : max(0, height(x, z)) + (cityDist(x, z) < CITY.r ? 170 : 45)
+export function signs(f) {
+  me = f; if (!landed(f)) return []
+  const p = place(), all = marksAt(p), g = l.goal?.place === p ? l.goal : null; if (was[0] === all && was[1] === p && was[2] === g) return pins
+  was = [all, p, g]; pins = all.map(([x, z], i) => ({ p: new Vector3(x, over(x, z), z), tag: '', pin: i + 1, plate: true, shy: true })).filter(s => !g || s.p.x !== g.x || s.p.z !== g.z); if (g) pins.push({ p: new Vector3(g.x, over(g.x, g.z), g.z), tag: g.name.toUpperCase(), pin: all.findIndex(m => m[0] === g.x && m[1] === g.z) + 1 || -1, plate: true }); return pins
+}
+export const goalAt = f => { me = f; return l.goal && landed(f) && l.goal.place === place() ? l.goal : null }
+export function stepGoal(f) { const g = goalAt(f); if (!g || hypot(g.x - f.pos.x, g.z - f.pos.z) > NEAR) return; l.goal = null; return g.name } // there
+const aimed = () => goalAt(me) && l.goal.x === l.at[0] && l.goal.z === l.at[1], here = () => hypot(l.at[0] - me.pos.x, l.at[1] - me.pos.z) < NEAR
+export const goalWord = () => aimed() ? 'Hide the way' : here() ? 'You are here' : 'Show the way'
+export function toggleGoal() { if (aimed()) l.goal = null; else { l.at = l.at.map(round); l.goal = { place: place(), x: l.at[0], z: l.at[1], name: landRows()[0] } } }
+// Air races: the one whose start is picked, or else the player's own as soon as there are three markers. Not in a career, where somebody has to ask for one
+const start = () => up() || career.on ? -1 : COURSES.findIndex(c => c.at[0][0] === l.at[0] && c.at[0][1] === l.at[1])
+export function raceAt() { const i = start(); if (i >= 0 || up() || career.on || marksAt(0).length < 3) return i; if (race.home !== OWN && !race.active) layOwn(marksAt(0)); return OWN }
+export const racing = () => race.home >= 0 && !(race.visit && race.last) // still to be flown
+export const raceWord = () => racing() ? 'Leave the race' : raceAt() === OWN ? 'Race my markers' : 'Fly this race'
+const flag = (x, y) => { px(x - 1, y - 9, 9, 7, INK); px(x - 1, y - 9, 3, 11, INK); px(x, y - 8, 1, 9, CREAM); for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) px(x + 1 + i, y - 8 + j, 1, 1, (i >> 1) + (j >> 1) & 1 ? INK : AMBER) }
+const dots = (at, col) => { for (let i = 1; i < at.length; i++) { const [x, y] = spot(at[i - 1][0], at[i - 1][1]), [X, Y] = spot(at[i][0], at[i][1]), d = hypot(X - x, Y - y); for (let n = 0; n < min(d, 6000); n += 5) { const a = x + (X - x) * n / d, b = y + (Y - y) * n / d; if (a > -3 && b > -3 && a < W + 3 && b < H + 3) { px(a - 1, b - 1, 4, 3, INK); px(a, b, 2, 1, col) } } } }
+const stops = () => [...marksAt(place()), ...up() || career.on ? [] : COURSES.map(c => [c.at[0][0], c.at[0][1]])] // what a tap or the arrow keys catch on
+
 const picked = () => marksAt(place()).findIndex(m => m[0] === l.at[0] && m[1] === l.at[1])
-export function pickLand(x, y) { const near = marksAt(place()).map(m => [min(hypot(spot(...m)[0] - x, spot(...m)[1] - y), hypot(spot(...m)[0] - x, spot(...m)[1] - 7 - y)), m]).sort((a, b) => a[0] - b[0])[0]; l.at = near?.[0] < 9 ? [...near[1]] : back(x, y).map(round) } // a marker close by is meant, or else the ground
+export function pickLand(x, y) { const near = stops().map(m => [min(hypot(spot(...m)[0] - x, spot(...m)[1] - y), hypot(spot(...m)[0] - x, spot(...m)[1] - 7 - y)), m]).sort((a, b) => a[0] - b[0])[0]; l.at = near?.[0] < 9 ? [...near[1]] : back(x, y).map(round) } // a marker close by is meant, or else the ground
 export function moveLand(dx, dy) { const u = unit(), [x, y] = spot(...l.at); pickStep(x + dx * 10, y + dy * 10); l.x = min(l.at[0] + (W / 2 - 24) * u, max(l.at[0] - (W / 2 - 24) * u, l.x)); l.z = min(l.at[1] + (H / 2 - 24) * u, max(l.at[1] - (H / 2 - 24) * u, l.z)) }
-const pickStep = (x, y) => { const m = marksAt(place()).find(m => hypot(spot(...m)[0] - x, spot(...m)[1] - y) < 6 && (m[0] !== l.at[0] || m[1] !== l.at[1])); l.at = m ? [...m] : back(x, y).map(round) }
+const pickStep = (x, y) => { const m = stops().find(m => hypot(spot(...m)[0] - x, spot(...m)[1] - y) < 6 && (m[0] !== l.at[0] || m[1] !== l.at[1])); l.at = m ? [...m] : back(x, y).map(round) }
 export const dragLand = (dx, dy) => { const u = unit(); l.x -= dx * u; l.z -= dy * u }
 export const zoomLand = n => { l.span = min(480, max(16, l.span / n)) }
 export const markWord = () => picked() >= 0 ? 'Remove marker' : marksAt(place()).length >= FULL ? 'No markers left' : 'Add marker'
@@ -91,9 +123,11 @@ export function landRows() {
   const [x, z] = l.at, n = picked(), d = hypot(x - me.pos.x, z - me.pos.z), high = up(), out = []; let name, sight
   if (high) { const g = world.i && LANDS[landsAt(x, z)]; name = g ? title(g.name) : world.i ? whereabouts() : 'Moon dust'; sight = !world.i || !(world.card.air > .05) ? 'No air, no weather' : dusty(x, z) ? 'Dust, blowing' : 'Clear' } else {
     const c = cityAt(x, z), s = strip(x, z), i = floor(x / 480), k = floor(z / 480), h = height(x, z), t = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => hamlet(i + a, k + b))).filter(t => t && hypot(t.x - x, t.z - z) < 330)[0], box = [x - 700, z - 700, x + 700, z + 700]
-    name = hypot(c.x - x, c.z - z) < c.r ? title(nameOf(c.x, c.z)) : hypot(CARRIER.x - x, CARRIER.z - z) < 260 ? 'Aircraft carrier' : hypot(s.x - x, s.z - z) < 600 ? 'Airstrip' : t ? title(nameOf(t.x, t.z)) : h < 0 ? 'Sea' : h < 5 ? 'Beach' : h < 80 ? 'Open country' : h < 170 ? 'Hills' : 'Mountains'
+    name = hypot(c.x - x, c.z - z) < c.r ? title(nameOf(c.x, c.z)) : hypot(VOLCANO.x - x, VOLCANO.z - z) < VOLCANO.r ? 'Volcano' : hypot(CARRIER.x - x, CARRIER.z - z) < 260 ? 'Aircraft carrier' : hypot(s.x - x, s.z - z) < 600 ? 'Airstrip' : t ? title(nameOf(t.x, t.z)) : h < 0 ? 'Sea' : h < 5 ? 'Beach' : h < 80 ? 'Open country' : h < 170 ? 'Hills' : 'Mountains'
     sight = spouts(...box).length ? 'Whirlwind' : fogs(...box).length ? 'Fog' : storm() > .3 ? season.snow ? 'Snow' : 'Rain' : cloud(x, z) > 0 ? 'Cloudy' : 'Clear'
   }
+  const i = n >= 0 ? -1 : start(), k = i >= 0 ? i : n >= 0 ? raceAt() : -1
+  if (k >= 0) { const c = track(k), b = best(k); if (k === i) name = c.name; let m = 0; for (let j = 1; j < c.at.length; j++) m += c.p[j].distanceTo(c.p[j - 1]); out.push([k === OWN ? 'Your race' : 'Air race', `${c.at.length} rings, ${units.far(m)} ${units.metric ? 'km' : 'miles'}. ${b ? 'Best ' + time(b.t) : 'No time yet'}`]) }
   out.push(['Weather there', sight]); if (!high) out.push(['Storm', next()])
   out.push(['From you', d < 200 ? 'You are here' : `${units.far(d)} ${units.metric ? 'km' : 'miles'}, ${WAYS[round(atan2(x - me.pos.x, me.pos.z - z) / PI * 4 + 8) % 8].toLowerCase()}`])
   return [n >= 0 ? `Marker ${n + 1}` : name, n >= 0 ? [['Place', name], ...out] : out]

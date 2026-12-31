@@ -1,0 +1,28 @@
+// What the planet map puts on the screen: markers in the world, the way to a place, race starts, and a race through your own markers. Saves pictures to ~/shots. node signs.mjs [pc, side, up]
+import { createRequire } from 'module'
+const { chromium } = createRequire('/opt/node-tools/')('playwright')
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+let fail = 0; const ok = (n, v, x = '') => { console.log(v ? 'ok  ' : 'FAIL', n, JSON.stringify(x)); if (!v) fail++ }
+await Promise.all([['pc', 1280, 720, false], ['side', 844, 390, true], ['up', 390, 844, true]].filter(k => !process.argv[2] || process.argv[2] === k[0]).map(async ([kind, w, h, touch]) => {
+  const x = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, deviceScaleFactor: 1 }), p = await x.newPage(), g = (f, a) => p.evaluate(f, a), shot = n => p.screenshot({ path: `${process.env.HOME}/shots/signs-${kind}-${n}.png` }); p.setDefaultTimeout(110000)
+  p.on('pageerror', e => ok('no page error', false, e.stack.slice(0, 300))); await p.addInitScript(() => { window.requestAnimationFrame = () => 1 }); await p.goto(`file://${process.env.HOME}/jet/dist/index.html`)
+  await g(() => { game.auto = false; window.$ = i => document.getElementById(i); window.V = (x, y, z) => game.f.pos.clone().set(x, y, z); window.txt = i => $(i).offsetParent ? $(i).textContent : ''; window.at = (x, z) => { game.land.at = [x, z]; $('s-land').click(); $('s-land').click() }; window.fill = () => { for (let i = 0; i < 90; i++) game.stepChart(.1) }
+    game.play(0); game.airborne(); game.f.reset(V(1300, 300, 900), 0); game.f.vel.set(0, 0, -170); game.f.throttle = .7; game.weather.hold = 0; game.quest.hold = true; for (let i = 0; i < 20; i++) game.step()
+    game.saved.marks = { 0: [[1350, -400], [900, -1500], [1900, -2300]] }; game.openMenu('map') })
+  let r = await g(() => { at(1350, -400); fill(); return [txt('s-goal'), txt('s-mark'), txt('s-race'), txt('s-facts')] }); ok(kind + ': a marker offers the way there and a race', r[0] === 'Show the way' && r[1] === 'Remove marker' && r[2] === 'Race my markers' && /3 rings/.test(r[3]), r)
+  r = await g(() => { const o = $('menu').getBoundingClientRect(); return [...document.querySelectorAll('#menu button')].filter(e => e.offsetParent).filter(e => { const q = e.getBoundingClientRect(); return q.height < 33 || q.left < o.left || q.right > o.right || q.bottom > o.bottom }).map(e => e.id) }); ok(kind + ': every button fits', !r.length, r)
+  await p.click('#s-goal'); r = await g(() => [txt('s-goal'), game.land.goal]); ok(kind + ': the way is shown', r[0] === 'Hide the way' && r[1].name === 'Marker 1', r); await p.waitForTimeout(500); await g(() => { fill() }); await shot('map')
+  r = await g(() => { menu.close(); game.step(); game.draw(); return game.signs(game.f).map(s => [s.pin, s.tag, !!s.shy]) }); ok(kind + ': three signs in the world, one with an arrow', r.join() === '2,,true,3,,true,1,MARKER 1,false', r); await p.waitForTimeout(500); await shot('world')
+  r = await g(() => { game.f.reset(V(1350, 300, 0), 0); game.f.vel.set(0, 0, -170); for (let i = 0; i < 300 && game.land.goal; i++) game.step(); return [game.land.goal, Math.round(game.f.pos.z)] }); ok(kind + ': gone once you are there', r[0] === null && r[1] > -420, r)
+  r = await g(() => { game.openMenu('map'); const c = game.courses[3].at[0]; at(c[0], c[1]); fill(); const a = [txt('s-race'), txt('s-facts')]; $('s-race').click(); game.step(); return [...a, menu.open, game.race.home, game.f.pos.distanceTo(game.grid(3).p) < 9] }); ok(kind + ': a race from its flag on the map', r[0] === 'Fly this race' && /Volcano/.test(r[1]) && !r[2] && r[3] === 3 && r[4], r); await g(() => { for (let i = 0; i < 30; i++) game.step(); game.draw() }); await shot('start')
+  r = await g(() => { game.openMenu('map'); const a = txt('s-race'); $('s-race').click(); return [a, game.race.home, game.race.visit] }); ok(kind + ': and out of it again', r[0] === 'Leave the race' && r[1] === -1 && !r[2], r)
+  // Through the markers, on rails, twice: the second time against the first
+  const RACE = v => { game.openMenu('map'); at(900, -1500); $('s-race').click(); const own = game.track(game.courses.length), f = game.f, P = [f.pos.clone(), ...own.p]; let n = 0
+    for (let k = 1; k < P.length; k++) { const d = P[k].clone().sub(P[k - 1]), l = d.length(), m = Math.ceil(l / v * 60) + (k === P.length - 1 ? 4 : 0); d.normalize(); const from = P[k - 1].clone(); for (let i = 1; i <= m; i++) { f.landed = f.wheels = false; f.pos.copy(from).addScaledVector(d, i * v / 60); f.vel.copy(d).multiplyScalar(v); game.step(); n++ } P[k] = f.pos.clone() }
+    return [game.race.last, game.bestRace(game.courses.length)?.t, own.p.length] }
+  r = await g(RACE, 200); const a = r[0]?.t; ok(kind + ': a race through your own markers', r[0]?.won && r[1] === a && r[2] === 3, r); r = await g(RACE, 150); ok(kind + ': slower the second time', r[0] && !r[0].won && r[1] === a, r)
+  r = await g(() => { for (let i = 0; i < 600; i++) game.step(); return [game.race.home, game.race.visit] }); ok(kind + ': free flight goes on afterwards', r[0] === -1 && !r[1], r)
+  r = await g(() => { game.openMenu('map'); at(900, -1500); $('s-mark').click(); at(-3000, 3000); const l = [txt('s-race')]; game.land.at = [1000, 100]; $('s-mark').click(); fill(); l.push(txt('s-race'), txt('s-facts')); menu.close(); return l }); ok(kind + ': two markers are not a race, and other markers have no best run', r[0] === '' && r[1] === 'Race my markers' && /No time yet/.test(r[2]), r)
+  await x.close()
+}))
+await b.close(); console.log('failures', fail); process.exit(fail ? 1 : 0)

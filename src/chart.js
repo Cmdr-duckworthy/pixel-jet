@@ -13,7 +13,7 @@ import { warp, course, hasDrive, crude, within, SHORT } from './warp.js'
 import { books, held, toll } from './corvus.js'
 import { hudParts, px, disc, line, text } from './hud.js'
 import { still } from './talk.js'
-import { landed, openLand, drawLand, pickLand, moveLand, dragLand, zoomLand, landRows, markWord, toggleMark } from './landmap.js'
+import { landed, openLand, drawLand, pickLand, moveLand, dragLand, zoomLand, landRows, markWord, toggleMark, goalWord, toggleGoal, raceAt, raceWord, racing } from './landmap.js'
 import * as sfx from './audio.js'
 
 const $ = id => document.getElementById(id), GREEN = '#86f0a8', AMBER = '#ffd070', CREAM = '#f3e4cf', GREY = '#a5a3b8', DIM = '#55597a', RUST = '#e0603a', INK = '#110f1c', { max, min, round, floor, cos, sin, hypot, PI } = Math
@@ -91,8 +91,8 @@ const pilot = () => HANDS.find(w => career.data?.met[w] !== undefined && !career
 function show() {
   const [head, l] = rows(), main = $('s-go'), lev = $('s-level'), r = $('s-route'), here = c.stars ? c.id === sky.at : c.id === sky.at && c.i === world.i, away = c.id || sky.at, set = warp.to && warp.to.id === c.id && (c.stars || warp.to.i === c.i)
   $('s-facts').innerHTML = `<dt class="big">${head}</dt>` + l.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')
-  const ground = $('s-land'), mark = $('s-mark'); ground.hidden = !landed(go.ship()); ground.textContent = c.land ? 'Star map' : 'Planet map'; mark.hidden = !c.land; main.hidden = c.land; $('s-sky').ariaLabel = c.land ? 'Planet map. The arrow keys move the place that is picked' : 'Star map. The arrow keys go from star to star'
-  if (c.land) { mark.textContent = markWord(); mark.disabled = mark.textContent[0] === 'N'; for (const k of ['s-list', 's-level', 's-send', 's-name', 's-route']) $(k).hidden = true; return }
+  const ground = $('s-land'), mark = $('s-mark'), way = $('s-goal'), fly = $('s-race'); way.hidden = !c.land; fly.hidden = !c.land || !racing() && raceAt() < 0; ground.hidden = !landed(go.ship()); ground.textContent = c.land ? 'Star map' : 'Planet map'; mark.hidden = !c.land; main.hidden = c.land; $('s-sky').ariaLabel = c.land ? 'Planet map. The arrow keys move the place that is picked' : 'Star map. The arrow keys go from star to star'
+  if (c.land) { mark.textContent = markWord(); mark.disabled = mark.textContent[0] === 'N'; way.textContent = goalWord(); way.disabled = way.textContent[0] === 'Y'; const no = !racing() && go.noRace(); fly.textContent = no || raceWord(); fly.disabled = !!no; for (const k of ['s-list', 's-level', 's-send', 's-name', 's-route']) $(k).hidden = true; return }
   $('s-list').hidden = c.stars; if (!c.stars) $('s-list').innerHTML = list().map(i => `<button data-world="${i}" aria-pressed="${i === c.i}">${word(i)}</button>`).join('')
   lev.hidden = !been(c.id) && c.stars; lev.textContent = c.stars ? 'See its worlds' : 'All stars'
   if (c.stars || away) { main.textContent = set ? 'Course is set' : here ? 'You are here' : !drive() ? 'Needs the hyperdrive' : !reach(c.id) ? 'Too far' : c.stars ? been(c.id) ? 'Jump back' : 'Jump' : 'Jump there'; main.disabled = !alone || !drive() || !reach(c.id) || here && !set || !c.stars && !c.id && !sky.at } else { main.textContent = c.i && card.course === c.i ? 'Course is set' : c.i ? 'Set course' : 'No course'; main.disabled = !far() || !alone }
@@ -118,15 +118,15 @@ export function moveChart(b) { // 12 up, 13 down, 14 left, 15 right: on to the n
   if (best !== null) { choose(best); const [u, v] = at(best), X = W / 2 / c.z - .8, Y = H / 2 / c.z - .8; c.x = min(u + X, max(u - X, c.x)); c.y = min(v + Y, max(v - Y, c.y)) } return true
 }
 export const zoomChart = n => { if (c.land) return zoomLand(n); c.z = min(70, max(9, c.z * n)) }
-export function setupChart(hooks) { // hooks: { ship(), route(world), send(star, world), name(place, then), busy() }
+export function setupChart(hooks) { // hooks: { ship(), route(world), send(star, world), name(place, then), busy(), race(course), noRace() }
   go = hooks; const s = $('s-sky'), fingers = new Map(); let moved = 0, wide = 0
   const place = e => { const r = s.getBoundingClientRect(); return [(e.clientX - r.left) / k, (e.clientY - r.top) / k] }
   s.onpointerdown = e => { s.setPointerCapture(e.pointerId); fingers.set(e.pointerId, place(e)); if (fingers.size === 1) moved = 0; else moved = 99; wide = 0 }
   s.onpointermove = e => { const was = fingers.get(e.pointerId); if (!was) return; const now = place(e); fingers.set(e.pointerId, now); if (!c.stars && !c.land) return
     if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (wide) zoomChart(d / wide); wide = d } else { moved += hypot(now[0] - was[0], now[1] - was[1]); if (moved > 4) if (c.land) dragLand(now[0] - was[0], now[1] - was[1]); else { c.x -= (now[0] - was[0]) / c.z; c.y -= (now[1] - was[1]) / c.z } } }
   s.onpointerup = e => { if (fingers.delete(e.pointerId) && moved <= 4) pick(...place(e)) }; s.onpointercancel = e => fingers.delete(e.pointerId)
-  s.onwheel = e => { e.preventDefault(); if (c.stars || c.land) zoomChart(e.deltaY < 0 ? 1.15 : 1 / 1.15) }; s.onclick = e => { if (!e.detail) (c.land ? $('s-mark') : $('s-go').disabled ? $('s-level') : $('s-go')).focus({ focusVisible: true }) } /* from the map on to its buttons */; s.onkeydown = e => { if (e.key === '+' || e.key === '=') zoomChart(1.2); if (e.key === '-') zoomChart(1 / 1.2) }
-  $('s-go').onclick = set; $('s-land').onclick = () => { c.land = !c.land; say(''); show() }; $('s-mark').onclick = () => { toggleMark(); sfx.clunk(); show() }; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-send').onclick = () => hooks.send(c.id, c.i); $('s-name').onclick = () => hooks.name(placeOf(c.id, c.i), () => { show(); $('s-name').focus({ focusVisible: false }) }); $('s-route').onclick = () => hooks.route(c.i, pilot())
+  s.onwheel = e => { e.preventDefault(); if (c.stars || c.land) zoomChart(e.deltaY < 0 ? 1.15 : 1 / 1.15) }; s.onclick = e => { if (!e.detail) (c.land ? $('s-goal').disabled ? $('s-mark') : $('s-goal') : $('s-go').disabled ? $('s-level') : $('s-go')).focus({ focusVisible: true }) } /* from the map on to its buttons */; s.onkeydown = e => { if (e.key === '+' || e.key === '=') zoomChart(1.2); if (e.key === '-') zoomChart(1 / 1.2) }
+  $('s-go').onclick = set; $('s-land').onclick = () => { c.land = !c.land; say(''); show() }; $('s-goal').onclick = () => { toggleGoal(); sfx.clunk(); show() }; $('s-race').onclick = () => { sfx.clunk(); hooks.race(raceAt()) }; $('s-mark').onclick = () => { toggleMark(); sfx.clunk(); show() }; $('s-level').onclick = () => { c.stars = !c.stars; say(''); show() }; $('s-send').onclick = () => hooks.send(c.id, c.i); $('s-name').onclick = () => hooks.name(placeOf(c.id, c.i), () => { show(); $('s-name').focus({ focusVisible: false }) }); $('s-route').onclick = () => hooks.route(c.i, pilot())
   $('s-list').onclick = e => { const b = e.target.closest('button'); if (!b) return; c.i = +b.dataset.world; sfx.notch(); say(''); show(); $('s-list').querySelector(`[data-world="${c.i}"]`).focus({ focusVisible: false }) }
 }
 let wait = 0

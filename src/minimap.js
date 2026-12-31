@@ -10,11 +10,11 @@ import { HIGH } from './flight.js'
 import { hudParts, safe, px, disc, line, text } from './hud.js'
 import { foes, mates, player, LOW } from './fx.js'
 import { quest } from './quests.js'
-import { race } from './races.js'
-import { COURSES } from './racemap.js'
+import { race, track } from './races.js'
 import { era } from './eras.js'
 import { front } from './frontline.js'
 import { career, marksAt } from './career.js'
+import { goalAt } from './landmap.js'
 import { barns } from './barns.js'
 import { base } from './front.js'
 import { threat } from './threat.js'
@@ -79,11 +79,12 @@ function paint(f, t, m) {
   if (!f.tank && !moon) put(CARRIER, roof(BLUE), false)
   if (career.on && !moon && !front.on) barns.places().forEach((p, i) => career.data.barn.p[i] < 2 && barns.out !== i && put(p, (x, y) => { px(x - 3, y - 4, 7, 9, INK); text('?', x - 1, y - 2, AMBER) }, true, 4)) // a rumour of something in a barn, from a few map widths away
   if (!front.on && !era.on && !race.active) for (const [x, z] of marksAt(moon ? world.i ? placeOf(sky.at, world.i) : 5 : 0)) { MARK.x = x; MARK.z = z; put(MARK, gem('#ff8fc8'), true, 1e9) } // the player's own, from the planet map
+  if (!front.on && !era.on && !race.active && goalAt(f)) put(goalAt(f), ring('#ff8fc8'), true, 1e9)
   if (f.falling) put(f.home, ring(AMBER), true, 1e9)
   if (f.spec.orbit && !moon && f.pos.y > HIGH) for (const s of orbiters.up) put(s.p, dot(TEAL), true, 1e9)
   if (f.spec.orbit && !moon && station.built) put(station.p, roof(TEAL), true, 1e9)
   if (race.home >= 0 && !race.active && !race.last) put(race.mark.p, ring(AMBER), true, 1e9) // the start
-  if (race.active) for (let c = COURSES[race.on].p, i = Math.min(c.length - 1, race.i + 3); i >= race.i; i--) put(c[i], i > race.i ? dot(AMBER, 0) : ring(AMBER), i === race.i, 1e9)
+  if (race.active) for (let c = track(race.on).p, i = Math.min(c.length - 1, race.i + 3); i >= race.i; i--) put(c[i], i > race.i ? dot(AMBER, 0) : ring(AMBER), i === race.i, 1e9)
   if (front.on && front.goal) put(front.goal, ring(AMBER), true, 1e9)
   if (era.on) for (const k of era.marks) put(k.p, ring(AMBER), true, 1e9)
   if (quest.stage && quest.stage !== 'bye' && quest.kind !== 'today') put(quest.mark.p, ring(CREAM), true, 1e9)

@@ -1,13 +1,13 @@
 // A short chase: somebody has stolen a jet and runs for it through one of the air race canyons, tunnels and all. A job like those in missions.js, run by quests.js.
 import * as THREE from 'three'
-import { COURSES } from './racemap.js'
+import { COURSES, KNOWN } from './racemap.js'
 import { jetModel, paint } from './jet.js'
 import { foes, hooks, bang, scraps, decoy, showWear, hold, say } from './fx.js'
 import * as sfx from './audio.js'
 
 const V = () => new THREE.Vector3(), UP = V().set(0, 1, 0), O = V(), look = new THREE.Matrix4(), ahead = V(), q = new THREE.Quaternion()
 const STILL = { pitch: 0, roll: 0, yaw: 0, throttle: 0 }, NONE = Array(6).fill(false), LOOK = { name: 'Thief', c: [0xe8b050, 0x242133, 0xd9482f], kind: 8 }
-const lines = COURSES.map(c => new THREE.CatmullRomCurve3(c.at.map(([x, z, y]) => V().set(x, y, z)), false, 'centripetal')), at = V()
+const lines = COURSES.slice(0, KNOWN).map(c => new THREE.CatmullRomCurve3(c.at.map(([x, z, y]) => V().set(x, y, z)), false, 'centripetal')), at = V()
 let e = null, line = null, s = 0, long = 0, name = '', running = false, flares = 0, gap = 0
 function make() {
   const jet = jetModel(4, 0xffffff), pos = V(), vel = V(); paint(jet, LOOK); jet.o.visible = false

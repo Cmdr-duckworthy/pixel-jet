@@ -184,13 +184,13 @@ function drawHeat(touch, t) {
 }
 const star = (x, y, c) => STAR.forEach((r, j) => runs(11, i => r[i] !== ' ' && r[i], (i, w, k) => px(x + i, y + j, w, 1, c(k))))
 const cs = new Vector3(), home = { p: new Vector3(), tag: 'REPAIR' }
-const name = (e, km, x, y, c) => { if (e.plate) { const w = (e.tag + ' ' + km).length * 6; px(x - w / 2 - 3, y - 3, w + 4, 13, INK) } return e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true) } // plate: readable against any sky
+const name = (e, km, x, y, c) => { if (e.plate) { const w = (e.tag ? e.tag + ' ' + km : km).length * (e.tag ? 6 : 4); px(x - w / 2 - 3, y - 3, w + 4, 13, INK) } return e.name ? text(e.name + ' ' + km, x, y, c, 1, true) : e.tag ? big(e.tag + ' ' + km, x, y, c, 1) : text(km, x, y, c, 1, true) } // plate: readable against any sky
 function bracket(q, r, a, k, c) { // four corners round a target
   const C = [0, 1, 2, 3].map(i => [q.x + Math.cos(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4, q.y + Math.sin(a + i * Math.PI / 2 + Math.PI / 4) * r * 1.4])
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
 }
 const under = (x, y, m) => { const b = quest.box; return b && x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m } // the phone lies on top of whatever is there
-function drawTargets(f, seeker, inside, t, dock) {
+function drawTargets(f, seeker, inside, t, dock, signs) { // signs: from the planet map. shy: no arrow when it is out of sight. pin: its number, or -1 for a place without one
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
   if (player.hp < LOW && !era.on && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye' && quest.kind !== 'today') marks.push([quest.mark, '#fffdf5'])
@@ -198,15 +198,17 @@ function drawTargets(f, seeker, inside, t, dock) {
   if (race.active) marks.push([race.mark, AMBER])
   if (front.on && front.goal && Math.hypot(front.goal.x - f.pos.x, front.goal.z - f.pos.z) > 260) marks.push([front.mark, front.goal.own > 0 ? '#7ce0cc' : AMBER])
   if (era.on) for (const k of era.marks) marks.push([k, AMBER])
+  for (const s of signs) marks.push([s, '#ff8fc8'])
   for (const [e, RED] of marks) {
     if (e.p === quest.mark.p && e !== quest.mark || e.small) continue // one marker is enough, and a ship's small guns are too many to point at
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = units.far(e.p.distanceTo(f.pos))
     if (cs.z < 0 && e.quiet && q.x > 0 && q.x < W && q.y > 0 && q.y < H) continue // a ring shows itself
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20) && !under(q.x, q.y + 13, e.tag ? e.tag.length * 3 : 8)) {
       if (S.includes(e)) bracket(q, 9, Math.PI / 4, .5, RED)
+      else if (e.pin) { const y = Math.round(q.y) - 9, x = Math.round(q.x); disc(x, y - 8, 7, INK); disc(x, y - 8, 6, RED); px(x - 1, y - 1, 3, 7, INK); px(x, y - 1, 1, 6, RED); if (e.pin > 0) text(String(e.pin), x + 1, y - 10, INK, 1); else disc(x, y - 8, 2, INK) } // the same as on the map
       else if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
       name(e, km, q.x + 1, q.y + 13, RED)
-    } else { // arrow at the edge of the screen
+    } else if (!e.shy) { // arrow at the edge of the screen
       const a = Math.atan2(-cs.y, cs.x); let x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - (W < H ? 150 : 70))
       if (under(x, y, 12)) { const b = quest.box; if (W < H) y = b[3] + 16; else x = b[0] > W / 2 ? b[0] - 16 : b[2] + 20 + (e.tag ? e.tag.length * 6 + 24 : 20) }
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
@@ -247,7 +249,7 @@ const FOOT_KEYS = 'W/A/S/D WALK   MOUSE LOOK   SPACE JUMP   H OPEN, TALK, GET IN
 const WALK_KEYS = 'W/A/S/D TURN   SPACE MORE GAS   Q STOP   H REEL IN   P MENU', walkPad = ps => `L STICK TURN   ${ps ? 'R2' : 'RT'} MORE GAS   D-PAD DOWN REEL IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 let odSeen = 0, odAt = -9 // the overdrive step last drawn, and when it changed
-export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock }) { // out: on a spacewalk
+export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock, signs = [] }) { // out: on a spacewalk
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = units.height(f.pos.y - (aloft(f.pos.y) ? MOON + (buried(f.pos.y) ? CAVE : 0) : 0)), quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = f.pos.y - floor
@@ -305,7 +307,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   }
   if (alive) { if (!dark) drawMinimap(f, inside, touch, t); if (!f.spec.rocket && !f.spec.foot) drawReel(inside, touch) }
   drawHeat(touch, t)
-  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock); drawThreat(f, inside, touch, controller) }
+  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock, signs); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text(f.spec.foot ? 'YOU' : 'HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (alive) veil(g, W, H)
   if (glare.k > .01) { g.fillStyle = `rgba(255,253,245,${glare.k})`; g.fillRect(0, 0, W, H) }
