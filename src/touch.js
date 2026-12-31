@@ -80,9 +80,9 @@ let endless = false, course = -1, fight = false, pixelName // what Play starts
 export const end = $('end')
 // The results of an endless run. Returns through again() or home()
 export function showEnd(r, stunt, { again, home }) {
-  const k = r.coop ? 4 : slot(), best = (saved.best ??= [0, 0, 0, 0])[k] ?? 0, up = r.score > best, which = r.coop ? 'together' : 'with this ride'; if (up) { saved.best[k] = r.score; save() } // 4: with friends
+  const k = r.coop ? 4 : slot(), best = (saved.best ??= [0, 0, 0, 0])[k] ?? 0, up = !r.uncounted && r.score > best, which = r.coop ? 'together' : 'with this ride'; if (up) { saved.best[k] = r.score; save() } // 4: with friends
   const n = v => v.toLocaleString('en'); pixelName($('e-title'), 'RUN OVER'); pixelName($('e-score'), n(r.score)); $('e-score').ariaLabel = n(r.score) + ' points'
-  $('e-best').textContent = up ? best ? 'New best! It was ' + n(best) : 'Your first score ' + which : `Best ${which}: ` + n(best)
+  $('e-best').textContent = r.uncounted ? 'Not counted. Nothing can hurt that car' : up ? best ? 'New best! It was ' + n(best) : 'Your first score ' + which : `Best ${which}: ` + n(best)
   $('e-wave').textContent = r.wave; $('e-kills').textContent = r.kills; $('e-mult').textContent = 'x' + r.best
   $('e-fact').textContent = [r.coop && `You got ${r.mine} of them.`, r.biggest && `Biggest single score: ${n(r.biggest)}.`, stunt && `Favourite move: ${stunt[0].toLowerCase()}, ${stunt[1]} time${stunt[1] > 1 ? 's' : ''}.`].filter(Boolean).join(' ')
   const near = nearest(), names = r.got.map(l => `${l.name} ${kindOf(l)}`); $('e-got').textContent = names.length ? `Earned: ${names.join(', ')}` : ''
@@ -97,7 +97,7 @@ export function showDone(m, { again, next, home }) {
   const go = fn => () => { end.close(); end.classList.remove('era'); fn() }; $('e-next').hidden = !m.next; $('e-next').onclick = go(next); $('e-again').onclick = go(again); $('e-main').onclick = go(home); end.oncancel = e => { e.preventDefault(); $('e-main').click() }
   end.showModal(); $(m.next ? 'e-next' : 'e-again').focus({ focusVisible: false })
 }
-export const garage = $('garage')
+export const garage = $('garage'), rematch = { go() {} } // rematch: handed over by main.js
 // The pause page. Vehicle goes straight to the vehicle page where a change is allowed, and the tabs go along
 export const desk = { on: false, open() {}, move() {}, zoom() {}, may: () => true } // the station yard, handed over the same way. may: is there one to show
 export const chart = { on: false, open() {}, move() {}, zoom() {} } // chart.js, handed over by main.js: importing it here would go round in a circle
@@ -123,13 +123,13 @@ export function setupTitle({ today: day, flyToday, newest, opened, onward, missi
   let swapping = false
   const tabs = [...$('g-tabs').children].map(b => [b, b.dataset.rides.split(' ').map(Number)]), at = () => rides.find(r => r.checked) ?? rides[0], there = r => getComputedStyle(r.parentElement).display !== 'none'
   const found = () => { for (const r of rides) r.parentElement.classList.toggle('got', !!saved.tally?.[r.parentElement.matches('.secret') ? 'xtreme' : 'old' + ({ 32: 'G', 33: 'H' }[r.value] ?? 'ABCDEFIJKL'[planeOf(+r.value)?.old])]); if (there(at()) || !at().parentElement.matches('.old, .secret')) return; rides[0].checked = true; opts.ride = saved.ride = 0 } // the planes from the barns, once they have been flown home
-  const mark = () => { found(); const [n, ...about] = at().parentElement.querySelectorAll('b,small'); $('g-name').textContent = n.textContent; $('g-about').textContent = about.map(s => s.textContent).join('\n'); for (const [b, l] of tabs) { const on = l.includes(+at().value); b.classList.toggle('on', on); b.ariaPressed = on; b.hidden = !rides.some(r => l.includes(+r.value) && there(r)) } }
+  const mark = () => { found(); const [n, ...about] = at().parentElement.querySelectorAll('b,small'); $('g-name').textContent = n.textContent; $('g-about').textContent = +at().value === 67 && saved.tally?.xpart > 5 ? 'The time machine, whole again\nNothing gets through' : about.map(s => s.textContent).join('\n'); $('g-boss').hidden = +at().value !== 67 || !(saved.tally?.xpart > 5) || career.on || room.on; for (const [b, l] of tabs) { const on = l.includes(+at().value); b.classList.toggle('on', on); b.ariaPressed = on; b.hidden = !rides.some(r => l.includes(+r.value) && there(r)) } }
   for (const [b, l] of tabs) b.onclick = () => { const r = rides.find(r => l.includes(+r.value) && there(r)); r.checked = true; r.onchange(); if (!shop.hidden) return; r.focus({ preventScroll: true }); r.parentElement.scrollIntoView({ block: 'start' }) }
   const show = on => { if (on) { garage.classList.toggle('still', swapping) // on top of the pause page it is only another tab
     icons?.(document.querySelectorAll('#t-pick canvas')); icons = null; if (!garage.open) garage.showModal(); mark(); at().parentElement.scrollIntoView({ block: 'nearest' }) } else { swapping = false; if (garage.open) garage.close() } }
   $('m-ride').onclick = () => { swapping = true; garage.classList.remove('racing', 'earthly'); for (const r of rides) r.checked = +r.value === opts.ride; $('t-legend').textContent = 'Change vehicle'; $('t-share').hidden = true; pick.hidden = false; shop.hidden = true; show(true); at().focus({ focusVisible: false }) }
   garage.oncancel = e => { e.preventDefault(); shop.hidden ? $('t-back').onclick() : visit(false) }
-  name($('g-title'), 'VEHICLES')
+  name($('g-title'), 'VEHICLES'); $('g-again').onchange = e => { const n = e.target.value; e.target.value = ''; if (n) { show(false); menu.close(); rematch.go(+n) } }
   const step = (picking, quiet) => { friends.hidden = races.hidden = eras.hidden = saves.hidden = make.hidden = true; home.hidden = picking; if (!picking) offer(); if (picking) { pick.hidden = false; shop.hidden = true } page.classList.toggle('picking', picking); show(picking); (picking ? rides.find(r => r.checked) : first()).focus(quiet ? { focusVisible: false } : {}) }
   name($('t-name'))
   for (const r of rides) r.onchange = () => { if (!swapping) { opts.ride = saved.ride = +r.value; save(); preview(opts.ride); roomUi() } mark() }

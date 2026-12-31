@@ -88,11 +88,11 @@ life.fleet = {
     for (const s of fleet) {
       const [cx, cz, rx, rz, ph] = LOOPS[s.lead], a = t * 8 / Math.sqrt((rx * rx + rz * rz) / 2) + ph * TAU; let back = life.dead.get(s.k)
       if (back <= t) { life.dead.delete(s.k); back = undefined; renew(s) }
-      s.down = back === undefined ? -1 : t - back + BACK; s.on = s.down < 0
+      s.down = back === undefined ? -1 : t - back + BACK; s.on = s.down < 0 && !life.dry
       if (s.on || !s.x) { s.x = cx + Math.sin(a) * rx; s.z = cz - Math.cos(a) * rz; s.a = Math.atan2(Math.cos(a) * rx, -Math.sin(a) * rz); if (s.with) { const [u, w] = s.with, c = Math.cos(s.a), n = Math.sin(s.a); s.x += u * c - w * n; s.z += u * n + w * c } } // a sinking ship stays where it broke
       s.far = Math.hypot(p.x - s.x, p.z - s.z); const d = s.down, bob = Math.sin(t * .5 + s.i * 2) * .5 - .3
       for (let i = 0; i < 5; i++) {
-        const dead = lost(s, i), seen = s.far < 2900 && d < SINK && !(d >= 0 && i === s.cut)
+        const dead = lost(s, i), seen = !life.dry && s.far < 2900 && d < SINK && !(d >= 0 && i === s.cut)
         if (!seen) M.copy(HIDE); else {
           M.makeRotationY(-s.a).scale(at.setScalar(s.size)).setPosition(s.x, bob, s.z)
           if (d >= 0) { // each half hangs from its broken end, which goes under first

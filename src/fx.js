@@ -402,12 +402,14 @@ const ARMS = [
 ].map((a, id) => ({ ...a, id }))
 const LOADS = [[0, 1, 3, 26], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17, 26], [0], [0, 9], [18], [0], [0], [15, 16], [0], [19, 20, 21, 26], [0, 9], [0, 8], [0, 8], [0, 9, 3], [0, 9], [0, 9, 3], [0, 9], [0, 9], [0, 9, 8], [15, 16], [15, 17, 16], [22, 23, 24, 26], [0, 25], ...ROSTER.map(p => p.arms), [0]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
 export let AMMO = LOADS[0]
-// The Xtreme is found with most of its gear dead, and its quest (xtreme.js) wins it back. won(): how many parts so far. fight: in there only those work
-export const kit = { won: () => 0, fight: false }
-export const gear = f => { const n = kit.won(); return Object.assign(f.spec, { won: n, power: n ? 4 : 1.25, gatling: n > 0, over: n > 1 ? 4 : n * 2, guard: kit.fight ? 0 : 200 }) } // shortcut: the second part brings all four steps, until the boss that has the last one is there
-const strange = () => [ARMS[kit.won() > 1 ? 27 : 30], ...(kit.fight ? [0, 1] : [28, 29]).map(i => ARMS[i])]
-export const wild = (f, first) => { armFor(0, f); AMMO = strange(); const { power, gatling } = gear({ spec: {} }); Object.assign(f.spec, { power, gatling }); rearm(f); say(first ? 'DELOREAN XTREME UNLOCKED' : 'FAR TOO MANY WEAPONS'); hooks.feat?.('xtreme', 1, true); sfx.fanfare(); jolt(.6); buzz(80) } // until the next ride, see odd.js
-export function armFor(i, f) { if (f.spec.car && !f.spec.wild) Object.assign(f.spec, { power: 1.25, gatling: false }); AMMO = LOADS[i]; if (f.spec.wild) { gear(f); AMMO = strange() } sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
+// The Xtreme is found with most of its gear dead, and its quest (xtreme.js) wins it back. won(): how many parts so far. fight: against a boss, with the parts that were there the first time, at
+export const kit = { won: () => 0, fight: false, at: 0 }
+const BEST = [[27, { salvo: 20 }], [28, { rockets: 48 }], [29, { hit: 800 }]].map(([i, more]) => ({ ...ARMS[i], ...more })), level = () => kit.fight ? kit.at : kit.won()
+// 1: the big gun and two steps of overdrive. 2: FLOCK and a third. 3: STORM and a fourth. 4: POTHOLE, and it flies in space. 5: jumps to other stars, and the blue shield. 6: the other shield, a fifth step, and more of everything
+export const gear = f => { const n = level(); return Object.assign(f.spec, { won: n, power: n > 5 ? 5 : n ? 4 : 1.25, gatling: n > 0, over: [0, 2, 3, 4, 4, 4, 5][n], orbit: n > 3, warp: n > 4 && 'time', guard: n > 5 ? 4000 : n > 4 ? 200 : 0 }) }
+const strange = () => { const n = level(); return n > 5 ? BEST : [ARMS[n > 1 ? 27 : 30], ARMS[n > 2 ? 28 : 0], ARMS[n > 3 ? 29 : 1]] }
+export const wild = (f, first) => { armFor(0, f); AMMO = strange(); const { power, gatling } = gear({ spec: {} }); Object.assign(f.spec, { power, gatling, found: true }); rearm(f); say(first ? 'DELOREAN XTREME UNLOCKED' : 'FAR TOO MANY WEAPONS'); hooks.feat?.('xtreme', 1, true); sfx.fanfare(); jolt(.6); buzz(80) } // until the next ride, see odd.js
+export function armFor(i, f) { if (f.spec.car && !f.spec.wild) Object.assign(f.spec, { power: 1.25, gatling: false, found: false }); AMMO = LOADS[i]; if (f.spec.wild) { gear(f); AMMO = strange() } sel = AMMO[1]?.shell ? 1 : 0; loaded = racks[sel]; swapping = 0; reel.pos = reel.to = sel; reel.v = 0 } // tanks start on the shell
 const racks = [0, 1, 2, 3].map(() => Array(6).fill(true)), reloads = [0, 0, 0, 0], SWAP = .42
 export let sel = 0, loaded = racks[0], swapping = 0
 export const reel = { pos: 0, v: 0, to: 0 }

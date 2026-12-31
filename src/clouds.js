@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { HIGH } from './flight.js'
 import { scene, camera, renderer, clock, cover, passes, early, skyUniform, NOISE, SKY, SUN, W, H } from './render.js'
 
-export const sky = { marches: 0, drift: 0, flash: new THREE.Vector4(0, 0, 0, 0) } // drift: how far the wind has carried them; flash: where lightning is lighting them up, and how much
+export const sky = { clear: false, marches: 0, drift: 0, flash: new THREE.Vector4(0, 0, 0, 0) } // drift: how far the wind has carried them; flash: where lightning is lighting them up, and how much
 export const glory = { at: { value: new THREE.Vector4() }, right: { value: new THREE.Vector3() }, ahead: { value: new THREE.Vector3() } } // this player's jet and how strong its shadow is, set by shine.js
 const N = 32, SPAN = 8192 // SPAN: after this much drift everything repeats
 const cells = (n, seed) => { // rounded blobs on an n by n by n grid that tiles
@@ -169,7 +169,7 @@ show.frustumCulled = false; show.renderOrder = -5; scene.add(show)
 const LEVELS = [[2, 32], [2, 24], [3, 20], [4, 14]] // how much smaller than the picture, and how many steps, for each level of detail
 const then = new THREE.Matrix4(), shift = new THREE.Matrix4(), eyeThen = new THREE.Vector3(), aheadThen = new THREE.Vector3(), turnThen = new THREE.Quaternion(), turn = new THREE.Quaternion(); let age = 9 // pictures drawn since the last march
 passes.push(level => {
-  show.visible = camera.position.y < HIGH; if (!show.visible) return
+  show.visible = camera.position.y < HIGH && !sky.clear; if (!show.visible) return
   const [k, steps] = LEVELS[level], w = Math.ceil(W / k), h = Math.ceil(H / k), u = march.material.uniforms, v = show.material.uniforms, s = skyUniform.value, m = camera.projectionMatrix.elements
   camera.updateMatrixWorld(); camera.getWorldDirection(v.ahead.value); shared.storm.value = clock.storm
   v.size.value.set(W, H); v.deep.value.set(-m[10], -m[14])

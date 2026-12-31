@@ -25,7 +25,7 @@ export const put = (o, i, x, y, z, a, s = 1, tip = 0) => { // a: heading, 0 is n
   m[k] = c; m[k + 1] = 0; m[k + 2] = n; m[k + 4] = -n * st; m[k + 5] = s * ct; m[k + 6] = c * st; m[k + 8] = -n * ct; m[k + 9] = -s * st; m[k + 10] = c * ct; m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1
 }
 const pose = { x: 0, y: 0, z: 0, a: 0, tip: 0, s: 1 }
-export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null, rescue: null, alarm: null, giants: null, things: [] } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js, roads by traffic.js, rescue by rescue.js and alarm by folk.js. things: whatever else can be hit, listed anew every step by skies.js and country.js
+export const life = { t: 0, dead: new Map(), fleet: null, odd: null, roads: null, rescue: null, alarm: null, giants: null, things: [], dry: false, hole: null } // dead: what has been destroyed, and when it is back. fleet: the warships, filled in by fleet.js, like odd by odd.js, roads by traffic.js, rescue by rescue.js and alarm by folk.js. things: whatever else can be hit, listed anew every step by skies.js and country.js
 export const gone = k => { const t = life.dead.get(k); if (t === undefined) return false; if (life.t < t) return true; life.dead.delete(k); return false }
 
 // Cars, laid out for the first city and moved to whichever is closest: a few to each lane, all at the lane's speed, shrinking away where the street leaves town
@@ -198,7 +198,7 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
   cars.visible = town; if (!town) beams.visible = false
   if (town) {
     cars.count = beams.count = level > 1 ? CARS >> 1 : CARS; cars.castShadow = level < 1
-    for (let i = 0; i < cars.count; i++) { const c = carAt(i, city); put(cars, i, c.x, city.h, c.z, c.a, gone(plate(i, city)) ? 0 : c.s) }
+    for (let i = 0; i < cars.count; i++) { const c = carAt(i, city); put(cars, i, c.x, city.h, c.z, c.a, gone(plate(i, city)) || life.hole && Math.hypot(c.x - life.hole.x, c.z - life.hole.z) < life.hole.r + 8 ? 0 : c.s) }
     cars.instanceMatrix.needsUpdate = true
   }
   let made = false; for (const v of stretches) { const near = Math.hypot(v.p[0] - p.x, v.p[2] - p.z) < SEEN + 200; if (near && !v.o && !made) { v.o = viaduct(v); made = true } if (v.o) v.o.visible = near } // one a frame
@@ -209,7 +209,7 @@ export function stepLife(t, p, level = 0) { // t: seconds, the same for everyone
   }
   for (let i = 0; i < SHIPS.length; i++) {
     const s = shipAt(i), e = solids[i], down = gone(e.k) ? 100 - life.dead.get(e.k) + t : -1; if (down < 0 || !e.x) { e.x = s.x; e.z = s.z; e.a = s.a } // a sinking ship stays where it was hit
-    e.on = down < 0; if (down < SINK) put(ships, i, e.x, down < 0 ? Math.sin(t * .7 + i) * .4 - .2 : -down * down * .2, e.z, e.a, 1, down < 0 ? 0 : down * .035); else ships.setMatrixAt(i, HIDE)
+    e.on = down < 0 && !life.dry; if (down < SINK && !life.dry) put(ships, i, e.x, down < 0 ? Math.sin(t * .7 + i) * .4 - .2 : -down * down * .2, e.z, e.a, 1, down < 0 ? 0 : down * .035); else ships.setMatrixAt(i, HIDE)
     put(shipLamps, i, e.x, 0, e.z, e.a, +e.on)
   }
   for (const o of [engine, wagons, windows, ships, shipLamps]) o.instanceMatrix.needsUpdate = true

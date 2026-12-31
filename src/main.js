@@ -142,7 +142,7 @@ import { duel } from './rival.js'
 import { drawComms } from './comms.js'
 import { party, startGame, stopGame, leaveGame, stepParty, drawParty, spot, wanted } from './party.js'
 import { race, best as bestRace, time as raceTime, grid, stepRace, drawRace, leaveRace } from './races.js'
-import { saved, save, slot as scoreAt, desk, end, showEnd, showDone, pad, opts, openMenu, roomUi, steer, menu, garage, setupTouch, setupTitle, drawPad } from './touch.js'
+import { saved, save, slot as scoreAt, desk, end, showEnd, showDone, pad, opts, openMenu, roomUi, steer, menu, garage, rematch, setupTouch, setupTitle, drawPad } from './touch.js'
 
 const aim = new THREE.Vector3()
 // What you can play as. span: width the camera frames, show: the same for the main menu, tough: how much damage gets through
@@ -451,12 +451,12 @@ function parkRide(i) {
 // fresh: with a whole city. A room keeps its ruins for someone who joins half way
 function endless(fresh = true, run = 0) {
   clearCargo(); clearTsar(); if (fresh) { resetWorld(); resetLife(); clearTape() } if (!rush.on) setRide(RIDES[opts.ride]?.f.spec.rocket ? 0 : opts.ride)
-  clearReplay(); startRush(net.on, run); if (!net.on) { startGhost(scoreAt()); rush.record = saved.best?.[scoreAt()] ?? 0 } begin(PARK); cockpit = false; for (const m of fx.flying) { m.life = 0; m.o.visible = false }
+  clearReplay(); startRush(net.on, run); rush.uncounted = false;  if (!net.on) { startGhost(scoreAt()); rush.record = saved.best?.[scoreAt()] ?? 0 } begin(PARK); cockpit = false; for (const m of fx.flying) { m.life = 0; m.o.visible = false }
 }
 const again = () => { if (!rush.coop) return endless(); const run = rush.run + 1; fx.tell('w', run); net.again(run) }
 net.again = run => { if (title) return resetWorld(); if (run <= rush.run) return; if (end.open) end.close(); endless(true, run) }
 fx.hooks.wave = split
-function finish() { endRush(); endGhost(rush.score, RIDES.indexOf(ride)); for (const k of ['mult', 'wave', 'score']) fx.hooks.feat(k, k === 'mult' ? rush.best : rush[k], true); closePhoto(); if (menu.open) menu.close(); keys.clear(); dead ||= 1e9; const results = () => { body.visible = false; updateWorld(f.pos, 0, 999); showEnd(rush, favourite(), { again, home: showTitle }) }; startReplay(ride.model, results) || results() }
+function finish() { endRush(); if (!rush.uncounted) endGhost(rush.score, RIDES.indexOf(ride)); if (!rush.uncounted) for (const k of ['mult', 'wave', 'score']) fx.hooks.feat(k, k === 'mult' ? rush.best : rush[k], true); closePhoto(); if (menu.open) menu.close(); keys.clear(); dead ||= 1e9; const results = () => { body.visible = false; updateWorld(f.pos, 0, 999); showEnd(rush, favourite(), { again, home: showTitle }) }; startReplay(ride.model, results) || results() }
 fx.hooks.harm = hitPart
 fx.hooks.best = best
 fx.hooks.home = p => struckTown(p) || struckArmada(p); fx.hooks.chip = chipTown; fx.hooks.raze = (p, r) => { const l = razeTown(p, r); if (l.length) { fx.heap(l); fx.hooks.score?.('BUILDING', l.length * 100, p) } }
@@ -488,6 +488,7 @@ function toBoss() { // a boss of the Xtreme's quest, or once more
   const s = startXtreme(f); updateWorld(s.p, 0, 999); if (s.ground) s.p.y = ground(s.p.x, s.p.z) + f.spec.stand; reset(s.p, s.a); f.throttle = .8; if (s.ground) f.settle(s.a, s.v); f.vel.set(Math.sin(s.a) * s.v, 0, -Math.cos(s.a) * s.v); f.speed = s.v
 }
 const origin = new THREE.Vector4() // where the car was before it left for another time, and its heading
+rematch.go = n => { play(67); xtreme.pick = n; toBoss() }
 fx.hooks.boss = toBoss; fx.hooks.home2day = () => {
   stopXtreme(f); const { x, z, w } = origin, p = new THREE.Vector3(x - Math.sin(w) * 220, 0, z + Math.cos(w) * 220); updateWorld(p, 0, 999); p.y = surface(p.x, p.z) + 80; reset(p, w); f.throttle = .7
 }
@@ -1032,7 +1033,7 @@ export function step() {
   stepCheats(); fx.player.safe = parked(); stepThreat(DT, f, !dead)
   if (net.on && seeker.target?.net && net.hostile(seeker.target.id) && fx.sel === 0 && seeker.lock > .3 && ticks % 45 === 0) fx.tell('l', -1, seeker.target.id) // warn a friend who is being locked on to
   if (f.barrel > 0 !== rolling) { rolling = !rolling; if (rolling) fx.hooks.feat('roll') }
-  if (rush.on && ticks % 30 === 0) for (const k of ['mult', 'wave', 'score']) fx.hooks.feat(k, rush[k], true)
+  if (rush.on && f.spec.guard > 1000) { rush.uncounted = true; rush.record = 0 } if (rush.on && !rush.uncounted && ticks % 30 === 0) for (const k of ['mult', 'wave', 'score']) fx.hooks.feat(k, rush[k], true)
   if (rush.free && ticks % 30 === 0) fx.hooks.feat('combo', rush.score, true)
   if (unlocked.length && (shown -= DT) <= 0) { const l = unlocked.shift(); fx.say(`${l.name} ${PAINTS.includes(l) ? 'PAINT' : 'TRAIL'} UNLOCKED`.toUpperCase()); shown = 2.2 } // one after another
   aimBombs(f, bombing() ? fx.AMMO[fx.sel].r : 0, fx.AMMO[fx.sel].count, fx.AMMO[fx.sel].chute)
@@ -1045,7 +1046,7 @@ export function step() {
   moveCamera(); body.visible = (!dead || f.spec.ship && dead < 9) && (seen < .8 || f.spec.rocket) || down.jet // a ship can be seen going down
   { const on = f.spec.foot ? !dead && errand()?.say : canBoard() && !f.spec.ship ? 'Board' : !dead && !tow.ready && canName() && !canRail(f) && !canPlant(f) && 'Name this world'; if (!on || on === offered || fx.news.t <= 0 || /TAKE OFF$/.test(fx.news.text) || pad.on) { if (on && on !== offered && !pad.on) fx.say((gp.name ? 'D-PAD DOWN TO ' : 'H TO ') + (on === 'Lift home' ? 'GET A LIFT HOME' : on.toUpperCase())); offered = on } }
   stepNet(DT, t, f, RIDES.indexOf(ride), input, !dead ? 1 : !down.on ? 0 : down.out === null ? 2 : 3, (!dead && firing()) + 2 * !!crew)
-  { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets); if (f.spec.car && !fx.AMMO.some(a => a.hole) && !xtreme.on && !dead && within(f.pos)) fx.wild(f, !saved.tally?.xtreme) }
+  { const jets = [...(dead ? [] : [f.pos]), ...flying().map(o => o.pos)], now = net.on ? Date.now() / 1000 % 86400 : t; if (!up) { stepNature(now, DT, f.pos, jets); stepOdd(now, DT, f.pos, jets); if (f.spec.car && !f.spec.wild && !f.spec.found && !xtreme.on && !dead && within(f.pos)) fx.wild(f, !saved.tally?.xtreme) }
     const about = [...(dead ? [] : [f]), ...flying()]; if (!up) { stepFolk(now, DT, f.pos, about, detail.level); stepRescue(now, DT, f.pos); life.things.length = 0; stepGiants(life.t, DT, f, !rush.on && !party.on && !race.active && !front.on && !era.on && !xtreme.on, !dead) } stepEra(DT, f, !dead && !down.on); if (era.over?.age > 3.5 && !end.open) debrief(); stepFront(t, DT, f, !dead); if (front.ending > 0 && (front.ending -= DT) <= 0) openMap(f); if (!up) { stepCountry(now, DT, f.pos, about, life.things); stepWires(DT, f, !dead && !f.tank && !f.landed); stepSkies(now, f.pos, life.things); stepDocks(now, f.pos, [f, ...net.others()], life.things); stepRebuild(DT, f, net.others(), !rush.on, life.things); stepNightlife(now, DT, f.pos, about); stepFairs(now, f.pos); stepWash(DT, dead || f.tank || f.landed ? null : f, about.filter(o => !o.tank && !o.landed)) } }
   { const fight = quest.stage === 'go' && FIGHTS.includes(quest.kind), chase = quest.kind === 'thief' || quest.kind === 'runaway'; stepTempo(DT, solo() ? { boss: xtreme.on, police: heat.stars > 0, breakers: breakers.on, storm: gale.t >= 0, disaster: !!disaster.kind, battle: armada.on, raid: !!corvus.raid, moths: moths.on, meteors: meteors.left > 0, chase: fight && chase, fight: fight && !chase } : {}, f.space) }
   stepRadio(DT, f, !dead, !rush.on); stepHeat(DT, t, T, !!dead, !rush.on && !front.on && !era.on && !xtreme.on && (!net.on || net.enemies) && party.kind !== 3 && !(away.at && f.pos.y > HIGH)); // no police at other stars

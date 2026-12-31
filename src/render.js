@@ -150,7 +150,7 @@ export function setClock(t) {
   const [t0, a, sun0, moon0] = TIMES[i], [t1, b, sun1, moon1] = TIMES[i + 1], A = LOOKS[a], B = LOOKS[b], k = (t - t0) / (t1 - t0), mix = (x, y) => x + (y - x) * k
   for (let j = 0; j < 30; j++) skyNow[j] = mix(A.sky[j], B.sky[j])
   const w = clock.storm; if (w) for (let j = 0; j < 30; j += 3) { const g = (skyNow[j] + skyNow[j + 1] + skyNow[j + 2]) / 3 * .62; for (let c = 0; c < 3; c++) skyNow[j + c] += (g * (.9 + c * .1) - skyNow[j + c]) * w * .8 }
-  for (const [at, y] of [[30, mix(sun0, sun1)], [33, mix(moon0, moon1)]]) { const l = Math.hypot(1, y); skyNow[at] = LOW.x / l; skyNow[at + 1] = y / l; skyNow[at + 2] = LOW.y / l }
+  for (const [at, y] of [[30, mix(sun0, sun1)], [33, clock.moonless ? -2 : mix(moon0, moon1)]]) { const l = Math.hypot(1, y); skyNow[at] = LOW.x / l; skyNow[at + 1] = y / l; skyNow[at + 2] = LOW.y / l }
   const out = aloft(camera.position.y) ? 1 : THREE.MathUtils.smoothstep(camera.position.y, 125000, 290000) // on the way to the moon there is no night, and the sun moves to where the light up there comes from
   if (out) { const a = aloft(camera.position.y) ? 1.326 * (1 - THREE.MathUtils.smoothstep(camera.position.y - MOON, 3000, 90000)) : 0, y = Math.sin(a) * SUN.z - Math.cos(a) * SUN.y, z = -Math.sin(a) * SUN.y - Math.cos(a) * SUN.z /* away() in space.js */; skyNow[30] += (SUN.x - skyNow[30]) * out; skyNow[31] += (y - skyNow[31]) * out; skyNow[32] += (z - skyNow[32]) * out; const l = Math.hypot(skyNow[30], skyNow[31], skyNow[32]); for (let j = 30; j < 33; j++) skyNow[j] /= l }
   skyNow[38] = w; skyNow[36] = clock.dark = mix(A.dark, B.dark) * (1 - out); skyNow[37] = clock.dim = mix(A.dim, B.dim)

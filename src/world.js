@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { renderer, canvas, scene, DEEP, NOISE, skyTime, clock, skyUniform, lights } from './render.js'
 import { season, setSeason } from './season.js'
-import { height, hash, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, VOLCANO, clamp, ss } from './height.js'
+import { height, hash, noise, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, VOLCANO, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
 import { railNear } from './rail.js'
 import { sites, planted, cleared } from './farms.js'
@@ -72,7 +72,10 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
     if(sky[13].z>0.&&fh<.5)c=mix(c,sky[13].y>0.?hex(0x8fae56):hex(0xd9a93c),.55);
     if(max(fe.x,fe.y)>.475)c=hex(0x5a6b3f);
   }
-  if(vE.x<-.35){ // a farm's own field, in rows
+  if(vE.x<-1.2){ // the sea floor, when the sea is gone: ripples, weed, and what water is left
+    float rip=vn(vec2(p.x/26.+b*3.,p.z/7.)),left=vn(p.xz/75.+7.);c=mix(hex(0x96796f),hex(0x6d5866),smoothstep(.35,.65,rip*.6+b*.4));c=mix(c,hex(0xb89a86),smoothstep(.66,.7,rip)*far);c=mix(c,hex(0x5a6a4a),smoothstep(.66,.7,vn(p.xz/21.+3.))*.7);
+    if(left>.72){float edge=smoothstep(.72,.735,left);c=mix(hex(0x4a3b4e),mix(pow(mix(sky[0],sky[2],.6),vec3(2.2)),hex(0x3f5f7a),.45),edge);}
+  }else if(vE.x<-.35){ // a farm's own field, in rows
     float kind=hs(floor(p.xz/480.)+3.);c=mix(kind<.4?hex(0xcf9a5c):kind<.7?hex(0x7d8a4a):hex(0x906752),kind<.4?hex(0xe7c499):kind<.7?hex(0xb0a45c):hex(0x78605b),mix(.5,step(.5,fract(p.x/4.)),far));
   }
   if(mood[1].z>0.&&far>0.&&sky[13].x<.5&&h>5.){ // gusts run over the grass and the crops: the stalks lean and show their pale side
@@ -95,7 +98,7 @@ const groundMat = patch(new THREE.MeshLambertMaterial(), `
   c=mix(c,rock,smoothstep(.87,.79,up+(dab-.5)*.12));
   c=mix(c,rock,smoothstep(200.,270.,h+b*70.));
   c=mix(c,hex(0xf3e4e0),smoothstep(400.,440.,h+b*80.+stroke*60.)*smoothstep(.55,.7,up+(stroke-.5)*.4));
-  c=mix(c,mix(hex(0xecd3a8),hex(0xcfa590),smoothstep(1.6,.6,h)),smoothstep(5.,4.,h+dab*3.));
+  if(vE.x>-1.2)c=mix(c,mix(hex(0xecd3a8),hex(0xcfa590),smoothstep(1.6,.6,h)),smoothstep(5.,4.,h+dab*3.));
   if(sky[13].x>0.){ // winter: snow on everything but steep rock and the beach, bluish in the hollows, thinner under the trees
     float lie=smoothstep(.8,.9,up+(stroke-.5)*.25)*smoothstep(4.,9.,h+dab*3.)*(1.-.45*smoothstep(.47,.51,fo)*(1.-clump*.5));
     c=mix(c,mix(hex(0xcbd5db),hex(0xf9f4f3),smoothstep(.3,.55,b*.6+dab*.4))*(1.+g*.06),lie*.93);
@@ -283,7 +286,13 @@ export function dig() { // digs has changed
   for (const k of new Set([...was, ...dugIn])) { const c = chunks.get(k); if (c) c.ground.material = coat(k, c.cx, c.cz) }
 }
 let caveIn = () => {}; export const dugUp = f => { caveIn = f }
-const coat = (k, cx, cz) => near(cx, cz) && !mouths.has(k) ? burnt : dugIn.has(k) ? dug : mouths.has(k) ? holed : groundMat
+// A hole in the middle of a town that everything slides into, see drain.js. Set r and call swallow() when it reaches new chunks. The ground is left out inside it, and is as deep there as deep() says
+export const sink = { value: new THREE.Vector4(0, 0, 0, 0) } // x, z, how wide, how deep
+const eaten = groundMat.clone(); eaten.onBeforeCompile = s => { groundMat.onBeforeCompile(s); s.uniforms.sink = sink; s.fragmentShader = 'uniform vec4 sink;\n' + s.fragmentShader.replace('vec3 p=vW,', 'if(length(vW.xz-sink.xy)<sink.z)discard;vec3 p=vW,') }; eaten.customProgramCacheKey = () => 'eaten'
+export const deep = (x, z) => { const { x: a, y: b, z: r, w } = sink.value; if (!r) return; const s = Math.hypot(x - a, z - b) / r; return s < 1 ? CITY.h - w * (1.04 - Math.sqrt(s)) : undefined }
+const eats = (cx, cz) => sink.value.z > 0 && Math.hypot((cx + .5) * SIZE - sink.value.x, (cz + .5) * SIZE - sink.value.y) < sink.value.z + SIZE * .75
+export const swallow = () => { for (const c of chunks.values()) c.ground.material = coat(c.k, c.cx, c.cz) }
+const coat = (k, cx, cz) => eats(cx, cz) ? eaten : near(cx, cz) && !mouths.has(k) ? burnt : dugIn.has(k) ? dug : mouths.has(k) ? holed : groundMat
 // The same for the volcano: ash, a lake of lava and the streams that run down when it erupts
 export const lava = { value: new THREE.Vector2() } // how far the streams have come, 0 to 1, and how hot they are; set by volcano.js
 const burnt = groundMat.clone(), near = (x, z) => Math.hypot((x + .5) * SIZE - VOLCANO.x, (z + .5) * SIZE - VOLCANO.z) < VOLCANO.r + 340
@@ -318,7 +327,7 @@ function bowl(k, dx, dz, base) {
   const a = Math.atan2(dz, dx), d = Math.hypot(dx, dz) / k.r / (1 + .05 * Math.sin(a * 3 + k.x) + .03 * Math.sin(a * 7 + k.z))
   return (d < 1 ? -Math.min(k.depth * (1 - d * d), Math.max(0, base - 3)) : 0) + k.depth * .45 * (d < 1 ? ss(.72, 1, d) : Math.max(0, 1 - (d - 1) / .7) ** 2) * ss(-2, 8, base)
 }
-export const inPit = (x, z) => pits.some(k => Math.hypot(x - k.x, z - k.z) < k.r * 1.7)
+export const inPit = (x, z) => sink.value.z > 0 && Math.hypot(x - sink.value.x, z - sink.value.y) < sink.value.z + 40 || pits.some(k => Math.hypot(x - k.x, z - k.z) < k.r * 1.7)
 life.pit = inPit // life.js can't import this file
 
 function dent(c, k, dir = 1) { // apply one crater to a chunk's height grid, or with -1 fill it in again
@@ -372,9 +381,9 @@ function build(cx, cz) {
   const pos = new Float32Array(N1 * N1 * 3), roads = pointsNear(cx, cz)
   for (let j = 0, n = 0; j < N1; j++) for (let i = 0; i < N1; i++, n++) {
     const x = c.x + i * CELL, z = c.z + j * CELL
-    pos[n * 3] = i * CELL; pos[n * 3 + 2] = j * CELL; c.extra[n * 4] = forest(x, z) * ss(20, 60, baseDist(x, z)) * (roads.length ? ss(18, 46, clear(roads, x, z)) : 1); c.extra[n * 4 + 2] = leaf(x, z)
+    pos[n * 3] = i * CELL; pos[n * 3 + 2] = j * CELL; c.extra[n * 4] = forest(x, z) * ss(20, 60, baseDist(x, z)) * (roads.length ? ss(18, 46, clear(roads, x, z)) : 1); if (life.dry && height(x, z) < 5) c.extra[n * 4] = -5; c.extra[n * 4 + 2] = leaf(x, z)
   }
-  for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) { const x = c.x + i * CELL, z = c.z + j * CELL, h = height(x, z); c.H[at2(i, j)] = roads.length ? grade(roads, x, z, h) : h }
+  for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) { const x = c.x + i * CELL, z = c.z + j * CELL, h = dry(height(x, z), x, z); c.H[at2(i, j)] = roads.length ? grade(roads, x, z, h) : h }
   const base = c.base = c.H.slice()
   c.sites = sites(cx, cz, roads, (x, z) => sample(base, x - c.x, z - c.z)); if (c.sites.farm) for (let j = 0, n = 0; j < N1; j++) for (let i = 0; i < N1; i++, n++) if (planted(c.sites, c.x + i * CELL, c.z + j * CELL)) c.extra[n * 4] = -1
   c.edit?.craters.forEach(e => dent(c, e))
@@ -396,7 +405,7 @@ function build(cx, cz) {
     if (baseDist(x, z) < 30 || railNear(x, z)?.d < 17 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19 || cleared(c.sites, x, z)) continue
     const y = at(x, z)
     if (y < 8 || y > (near(cx, cz) ? 110 : 270) || bored(x, y + 5, z) || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
-    if (clearing.at?.(x, z)) continue
+    if (clearing.at?.(x, z) || f < -1.2) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })
   }
   if (c.trees.length) {
@@ -447,8 +456,8 @@ function sample(H, lx, lz) { // same triangle split as the mesh
     : H[n + M + 1] + (H[n + M] - H[n + M + 1]) * (1 - u) + (H[n + 1] - H[n + M + 1]) * (1 - v)
 }
 const sample2 = (E, lx, lz, k = 0) => E[(clamp(Math.round(lz / CELL), 0, N) * N1 + clamp(Math.round(lx / CELL), 0, N)) * 4 + k]
-export function ground(x, z) { const d = deck(x, z); if (d) return d; const c = chunkAt(x, z); return c ? sample(c.H, x - c.x, z - c.z) : height(x, z) }
-export const surface = (x, z, y) => y > SPLIT ? MOON + lunar(x, z, y) : (y === undefined ? y : bored(x, y, z)) ?? Math.max(0, ground(x, z)) // y: how high whoever asks is, for whoever may be in a tunnel
+export function ground(x, z) { const e = sink.value.z && deep(x, z); if (e) return e; const d = deck(x, z); if (d) return d; const c = chunkAt(x, z); return c ? sample(c.H, x - c.x, z - c.z) : dry(height(x, z), x, z) }
+export const surface = (x, z, y) => y > SPLIT ? MOON + lunar(x, z, y) : (y === undefined ? y : bored(x, y, z)) ?? (sink.value.z && deep(x, z) || Math.max(0, ground(x, z))) // y: how high whoever asks is, for whoever may be in a tunnel
 
 export function blockAt(x, y, z) {
   const c = chunkAt(x, z); if (!c) return null
@@ -458,6 +467,8 @@ export function blockAt(x, y, z) {
   }
   return null
 }
+// life.dry lets the sea out: what was under water is then a low, bare plain. Only for what is laid out while it is so; the roads never look at this
+const dry = (h, x, z) => life.dry && h < 6 ? 1.2 + (h + 30) * .133 + noise(x / 170, z / 170, 77) * 11 * ss(6, -9, h) : h
 export const clearing = { at: null } // where nothing grows, while somebody needs the room: set before the land is laid out
 export function treeAt(x, y, z, pad = 0) {
   const c = chunkAt(x, z); if (!c) return null

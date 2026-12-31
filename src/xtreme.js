@@ -1,7 +1,9 @@
-// The quest of the DeLorean Xtreme. The car is found with most of its gear dead. Six bosses in six other times each have a part of it, and each is beaten with the part won before. Two of them are here so far.
+// The quest of the DeLorean Xtreme. The car is found with most of its gear dead. Six bosses in six other times each have a part of it, and each is beaten with the part won before.
 // Each step: a sign that something is wrong with the world, the way in, the boss (lose, and it starts again at once), and the part. Only in free flight by yourself. main.js calls stepXtreme() once per step
 import * as THREE from 'three'
-import { clock, setClock } from './render.js'
+import { clock, setClock, scene } from './render.js'
+import { Build } from './jet.js'
+import { glowing } from './heavy.js'
 import { surface, swapWorld, turnSeason, clearing, detail } from './world.js'
 import { height } from './height.js'
 import { seasonCode } from './season.js'
@@ -15,6 +17,12 @@ import { quest, drop } from './quests.js'
 import { setHeat } from './heat.js'
 import { train, burning, burn } from './nighttrain.js'
 import { flock } from './flock.js'
+import { rustfleet } from './rustfleet.js'
+import { drain } from './drain.js'
+import { moon } from './hollowmoon.js'
+import { lastcar } from './lastcar.js'
+import { life } from './life.js'
+import { sky } from './clouds.js'
 import * as sfx from './audio.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = a => (Math.random() - .5) * 2 * a, { hypot, min, max, sin } = Math, a = V(), b = V()
@@ -23,14 +31,18 @@ const won = kit.won = () => saved.tally?.xpart ?? 0
 const BOSS = [
   { ...lines('SIXTY WAGONS. START AT THE BACK. WHATEVER HANGS BEHIND A BROKEN ONE GOES WITH IT', 'THAT GUN KICKS. THE FIRST TIME IT COST YOU A TOOTH', 'BIG GUN AND OVERDRIVE'), it: train },
   { ...lines('YOU KNOW THEM. EVERY SINGLE ONE. NOW SHOOT THE LIGHT', 'THEY FLY FOR YOU NOW. SIXTEEN AT A TIME', 'THE FLOCK IS YOURS'), it: flock },
+  { ...lines('THE TIDE WENT OUT AND DID NOT STOP. SIXTEEN LOCKS. BREAK THEM ALL AT ONCE OR IT WELDS THEM SHUT', 'I USED TO FISH HERE', 'STORM AND OVERDRIVE FOUR'), it: rustfleet },
+  { ...lines('THIS WAS A CITY. SHOOT IT AND IT GROWS. WAIT UNTIL IT BREATHES IN, THEN GIVE IT A WHOLE STORM', 'IT WILL FOLLOW YOU HOME IF YOU LET IT. SO CARRY IT', 'POTHOLE. AND THE SKY IS OPEN'), it: drain },
+  { ...lines('THAT IS NOT THE MOON. AND THAT IS YOUR RUNWAY IT IS AIMING AT. OPEN A POTHOLE IN FRONT OF THE SHELL', 'TIDES ARE GOING TO BE STRANGE FOR A WHILE', 'BLUE SHIELD. AND OTHER STARS'), it: moon },
+  { ...lines('THIS IS THE LAST ONE. YOU KNOW THAT CAR. NOTHING GETS THROUGH ITS SHIELD. NOTHING BUT ITS OWN PAST', 'I KNEW EVERY ONE OF THEM. I WAS THERE. I AM YOU, A LITTLE LATER ON. MIND THE CAR. AND THE TOOTH', 'THE SHIELD. THE WHOLE CAR. ALL OF IT'), it: lastcar },
 ]
 function lines(hello, bye, part) { return { hello, bye, part } }
 const AGAIN = ['NO. THAT IS NOT HOW IT WENT. AGAIN', 'I REMEMBER THIS ONE HURTING. AGAIN', 'YOU GET IT IN THE END. I SHOULD KNOW']
-// on: a boss is there. n: which one. bolt: seconds since the part went on. mark: where to go, for the HUD, or null
-export const xtreme = { on: false, n: 0, bolt: 0, mark: null, get boss() { return BOSS[xtreme.n].it }, BOSS, won }
-let back = null, day = 0, tries = 0, talk = 0, told = -1, spoke = [], flash = 0, seen = false, tracks = null, path = null, wait = 6, had = 100, calm = 0
+// on: a boss is there. n: which one. pick: the next one is this one, once more. bolt: seconds since the part went on. mark: where to go, for the HUD, or null
+export const xtreme = { on: false, n: 0, pick: null, bolt: 0, mark: null, get boss() { return BOSS[xtreme.n].it }, BOSS, won }
+let back = null, day = 0, tries = 0, talk = 0, told = -1, spoke = [], flash = 0, seen = false, tracks = null, path = null, wait = 6, had = 100, calm = 0, hard = 0, way = [], ticks = 0 // hard: how often this one has been beaten since the car was finished. way: where the player has just been, 12 seconds of it
 const flat = (p, x, z) => hypot(p.x - x, p.z - z)
-const hear = (text, after = 0) => spoke.push({ text, after })
+const hear = (text, after = 0, who = VOICE) => spoke.push({ text, after, who })
 
 // The first sign: two lines of fire from the hollow rock into the nearest railway tunnel
 const MOUTH = 1348, lay = () => {
@@ -54,38 +66,55 @@ function trail(dt, f) {
   if (g.t > GONE) { g.on = false; flock.lone.hide(); hooks.boss() }
 }
 
+// The other four: a burning ring where something is missing, and a word about where. Through it, and it begins
+const GATES = { 2: { p: [1450, 34, -2900], tag: 'THE LEAK', say: 'THE SEA HAS A LEAK. EAST OF THE CITY. FLY INTO IT' }, 3: { p: [100, 150, -2900], flat: true, tag: 'THE GAP', say: 'THERE IS A HOUSE MISSING IN THE CITY. AND ANOTHER. DIVE IN' }, 4: { p: [0, 900, -700], flat: true, tag: 'THE MOON', say: 'THE MOON IS TOO BIG TONIGHT. GO UP AND LOOK' }, 5: { p: [0, 70, -500], tag: 'HOME', say: 'EVERY CLOCK STOPPED AT THE SAME MINUTE. GO HOME. BE QUICK' } }, WIDE = 48
+let ring = null
+function gate(t, f, n) {
+  if ((wait -= 1 / 60) > 0) return; const { p, flat: lies, tag, say: line } = GATES[n], [x, y, z] = p
+  if (!ring) { const b = new Build(); for (let i = 0; i < 28; i++) for (const [r, q, c] of [[.86, .93, 0xfffdf5], [.93, 1, 0xffc860], [1, 1.12, 0xe07060]]) { const u = i / 28 * 6.2832, w = (i + 1) / 28 * 6.2832, k = r === 1 ? 1 + (i * 7 % 5) * .04 : 1; b.poly([[sin(u) * r, Math.cos(u) * r, 0], [sin(w) * r, Math.cos(w) * r, 0], [sin(w) * q * k, Math.cos(w) * q * k, 0], [sin(u) * q * k, Math.cos(u) * q * k, 0]], c) } ring = new THREE.Mesh(b.mesh().geometry, glowing); scene.add(ring) }
+  ring.visible = f.pos.distanceTo(a.set(x, y, z)) < 2700; ring.position.copy(a); ring.scale.setScalar(WIDE); ring.rotation.set(lies ? Math.PI / 2 : 0, lies ? 0 : Math.atan2(f.pos.x - x, f.pos.z - z), t * .8, 'YXZ'); xtreme.mark = { p: a.clone(), tag }; if (told < n) { told = n; hear(line, 1) }
+  if (ring.visible && Math.random() < .5) { const w = Math.random() * 6.28, c = Math.cos(w) * WIDE, s = sin(w) * WIDE; if (n === 2) puff(x + c, 3, z + s, 16, 2.4, 0xdbe4ee, 14); else spark(x + c, y + (lies ? 0 : s), z + (lies ? s : 0), R(9), 10, R(9), { size: 1.8, life: 1, color: 0xffc860 }) }
+  if (f.pos.distanceTo(a) < WIDE) hooks.boss()
+}
+
 // From the sign, or once more after a crash. Says where the car begins
 export function startXtreme(f) {
-  const { it, hello } = BOSS[xtreme.on ? xtreme.n : won()]; if (xtreme.on) { it.stop(); tries++ } else { xtreme.n = won(); xtreme.on = true; day = clock.t; tries = 0 }
-  drop(); setHeat(0); kit.fight = true; armFor(67, f); xtreme.bolt = 0; back?.(); clearing.at = it.bare; back = swapWorld([]); turnSeason(it.season); setClock(it.clock); spoke = []; radioOff(); flash = detail.calm ? .5 : 1; sfx.sonic(); jolt(1); buzz(120, 1); xtreme.mark = null; hide()
-  hear(tries ? AGAIN[(tries - 1) % AGAIN.length] : hello, 1.2); return it.start(f, tries > 0)
+  if (xtreme.on) { xtreme.boss.stop(); tries++ } else { day = clock.t; xtreme.on = true; tries = 0; xtreme.n = xtreme.pick ?? min(won(), BOSS.length - 1) }
+  xtreme.pick = null; hard = won() < BOSS.length ? 0 : 1 + (saved.tally[AGAINST(xtreme.n)] ?? 0); way = []; const { it, hello } = BOSS[xtreme.n]
+  drop(); setHeat(0); kit.fight = true; kit.at = xtreme.n; armFor(67, f); xtreme.bolt = 0; back?.(); clearing.at = it.bare; life.dry = !!it.dry; clock.moonless = sky.clear = !!it.clear; back = swapWorld([]); turnSeason(it.season); setClock(it.clock); spoke = []; radioOff(); flash = detail.calm ? .5 : 1; sfx.sonic(); jolt(1); buzz(120, 1); xtreme.mark = null; hide()
+  hear(tries ? AGAIN[(tries - 1) % AGAIN.length] : hard ? 'YOU AGAIN. ME AGAIN. IT HAS BEEN PRACTISING' : hello, 1.2); return it.start(f, tries > 0)
 }
+const AGAINST = n => 'xagain' + 'abcdef'[n]
 const radioOff = () => { talk = 0 }
-const hide = () => { if (tracks) tracks.visible = false; if (ghost.on) { ghost.on = false; flock.lone.hide() } }
+const hide = () => { if (tracks) tracks.visible = false; if (ring) ring.visible = false; if (ghost.on) { ghost.on = false; flock.lone.hide() } }
 // Back to today, with the world as it was. f: also gives the car all its gear again
 export function stopXtreme(f) {
   hide(); xtreme.mark = null; spoke = []; if (!xtreme.on) return
-  BOSS[xtreme.n].it.stop(); xtreme.on = false; xtreme.bolt = 0; kit.fight = false; player.guard = 1; clearing.at = null; back?.(); back = null; turnSeason(seasonCode(saved.season)); setClock(day); glare.k = flash = 0; wait = 40; seen = false; if (f?.spec.wild) armFor(67, f)
+  BOSS[xtreme.n].it.stop(); xtreme.on = false; xtreme.bolt = 0; kit.fight = false; player.guard = 1; clearing.at = null; life.dry = clock.moonless = sky.clear = false; back?.(); back = null; turnSeason(seasonCode(saved.season)); setClock(day); glare.k = flash = 0; wait = 40; seen = false; if (f?.spec.wild) armFor(67, f)
 }
 export function stepXtreme(dt, t, f, alive, on) { // on: in the Xtreme, in free flight by yourself, low enough to see the ground
   if (flash > 0) { flash = max(0, flash - dt * .8); glare.k = flash ** 1.5 }
   if (!on) return stopXtreme(f)
-  if (spoke.length && (talk -= dt) <= 0) { if (spoke[0].after > 0) { spoke[0].after -= dt; talk = 0 } else { const s = spoke.shift(); speak(VOICE, s.text); talk = s.text.length / 26 + 2.4 } }
+  if (spoke.length && (talk -= dt) <= 0) { if (spoke[0].after > 0) { spoke[0].after -= dt; talk = 0 } else { const s = spoke.shift(); speak(s.who, s.text); talk = s.text.length / 26 + 2.4 } }
   if (!xtreme.on) return sign(dt, t, f, alive)
-  const { it, bye, part } = BOSS[xtreme.n]; setClock(it.clock); player.guard = max(.25, .5 - tries * .08) // a little kinder after every crash
+  const { it, bye, part } = BOSS[xtreme.n]; setClock(it.clock); player.guard = max(.25, .5 + min(1, hard * .15) - tries * .08) // a little kinder after every crash, and harder every time it has been beaten
   if (player.hp < had) calm = 0; else if ((calm += dt) > 1.8 && alive) player.hp = min(100, player.hp + 7 * dt) // left alone, it mends itself
   had = player.hp
   if (xtreme.bolt) { // the part comes flying and bolts itself on
     const u = xtreme.bolt += dt, k = Math.floor(u / .28); if (u < 2 && k !== Math.floor((u - dt) / .28)) { sfx.ratchet(); if (k % 2) sfx.clunk(); jolt(.25); buzz(25); for (let i = 0; i < 9; i++) spark(f.pos.x + R(2), f.pos.y + 1, f.pos.z + R(2), f.vel.x + R(26), f.vel.y + Math.random() * 22, f.vel.z + R(26), { size: .9, life: .7, color: i % 2 ? 0x9fdcff : 0xffd070, g: 30 }) }
-    if (u >= 2 && u - dt < 2) { hooks.feat('xpart', xtreme.n + 1, true); save(); armFor(67, f); say(part); sfx.gate(4); sfx.fanfare(); jolt(1.2); buzz(150, 1); hear(bye); if (won() >= BOSS.length) hear('THE NEXT ONE IS WHERE THE SEA USED TO BE. NOT TODAY', .5) }
+    if (u >= 2 && u - dt < 2) { hooks.feat('xpart', xtreme.n + 1, true); if (hard) hooks.feat(AGAINST(xtreme.n)); save(); kit.at = max(kit.at, xtreme.n + 1); armFor(67, f); say(hard ? 'BEATEN AGAIN' : part); sfx.gate(4); sfx.fanfare(); jolt(1.2); buzz(150, 1); if (!hard) { hear(bye, 0, xtreme.n === 5 ? 'YOU' : VOICE); if (xtreme.n === 5) hear('THEY ALL WANT ANOTHER GO, BY THE WAY. PICK ONE WHERE YOU PICK THE CAR', .5, 'YOU') } }
     if (u > 8.5 && alive) { hooks.home2day(); return } return
   }
   if (f.pos.distanceTo(a.set(it.at.x, f.pos.y, it.at.z)) > it.far) { say('ANOTHER TIME THEN'); return hooks.home2day() }
-  const r = it.step(dt, t, f, alive); if (r?.say) hear(r.say); if (r?.won) xtreme.bolt = .01
+  if (alive && !it.over && ticks++ % 15 === 0) { way.push(f.pos.x, f.pos.y, f.pos.z); if (way.length > 144) way.splice(0, 3) }
+  const r = it.step(dt * (1 + min(.6, hard * .08)), t, f, alive); xtreme.mark = it.shown ?? null; if (r?.say) hear(r.say); if (r?.won) { xtreme.bolt = .01; if (way.length === 144 && xtreme.n < 5) { (saved.flights ??= [])[xtreme.n] = keepWay() } }
 }
+// The end of a won fight, turned so that it begins at 0 going north. The last boss sends it back. shortcut: only on this device, the account does not carry it, and lastcar.js has others for whoever has none
+function keepWay() { const [x, y, z] = way, k = way.findIndex((v, i) => i % 3 === 0 && hypot(v - x, way[i + 2] - z) > 25), w = k < 0 ? 0 : Math.atan2(way[k] - x, z - way[k + 2]), c = Math.cos(w), s = sin(w); return way.map((_, i) => { const o = i - i % 3, X = way[o] - x, Z = way[o + 2] - z; return Math.round(i % 3 === 0 ? X * c + Z * s : i % 3 === 1 ? way[i] - y : Z * c - X * s) }).join() }
 function sign(dt, t, f, alive) {
   const n = won(); xtreme.mark = null; if (!alive || n >= BOSS.length) return hide()
-  if (!tempo.free && !ghost.on || quest.stage || f.space) { if (tracks) tracks.visible = false; return }
+  if (!tempo.free && !ghost.on || quest.stage || f.space) { if (tracks) tracks.visible = false; if (ring) ring.visible = false; return }
+  if (n > 1) return gate(t, f, n)
   if (n) { if (tracks) tracks.visible = false; trail(dt, f); if (ghost.on) xtreme.mark = { p: ghost.p, tag: 'DEAD PLANE' }; return }
   if (!tracks) lay(); burn(t); let best = 1e9, k = 0; for (let i = 0; i < path.length; i += 4) { const d = flat(f.pos, path[i].x, path[i].z); if (d < best) { best = d; k = i } } tracks.visible = best < 3600
   if (told < 0) { told = 0; hear('THAT IS MY CAR. OR IT WILL BE. HALF OF IT IS DEAD', 2.5); hear('I LEFT FIRE ON THE GROUND FOR YOU. FOLLOW IT', .6) }
