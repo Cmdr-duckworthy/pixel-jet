@@ -270,7 +270,8 @@ export class Flight {
     const thin = high > 2900 ? Math.exp((2900 - high) / 9000) : 1, air = (thin < 1 ? .15 * thin : clamp(1.6 - high / 2000, 0.15, 1)) * (there ? there.air : 1)
     const { hyper } = this.spec, power = 45 * this.spec.thrust * this.spec.slow * (thin < 1 ? hyper ? (.35 + .3 * ease((high - 2900) / 8000)) * ease((60000 - high) / 20000) : .35 * thin : Math.min(1, air + 0.2)) * (this.harm ? 1 - this.harm.engine ** 1.5 * .8 - (this.harm.engine === 1) * .2 : 1)
     const { corner = 0 } = this.spec, dogfight = corner && 1 - ease((high - 3500) / 5000), brisk = dogfight ? hyper + (corner - hyper) * dogfight : hyper // up where nobody fights it is let loose, or it would take minutes to get to space
-    const x = (aoa + A0) / A_STALL
+    const a0 = this.rush ? 0 : A0 // in overdrive the path is held to the nose (boost), so wings that lift when level would push the nose up without end
+    const x = (aoa + a0) / A_STALL
     const push = (this.spec.agile ?? 1) > 1.4 ? 2 : 1 // the best fighters push nearly as hard as they pull
     const cl = x > 1 ? Math.max(0.3, 1 - (x - 1) * 1.5) : Math.max(x, -.6 * push)
     const { vector = 0, slick = 1, nimble = 0, glide = 1 } = this.spec, edge = this.edge = Math.max(sweet(a), vector * .97 * ease((a - 50) / 25) * ease((185 - a) / 40), dogfight * ease((a - 50) / 25) * ease((corner + 70 - a) / 40)), k = LIFT * a * a * slow * air * (1 + edge * .7 * ease((x - .35) / .45)) // only a real pull feels it
@@ -315,7 +316,7 @@ export class Flight {
       if (steady) n = clamp(1 + (n - 1) * .4 + clamp(((this.away > 0 ? .22 : pitch ? pitch * CLIMB : glide < 1 ? -.07 * ease((88 - a) / 18) : aim) - slope) * firm + trim, -1.5, 3), -.5, steady) // the side of the hull holds up part of it in a bank
       else if (want !== undefined) n = want
       else if (handsOff && u.y > -0.4) n += clamp(((this.away > 0 ? .22 : aim) - slope) * firm + trim, -1.5, 3) // climbs out by itself after a takeoff
-      pr = path + 4 * (clamp((n - (nimble && want === undefined ? .26 : 0)) * W / k * A_STALL - A0, want === undefined ? -0.1 : -.17 * push, 0.24) - aoa)
+      pr = path + 4 * (clamp((n - (nimble && want === undefined ? .26 : 0)) * W / k * A_STALL - a0, want === undefined ? -0.1 : -.17 * push, 0.24) - aoa)
       if (!levelling.on && !steady && want === undefined && !(this.away > 0) && !flat) pr = u.y > .3 ? W * ((1 - f.y * f.y) / u.y - u.y) / v + (left ? (left.nose - f.y) * 1.5 : 0) : 0 // the nose stays where it was put, through a turn as well
     }
     if (a < V_STALL && !this.kick) pr -= (1 - a / V_STALL) * 2.5
