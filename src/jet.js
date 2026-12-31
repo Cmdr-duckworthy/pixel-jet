@@ -7,6 +7,7 @@ import { tupolev, BEAR } from './tupolev.js'
 import { guestShip, PAPER } from './paper.js'
 import { strayShape, strayTones, strayGear } from './strayplan.js'
 import { ROSTER } from './roster.js'
+import { exhaust } from './exhaust.js'
 import { make, tones as colours, legs } from './thirty.js'
 import { camel, geebee, spitfire, forktail, vampire, horten } from './olds.js'
 
@@ -705,7 +706,7 @@ const cloud = () => new THREE.Mesh(puffs, new THREE.ShaderMaterial({ depthWrite:
 const LONGER = new THREE.Vector3(1.25, 1.25, 2.1)
 export function jetModel(kind, foe) { // foe: painted dark red, or the colour given, without missiles
   const m = foe ? makeMat(foe === true ? 0xb0506a : foe) : makeMat(0xffffff), { body, surf, pylons, flames: F, swing = 0, low = -.03, prop: P = [], rotors = [], crew } = SHAPES[kind](m), props = [P].flat(), o = new THREE.Group()
-  const flames = F.map(([x, z, k, wide = 1, tall = 1, y = low]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), JETS[kind].plum ? plumMat : flameMat); o.position.set(x, y, z); o.userData.y = y; return o })
+  const own = JETS[kind].car && !foe ? exhaust(JETS[kind].wild) : null, flames = own ? own.m : F.map(([x, z, k, wide = 1, tall = 1, y = low]) => { const o = new THREE.Mesh(new THREE.SphereGeometry(.56 * k, 10, 10).scale(wide, tall, 3.4 / k).translate(0, 0, 1.6), JETS[kind].plum ? plumMat : flameMat); o.position.set(x, y, z); o.userData.y = y; return o })
   const hull = body.mesh(m); o.add(hull, ...surf.map(s => s.m), ...flames, ...props.map(p => p.m), ...rotors.map(r => r.m), ...crew ? [crew.head] : [], ...foe ? [] : pylons); o.visible = false; o.renderOrder = 2; scene.add(o)
   const sums = o.updateMatrixWorld; o.updateMatrixWorld = function (force) { if (this.visible) sums.call(this, force) } // sixty planes nobody sees cost nothing
   const nose = [.15, 0, 0], at = hull.geometry.attributes.position
@@ -741,11 +742,11 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     for (const r of rotors) r.m.rotation[r.k] = (r.m.rotation[r.k] + DT * r.v * (cold ? 0 : f.landed ? f.throttle > .02 ? .5 : .3 : 1)) % (Math.PI * 2)
     if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = l.userData.y - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
     const power = Math.max(burn(f), (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
-    for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
+    if (!own) for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
     m.coat.hot.value = cold || f.cut > 0 ? 0 : ab * clock.dark * (.55 + .12 * Math.sin(t * 31)) // the burner lights the tail at night
-    const space = JETS[kind].orbit && f.pos.y > EDGE && !f.landed
+    const space = JETS[kind].orbit && f.pos.y > EDGE && !f.landed; own?.step(f, t, power, ab, space)
     if (JETS[kind].rocket) for (const l of flames) { l.visible = power > .02; l.scale.multiplyScalar(f.left ? .55 : 1); l.scale.z *= 6 }
-    if (JETS[kind].orbit) for (const l of flames) { l.material = JETS[kind].plum ? plumMat : space ? ionMat : flameMat; if (space) l.scale.multiply(LONGER).multiplyScalar(f.throttle < .03 && !(f.kick > 0) ? .3 : 1) }
+    if (JETS[kind].orbit && !own) for (const l of flames) { l.material = JETS[kind].plum ? plumMat : space ? ionMat : flameMat; if (space) l.scale.multiply(LONGER).multiplyScalar(f.throttle < .03 && !(f.kick > 0) ? .3 : 1) }
     for (const l of brakes) { l.visible = space && f.retro > .05; l.scale.setScalar((f.retro ?? 0) * (.8 + .3 * Math.abs(Math.sin(t * 53 + l.position.x)))) }
     if (mist) { const u = mist.material.uniforms, to = vapour(f); u.k.value += (to - u.k.value) * (to > u.k.value ? .2 : .07); u.t.value = t % 100; mist.visible = u.k.value > .02 }
   }

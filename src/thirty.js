@@ -34,6 +34,7 @@ const prop = (mat, z, r, n, y = 0, hub = INK, x = 0, way = 1) => { const p = pro
 const FLAG = [0x34507a, 0xf4f1e4]
 
 // The car. time: with the time machine's gear, which only the Xtreme has. Without it the wheels tuck in and wings slide out
+const PIPE = r => Array.from({ length: 8 }, (_, i) => [Math.sin((i + .5) * .7854) * r, Math.cos((i + .5) * .7854) * r])
 const delorean = time => (mat, T) => {
     const k = kit(mat, T), CREAM = 0xf4ead0, GLOW = 0x9fdcff, AMB = 0xf0b850, WIRE = 0xc5cad6, side = ([a, t, z]) => [t, a, z], STRIP = 0x34353f, PANE = 0x222a48, GLINT = 0x55799a // dark windows, or a low sun turns them the colour of the steel
     const box = (x0, x1, y0, y1, z0, z1, c, c2 = c) => k.b.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], (y0 + y1) / 2, y1 - y0, c, c2)
@@ -48,7 +49,7 @@ const delorean = time => (mat, T) => {
       box(s * .8 - .2, s * .8 + .2, -.36, -.27, -3.63, -3.58, AMB)
       for (let i = 0; i < 4; i++) box(s * (.5 + i * .21) - .09, s * (.5 + i * .21) + .09, .08, .32, 3.4, 3.44, i < 2 ? RED : i < 3 ? AMB : CREAM)
       box(s * 1.33, s * 1.385, -.2, -.1, -3.3, 3.3, STRIP) // the black strip down each side
-      k.b.loft([[3.2, .1, -.25, -.45], [3.7, .1, -.25, -.45]], WIRE, LINE, s * .7).loft([[3.68, .07, -.28, -.42], [3.72, .07, -.28, -.42]], HOLE, HOLE, s * .7) // exhausts
+      k.b.slab(PIPE(.2), 3.7, .56, BLACK, BLACK, ([x, y, z]) => [x + s * .7, z - .3, y]).slab(PIPE(.23), 3.96, .08, LINE, INK, ([x, y, z]) => [x + s * .7, z - .3, y]).slab(PIPE(.15), 4, .04, HOLE, HOLE, ([x, y, z]) => [x + s * .7, z - .3, y]) // black exhausts, see exhaust.js
     })
     // the cabin: windscreen, roof, the long back window under its louvres, and dark inside where the doors are
     const P = s => [[s * 1.24, .38, -1.25], [s * .82, 1.12, -.25], [s * .82, 1.12, .95], [s * 1.2, .48, 2.9]], [l, r] = [P(-1), P(1)]
@@ -92,7 +93,7 @@ const delorean = time => (mat, T) => {
       piece[2].slab([[s * 1.3, -1.35], [s * 1.5, -1.35], [s * 1.5, 1.35], [s * 1.3, 1.35]], -.44, .12, GLOW)
       tube([[s * 1.02, .17, -3.42], [s * 1.02, .46, -1.2], [s * .8, 1.17, -.25]], .05, GOLD, piece[5]) // up the bonnet and the windscreen
     }
-    piece[3].slab(oct(.24, 2.55), 1.4, .4, GOLD).slab(oct(.3, 2.55), .95, .12, GOLD); glow(4, -.5, .5, 1.2, 1.32, .5, .68, HOT); glow(4, -.12, .12, 1.3, 1.4, .9, 1.22, HOT); glow(5, -1.05, 1.05, .1, .2, -3.52, -3.4, GOLD)
+    for (const y of [.98, 1.2, 1.42]) piece[3].slab(oct(.26, 2.55), y, .1, GOLD); glow(4, -.5, .5, 1.2, 1.32, .5, .68, HOT); glow(4, -.12, .12, 1.3, 1.4, .9, 1.22, HOT); glow(5, -1.05, 1.05, .1, .2, -3.52, -3.4, GOLD)
     piece.forEach((b, i) => { const m = b.mesh(LIT); m.visible = false; k.surf.push({ m, move: f => { m.visible = (f.spec?.won ?? 0) > i && !(f.gear > .4 && f.landed && f.speed < 1) } }) })
     }
     mirror(s => {
@@ -108,7 +109,7 @@ const delorean = time => (mat, T) => {
         if (time) k.surf.push({ m: glow, move: f => { glow.position.x = s * 1.6; glow.visible = !(f.gear > .4) && !f.landed } })
       }
     })
-    return k.end([[.3, -.3, -1], [.6, -.3, -1], [.9, -.3, -1]], [-.7, .7].map(x => [x, 3.74, -.34, 1, 1, -.06]), {}, HID)
+    return k.end([[.3, -.3, -1], [.6, -.3, -1], [.9, -.3, -1]], [], {}, HID)
 }
 const SHAPE = {
   'Fokker Dr.I'(mat, T) {
