@@ -41,6 +41,8 @@ const AGAIN = ['NO. THAT IS NOT HOW IT WENT. AGAIN', 'I REMEMBER THIS ONE HURTIN
 // on: a boss is there. n: which one. pick: the next one is this one, once more. bolt: seconds since the part went on. mark: where to go, for the HUD, or null
 export const xtreme = { on: false, n: 0, pick: null, bolt: 0, mark: null, get boss() { return BOSS[xtreme.n].it }, BOSS, won }
 let back = null, day = 0, tries = 0, talk = 0, told = -1, spoke = [], flash = 0, seen = false, tracks = null, path = null, wait = 6, had = 100, calm = 0, hard = 0, way = [], ticks = 0 // hard: how often this one has been beaten since the car was finished. way: where the player has just been, 12 seconds of it
+// How close the way in is, 0 to 1, for the green lamps in the cockpit. All green: the marker shows there too. From halfway on nobody rings
+const near = d => { kit.near = min(1, max(0, (6300 - d) / 5400)); if (quest.hush = kit.near >= .5 && quest.stage !== 'go') if (quest.stage === 'ring') drop(); return kit.near }
 const flat = (p, x, z) => hypot(p.x - x, p.z - z)
 const hear = (text, after = 0, who = VOICE) => spoke.push({ text, after, who })
 
@@ -72,7 +74,7 @@ let ring = null
 function gate(t, f, n) {
   if ((wait -= 1 / 60) > 0) return; const { p, flat: lies, tag, say: line } = GATES[n], [x, y, z] = p
   if (!ring) { const b = new Build(); for (let i = 0; i < 28; i++) for (const [r, q, c] of [[.86, .93, 0xfffdf5], [.93, 1, 0xffc860], [1, 1.12, 0xe07060]]) { const u = i / 28 * 6.2832, w = (i + 1) / 28 * 6.2832, k = r === 1 ? 1 + (i * 7 % 5) * .04 : 1; b.poly([[sin(u) * r, Math.cos(u) * r, 0], [sin(w) * r, Math.cos(w) * r, 0], [sin(w) * q * k, Math.cos(w) * q * k, 0], [sin(u) * q * k, Math.cos(u) * q * k, 0]], c) } ring = new THREE.Mesh(b.mesh().geometry, glowing); scene.add(ring) }
-  ring.visible = f.pos.distanceTo(a.set(x, y, z)) < 2700; ring.position.copy(a); ring.scale.setScalar(WIDE); ring.rotation.set(lies ? Math.PI / 2 : 0, lies ? 0 : Math.atan2(f.pos.x - x, f.pos.z - z), t * .8, 'YXZ'); xtreme.mark = { p: a.clone(), tag }; if (told < n) { told = n; hear(line, 1) }
+  ring.visible = f.pos.distanceTo(a.set(x, y, z)) < 2700; ring.position.copy(a); ring.scale.setScalar(WIDE); ring.rotation.set(lies ? Math.PI / 2 : 0, lies ? 0 : Math.atan2(f.pos.x - x, f.pos.z - z), t * .8, 'YXZ'); xtreme.mark = { p: a.clone(), tag, far: near(f.pos.distanceTo(a)) < 1, boss: true }; if (told < n) { told = n; hear(line, 1) }
   if (ring.visible && Math.random() < .5) { const w = Math.random() * 6.28, c = Math.cos(w) * WIDE, s = sin(w) * WIDE; if (n === 2) puff(x + c, 3, z + s, 16, 2.4, 0xdbe4ee, 14); else spark(x + c, y + (lies ? 0 : s), z + (lies ? s : 0), R(9), 10, R(9), { size: 1.8, life: 1, color: 0xffc860 }) }
   if (f.pos.distanceTo(a) < WIDE) hooks.boss()
 }
@@ -94,6 +96,7 @@ export function stopXtreme(f) {
 }
 export function stepXtreme(dt, t, f, alive, on) { // on: in the Xtreme, in free flight by yourself, low enough to see the ground
   if (flash > 0) { flash = max(0, flash - dt * .8); glare.k = flash ** 1.5 }
+  kit.near = on && won() < BOSS.length ? +xtreme.on : null; quest.hush = false
   if (!on) return stopXtreme(f)
   if (spoke.length && (talk -= dt) <= 0) { if (spoke[0].after > 0) { spoke[0].after -= dt; talk = 0 } else { const s = spoke.shift(); speak(s.who, s.text); talk = s.text.length / 26 + 2.4 } }
   if (!xtreme.on) return sign(dt, t, f, alive)
@@ -113,13 +116,13 @@ export function stepXtreme(dt, t, f, alive, on) { // on: in the Xtreme, in free 
 function keepWay() { const [x, y, z] = way, k = way.findIndex((v, i) => i % 3 === 0 && hypot(v - x, way[i + 2] - z) > 25), w = k < 0 ? 0 : Math.atan2(way[k] - x, z - way[k + 2]), c = Math.cos(w), s = sin(w); return way.map((_, i) => { const o = i - i % 3, X = way[o] - x, Z = way[o + 2] - z; return Math.round(i % 3 === 0 ? X * c + Z * s : i % 3 === 1 ? way[i] - y : Z * c - X * s) }).join() }
 function sign(dt, t, f, alive) {
   const n = won(); xtreme.mark = null; if (!alive || n >= BOSS.length) return hide()
-  if (!tempo.free && !ghost.on || quest.stage || f.space) { if (tracks) tracks.visible = false; if (ring) ring.visible = false; return }
+  if (!tempo.free && !ghost.on || quest.stage === 'go' || quest.stage === 'bye' || f.space) { if (tracks) tracks.visible = false; if (ring) ring.visible = false; return }
   if (n > 1) return gate(t, f, n)
-  if (n) { if (tracks) tracks.visible = false; trail(dt, f); if (ghost.on) xtreme.mark = { p: ghost.p, tag: 'DEAD PLANE' }; return }
+  if (n) { if (tracks) tracks.visible = false; trail(dt, f); if (ghost.on) { near(900 + 5400 * (1 - ghost.t / GONE)); xtreme.mark = { p: ghost.p, tag: 'DEAD PLANE', boss: true } } return }
   if (!tracks) lay(); burn(t); let best = 1e9, k = 0; for (let i = 0; i < path.length; i += 4) { const d = flat(f.pos, path[i].x, path[i].z); if (d < best) { best = d; k = i } } tracks.visible = best < 3600
   if (told < 0) { told = 0; hear('THAT IS MY CAR. OR IT WILL BE. HALF OF IT IS DEAD', 2.5); hear('I LEFT FIRE ON THE GROUND FOR YOU. FOLLOW IT', .6) }
   if (best < 260 && !seen) { seen = true; hear('INTO THE TUNNEL. DO NOT LIFT') } if (best > 1800) seen = false
-  const m = railAt(MOUTH + 2); a.set(m[0], surface(m[0], m[2]) + 20, m[2]); if (seen) xtreme.mark = { p: a.clone(), tag: 'TUNNEL' }; else { const p = path[k]; xtreme.mark = { p: V(p.x, max(0, height(p.x, p.z)) + 12, p.z), tag: 'FIRE' } }
+  const m = railAt(MOUTH + 2); a.set(m[0], surface(m[0], m[2]) + 20, m[2]); const far = near(flat(f.pos, m[0], m[2])) < 1; if (seen || !far) xtreme.mark = { p: a.clone(), tag: 'TUNNEL', far, boss: true }; else { const p = path[k]; xtreme.mark = { p: V(p.x, max(0, height(p.x, p.z)) + 12, p.z), tag: 'FIRE', far, boss: true } }
   if (flat(f.pos, m[0], m[2]) < 30 && f.pos.y < m[1] + 36 && f.speed > 15) hooks.boss()
 }
 export function drawXtreme(f) { if (xtreme.on) { const { it } = BOSS[xtreme.n]; if (!it.over || it.over > 0) it.draw(); it.shine(f) } else if (ghost.on) flock.lone.show(ghost.p, ghost.q) }

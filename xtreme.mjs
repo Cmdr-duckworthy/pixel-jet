@@ -1,4 +1,4 @@
-// The quest of the DeLorean Xtreme: dead gear, the signs, and its bosses flown to the end by a pilot that cheats. node xtreme.mjs [train|flock|rust|drain|moon|last|after|phone], needs a build in dist. Pictures in ~/shots
+// The quest of the DeLorean Xtreme: dead gear, the signs, and its bosses flown to the end by a pilot that cheats. node xtreme.mjs [train|flock|rust|drain|moon|last|after|phone|lamps], needs a build in dist. Pictures in ~/shots
 import { createRequire } from 'module'
 import { writeFileSync } from 'fs'
 const { chromium } = createRequire('/opt/node-tools/')('playwright')
@@ -80,6 +80,15 @@ const PLAY = {
     for (let r = 0; r < 5; r++) { s = await chase(r); await p.shot('last-in' + r); ok('in behind yourself, flight ' + (r + 1), s === 'in', s); s = await chase(r) } ok('five pieces, and the shield is down', s.over > 0, s)
     const safe = n => p.g(n => { for (let i = 0; i < n; i++) { game.fx.player.hp = 100; game.f.pos.set(0, 400, -700); game.f.vel.set(0, 0, -20); game.f.q.set(0, 0, 0, 1); run(1) } see(game.xtreme.boss.mark.p, 500, 300, 2300) }, n); await safe(100); await p.shot('last-over'); await safe(150); await p.shot('last-fold')
     s = await home(p); ok('won: the shield and the whole car', !s.on && s.guard === 4000 && s.over === 5 && s.power === 5 && s.xpart === 6, s); await p.close()
+  },
+  async lamps() { // the green lamps in the cockpit say how close the next boss is, and nobody rings close to it
+    for (const [won, x, y, z] of [[0, -287, 150, -5421], [2, 1450, 34, -2900], [4, 0, 900, -700]]) {
+      const p = await page(won); const s = await p.g(([x, y, z]) => { const f = game.f, { quest, xtreme, fx } = game; run(420); quest.hold = false; game.cockpit = true; const at = d => { f.reset(V(x, Math.max(y, 260), z + d), 0); f.throttle = .5; run(60); return { near: fx.kit.near, tag: xtreme.mark?.tag, far: xtreme.mark?.far, hush: quest.hush, on: xtreme.on } }
+        const a = at(5000); game.offer(f, 'attack'); run(5); const ring = { stage: quest.stage, tag: xtreme.mark?.tag }, b = at(2600), stage = quest.stage; let rang = 0; for (let i = 0; i < 200; i++) { at(2600); if (quest.stage) rang++ } return { a, ring, b, stage, rang, c: at(700) } }, [x, y, z])
+      ok(`boss ${won + 1}: more lamps closer by, all of them at the end`, s.a.near < .5 && s.b.near > s.a.near && s.b.near < 1 && s.c.near === 1, s); ok('the marker waits for all of them', s.a.far && s.b.far && !s.c.far && s.c.tag); ok('a call from far off leaves the marker alone', s.ring.stage === 'ring' && s.ring.tag, s.ring); ok('close by it stops ringing, and nobody else calls', !s.stage && !s.rang && s.b.hush, [s.stage, s.rang])
+      if (!won) for (const [n, d] of [['far', 5000], ['mid', 2600], ['full', 700]]) { await p.g(d => { game.f.reset(V(-287, 300, -5421 + d), 0); game.updateWorld(game.f.pos, 0, 999); game.f.throttle = .5; run(50); for (let i = 0; i < 90; i++) game.draw() }, d); await p.shot('lamps-' + n) } await p.close()
+    }
+    const p = await page(6); const s = await p.g(() => { run(60); return game.fx.kit.near }); ok('the finished car has its own colours back', s === null, s); await p.close()
   },
   async after() { // the finished car
     const p = await page(6); let s = await p.g(() => { const f = game.f, { shield } = game; run(60); const was = shield.left; game.fx.hurt(900, f, f.pos.clone().add(V(3, 2, -4))); run(6); return { was, left: shield.left, hp: game.fx.player.hp } }); ok('it takes a hit of 900', s.hp === 100 && s.left < s.was - 500, s); await p.g(() => { const f = game.f; f.reset(V(0, 400, 1500), 0); run(30); game.fx.hurt(500, f, f.pos.clone().add(V(-3, 3, -2))); game.fx.hurt(500, f, f.pos.clone().add(V(-3, 1, 3))); run(5); see(f.pos, -8, 5, -9) }); await p.shot('shield'); s = await p.g(() => { run(130); return game.shield.left }); ok('and is whole again within two seconds', s === 4000, s)

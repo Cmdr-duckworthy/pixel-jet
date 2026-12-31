@@ -74,6 +74,6 @@ export function stepDaily(dt, t, f, alive, on) { // on: free flight by yourself
   if (!alive || f.landed || daily.on || !fits(f)) return
   const d = Math.hypot(f.pos.x - at.x, f.pos.z - at.z); daily.calm -= dt; if (d > 260) daily.armed = true
   if (d < 62 && daily.armed && daily.calm <= 0 && f.pos.y < 1100 && quest.stage !== 'go' && !quest.hold) { sfx.whoosh(); jolt(.6); buzz(60, .6); return hooks.again() }
-  if ((daily.up += dt) < 7 || done() || saved.daily?.told === daily.day || quest.stage || quest.hold || heat.stars || !tempo.free) return
+  if ((daily.up += dt) < 7 || done() || saved.daily?.told === daily.day || quest.stage || quest.hold || quest.hush || heat.stars || !tempo.free) return
   saved.daily = { told: daily.day }; save(); offer(f, 'today') // it rings once a day
 }

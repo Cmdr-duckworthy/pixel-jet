@@ -403,7 +403,7 @@ const ARMS = [
 const LOADS = [[0, 1, 3, 26], [0, 1, 2], [4, 5, 6], [4, 5, 7], [0, 1, 8], [0, 1, 9], [0], [0, 9, 10], [0, 9, 3], [0, 3], [0, 1, 3], [4, 5, 11], [0, 9], [12, 13, 14], [15, 16, 17, 26], [0], [0, 9], [18], [0], [0], [15, 16], [0], [19, 20, 21, 26], [0, 9], [0, 8], [0, 8], [0, 9, 3], [0, 9], [0, 9, 3], [0, 9], [0, 9], [0, 9, 8], [15, 16], [15, 17, 16], [22, 23, 24, 26], [0, 25], ...ROSTER.map(p => p.arms), [0]].map(l => l.map(i => ARMS[i])) // Su-27, Gripen, heavy, light, F-22, F-35B, SR-72, Ag Cat, P-51D, B-25, A-10, battleship, Jayhawk, C-130, Starling, rocket, Beaver
 export let AMMO = LOADS[0]
 // The Xtreme is found with most of its gear dead, and its quest (xtreme.js) wins it back. won(): how many parts so far. fight: against a boss, with the parts that were there the first time, at
-export const kit = { won: () => 0, fight: false, at: 0 }
+export const kit = { won: () => 0, fight: false, at: 0, near: null }
 const BEST = [[27, { salvo: 20 }], [28, { rockets: 48 }], [29, { hit: 800 }]].map(([i, more]) => ({ ...ARMS[i], ...more })), level = () => kit.fight ? kit.at : kit.won()
 // 1: the big gun and two steps of overdrive. 2: FLOCK and a third. 3: STORM and a fourth. 4: POTHOLE, and it flies in space. 5: jumps to other stars, and the blue shield. 6: the other shield, a fifth step, and more of everything
 export const gear = f => { const n = level(); return Object.assign(f.spec, { won: n, power: n > 5 ? 5 : n ? 4 : 1.25, gatling: n > 0, over: [0, 2, 3, 4, 4, 4, 5][n], orbit: n > 3, warp: n > 4 && 'time', guard: n > 5 ? 4000 : n > 4 ? 200 : 0 }) }
