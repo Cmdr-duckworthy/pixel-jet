@@ -331,10 +331,12 @@ export const inPit = (x, z) => sink.value.z > 0 && Math.hypot(x - sink.value.x, 
 life.pit = inPit // life.js can't import this file
 
 function dent(c, k, dir = 1) { // apply one crater to a chunk's height grid, or with -1 fill it in again
+  if (k.cut !== undefined && dir < 0) { c.H.set(c.base); for (const e of c.edit.craters) if (e !== k) dent(c, e); return } // a cutting can't be added back, so the rest is laid out again
   for (let j = -1; j <= N1; j++) for (let i = -1; i <= N1; i++) {
     const d = Math.hypot(c.x + i * CELL - k.x, c.z + j * CELL - k.z) / k.r
     if (d > 1.7) continue
-    c.H[at2(i, j)] += dir * (k.r > PIT ? bowl(k, c.x + i * CELL - k.x, c.z + j * CELL - k.z, c.base[at2(i, j)]) : d < 1 ? -k.depth * (1 - d * d) : k.depth * .22 * (1 - Math.abs(d - 1.3) / .4))
+    if (k.cut !== undefined) c.H[at2(i, j)] = Math.min(c.H[at2(i, j)], k.cut + Math.max(0, d - 1) * k.r * 2) // flat floored, straight through whatever stood higher
+    else c.H[at2(i, j)] += dir * (k.r > PIT ? bowl(k, c.x + i * CELL - k.x, c.z + j * CELL - k.z, c.base[at2(i, j)]) : d < 1 ? -k.depth * (1 - d * d) : k.depth * .22 * (1 - Math.abs(d - 1.3) / .4))
     if (dir > 0 && i >= 0 && j >= 0 && i < N1 && j < N1) { const n = (j * N1 + i) * 4 + 1; c.extra[n] = k.r > PIT ? Math.max(c.extra[n], 2 * ss(1.7, 1.15, d)) : Math.max(c.extra[n], Math.min(1, c.extra[n] + clamp(1.7 - d, 0, 1))) }
   }
 }
@@ -579,7 +581,7 @@ export function replayEdit({ k, c: at, ids, hit, sway, y, from, q, i, dir }, don
   }
 }
 const r2 = v => Math.round(v * 100) / 100
-export const packWorld = near => [...edits].filter(([k]) => near((+k.split(',')[0] + .5) * SIZE, (+k.split(',')[1] + .5) * SIZE)).map(([k, e]) => [k, [...e.blocks].map(([i, v]) => [i, r2(v)]), [...e.trees].map(([i, v]) => [i, r2(v)]), e.craters.map(({ x, z, r, depth }) => ({ x, z, r, depth })), [...e.glass ?? []]])
+export const packWorld = near => [...edits].filter(([k]) => near((+k.split(',')[0] + .5) * SIZE, (+k.split(',')[1] + .5) * SIZE)).map(([k, e]) => [k, [...e.blocks].map(([i, v]) => [i, r2(v)]), [...e.trees].map(([i, v]) => [i, r2(v)]), e.craters.map(({ x, z, r, depth, cut }) => ({ x, z, r, depth, cut })), [...e.glass ?? []]])
 export function swapWorld(w) { // another world with other damage, from packWorld. Returns the way back
   const old = [...edits], due = [...later], clean = () => { for (const c of [...chunks.values()]) drop(c); edits.clear(); later.clear(); falling.length = 0 }
   clean(); for (const [k, b, t, c, g] of w) edits.set(k, { blocks: new Map(b), trees: new Map(t), craters: c.map(q => ({ ...q })), glass: new Set(g) }); journal.off = true
@@ -590,7 +592,7 @@ const shaped = (x, z) => grade(pointsNear(Math.floor(x / SIZE), Math.floor(z / S
 // The very biggest (over 600) also waits for the shockwave to get there
 export const SHOCK = 430
 const HUGE = 120, due = []; let now = 0
-export function blast(p, r, onFall, only) {
+export function blast(p, r, onFall, only, cut) { // cut: take the ground down to this height, and everything standing on it
   if (r > HUGE && !only) {
     const at = { x: p.x, y: p.y, z: p.z }, R = r * 1.4, all = []; life.roads.hit(at, r)
     if (r > 600 && !pits.some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r * 2)) pits.push(at.pit = { x: p.x, z: p.z, r: r * .45, depth: 170 }) // two in one place would dig below the sea
@@ -601,26 +603,26 @@ export function blast(p, r, onFall, only) {
   }
   const near = only ? [only] : []
   if (!only) for (let x = Math.floor((p.x - r * 2) / SIZE); x <= Math.floor((p.x + r * 2) / SIZE); x++) for (let z = Math.floor((p.z - r * 2) / SIZE); z <= Math.floor((p.z + r * 2) / SIZE); z++) {
-    const c = chunks.get(key(x, z)); if (c) near.push(c); else { const at = { x: p.x, y: p.y, z: p.z }; wait(key(x, z), () => blast(at, r, quiet, chunks.get(key(x, z)))) }
+    const c = chunks.get(key(x, z)); if (c) near.push(c); else { const at = { x: p.x, y: p.y, z: p.z }; wait(key(x, z), () => blast(at, r, quiet, chunks.get(key(x, z)), cut)) }
   }
   if (!only) life.roads.hit(p, r)
   if (p.y - shaped(p.x, p.z) < r * .5) { // the untouched height, so the order of blasts never matters
-    const k = r > 600 ? p.pit : { x: p.x, z: p.z, r: r * .62, depth: r > HUGE ? 12 : r * .26 } // a wide one stays shallow, or every town by the sea would become a lake
+    const k = r > 600 ? p.pit : cut === undefined ? { x: p.x, z: p.z, r: r * .62, depth: r > HUGE ? 12 : r * .26 } : { x: p.x, z: p.z, r, depth: 0, cut } // a wide one stays shallow, or every town by the sea would become a lake
     if (k && (r <= 600 || pits.includes(k))) for (const c of near) { (c.edit = editOf(c.k)).craters.push(k); note('c', c.k, { q: k }); dent(c, k); refreshGround(c) }
   }
   for (const c of near) {
     for (const b of c.buildings) {
       if (!b.alive) continue
-      const dx = p.x - clamp(p.x, b.x, b.x1), dy = p.y - clamp(p.y, b.y, b.y + b.ny * BH), dz = p.z - clamp(p.z, b.z, b.z1), d = Math.hypot(dx, dy, dz)
+      const dx = p.x - clamp(p.x, b.x, b.x1), dy = cut === undefined ? p.y - clamp(p.y, b.y, b.y + b.ny * BH) : 0, dz = p.z - clamp(p.z, b.z, b.z1), d = Math.hypot(dx, dy, dz)
       if (d >= r) continue
       const lost = [], small = b.nx * b.nz * b.ny === 1 // the blast takes the blocks it reaches; what they carried follows
       for (let n = 0; n < b.nx * b.nz * b.ny; n++) { // neighbours lose the blocks facing the blast
         const x = b.x + (n % b.nx + .5) * BW, y = b.y + (Math.floor(n / b.nx / b.nz) + .5) * BH, z = b.z + (Math.floor(n / b.nx) % b.nz + .5) * BW
-        if ((small || Math.hypot(x - p.x, y - p.y, z - p.z) < r * .8) && !c.edit?.blocks.has(b.base + n)) lost.push(n)
+        if ((small || Math.hypot(x - p.x, cut === undefined ? y - p.y : 0, z - p.z) < r * .8) && !c.edit?.blocks.has(b.base + n)) lost.push(n)
       }
       if (lost.length) killBlock({ c, b, n: lost }, onFall, false, { x: p.x, y: p.y, z: p.z })
     }
-    c.trees.forEach((t, i) => { const d = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z); if (d < r * (r > HUGE ? 1.35 : 1.9)) fellTree({ c, i }, t.x - p.x, t.z - p.z, .02 + (r > 600 ? Math.random() * .8 : d / 260)) }) // flattened as the shockwave gets there
+    c.trees.forEach((t, i) => { const d = Math.hypot(t.x - p.x, cut === undefined ? t.y - p.y : 0, t.z - p.z); if (d < r * (r > HUGE ? 1.35 : 1.9)) fellTree({ c, i }, t.x - p.x, t.z - p.z, .02 + (r > 600 ? Math.random() * .8 : d / 260)) }) // flattened as the shockwave gets there
   }
 }
 
