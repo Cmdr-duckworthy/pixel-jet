@@ -49,4 +49,11 @@ for (const [how, f] of die) {
 await g(() => { bomb(); game.keys.clear(); game.setRide(1); run(30) }); ok('and stays broken as long as you live', await g(() => near(0, -500) > 4 && flat() > 2))
 await g(() => { game.f.reset(game.f.pos.clone().set(6000, 500, 7400), 0); run(20) })
 for (const i of [2, 3]) { await g(i => { game.setRide(i); run(60) }, i); s = await g(() => at()); ok('tank starts beside the airstrip', !s.dead && s.x === 5940, s); await shot('l-tank' + i); await g(() => { game.fx.player.hp = 30; run(120) }); s = await g(() => at()); ok('tank repairs there', s.hp > 60, s) }
+// Looking up on the ground: the camera goes down and in close instead of up, and stays above the ground
+for (const i of [0, 12, 66]) {
+  await g(i => { game.setRide(i); game.keys.clear(); run(60); game.orbit.y = -1.5; game.orbit.drag = true; run(90) }, i)
+  s = await g(() => { const c = game.camera, d = c.getWorldDirection(game.f.pos.clone()); return { up: +d.y.toFixed(2), over: +(c.position.y - game.surface(c.position.x, c.position.z)).toFixed(1), far: Math.round(c.position.distanceTo(game.f.pos)), landed: game.f.landed } })
+  ok('looking up on the ground shows the sky, close by', s.landed && s.up > .2 && s.over > 1 && s.over < 4 && s.far < 20, s); await shot('l-up' + i)
+  s = await g(() => { let last = game.camera.position.clone().sub(game.f.pos), most = 0; game.keys.add('ArrowUp'); for (let n = 0; n < 420; n++) { game.step(); const now = game.camera.position.clone().sub(game.f.pos); most = Math.max(most, now.distanceTo(last)); last = now } game.keys.clear(); game.orbit.drag = false; game.orbit.y = 0; return [+most.toFixed(1), game.f.landed, !!game.dead] }); ok('no jump of the camera on the way up', s[0] < 8 && !s[2], s)
+}
 console.log('failures', fail); await b.close()

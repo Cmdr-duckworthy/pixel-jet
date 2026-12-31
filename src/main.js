@@ -670,10 +670,14 @@ function jetChase(wide) {
   if (!orbit.drag && orbit.idle > 2) { orbit.x = Math.atan2(Math.sin(orbit.x), Math.cos(orbit.x)) * .95; orbit.y *= .95 }
   const yaw = orbit.x + swing.x
   const dist = ride.span / share / (2 * Math.tan(wide * Math.PI / 360) * W / H) * (1 + .33 * Math.abs(Math.sin(yaw))) // side-on the exhaust makes it longer
+  const roofed = f.pos.y < 200 && !!inTunnel(railNear(f.pos.x, f.pos.z), f.pos.y), inside = roofed || bored(f.pos.x, f.pos.y, f.pos.z) !== undefined
+  const low = !inside && !down.on && (f.landed || orbit.y < -.05 || f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 8), rise = wide * Math.PI / 360 * .75 // rise: how far above the jet it can look with the jet still in the picture
+  if (low && f.landed) orbit.y = Math.max(orbit.y, -ELEV - rise)
   let elev = ELEV + orbit.y + dip.x + peer * (f.falling ? 1.15 * Math.min(1, f.high / 220) : .32) * (1 - smoothstep(-fwd.y, .15, .6)) + below * 1 // already diving: the ground is in view
-  const roofed = f.pos.y < 200 && !!inTunnel(railNear(f.pos.x, f.pos.z), f.pos.y), blocked = (x, y, z) => solid(x, y, z) && lifeAt(x, y, z)?.kind !== 'beam' || roofed && inTunnel(railNear(x, z), y) === false, inside = roofed || bored(f.pos.x, f.pos.y, f.pos.z) !== undefined, first = elev, lift = inside ? -.08 : .08; let clear = false // in a tunnel the way out is down
+  const blocked = (x, y, z) => solid(x, y, z) && lifeAt(x, y, z)?.kind !== 'beam' || roofed && inTunnel(railNear(x, z), y) === false, first = elev, lift = inside ? -.08 : .08; let clear = false // in a tunnel the way out is down
   for (let i = 0; i < 24; i++, elev += lift) { // swing up over terrain instead of clipping through it
     off.set(0, 0, dist).applyQuaternion(q.setFromEuler(e.set(-elev, yaw, 0))).applyQuaternion(rig)
+    if (low) break
     let ok = true
     for (let k = 1; k <= 4 && ok; k++) { o.copy(f.pos).addScaledVector(off, k / 4); ok = !blocked(o.x, roofed ? o.y + 3 : o.y - 5, o.z) }
     if (clear = ok) break
@@ -682,9 +686,15 @@ function jetChase(wide) {
     elev = first; off.set(0, 0, dist).applyQuaternion(q.setFromEuler(e.set(-elev, yaw, 0))).applyQuaternion(rig)
     for (let i = 0; i < 9; i++) { o.copy(f.pos).addScaledVector(off, 1.1); if (!blocked(o.x, o.y, o.z)) break; off.multiplyScalar(.8) }
   }
-  const free = Math.min(1, Math.hypot(orbit.x, orbit.y) * 2)
-  camera.position.copy(f.pos).add(off)
-  camera.quaternion.copy(rig).multiply(q.setFromEuler(e.set(-elev + TILT * (1 - free) * (1 - peer * +down.on), yaw, -lean.x)))
+  // On the ground or looking up from low down: the ground and walls pull it in along its line instead, so the sky stays in view
+  const floor = (x, z) => Math.max(surface(x, z, f.pos.y), f.landed ? f.pos.y - f.spec.stand : -Infinity) + 1.5 // the wheels' own level, for decks
+  let reach = 1, wall = false
+  if (low) for (let k = 2; k <= 32; k++) { o.copy(f.pos).addScaledVector(off, k / 32); if ((wall = !!(blockAt(o.x, o.y, o.z) || lifeAt(o.x, o.y, o.z))) || o.y < floor(o.x, o.z)) { reach = (k - 1.5) / 32; break } }
+  room = snap ? reach : room + (reach - room) * (wall && reach < room ? .3 : .08)
+  camera.position.copy(f.pos).addScaledVector(off, Math.max(Math.min(1, share * 2.2), room))
+  const free = Math.min(1, Math.hypot(orbit.x, orbit.y) * 2); let pitch = -elev + TILT * (1 - free) * (1 - peer * +down.on)
+  if (low) { const c = camera.position; c.y = Math.max(c.y, floor(c.x, c.z)); pitch = Math.min(pitch, Math.atan2(f.pos.y - c.y, Math.hypot(f.pos.x - c.x, f.pos.z - c.z)) + rise) }
+  camera.quaternion.copy(rig).multiply(q.setFromEuler(e.set(pitch, yaw, -lean.x)))
 }
 // Behind the turret, looking where it is told to point; the gun catches up. Slides closer when a wall is in the way.
 let room = 1
