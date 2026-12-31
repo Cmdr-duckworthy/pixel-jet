@@ -185,5 +185,9 @@ export const ricochet = p => { if (!every('ricochet', .12)) return; const f = 26
 export const slam = p => { hit({ p, vol: 1.4, dur: 1.6, f0: 900, f1: 60, thump: 46, attack: .03, range: 700 }); hit({ p, vol: .6, dur: 1.9, f0: 3600, f1: 700, type: 'bandpass', q: .6, attack: .12, range: 420 }) } // the sea falling shut
 export const fooled = () => { beep(660, .08, .1); setTimeout(beep, 90, 990, .16, .1) }
 export const grind = () => every('grind', .1) && hit({ vol: .6, dur: .24, f0: 1700 + Math.random() * 900, f1: 700, type: 'bandpass', q: 7, thump: 60, attack: .01 }) // a saw in the hull
+// The Night Train: wheels over a joint, the breath of the engine, and a horn of four low notes that do not go together
+export const wheels = (p, k) => { for (const wait of [0, .09]) hit({ p, vol: .8 * k, wait, dur: .16, f0: 1100, f1: 90, thump: 62, range: 330 }) }
+export const chuff = (p, k) => hit({ p, vol: .7 + k * .5, dur: .34, f0: 900 + k * 500, f1: 110, attack: .03, range: 480 })
+export const horn = p => { if (every('horn', 2.5)) for (const f of [73, 92, 110, 155]) beep(f, 2.1, .055, p) }
 export const hiss = () => hit({ vol: .3, dur: .55, f0: 3600, f1: 2400, type: 'bandpass', q: .8 }) // a radio with nobody on it any more
 export const reloaded = () => hit({ vol: .1, dur: .07, f0: 1500, f1: 700, type: 'bandpass', q: 4 })

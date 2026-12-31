@@ -293,7 +293,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     px(10, 41, 42, 4, INK); px(11, 42, f.throttle * 40, 2, f.throttle > .75 ? AMBER : CREAM)
   }
   if ((f.od | 0) !== odSeen) { odSeen = f.od | 0; odAt = t }
-  if (alive && odSeen && !dark && t - odAt < 1.8) { g.save(); g.translate(W / 2, touch ? Math.round(H * .34) : H - 60); g.scale(2, 2); const s = 'OVERDRIVE M' + odSeen * 2; big(s, -s.length * 2, 0, odSeen === 4 && blink ? CREAM : '#9fdcff'); for (let i = 0; i < 4; i++) px(i * 9 - 17, 10, 7, 3, i < odSeen ? '#9fdcff' : INK); g.restore() }
+  if (alive && odSeen && !dark && t - odAt < 1.8) { g.save(); g.translate(W / 2, touch ? Math.round(H * .34) : H - 60); g.scale(2, 2); const s = 'OVERDRIVE M' + odSeen * 2; big(s, -s.length * 2, 0, odSeen === (f.spec.over ?? 4) && blink ? CREAM : '#9fdcff'); for (let i = 0; i < (f.spec.over ?? 4); i++) px(i * 9 - 17, 10, 7, 3, i < odSeen ? '#9fdcff' : INK); g.restore() }
   const mid = W / 2 + 1, top = touch && W < H ? safe.t + 130 + Math.round(34 * heat.plate) : inside ? OY + 58 : touch ? 58 + Math.round(44 * heat.plate) : 58
   if (alive) {
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit

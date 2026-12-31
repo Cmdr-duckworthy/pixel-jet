@@ -308,7 +308,7 @@ const car = time => ({ T: { panel: '#2f3038', edge: '#6a6e80', deep: '#1c1c22', 
   for (let x = 300; x < 520; x += 4) { const y = 346 + Math.round(Math.sin((x - 300) / 70) * 6); px(x, y, 3, 8, '#8b8396'); px(x + 3, y + 1, 1, 6, INK) } // the hose
   }
   const fast = speed(190, 305, 95, [['20', .21], ['55', .58], ['85', .89]], 'MPH', s => s.kt / 7), rpm = speed(242, 305, 8, [['2', .25], ['4', .5], ['6', .75]], 'RPM', s => rev(0)(s) * 8)
-  const lamps = metal(s => { for (let i = 0; i < 12; i++) px(241 + i * 13, 16 + (i % 2) * 2, 9, 9, (Math.floor(s.t * 3) + i * 5) % 7 > 2 ? ['#86f0a8', '#ffe9a0', '#ff6a4a'][i * 3 / 12 | 0] : '#3a2a30') })
+  const lamps = metal(s => { for (let i = 0; i < 12; i++) px(241 + i * 13, 16 + (i % 2) * 2, 9, 9, i < (s.f.spec.won ?? 0) * 2 && (Math.floor(s.t * 3) + i * 5) % 7 > 1 ? ['#86f0a8', '#ffe9a0', '#ff6a4a'][i * 3 / 12 | 0] : '#3a2a30') })
   return [throttle(), fast, rpm,
     row(283, 'HDG', time ? '#ff6a4a' : CREAM, s => pad(s.hd, 3), time), row(298, time ? 'NOW' : 'TIME', time ? '#86f0a8' : CREAM, s => s.clock, time), row(313, units.tall, time ? '#ffd070' : CREAM, s => pad(s.ft, 5), time),
     s => { text(AMMO[sel].name, 323, 332, CREAM, 1) }, horizon(430, 278, 15, 15), heat(470, 292), warnings(454, 346, 28, 0), ...time ? [lamps] : [], wheel(214, 372, 50)]

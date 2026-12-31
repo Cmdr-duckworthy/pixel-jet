@@ -214,7 +214,7 @@ export class Flight {
     } else this.easing = false
     if (this.throttle < .999 || this.landed || this.cut > 0) { this.gate = false; this.held = 0; this.od = 0 }
     else if (throttle <= .05) { this.gate = true; this.held = 0 }
-    else if (throttle > .9 && this.gate && this.od < 4 && (this.held += DT) > .5) { this.od++; this.held = -.25 }
+    else if (throttle > .9 && this.gate && this.od < (this.spec.over ?? 4) && (this.held += DT) > .5) { this.od++; this.held = -.25 }
     const want = this.od > 0 ? Math.min(2 * MACH * this.od, this.space ? this.limit ?? Infinity : Infinity) : 0
     this.rush = Math.max(0, (this.rush ?? 0) + clamp(want - (this.rush || this.speed), -700 * DT, 700 * DT)); if (!want && this.rush < 300 || this.landed) this.rush = 0
     if (!this.rush) return

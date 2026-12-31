@@ -396,6 +396,7 @@ function build(cx, cz) {
     if (baseDist(x, z) < 30 || railNear(x, z)?.d < 17 || FLAK.some(g => Math.hypot(x - g[0], z - g[1]) < 28) || clear(roads, x, z) < 19 || cleared(c.sites, x, z)) continue
     const y = at(x, z)
     if (y < 8 || y > (near(cx, cz) ? 110 : 270) || bored(x, y + 5, z) || Math.abs(at(x + 6, z) - y) > 5 || Math.abs(at(x, z + 6) - y) > 5) continue
+    if (clearing.at?.(x, z)) continue
     c.trees.push({ x, y: y - .5, z, s: .85 + hash(gx, gz, 63) * .65, rot: r * 40, hue: sample2(c.extra, x - c.x, z - c.z, 2) + (hash(gx, gz, 64) - .5) * .42 })
   }
   if (c.trees.length) {
@@ -457,6 +458,7 @@ export function blockAt(x, y, z) {
   }
   return null
 }
+export const clearing = { at: null } // where nothing grows, while somebody needs the room: set before the land is laid out
 export function treeAt(x, y, z, pad = 0) {
   const c = chunkAt(x, z); if (!c) return null
   for (let i = 0; i < c.trees.length; i++) { const t = c.trees[i], r = 4.6 * t.s + pad; if (Math.abs(x - t.x) < r && Math.abs(z - t.z) < r && y > t.y - 8 && y < t.y + 11 * t.s + pad && !c.edit?.trees.has(i)) return { c, i, t } }

@@ -82,9 +82,15 @@ const delorean = time => (mat, T) => {
       tube([[s * 1.42, -.16, -2.9], [s * 1.44, .26, -2.42], [s * 1.44, .28, -1.64], [s * 1.43, -.12, -1.26]], .025, 0x4f8cb8)
       box(s * 1.3, s * 1.48, -.3, -.04, -3.45, -3.1, WIRE, LINE)
     })
-    // in the air the strips light up
-    const lit = new Build(); for (const s of [-1, 1]) { lit.slab([[s * 1.34, -1.2], [s * 1.44, -1.2], [s * 1.44, 1.2], [s * 1.34, 1.2]], -.44, .07, GLOW); tube([[s * 1.47, -.28, 3.3], [s * 1.47, .44, 2.75], [s * 1.31, .57, 1.6], [s * .93, 1.15, 1.05], [s * .87, 1.23, -.15]], .045, GLOW, lit) }
-    const glows = lit.mesh(mat); glows.visible = false; k.surf.push({ m: glows, move: f => { glows.visible = !(f.gear > .4) && !f.landed } })
+    // its gear lights up in the air, a piece for every part won back (xtreme.js): the vents, the cables, the strips, the reactor, the box on the roof and the nose
+    const piece = Array.from({ length: 6 }, () => new Build()), glow = (n, x0, x1, y0, y1, z0, z1, c) => piece[n].slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], (y0 + y1) / 2, y1 - y0, c), HOT = 0xffb45a
+    for (const s of [-1, 1]) {
+      for (const y of [.72, .97, 1.23]) glow(0, s * .78 - .25, s * .78 + .25, y, y + .09, 3.7, 3.78, HOT)
+      tube([[s * 1.47, -.28, 3.3], [s * 1.47, .44, 2.75], [s * 1.31, .57, 1.6], [s * .93, 1.15, 1.05], [s * .87, 1.23, -.15]], .045, GLOW, piece[1])
+      piece[2].slab([[s * 1.34, -1.2], [s * 1.44, -1.2], [s * 1.44, 1.2], [s * 1.34, 1.2]], -.44, .07, GLOW)
+    }
+    piece[3].slab(oct(.23, 2.55), 1.55, .16, 0xf0e953); glow(4, -.12, .12, 1.3, 1.37, .9, 1.22, HOT); glow(5, -.95, .95, .1, .15, -3.5, -3.42, GLOW)
+    piece.forEach((b, i) => { const m = b.mesh(mat); m.visible = false; k.surf.push({ m, move: f => { m.visible = (f.spec?.won ?? 0) > i && !(f.gear > .4 && f.landed && f.speed < 1) } }) })
     }
     mirror(s => {
       if (!time) {
