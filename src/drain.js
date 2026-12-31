@@ -7,7 +7,7 @@ import { box, many, paint, life } from './life.js'
 import { hash, CITY } from './height.js'
 import { sink, deep, swallow, chunks, killBlock, fellTree } from './world.js'
 import { player, bang, explode, puff, spray, chunksPool, hold, jolt, hurt, say, ghostFall } from './fx.js'
-import { thud, ram, heal, few, once, list, target, glowing, lob, stepLobs, clearLobs, drawLobs } from './heavy.js'
+import { armed, thud, ram, heal, few, once, list, target, glowing, lob, stepLobs, clearLobs, drawLobs } from './heavy.js'
 import * as sfx from './audio.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = a => (Math.random() - .5) * 2 * a, { sin, cos, min, max, hypot, PI, sqrt } = Math, TAU = PI * 2
@@ -64,6 +64,9 @@ export const drain = {
     }
     if (over > 9 && alive) return { won: true }
     return said && { say: said }
+  },
+  now() { // the step that is on, for the HUD: see xtreme.task
+    const u = beat % (SHUT + OPEN), open = u > SHUT; return { n: round, of: 3, goal: armed('STORM', open ? 'FIRE INTO THE MOUTH' : `WAIT. IT OPENS IN ${Math.ceil(SHUT - u)}`), p: throat.p, tag: 'MOUTH', bar: open ? 1 - (u - SHUT) / OPEN : u / SHUT, hot: open }
   },
   choke(f) {
     round++; hold(.18); jolt(1.6); sfx.thunder(throat.p); sfx.horn(throat.p); r = max(FIRST, r - 70); player.hp = min(100, player.hp + 40); beat = 0; throat.hp = throat.full; explode(throat.p.clone(), 110, true, true)

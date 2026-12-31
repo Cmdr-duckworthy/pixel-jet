@@ -41,7 +41,7 @@ const HOLE = 92, all = Array.from({ length: N }, (_, i) => ({ i, p: V(), v: V(),
 const light = { p: V(), v: V(), hp: 0, full: 170, size: 5, side: 1, z: 1, foe: true, boss: true, name: 'THE LIGHT', o: null }, list = on => { const i = foes.indexOf(light); if (on && i < 0) foes.push(light); else if (!on && i >= 0) foes.splice(i, 1) }
 const body = { p: V(), v: V(), a: 0, bank: 0 }, hole = { x: 0, y: 0 }, STAGE = ['bird', 'bird', 'fist', 'fist', 'wall']
 let who = 0, leap = 0, jumps = 0, t0 = 0, tick = 0, stroke = 0, phase = 0, wait = 0, over = 0, side = 1, landed = 0, said = null
-const from = V(), a = V(), b = V(), c = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), BELLY = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), PI / 2), // the wall stands on its tails, so it is all wing
+const gap = V(), from = V(), a = V(), b = V(), c = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), BELLY = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), PI / 2), // the wall stands on its tails, so it is all wing
   O = V(), ONE = V(BIG, BIG, BIG)
 const shape = () => STAGE[min(4, jumps)], floor = p => max(0, surface(p.x, p.z)), alive_ = () => all.filter(e => !e.down)
 const rank = () => { const l = alive_(); rows = Math.ceil(l.length / WIDE); l.forEach((e, k) => { e.s = shape() === 'wall' ? k : k * N / l.length | 0 }) } // whoever is left closes up, so it is thinner but still whole
@@ -66,6 +66,12 @@ export const flock = {
     const open = t0 > 5 && !leap && this.open(f); list(open)
     if (light.hp <= 0) this.jump(f)
     return said && { say: said }
+  },
+  now(f) { // the step that is on, for the HUD: see xtreme.task
+    const o = { n: jumps, of: 5, p: light.p, tag: 'LIGHT', bar: light.hp / light.full, goal: 'SHOOT THE LIGHT' }; if (t0 < 5) return { ...o, goal: 'FIND THE LIGHT' }
+    if (shape() === 'fist' && (phase === 1 || phase === 2) && hypot(f.pos.x - body.p.x, f.pos.z - body.p.z) < 320) return { ...o, goal: 'GET OUT FROM UNDER IT', hot: true }
+    if (leap) return { ...o, goal: 'FOLLOW THE LIGHT' }
+    return this.open(f) ? o : { ...o, goal: 'FLY THROUGH THE HOLE', tag: 'HOLE', p: gap.set(body.p.x + hole.x * cos(body.a), body.p.y + hole.y, body.p.z + hole.x * sin(body.a)) }
   },
   open(f) { if (shape() !== 'wall' || phase !== 1) return true; a.subVectors(f.pos, body.p); const s = sin(body.a), k = -cos(body.a), ahead = a.x * s + a.z * k, off = hypot(a.x * -k + a.z * s - hole.x, a.y - hole.y); return ahead < 0 || off < HOLE * 1.6 }, // behind the wall it can only be hit through the hole
   jump(f) {

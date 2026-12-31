@@ -7,7 +7,7 @@ import { hash, BASE, noise, clamp } from './height.js'
 import { surface, blast } from './world.js'
 import { holes } from './spacearms.js'
 import { player, bang, explode, puff, fire, spark, hold, jolt, hurt, say, ghostFall } from './fx.js'
-import { thud, ram, heal, few, once, guns, lob, stepLobs, clearLobs, drawLobs } from './heavy.js'
+import { armed, thud, ram, heal, few, once, guns, lob, stepLobs, clearLobs, drawLobs } from './heavy.js'
 import * as sfx from './audio.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = a => (Math.random() - .5) * 2 * a, { sin, cos, min, max, PI } = Math, TAU = PI * 2
@@ -37,11 +37,11 @@ const built = once(() => {
 })
 
 const C = V(), aim = V(), shell = { on: false, back: 0, p: V(), v: V(), o: V(), a: 0, t: 0 }, off = Array.from({ length: SHARDS }, () => ({ out: 0, v: V(), p: V(), gone: 0, q: new THREE.Quaternion(), spin: V() }))
-let round = 0, lost = 0, t0 = 0, tick = 0, over = 0, load = 0, kick = 0, said = null, rain = 0, crack = 0; const g = { cool: 0, shots: 0 }, a = V(), b = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), O = V(), UP = V(0, 1, 0), shown = { p: shell.p, tag: 'SHELL' }
+let round = 0, lost = 0, t0 = 0, tick = 0, over = 0, load = 0, kick = 0, said = null, rain = 0, crack = 0; const g = { cool: 0, shots: 0 }, a = V(), b = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), O = V(), UP = V(0, 1, 0), mouth = V()
 const muzzle = v => v.copy(C).addScaledVector(aim, SIZE + 560)
 
 export const moon = {
-  get mark() { return { p: C } }, get over() { return over }, get round() { return round }, get lost() { return lost }, shell, get shown() { return shell.on && !shell.back ? shown : null }, clock: 352, season: 0, far: 6200, clear: true, at: { x: 0, z: -1700 },
+  get mark() { return { p: C } }, get over() { return over }, get round() { return round }, get lost() { return lost }, shell, clock: 352, season: 0, far: 6200, clear: true, at: { x: 0, z: -1700 },
   start(f, on) {
     built(); round = on ? min(2, round) : 0; lost = t0 = tick = over = kick = 0; load = 10; said = null; rain = 9; g.cool = 9; g.shots = 0; crack = round * .02; shell.on = false; clearLobs(); for (const s of off) { s.gone = 0; s.p.set(0, 0, 0); s.q.identity() } this.lose(round * 3); this.pose(0, true)
     return { p: V(BASE.x, 16, BASE.z + 400), a: 0, v: 45, ground: true }
@@ -61,6 +61,10 @@ export const moon = {
     if (over) this.burst(dt, f)
     if (over > 11 && alive) return { won: true }
     return said && { say: said }
+  },
+  now() { // the step that is on, for the HUD: see xtreme.task
+    const o = { n: round, of: 3 }; if (!shell.on) return { ...o, goal: armed('POTHOLE', `WAIT. IT FIRES IN ${Math.ceil(max(0, load))}`), p: muzzle(mouth), tag: 'GUN', bar: 1 - load / 10 }
+    return { ...o, p: shell.p, tag: 'SHELL', ...shell.back ? { goal: 'RIGHT BACK AT IT' } : { goal: armed('POTHOLE', 'FIRE NEXT TO THE SHELL'), bar: 1 - shell.t / shell.T, hot: true } }
   },
   shoot() { muzzle(shell.p); shell.on = true; shell.back = shell.t = 0; const d = shell.p.distanceTo(HOME); shell.T = 13 - round * 1.8; shell.v.copy(aim).multiplyScalar(d / shell.T); kick = 1; sfx.cannon(shell.p); sfx.thunder(shell.p); jolt(1.2); bang(shell.p.clone(), 90, false); for (let i = 0; i < few(20); i++) { const w = i / 20 * TAU; a.set(cos(w), sin(w), 0).applyQuaternion(Q.setFromRotationMatrix(M.lookAt(aim, O, UP))); puff(shell.p.x + a.x * 60, shell.p.y + a.y * 60, shell.p.z + a.z * 60, 30, 3, DUST, 4) } say('IT FIRED') },
   fly(dt, f, alive) {

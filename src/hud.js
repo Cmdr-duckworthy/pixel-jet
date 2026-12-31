@@ -190,7 +190,10 @@ function bracket(q, r, a, k, c) { // four corners round a target
   C.forEach(([x, y], i) => { for (const [u, v] of [C[(i + 1) % 4], C[(i + 3) % 4]]) { line(x + 1, y + 1, x + (u - x) * k + 1, y + (v - y) * k + 1, INK); line(x, y, x + (u - x) * k, y + (v - y) * k, c) } })
 }
 const under = (x, y, m) => { const b = quest.box; return b && x > b[0] - m && x < b[2] + m && y > b[1] - m && y < b[3] + m } // the phone lies on top of whatever is there
-function drawTargets(f, seeker, inside, t, dock, signs) { // signs: from the planet map. shy: no arrow when it is out of sight. pin: its number, or -1 for a place without one
+// Where the next step of a boss is: a fat arrow with its tip at x, y, and a word on a dark plate, both twice as big on a phone
+function step(x, y, a, touch) { const n = touch ? 20 : 12, c = Math.cos(a), s = Math.sin(a); for (const [o, col] of [[2, INK], [0, '#7ce0cc']]) for (let i = -o; i < n + o; i++) { const w = i * .62 + o; line(x - c * i - s * w, y - s * i + c * w, x - c * i + s * w, y - s * i - c * w, col) } }
+function label(s, x, y, touch) { const k = touch ? 2 : 1, w = s.length * 6 + 5; g.save(); g.translate(Math.round(x - w * k / 2), Math.round(y)); g.scale(k, k); px(0, 0, w, 11, INK); big(s, 3, 2, '#7ce0cc', 0, false); g.restore() }
+function drawTargets(f, seeker, inside, t, dock, signs, touch) { // signs: from the planet map. shy: no arrow when it is out of sight. pin: its number, or -1 for a place without one
   const T = seeker.target, S = salvoTargets(f.mount), marks = foes.map(e => [e, e.hot ? RED : e.friend || e.wing ? CREAM : e.cop && t % .5 < .25 ? '#6f9bff' : RED])
   if (player.hp < LOW && !era.on && !aloft(f.pos.y)) { const s = f.spec.ship ? nearestDock(Math.floor(f.pos.x / 480), Math.floor(f.pos.z / 480)).pier : front.on ? base(f.pos) : strip(f.pos.x, f.pos.z); home.p.set(s.x, surface(s.x, s.z) + 6, s.z); if (!f.tank && cs.set(CARRIER.x, CARRIER.y + 6, CARRIER.z).distanceTo(f.pos) < home.p.distanceTo(f.pos)) home.p.copy(cs); marks.push([home, GREEN]) }
   if (quest.stage && quest.stage !== 'bye' && quest.kind !== 'today') marks.push([quest.mark, '#fffdf5'])
@@ -200,17 +203,21 @@ function drawTargets(f, seeker, inside, t, dock, signs) { // signs: from the pla
   if (era.on) for (const k of era.marks) marks.push([k, AMBER])
   for (const s of signs) marks.push([s, '#ff8fc8'])
   for (const [e, RED] of marks) {
+    const twin = dock?.boss && e !== dock && e.p === dock.p // the step's own marker says where, this one only that it is locked on to
     if (e.p === quest.mark.p && e !== quest.mark || e.small) continue // one marker is enough, and a ship's small guns are too many to point at
     cs.copy(e.p).applyMatrix4(camera.matrixWorldInverse); const q = project(e.p), km = units.far(e.p.distanceTo(f.pos))
     if (cs.z < 0 && e.quiet && q.x > 0 && q.x < W && q.y > 0 && q.y < H) continue // a ring shows itself
     if (cs.z < 0 && q.x > 12 && q.x < W - 12 && q.y > 12 && q.y < (inside ? OY + 268 : H - 20) && !under(q.x, q.y + 13, e.tag ? e.tag.length * 3 : 8)) {
       if (S.includes(e)) bracket(q, 9, Math.PI / 4, .5, RED)
+      else if (e.boss && e === dock) step(q.x, q.y - 12 - Math.abs(Math.sin(t * 4)) * 4, Math.PI / 2, touch)
       else if (e.pin) { const y = Math.round(q.y) - 9, x = Math.round(q.x); disc(x, y - 8, 7, INK); disc(x, y - 8, 6, RED); px(x - 1, y - 1, 3, 7, INK); px(x, y - 1, 1, 6, RED); if (e.pin > 0) text(String(e.pin), x + 1, y - 10, INK, 1); else disc(x, y - 8, 2, INK) } // the same as on the map
-      else if (e !== T) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
-      name(e, km, q.x + 1, q.y + 13, RED)
-    } else if (!e.shy) { // arrow at the edge of the screen
+      else if (e !== T && !twin) for (let i = 0; i < 4; i++) px(q.x - 3 + i, q.y - 16 + i, 7 - i * 2, 1, RED)
+      if (e.boss && e === dock) label(e.tag + ' ' + km, q.x, q.y + 13, touch); else if (!twin) name(e, km, q.x + 1, q.y + 13, RED)
+    } else if (!e.shy && !twin) { // arrow at the edge of the screen
       const a = Math.atan2(-cs.y, cs.x); let x = W / 2 + Math.cos(a) * (W / 2 - 85), y = (inside ? OY + 145 : H / 2 - 10) + Math.sin(a) * (inside ? 110 : H / 2 - (W < H ? 150 : 70))
+      if (y < low && Math.abs(x - W / 2) < 170) y = low
       if (under(x, y, 12)) { const b = quest.box; if (W < H) y = b[3] + 16; else x = b[0] > W / 2 ? b[0] - 16 : b[2] + 20 + (e.tag ? e.tag.length * 6 + 24 : 20) }
+      if (e.boss && e === dock) { const k = touch ? 2 : 1, w = (e.tag.length + km.length + 1) * 3 * k + 8; step(x, y, a, touch); label(e.tag + ' ' + km, Math.max(w, Math.min(W - w, x - Math.cos(a) * (w + 14))), y - Math.sin(a) * 12 * k - 4 * k, touch); continue }
       for (let i = 0; i < 9; i++) { const s = (8 - i) * .5; line(x + Math.cos(a) * i - Math.sin(a) * s, y + Math.sin(a) * i + Math.cos(a) * s, x + Math.cos(a) * i + Math.sin(a) * s, y + Math.sin(a) * i - Math.cos(a) * s, RED) }
       if (S.includes(e)) bracket({ x, y }, 9, Math.PI / 4, .5, RED) // locked on to, without being in sight
       if (S.includes(e)) bracket({ x: x + Math.cos(a) * 3, y: y + Math.sin(a) * 3 }, 9, Math.PI / 4, .5, RED)
@@ -222,6 +229,18 @@ function drawTargets(f, seeker, inside, t, dock, signs) { // signs: from the pla
   const done = seeker.lock === 1, r = done ? 9 : 26 - 17 * seeker.lock, a = done ? Math.PI / 4 : seeker.lock * Math.PI * 1.25, c = done ? RED : GREEN
   bracket(q, r, a, done ? .5 : .3, c)
   if (done && t % .3 < .2) big('LOCK', q.x + 1, q.y - r - 18, RED, 1)
+}
+
+// A boss, step by step: its name, a pip for every step, what to do now, and a bar for how long or how much. It keeps clear of the reel and of the arrows
+let low = 0 // the arrows at the edge stay under this
+function drawTask(s, inside, touch, t) {
+  low = 0; if (!s) return
+  const k = touch ? 2 : 1, tall = touch && W < H, w = Math.max(s.goal.length * 6, s.name.length * 4 + s.of * 6 + 8) + 12, h = s.bar === undefined ? 23 : 28, c = s.hot ? AMBER : '#7ce0cc'
+  const x = Math.round(tall || !touch ? W / 2 - w * k / 2 : Math.min(W / 2, (safe.l + 98 + box.x) / 2) - w * k / 2), y = tall ? safe.t + 164 : touch ? safe.t + 4 : inside ? OY + 33 : 4 // in the cockpit under the green lamps
+  g.save(); g.translate(x, y); g.scale(k, k); px(0, 0, w, h, INK); px(0, 0, w, 1, c); text(s.name, 6, 4, LABEL)
+  for (let i = 0; i < s.of; i++) px(w - 6 - (s.of - i) * 6, 4, 5, 5, i < s.n ? GREEN : i === s.n && t % .8 < .5 ? CREAM : PANEL)
+  big(s.goal, w / 2 + 1, 12, s.hot && t % .4 > .28 ? CREAM : c, 1, false); if (h > 23) { px(6, 22, w - 12, 3, PANEL); px(6, 22, (w - 12) * Math.max(0, Math.min(1, s.bar)), 3, c) }
+  g.restore(); low = y + h * k + 12
 }
 
 // Being locked on to is amber and slow; a missile is red, pulses faster the closer it is, and an arrow by the middle shows where it comes from
@@ -249,7 +268,7 @@ const FOOT_KEYS = 'W/A/S/D WALK   MOUSE LOOK   SPACE JUMP   H OPEN, TALK, GET IN
 const WALK_KEYS = 'W/A/S/D TURN   SPACE MORE GAS   Q STOP   H REEL IN   P MENU', walkPad = ps => `L STICK TURN   ${ps ? 'R2' : 'RT'} MORE GAS   D-PAD DOWN REEL IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 let odSeen = 0, odAt = -9 // the overdrive step last drawn, and when it changed
-export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock, signs = [] }) { // out: on a spacewalk
+export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock, task, signs = [] }) { // out: on a spacewalk
   g.clearRect(0, 0, W, H)
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = units.height(f.pos.y - (aloft(f.pos.y) ? MOON + (buried(f.pos.y) ? CAVE : 0) : 0)), quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = f.pos.y - floor
@@ -305,9 +324,9 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
     if (f.spec.rocket || f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
     else if (f.vel.y < (f.gear ? -26 : -10) && agl / -f.vel.y < 2.5 && blink) big('PULL UP', mid, top, RED, 1)
   }
-  if (alive) { if (!dark) drawMinimap(f, inside, touch, t); if (!f.spec.rocket && !f.spec.foot) drawReel(inside, touch) }
-  drawHeat(touch, t)
-  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock, signs); drawThreat(f, inside, touch, controller) }
+  if (alive) { if (!dark) drawMinimap(f, inside, touch, t, dock); if (!f.spec.rocket && !f.spec.foot) drawReel(inside, touch) }
+  drawHeat(touch, t); drawTask(task, inside, touch, t)
+  if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock, signs, touch); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text(f.spec.foot ? 'YOU' : 'HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (alive) veil(g, W, H)
   if (glare.k > .01) { g.fillStyle = `rgba(255,253,245,${glare.k})`; g.fillRect(0, 0, W, H) }

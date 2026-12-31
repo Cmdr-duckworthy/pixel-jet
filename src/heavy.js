@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Build } from './jet.js'
 import { box, many } from './life.js'
 import { detail, surface } from './world.js'
-import { foes, foeShoot, bang, puff, fire, spark, spray, chunksPool, jolt, buzz, hurt, player } from './fx.js'
+import { AMMO, sel, foes, foeShoot, bang, puff, fire, spark, spray, chunksPool, jolt, buzz, hurt, player } from './fx.js'
 import * as sfx from './audio.js'
 
 const R = a => (Math.random() - .5) * 2 * a
@@ -24,6 +24,7 @@ export function ram(f, from, n, x, z, up = 0) { // hit by something that does no
   return true
 }
 // What more than one boss needs
+export const armed = (name, goal) => AMMO[sel]?.name === name ? goal : 'SWAP TO ' + name // the step that is on, or first the weapon it takes
 export const once = make => { let o; return () => o ??= make() }, glowing = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
 export const list = (e, on) => { const i = foes.indexOf(e); if (on && i < 0) foes.push(e); else if (!on && i >= 0) foes.splice(i, 1) } // whether it can be hit
 export const target = (name, full, size, more) => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), hp: full, full, size, side: 1, z: 1, foe: true, boss: true, ground: true, name, o: { quaternion: new THREE.Quaternion(), visible: true }, ...more })

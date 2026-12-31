@@ -62,7 +62,7 @@ function metal() { // the ring round it, drawn once
   rim.width = rim.height = size; const live = hudParts.swap(rim.getContext('2d')); disc(full, full, full, INK); disc(full, full, O, EDGE); disc(full, full, O - 1, INK); hudParts.g.globalCompositeOperation = 'destination-out'; disc(full, full, R, INK); hudParts.swap(live)
 }
 const v = new Vector3(), MARK = { x: 0, z: 0 }, HERE = { x: 0, z: 0 } // the moon base, or the light on a far world
-function paint(f, t, m) {
+function paint(f, t, m, dock) {
   const step = wanted(f), u = STEPS[step]; if (u !== minimap.unit || moon !== aloft(f.pos.y) || there !== world.i) { moon = aloft(f.pos.y); there = world.i; minimap.unit = u; kept.fill(1e9); at = '' }
   v.set(0, 0, -1).applyQuaternion(f.q); if (f.tank) turn = f.tYaw; else if (Math.hypot(v.x, v.z) > .25) turn = Math.atan2(v.x, -v.z) // a tank's map turns with its turret, like the picture. Straight up or down says nothing about the way ahead
   g.clearRect(0, 0, size, size); land(f, u); if (rim.width !== size) metal(); g.drawImage(rim, 0, 0); const live = hudParts.swap(g), s = Math.sin(turn), k = Math.cos(turn), beat = t % .5 < .25; minimap.marks = 0
@@ -90,13 +90,14 @@ function paint(f, t, m) {
   if (quest.stage && quest.stage !== 'bye' && quest.kind !== 'today') put(quest.mark.p, ring(CREAM), true, 1e9)
   for (const e of mates) put(e.p, dot(GREEN), true, 3)
   for (const e of foes) if (!e.small) put(e.p, e.friend || e.wing ? dot(GREEN) : gem(e.cop && beat ? BLUE : RED, e.boss || e.ace ? m + 2 : m + 1), true, e.friend ? 1e9 : 3)
+  if (dock?.boss) put(dock.p, ring('#7ce0cc'), true, 1e9) // the next step of a boss
   if (threat.missile && beat) put(threat.missile.o.position, dot('#ffe9a0', m), true, 9)
   const a = f.tank ? f.yaw - turn : 0, S = Math.sin(a), C = Math.cos(a), arrow = (n, col) => { for (let i = -n; i <= n; i++) { const w = (i + n) * .5; line(full - S * i - C * w, full + C * i - S * w, full - S * i + C * w, full + C * i + S * w, col) } }; arrow(m + 4, INK); arrow(m + 2, CREAM)
   const X = Math.round(full - s * (R - 1)), Y = Math.round(full - k * (R - 1)); px(X - 2, Y - 3, 5, 7, INK); text('N', X - 1, Y - 2, CREAM); hudParts.swap(live)
 }
-export function drawMinimap(f, inside, touch, t) {
+export function drawMinimap(f, inside, touch, t, dock) {
   const m = touch ? 2 : 1
-  if (t >= next || t < next - 1) { next = t + .1; paint(f, t, m) }
+  if (t >= next || t < next - 1) { next = t + .1; paint(f, t, m, dock) }
   const x = minimap.x = Math.round(touch ? safe.l + 14 + O : W - 13 - O), y = minimap.y = Math.round(touch ? safe.t + 76 + O + (f.tank && !inside ? 34 : 0) + Math.round(inside ? heat.plate * 28 : 0) : inside ? 13 + O : H - 20 - O)
   hudParts.g.drawImage(c, x - full, y - full)
 }

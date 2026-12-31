@@ -6,7 +6,7 @@ import { Build } from './jet.js'
 import { box, many, paint } from './life.js'
 import { hash, CITY } from './height.js'
 import { surface, treeAt, fellTree } from './world.js'
-import { player, bang, explode, puff, fire, spark, spray, chunksPool, hold, jolt, hurt, say } from './fx.js'
+import { foes, player, bang, explode, puff, fire, spark, spray, chunksPool, hold, jolt, hurt, say } from './fx.js'
 import { thud, ram, heal, few, once, list, target, glowing, guns, lob, stepLobs, clearLobs, drawLobs } from './heavy.js'
 import * as sfx from './audio.js'
 
@@ -37,7 +37,7 @@ const body = { p: V(), v: V(), a: -PI / 2, q: new THREE.Quaternion(), roll: 0, p
 const legs = Array.from({ length: LEGS }, (_, i) => ({ i, s: i % 2 ? 1 : -1, z: ((i >> 1) - 2) * 108, foot: V(), from: V(), to: V(), up: 0, hip: V(), knee: V() }))
 const locks = Array.from({ length: LOCKS }, (_, i) => ({ ...target(i ? '' : 'LOCKS', 16, 1.5, { small: true, boss: false }), i, at: V(), side: 1, out: 0 }))
 const loose = [] // hulls on their way down
-let round = 0, t0 = 0, tick = 0, over = 0, turn = 0, blow = 0, said = null, broken = 0, told = 0; const gun = { cool: 0, shots: 0 }, heave = { t: 0 }
+let pick = null, round = 0, t0 = 0, tick = 0, over = 0, turn = 0, blow = 0, said = null, broken = 0, told = 0; const gun = { cool: 0, shots: 0 }, heave = { t: 0 }
 const M = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), a = V(), b = V(), c = V(), UP = V(0, 1, 0), HIDE = new THREE.Matrix4().makeScale(0, 0, 0), S = V()
 const out = (v, x, y, z) => v.set(x, y, z).applyQuaternion(body.q).add(body.p), floor = (x, z) => max(0, surface(x, z)), WELD = 7
 const tough = k => k.i < round * 3 ? 40 : 16 // the bigger ones take a FLOCK and the gun
@@ -73,6 +73,11 @@ export const rustfleet = {
     }
     if (over > 9 && alive) return { won: true }
     return said && { say: said }
+  },
+  now(f) { // the step that is on, for the HUD: see xtreme.task. One lock at a time, and one that can be hit from here
+    if (t0 < 7) return { n: round, of: 3, goal: 'IT IS GETTING UP', p: body.p, tag: 'FLEET' }
+    const far = k => k.p.distanceTo(f.pos) + (foes.includes(k) ? 0 : 1e4); if (!pick || pick.out || !foes.includes(pick)) pick = locks.filter(k => !k.out).reduce((o, k) => !o || far(k) < far(o) ? k : o, null)
+    const next = min(...locks.filter(k => k.out).map(k => k.out)); return { n: round, of: 3, goal: broken ? `${LOCKS - broken} LEFT. HURRY` : 'BREAK ALL 16 LOCKS AT ONCE', p: pick?.p, tag: 'LOCK', bar: broken ? next / (WELD + round) : undefined, hot: broken > 0 }
   },
   // Every foot stays where it stands until it is too far behind, and only one of each pair of groups is off the ground
   walk(dt, f, alive, up) {

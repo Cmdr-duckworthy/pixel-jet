@@ -37,12 +37,12 @@ const built = once(() => {
 })
 
 const P = V(), body = { a: 0, bank: 0, pitch: 0, v: 0, rev: 0, dash: 0, q: new THREE.Quaternion(), vel: V() }, g = { on: false, home: false, p: V(), v: V(), q: new THREE.Quaternion(), t: 0, from: V(), a: 0, s: 1, path: null, wait: 0 }, hole = { p: V(), t: 9 }, core = target('THE PIECE', 150, 5, { small: false })
-let round = 0, t0 = 0, tick = 0, over = 0, inside = 0, said = null, spit = 0, tries = 0, small = 1, white = 0; const gun = { cool: 0, shots: 0 }, own = { cool: 0, shots: 0 }, a = V(), b = V(), c = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), O = V(), UP = V(0, 1, 0), S = V(), shown = { p: g.p, tag: 'YOU' }, HIDE = new THREE.Matrix4().makeScale(0, 0, 0)
+let round = 0, t0 = 0, tick = 0, over = 0, inside = 0, said = null, spit = 0, tries = 0, small = 1, white = 0; const gun = { cool: 0, shots: 0 }, own = { cool: 0, shots: 0 }, a = V(), b = V(), c = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), O = V(), UP = V(0, 1, 0), S = V(), gap = V(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0)
 const local = (v, p) => v.subVectors(p, P).applyQuaternion(Q.copy(body.q).invert()), world = (v, p) => v.copy(p).applyQuaternion(body.q).add(P), depth = p => local(a, p).divide(AX).length() // under 1: inside the shield
 const flash = p => { const s = spots.reduce((o, s) => s.w > o.w ? s : o); local(c, p); s.set(c.x, c.y, c.z, 0) }
 
 export const lastcar = {
-  get mark() { return { p: P } }, get over() { return over }, get round() { return round }, get inside() { return inside > 0 }, ghost: g, body, core, get shown() { return g.on && !inside ? shown : null }, clock: 215, season: 0, far: 6500, clear: true, at: { x: MID.x, z: MID.z - 200 },
+  get mark() { return { p: P } }, get over() { return over }, get round() { return round }, get inside() { return inside > 0 }, ghost: g, body, core, clock: 215, season: 0, far: 6500, clear: true, at: { x: MID.x, z: MID.z - 200 },
   start(f, on) {
     built(); round = on ? min(4, round) : 0; t0 = tick = over = inside = spit = tries = 0; small = 1; said = null; gun.cool = 12; own.cool = 14; gun.shots = own.shots = 0; clearLobs(); for (const s of spots) s.w = 9
     P.set(MID.x - 100, HIGH, MID.z - 1900); Object.assign(body, { a: PI, bank: 0, pitch: 0, v: 0, rev: 0, dash: 0 }); body.vel.set(0, 0, 0); body.q.setFromEuler(E.set(0, -PI, 0)); g.on = false; g.wait = 9; hole.t = 9; core.hp = core.full; return { p: V(0, 16, -90), a: 0, v: 45, ground: true }
@@ -93,6 +93,13 @@ export const lastcar = {
       world(b, hole.p); if (hole.t < 3.2 && b.distanceTo(f.pos) < 170) { inside = .01; core.name = ['THE VENT', 'THE CABLES', 'THE NOSE', 'THE WHEEL', 'THE REACTOR'][round]; flash(f.pos); hold(.12); white = .5; jolt(.8); sfx.fanfare(); say('YOU ARE IN'); if (!round) said = 'ONE PIECE GLOWS. TAKE IT OFF'; return }
       a.normalize().multiplyScalar(1.02).multiply(AX); world(b, a); c.subVectors(b, P).divide(AX).divide(AX).normalize(); f.pos.copy(b); const k = f.vel.dot(c) - body.vel.dot(c); if (k < 0) f.vel.addScaledVector(c, -k * 1.7); flash(b); ram(f, b.clone().addScaledVector(c, -8), body.dash > 0 ? 200 : 30, c.x * 40, c.z * 40, c.y * 40)
     }
+  },
+  now() { // the step that is on, for the HUD: see xtreme.task
+    const o = { n: round, of: 5 }; if (inside) return { ...o, goal: 'SHOOT ' + core.name, p: core.p, tag: core.name.slice(4), bar: 1 - inside / LIMIT, hot: true }
+    if (hole.t < 3.2) return { ...o, goal: 'THROUGH THE HOLE, NOW', p: world(gap, hole.p), tag: 'HOLE', bar: 1 - hole.t / 3.2, hot: true }
+    if (body.rev === 99) return { ...o, goal: 'GET OUT OF ITS WAY', p: g.on ? g.p : null, tag: 'YOU', hot: true }
+    if (g.on) return { ...o, goal: g.home ? 'FOLLOW YOURSELF INSIDE' : 'GET BEHIND YOURSELF', p: g.p, tag: 'YOU', hot: g.home }
+    return { ...o, goal: 'WAIT FOR YOURSELF', bar: 1 - min(1, g.wait / 9) }
   },
   out(f, v) { inside = 0; list(core, false); local(a, f.pos).divide(AX).normalize().multiplyScalar(1.06).multiply(AX); world(b, a); c.subVectors(b, P).normalize(); f.pos.copy(b); f.vel.copy(body.vel).addScaledVector(c, v); g.on = false; g.wait = 5; flash(b); jolt(1.2); sfx.sonic() },
   broke(f) {

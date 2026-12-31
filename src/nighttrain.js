@@ -113,6 +113,9 @@ export const train = {
     if (over) return this.end(dt, t, f, alive)
     return said && { say: said }
   },
+  now() { // the step that is on, for the HUD: see xtreme.task
+    const w = wagons[Math.floor((left - 1) / SECTION) * SECTION], e = left ? w.foe : engine; return { n: 10 - Math.ceil(left / SECTION), of: 11, goal: left ? 'SHOOT THE POWDER WAGON' : 'SHOOT THE ENGINE', p: e.p, tag: left ? 'POWDER' : 'ENGINE', bar: e.hp / e.full }
+  },
   nearest(p) { let best = 1e9, n = engine.p; for (const w of wagons) if (!w.off) { const d = w.p.distanceToSquared(p); if (d < best) { best = d; n = w.p } } return n },
   bump(w, f, x, z) { // the car against something that weighs eighty tonnes. Close by, the air alone pushes it about
     const dx = f.pos.x - w.p.x, dz = f.pos.z - w.p.z; if (abs(dx) > 60 || abs(dz) > 60) return
