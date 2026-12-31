@@ -2,7 +2,7 @@
 // main.js calls stepWarp() instead of flying while warp.stage, and showWarp() and drawWarp() once per picture
 import * as THREE from 'three'
 import { scene, camera, far, NOISE, W, H } from './render.js'
-import { MOON, aloft } from './lunar.js'
+import { MOON, LUNE, aloft } from './lunar.js'
 import { world } from './worlds.js'
 import { planet } from './planet.js'
 import { station } from './station.js'
@@ -52,13 +52,18 @@ export function stepWarp(dt, f, alive, go) {
   return true
 }
 
-// Coming in from far away: the plane is where it is going already, but the sky draws the world as a dot and lets it grow. It falls nose first, as a world always lies straight below, and levels out at the end
-const FROM = 60, HIGHER = 30000, coming = { t: 0, long: 0, y: 0, off: 0, q: new THREE.Quaternion() }, DOWN = new THREE.Quaternion() // FROM: how many times further off it starts. HIGHER: what the plane itself still has to fall, so a station grows too
-export function come(f, long) { warp.held = true; Object.assign(coming, { t: 0, long, y: f.pos.y, off: aloft(f.pos.y) ? 60000 + f.pos.y - MOON : 900000 + f.pos.y }); coming.q.copy(f.q); stepCome(0, f) }
+// Coming in from far away: the plane is where it is going already, but the sky draws the world small and lets it grow, evenly to the eye, not evenly in miles: that would creep and then rush. It falls nose first, as a world always lies straight below, and levels out at the end
+const FROM = 60, HIGHER = 30000, EASE = .15, REST = .35, coming = { t: 0, long: 0, y: 0, off: 0, wide: 0, small: 0, big: 0, q: new THREE.Quaternion() }, DOWN = new THREE.Quaternion() // FROM: how many times further off it starts, if it was a dot. HIGHER: what the plane itself still has to fall, so a station grows too. EASE, REST: how much of the way it takes to get growing, and to stop
+const size = (r, far) => Math.tan(Math.asin(r / far) / 2)
+export function come(f, long, seen = Infinity) { // seen: how far off, middle to middle, it was drawn before
+  const up = aloft(f.pos.y), wide = up ? LUNE : 900000, off = wide + f.pos.y - (up ? MOON : 0); warp.held = true
+  Object.assign(coming, { t: 0, long, y: f.pos.y, off, wide, small: size(wide, Math.max(off, Math.min(seen, off * FROM))), big: size(wide, off) }); coming.q.copy(f.q); stepCome(0, f)
+}
 export const stay = () => { coming.long = far.back.value = 0; warp.held = false } // whatever else happens to them on the way
 export function stepCome(dt, f) { // true while it does the flying
   const c = coming; if (!c.long) return false
-  c.t += dt; const u = Math.min(1, c.t / c.long), k = (1 - u) ** 2; far.back.value = c.off * (FROM ** k - 1); f.pos.y = c.y + HIGHER * k * k
+  c.t += dt; const u = Math.min(1, c.t / c.long), k = (1 - u) ** 2, fall = HIGHER * k * k, v = 1 / (1 - (EASE + REST) / 2), part = u < EASE ? v * u * u / EASE / 2 : u < 1 - REST ? v * (u - EASE / 2) : 1 - v * k / REST / 2
+  far.back.value = Math.max(0, c.wide / Math.sin(2 * Math.atan(c.small + (c.big - c.small) * part)) - c.off - fall); f.pos.y = c.y + fall
   f.q.copy(c.q).multiply(DOWN.setFromAxisAngle(a.set(1, 0, 0), -(Math.PI / 2 + Math.asin(clamp(nose.set(0, 0, -1).applyQuaternion(c.q).y, -1, 1))) * (1 - smoothstep(u, .5, 1)))); f.flat.copy(f.q)
   f.vel.copy(nose.set(0, 0, -1).applyQuaternion(f.q)).multiplyScalar(f.speed = 600 + 5400 * k); f.space = true; if (u === 1) coming.long = far.back.value = 0; return true
 }

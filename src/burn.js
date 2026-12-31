@@ -2,7 +2,7 @@
 // A moment later they fall towards it from far off, see come() in warp.js. main.js calls stepBurn() after the plane has moved, showBurn() and drawBurn() once per picture
 import * as THREE from 'three'
 import { scene, camera, W, H } from './render.js'
-import { aloft } from './lunar.js'
+import { MOON, LUNE, aloft } from './lunar.js'
 import { world, WORLDS } from './worlds.js'
 import { planet, stuff } from './planet.js'
 import { sky } from './stars.js'
@@ -15,7 +15,7 @@ import { hudParts, text, px, toScreen } from './hud.js'
 import { say, jolt, buzz } from './fx.js'
 import * as sfx from './audio.js'
 
-const HOLD = 3, LEAD = 1.4, TRIP = 5, NEAR = Math.cos(.16), { clamp } = THREE.MathUtils // HOLD: seconds before it catches. TRIP: seconds from there to anywhere, however far. LEAD: how many of them are still at the old place
+const HOLD = 3, LEAD = .7, TRIP = 5, NEAR = Math.cos(.16), { clamp } = THREE.MathUtils // HOLD: seconds before it catches. TRIP: seconds from there to anywhere, however far. LEAD: how many of them are still at the old place
 export const haste = { on: false, t: 0, lead: 0, aim: null, dot: -1 } // t: how long it has been held. aim: what the nose is nearest to
 const nose = new THREE.Vector3(), a = new THREE.Vector3()
 // What there is to steer by. The other worlds hang where the star map has them; home and the moon are overhead for each other
@@ -39,9 +39,9 @@ export function stepBurn(dt, f, alive, alone, go) {
   }
   if (!may || f.limit < 5000) { b.on = false; if (f.limit >= 5000) { sfx.drain(); buzz(40) } return } // let go, or there already
   f.burn = Math.min(1, f.burn + dt / 2); jolt(.1); if (b.dot < .9 || !planet.dark && (b.lead += dt) < LEAD) return
-  const { i, name } = b.aim, moon = i === 'moon'; b.on = false; b.t = 0
+  const { i, name } = b.aim, moon = i === 'moon', y = f.pos.y, seen = moon ? LUNE + MOON + 100000 - y : i === 'home' ? 900000 + 120000 * Math.exp((780000 - y) / 100800) : undefined; b.on = false; b.t = 0 // seen: as moonball() and eye() draw them from the other side
   if (moon || i === 'home') go.arrive({ id: sky.at, i: 0, moon }); else { go.dark(); go.arrive({ id: sky.at, i }) }
-  come(f, TRIP - b.lead); say(name); sfx.fanfare(); buzz(60, 1)
+  come(f, TRIP - b.lead, seen); say(name); sfx.fanfare(); buzz(60, 1)
 }
 
 // What drifts about out there: stones, now and then a wreck, and once in a while something that blinks. shortcut: nothing to hit, it all keeps its distance
