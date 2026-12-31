@@ -488,7 +488,7 @@ function toBoss() { // a boss of the Xtreme's quest, or once more
   const s = startXtreme(f); updateWorld(s.p, 0, 999); if (s.ground) s.p.y = ground(s.p.x, s.p.z) + f.spec.stand; reset(s.p, s.a); f.throttle = .8; if (s.ground) f.settle(s.a, s.v); f.vel.set(Math.sin(s.a) * s.v, 0, -Math.cos(s.a) * s.v); f.speed = s.v
 }
 const origin = new THREE.Vector4() // where the car was before it left for another time, and its heading
-rematch.go = n => { play(67); xtreme.pick = n; toBoss() }
+rematch.go = n => { opts.ride = saved.ride = 67; play(67); xtreme.pick = n; toBoss() }
 fx.hooks.boss = toBoss; fx.hooks.home2day = () => {
   stopXtreme(f); const { x, z, w } = origin, p = new THREE.Vector3(x - Math.sin(w) * 220, 0, z + Math.cos(w) * 220); updateWorld(p, 0, 999); p.y = surface(p.x, p.z) + 80; reset(p, w); f.throttle = .7
 }
