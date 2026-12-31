@@ -1,9 +1,11 @@
 // The shapes of the planes in roster.js, after the real ones' plans (the DeLorean after photos): lengths and spans keep their proportions, half a span is about 4.7 units unless the real one is far bigger or smaller.
+import * as THREE from 'three'
 import { Build, pivot, propeller, strut } from './jet.js'
 import { DT } from './flight.js'
 import { flip, lean, disc, arms, mirror, flap, INK, STEEL, GLASS, DEEP } from './olds.js'
 
 const folded = f => f.wings ?? f.fan ?? 0 // friends in a room and the black box carry it where the others keep their lift fan
+const LIT = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
 const HOLE = 0x1d1a2c, LINE = 0x474a68, RED = 0xd9482f, WOOD = 0xb98f63, BLACK = 0x26272f, TILE = 0x3a3b45
 // What nearly all of them share. T: the colours of the top, the shaded parts and the belly
 const kit = (mat, [LIT, MID, LOW]) => {
@@ -83,14 +85,15 @@ const delorean = time => (mat, T) => {
       box(s * 1.3, s * 1.48, -.3, -.04, -3.45, -3.1, WIRE, LINE)
     })
     // its gear lights up in the air, a piece for every part won back (xtreme.js): the vents, the cables, the strips, the reactor, the box on the roof and the nose
-    const piece = Array.from({ length: 6 }, () => new Build()), glow = (n, x0, x1, y0, y1, z0, z1, c) => piece[n].slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], (y0 + y1) / 2, y1 - y0, c), HOT = 0xffb45a
+    const piece = Array.from({ length: 6 }, () => new Build()), glow = (n, x0, x1, y0, y1, z0, z1, c) => piece[n].slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], (y0 + y1) / 2, y1 - y0, c), HOT = 0xffb45a, GOLD = 0xf0e953
     for (const s of [-1, 1]) {
-      for (const y of [.72, .97, 1.23]) glow(0, s * .78 - .25, s * .78 + .25, y, y + .09, 3.7, 3.78, HOT)
-      tube([[s * 1.47, -.28, 3.3], [s * 1.47, .44, 2.75], [s * 1.31, .57, 1.6], [s * .93, 1.15, 1.05], [s * .87, 1.23, -.15]], .045, GLOW, piece[1])
-      piece[2].slab([[s * 1.34, -1.2], [s * 1.44, -1.2], [s * 1.44, 1.2], [s * 1.34, 1.2]], -.44, .07, GLOW)
+      for (const y of [.65, .9, 1.15]) glow(0, s * .78 - .3, s * .78 + .3, y, y + .17, 3.7, 3.84, HOT)
+      tube([[s * 1.47, -.28, 3.3], [s * 1.47, .44, 2.75], [s * 1.31, .57, 1.6], [s * .93, 1.15, 1.05], [s * .87, 1.23, -.15]], .08, GLOW, piece[1])
+      piece[2].slab([[s * 1.3, -1.35], [s * 1.5, -1.35], [s * 1.5, 1.35], [s * 1.3, 1.35]], -.44, .12, GLOW)
+      tube([[s * 1.02, .17, -3.42], [s * 1.02, .46, -1.2], [s * .8, 1.17, -.25]], .05, GOLD, piece[5]) // up the bonnet and the windscreen
     }
-    piece[3].slab(oct(.23, 2.55), 1.55, .16, 0xf0e953); glow(4, -.12, .12, 1.3, 1.37, .9, 1.22, HOT); glow(5, -.95, .95, .1, .15, -3.5, -3.42, GLOW)
-    piece.forEach((b, i) => { const m = b.mesh(mat); m.visible = false; k.surf.push({ m, move: f => { m.visible = (f.spec?.won ?? 0) > i && !(f.gear > .4 && f.landed && f.speed < 1) } }) })
+    piece[3].slab(oct(.24, 2.55), 1.4, .4, GOLD).slab(oct(.3, 2.55), .95, .12, GOLD); glow(4, -.5, .5, 1.2, 1.32, .5, .68, HOT); glow(4, -.12, .12, 1.3, 1.4, .9, 1.22, HOT); glow(5, -1.05, 1.05, .1, .2, -3.52, -3.4, GOLD)
+    piece.forEach((b, i) => { const m = b.mesh(LIT); m.visible = false; k.surf.push({ m, move: f => { m.visible = (f.spec?.won ?? 0) > i && !(f.gear > .4 && f.landed && f.speed < 1) } }) })
     }
     mirror(s => {
       if (!time) {
