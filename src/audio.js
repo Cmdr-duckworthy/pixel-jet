@@ -69,6 +69,11 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
     set(loops.rumble.f, beat + r * 34 + f.speed * .06); set(loops.rumble.g, run * (.07 + r * .08) * k); set(loops.roar.f, (150 + r * 260) * k); set(loops.roar.g, run * (.08 + r * .13)); set(loops.burner.g, 0); set(loops.whine.g, 0)
     const v = clamp(f.speed / f.spec.slow / 240, 0, 1.3); set(loops.wind.f, 240 + v * 300); set(loops.wind.g, on * v * v * .14); set(loops.buffet.f, 100); set(loops.buffet.g, on * (f.stalled ? .7 : clamp((Math.abs(f.g) - 3) / 6, 0, .7))); return
   }
+  if (f.spec.car && f.landed) { // on its wheels it is a car: the engine climbs through five gears
+    const on = alive && !(f.cut > 0) ? 1 : 0, v = Math.abs(f.v), g = Math.min(4, v / 16 | 0), r = clamp(g ? .42 + (v / 16 - g) * .5 : v / 17, 0, 1), k = cockpit ? .7 : 1, gas = f.throttle
+    set(loops.rumble.f, 38 + r * 78); set(loops.rumble.g, on * (.06 + gas * .1) * k); set(loops.roar.f, (190 + r * 420) * k); set(loops.roar.g, on * (.05 + gas * .12)); set(loops.burner.g, 0); set(loops.whine.g, 0)
+    set(loops.wind.f, 260 + v * 3); set(loops.wind.g, on * (v / 90) ** 2 * .14); set(loops.buffet.f, 110 + v); set(loops.buffet.g, on * (f.brake && v > 12 ? .35 : Math.min(.16, v / 400))); return
+  }
   const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, t = f.spec.dry ? f.throttle * .7 : burn(f), ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
   set(loops.roar.f, (220 + t * 480) * hull); set(loops.roar.g, run * (.12 + t * .24) * hull)
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)

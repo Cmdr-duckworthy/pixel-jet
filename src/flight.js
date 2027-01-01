@@ -430,7 +430,7 @@ export class Flight {
   drive({ pitch, roll, yaw, throttle }, ground) {
     const { pos, vel } = this, dead = this.cut > 0; if (dead) this.power(0)
     const was = this.v, gas = dead ? 0 : clamp((was > .5 ? throttle : Math.max(throttle, 0)) - pitch, -1, 1), way = Math.sign(was); this.wheel = (this.wheel ?? 0) + (clamp(roll + yaw, -1, 1) - (this.wheel ?? 0)) * (1 - Math.exp(-9 * DT))
-    if (gas && gas * was >= 0) this.v += gas * (gas > 0 ? 30 * (1 - was / 80) : 18 * (1 + was / 16)) * DT
+    this.brake = gas * was < 0; if (gas && gas * was >= 0) this.v += gas * (gas > 0 ? 30 * (1 - was / 80) : 18 * (1 + was / 16)) * DT
     else { this.v -= way * (gas ? 60 : 9) * DT; if (this.v * way < 0) this.v = 0 }
     if (!dead) this.throttle += (Math.max(gas, 0) * .7 - this.throttle) * .15
     const a = this.heading += this.wheel * way * Math.min(Math.abs(this.v) / 8, 1.9 / (1 + Math.abs(this.v) / 45)) * DT, sin = Math.sin(a), cos = Math.cos(a), low = pos.y - this.spec.stand

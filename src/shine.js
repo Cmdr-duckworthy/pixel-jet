@@ -24,7 +24,7 @@ export function stepShine(f, alive, seat) {
   const s = f.spec; if (!alive || detail.saver || clock.dark < .3 || f.tank || s.foot || s.ship || f.pos.y > HIGH) return
   const up = f.pos.y - Math.max(0, ground(f.pos.x, f.pos.z)), ab = Math.max(0, burn(f) - .75) * 4
   if (ab > 0 && up < 130 && !s.prop && !s.dry && !(f.cut > 0)) { v.set(0, -1, 12).applyQuaternion(f.q).add(f.pos); flare.set([v.x, v.y, v.z, 95 * ab * clock.dark * (.93 + Math.random() * .07)], 8) }
-  if (f.gear > .5 && up < 220 && !s.car && !s.rocket && !OLD.includes(s)) { v.set(0, 0, -5).applyQuaternion(f.q).add(f.pos); w.set(0, -.13, -1).normalize().applyQuaternion(f.q); lamp.set([v.x, v.y, v.z, 280, w.x, w.y, w.z, clock.dark * 2.4]) }
+  if (f.gear > .5 && up < 220 && !s.rocket && !OLD.includes(s)) { v.set(0, 0, -5).applyQuaternion(f.q).add(f.pos); w.set(0, -.13, -1).normalize().applyQuaternion(f.q); lamp.set([v.x, v.y, v.z, 280, w.x, w.y, w.z, clock.dark * 2.4]) }
 }
 passes.push(level => {
   const s = skyUniform.value, dt = clamp(clock.t - was, 0, .1), low = camera.position.y < HIGH; was = clock.t; camera.updateMatrixWorld(); if (fresh-- <= 0) me = null
