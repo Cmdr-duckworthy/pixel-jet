@@ -12,6 +12,7 @@ import { veil } from './harm.js'
 import { nearestDock } from './roads.js'
 import { threat } from './threat.js'
 import { heat } from './heat.js'
+import { focus, FULL } from './focus.js'
 import { quest } from './quests.js'
 import { race } from './races.js'
 import { drawMinimap } from './minimap.js'
@@ -243,6 +244,19 @@ function drawTargets(f, seeker, inside, t, dock, signs, touch) { // signs: from 
   if (done && t % .3 < .2) big('LOCK', q.x + 1, q.y - r - 18, RED, 1)
 }
 
+// Seven pegs and nothing else, only while they drain or come back. A spent one drops out of its slot, a new one clicks in from above
+function drawFocus(inside, touch) {
+  if (focus.on) { const c = 'rgba(124,224,204,.22)'; px(0, 0, W, 3, c); px(0, H - 3, W, 3, c); px(0, 3, 3, H - 6, c); px(W - 3, 3, 3, H - 6, c) }
+  if (focus.show <= 0) return
+  const c = focus.on ? '#7ce0cc' : AMBER, x0 = Math.round(W / 2 - 20), y = inside ? OY + 250 : touch ? H - 26 : H - 58, P = focus.peg
+  const peg = (x, y) => { px(x - 1, y - 1, 6, 9, INK); px(x, y, 4, 7, c); px(x, y, 4, 1, CREAM); px(x, y + 6, 4, 1, PANEL) }
+  for (let i = 0; i < FULL; i++) {
+    const x = x0 + i * 6, k = P?.i === i ? P.t / .3 : 1
+    px(x, y + 5, 4, 2, INK)
+    if (P?.i === i && P.out) peg(x, y + Math.round(k * k * 16)); else if (i < focus.seen) peg(x, y - Math.round((1 - Math.min(1, k * 3)) * 4))
+  }
+}
+
 // A boss, step by step: its name, a pip for every step, what to do now, and a bar for how long or how much. It keeps clear of the reel and of the arrows
 let low = 0 // the arrows at the edge stay under this
 function drawTask(s, inside, touch, t) {
@@ -275,10 +289,10 @@ const HELI_KEYS = 'W/S FORWARD/BACK   A/D TURN   E/Q UP/DOWN   ARROWS SIDEWAYS  
 const CAR_KEYS = 'W/S DRIVE   A/D STEER   H LIFT OFF   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 const TANK_KEYS = 'W/S DRIVE   A/D STEER   DRAG OR ARROWS AIM   SPACE GUNS   F FIRE   X SWAP AMMO   V SMOKE   C SIGHT   P MENU   R RESET'
 const tankPad = ps => `L STICK DRIVE   R STICK AIM   ${ps ? 'R2/L2' : 'RT/LT'} FORWARD/BACK   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   D-PAD UP SMOKE   ${ps ? 'TRIANGLE' : 'Y'} SIGHT   ${ps ? 'OPTIONS' : 'MENU'} MENU`
-const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
+const padKeys = ps => `L STICK FLY   ${ps ? 'R2/L2' : 'RT/LT'} THROTTLE   ${ps ? 'L1/R1' : 'LB/RB'} SWAP AMMO   ${ps ? 'CROSS' : 'A'} GUNS   ${ps ? 'SQUARE' : 'X'} FIRE   ${ps ? 'CIRCLE' : 'B'} BARREL ROLL   D-PAD UP CHAFF   ${ps ? 'L3' : 'LS'} FOCUS   ${ps ? 'TRIANGLE' : 'Y'} VIEW   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const FOOT_KEYS = 'W/A/S/D WALK   MOUSE LOOK   SPACE JUMP   H OPEN, TALK, GET IN   P MENU', footPad = ps => `L STICK WALK   R STICK LOOK   ${ps ? 'CROSS' : 'A'} JUMP   D-PAD DOWN OPEN, TALK, GET IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
 const WALK_KEYS = 'W/A/S/D TURN   SPACE MORE GAS   Q STOP   H REEL IN   P MENU', walkPad = ps => `L STICK TURN   ${ps ? 'R2' : 'RT'} MORE GAS   D-PAD DOWN REEL IN   ${ps ? 'OPTIONS' : 'MENU'} MENU`
-const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
+const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D ROLL   SPACE GUNS   F FIRE   X AMMO   V CHAFF   SHIFT FOCUS   C VIEW   P MENU   R RESET'
 let odSeen = 0, odAt = -9 // the overdrive step last drawn, and when it changed
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock, task, signs = [] }) { // out: on a spacewalk
   g = view > .55 && alive ? glass : pen; g.clearRect(0, 0, W, H) // in the cockpit some needle always moves, so there it goes straight on the glass
@@ -341,6 +355,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   }
   if (alive) { if (!dark) drawMinimap(f, inside, touch, t, dock); if (!f.spec.rocket && !f.spec.foot) drawReel(inside, touch) }
   drawHeat(touch, t); drawTask(task, inside, touch, t)
+  if (alive) drawFocus(inside, touch)
   if (out) drawTargets(f, seeker, false, t); if (alive) { if (!dark && !f.spec.rocket && !f.spec.foot) drawTargets(f, seeker, inside, t, dock, signs, touch); drawThreat(f, inside, touch, controller) }
   if (player.hp < 100 && alive) { const y = inside ? OY + (f.tank ? 288 : 226) : touch ? safe.t + (f.tank ? 100 : 56) : f.tank ? 66 : 50, x = inside ? OX + (f.tank ? Math.max(150, 68 - OX) : 235) : touch ? safe.l + 14 : 10; text(f.spec.foot ? 'YOU' : 'HULL', x, y, player.hp < 35 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, player.hp * .4, 3, player.hp < 35 ? RED : GREEN) }
   if (alive) veil(g, W, H)

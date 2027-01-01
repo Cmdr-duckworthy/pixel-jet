@@ -52,6 +52,8 @@ html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none;touch-acti
 #fill{position:absolute;inset:0;transform-origin:bottom;background:#e8b050b0;border-top:5px solid #fffdf5}
 #b-guns{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 10px);width:88px;height:88px}
 #b-missile{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 10px);width:72px;height:72px}
+#b-focus{right:calc(var(--r) + 230px);bottom:calc(var(--b) + 10px);width:64px;height:48px}body:is(.room,.walk) #pad #b-focus{display:none}
+@media(orientation:portrait){#pad #b-focus{right:calc(var(--r) + 150px);bottom:calc(var(--b) + 106px)}}
 #pad #b-guns.hot{background:#d9542f;border-color:#ffe9a0;font-size:17px}
 /* Lies over the phone drawn on the picture */
 :is(#b-comms,#b-rail){position:fixed;padding:0;background:none;border:0;touch-action:none;cursor:pointer}body:is(.title,.photo,.tape) :is(#b-comms,#b-rail){display:none}
@@ -72,7 +74,7 @@ body.tank #pad #b-hover{right:calc(var(--r) + 14px);bottom:calc(var(--b) + 180px
 body.gamepad #pad>:not(#b-view,#b-menu,#b-swap){display:none}
 body:not(.tilt) #m-level,body:not(.touch) .phone{display:none!important}
 @media(orientation:portrait){#b-signal,#b-wing,#b-out{top:calc(var(--t) + 172px)}#pad #stick{width:44vw;height:40vh}#throttle,#b-guns,#b-missile{bottom:calc(var(--b) + 28px)}}
-@media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-hover{right:calc(var(--r) + 132px);bottom:calc(var(--b) + 126px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}}
+@media(max-width:420px){#pad #hint{bottom:calc(var(--b) + 216px)}#pad #b-hover{right:calc(var(--r) + 132px);bottom:calc(var(--b) + 126px)}#pad #b-missile{right:calc(var(--r) + 52px);bottom:calc(var(--b) + 126px)}#pad #b-chaff{bottom:calc(var(--b) + 208px)}body.tank #pad #b-missile{right:calc(var(--r) + 14px)}#pad #b-focus{right:calc(var(--r) + 134px);bottom:calc(var(--b) + 134px);width:56px}}
 body.title #hud,body.title #pad{visibility:hidden}
 :is(#photo,#tape){display:none;position:fixed;inset:0;pointer-events:none;justify-content:center;align-items:end;gap:10px;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)}
 body.photo #photo,body.tape #tape{display:flex}body.photo #hud,body.photo #pad>:not(#stick),body.tape :is(#hud,#pad,#signals){display:none!important}body.photo.tilt:not(.gamepad) #pad #stick{display:block}
@@ -265,7 +267,7 @@ body:not(.career) #m-hangar,body.title #m-hangar,body.career #m-ride,body.rush #
 <div id="stick" role="application" aria-label="Steering stick"><i></i><i></i><i></i><i></i><i id="knob"></i></div>
 <p id="hint" role="status"></p>
 <div id="throttle" role="application" aria-label="Throttle"><i id="fill"></i></div>
-<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-out" hidden>Get out</button><button id="b-signal">Signal</button><button id="b-wing" hidden aria-label="Call a wingman, or send both home">Wing</button><button id="b-map" hidden>Map</button><button id="b-view">View</button><button id="b-menu">Menu</button>
+<button id="b-guns">Guns</button><button id="b-missile">Fire</button><button id="b-chaff" hidden>Chaff</button><button id="b-focus">Focus</button><button id="b-hover" hidden>Hover</button><button id="b-swap" aria-label="Swap ammo"></button><button id="b-out" hidden>Get out</button><button id="b-signal">Signal</button><button id="b-wing" hidden aria-label="Call a wingman, or send both home">Wing</button><button id="b-map" hidden>Map</button><button id="b-view">View</button><button id="b-menu">Menu</button>
 </div>
 <button id="b-rail" hidden aria-label="Railgun: swipe for another world, tap its foot to fire"></button><button id="b-comms" hidden aria-label="Answer the phone"></button>
 <div id="signals"><button>Flares<i>X</i></button><button>Smoke<i>Y</i></button><button>Wave<i>B</i></button></div>

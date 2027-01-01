@@ -235,7 +235,7 @@ export function setupTouch({ daily, act, tick, name, swap, keys, ride, startSoun
     put('--x', ox - r.left + 'px'); put('--y', oy - r.top + 'px'); put('--dx', x * REACH + 'px'); put('--dy', y * REACH + 'px')
   }, () => { tapEnd = performance.now(); pad.x = pad.y = 0; stick.removeAttribute('style') })
   hold($('b-guns'), () => { keys.add('Space'); act('Space') }, null, () => keys.delete('Space'))
-  hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-hover'), () => { keys.add('KeyH'); act('KeyH') }, null, () => keys.delete('KeyH'))
+  hold($('b-missile'), () => act('KeyF')); hold($('b-chaff'), () => act('KeyV')); hold($('b-focus'), () => act('ShiftLeft')); hold($('b-hover'), () => { keys.add('KeyH'); act('KeyH') }, null, () => keys.delete('KeyH'))
   hold($('throttle'), () => { pad.sliding = true }, e => { const r = $('throttle').getBoundingClientRect(); const f = ride(); f.throttle = clamp((r.bottom - e.clientY) / r.height, 0, 1); if (f.spec.wild) { const d = (r.top - e.clientY) / 22, up = Math.floor(d), down = Math.floor(d + .45); f.od = clamp(f.od < up ? up : f.od > down ? down : f.od | 0, 0, f.spec.over ?? 4) } }, () => { pad.sliding = false })
   // Not click: browsers swallow the click of a tap that lands just after a quick drag
   hold($('b-view'), () => act('KeyC')); hold($('b-map'), null, null, () => act('KeyB')); hold($('b-comms'), e => { const r = $('b-comms').getBoundingClientRect(); act(document.body.classList.contains('career') && e.clientX > r.left + r.width * .5 ? 'Hang' : 'KeyT') }); $('b-comms').onclick = e => { if (!e.detail) act('KeyT') } // no detail: a screen reader, not a tap
@@ -301,6 +301,7 @@ export function drawPad(f, box, scale, trigger, ammo, danger, wing, board, winch
   if ($('b-map').hidden === front.on) { $('b-map').hidden = !front.on; tabOf('map').textContent = front.on ? 'War map' : 'Star map' }
   if (!pad.on) return
   if ($('b-out').hidden === !!out) $('b-out').hidden = !out
+  if ($('b-focus').hidden !== !!f.spec.foot) $('b-focus').hidden = !!f.spec.foot
   const lone = !wing || phone && innerWidth > innerHeight; if ($('b-wing').hidden !== !!lone) $('b-wing').hidden = !!lone // the phone lies there. It is in the menu too
   const c = $('b-chaff'); if (c.hidden === !!danger) c.hidden = !danger; if (danger) { c.textContent = f.tank ? 'Smoke' : 'Chaff'; c.style.setProperty('--ready', chaff.ready); c.classList.toggle('ready', chaff.ready >= 1) }
   const h = $('b-hover'); const there = !!(f.spec.stovl || f.spec.heli || f.spec.fold || board); if (h.hidden === there) h.hidden = !there; if (there) { const s = board ? board : f.spec.heli ? winch ? 'Reel in' : 'Winch' : f.spec.fold ? f.spec.fold.does[Math.round(f.fold ?? f.wings)] : f.landed ? 'Lift off' : f.spec.car ? f.sit ? 'Hover' : 'Land' : f.hover ? 'Fly' : 'Hover'; if (h.textContent !== s) h.textContent = s }

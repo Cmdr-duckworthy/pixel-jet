@@ -67,7 +67,18 @@ function menace(e, dt, f, alive, dist, sees, dir) {
 }
 const pace = e => war.fierce * (e.boss ? 1.6 : e.ace?.pace ?? e.era?.skill ?? 1)
 const ready = () => ({ next: 3 + Math.random() * 4, aims: 0 })
-export const fight = () => ({ ...ready(), cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 })
+// Teamwork, breaking away and searching: from the second star, and from the wave where they turn fierce
+const sharp = () => war.fierce > (war.rush ? 1 : .7)
+const spread = (v, e) => { v.x += Math.cos(e.slot * 2.4) * 380; v.z += Math.sin(e.slot * 2.4) * 380 } // each to a patch of its own round where the player was last seen
+const spot = V()
+function hide(e, f) { // somewhere close with a hill between it and the player
+  for (let i = 0; i < 8; i++) {
+    const a = (i + e.slot) * Math.PI / 4; spot.set(e.p.x + Math.sin(a) * 260, 0, e.p.z + Math.cos(a) * 260); spot.y = surface(spot.x, spot.z) + 90
+    if (spot.y < e.p.y + 40 && !open(spot, f.mount.pos)) { (e.cover ??= V()).copy(spot); return 2.5 }
+  }
+  return 0
+}
+export const fight = () => ({ ...ready(), cool: 3, burst: 0, gap: 0, back: 0, stall: 0, blind: 0, jam: 0, duck: 0, shook: 0, side: Math.random() < .5 ? 1 : -1, sees: false, t0: Math.random() * 20 | 0 })
 all().forEach((e, slot) => Object.assign(e, { slot, to: V(), tq: new THREE.Quaternion(), tm: new THREE.Quaternion(), age: 0, sent: 0 }))
 export const terrain = { ground, blocked: (x, y, z) => !!blockAt(x, y, z) }
 export function spawnTank(f, near = f.tank ? 420 : 1000, cop = false) {
@@ -90,6 +101,7 @@ export function stepArmour(e, dt, f, alive) { // alive: whether there is anyone 
   }
   rel.subVectors(f.pos, e.p); const dist = rel.length(), flat = Math.hypot(rel.x, rel.z); if (flat > 2600 || e.quit && (!e.sees || flat > 700)) return remove(e)
   // Close in, then circle; back off and turn when something is in the way
+  if (f === war.ghost && sharp()) spread(rel, e)
   let want = Math.atan2(rel.x, -rel.z); e.blind = e.sees ? 0 : e.blind + dt
   if (flat < (e.sees ? 330 : e.blind > 4 ? 30 : 90)) want += e.side * (flat < 200 ? 2.2 : 1.35) // no line of sight: come closer
   if (e.t0 % 10 === 0) { // look along a fan of headings and take the clear one nearest to where it wants to go
@@ -186,8 +198,18 @@ export function stepFoes(dt, T) { // T: the players, this one first
       goal.copy(rel).addScaledVector(f.vel, e.base && dist > 700 ? 0 : dist / 620); if (e.base && dist < 700) goal.addScaledVector(e.v, -dist / 620)
       if (dist < (e.base ? 110 : 150 * Math.max(.5, e.era?.slow ?? 1)) || !alive) { e.away = (e.base ? .8 : 2) + Math.random() * 1.5; e.out.set(Math.random() - .5, .25 + Math.random() * .3, Math.random() - .5).addScaledVector(e.d, .3).addScaledVector(f.vel, .004) }
     }
+    const wits = !e.era && !e.ace && !e.base && !e.raid && sharp()
+    if (wits && !(e.away > 0)) {
+      if (f === war.ghost) spread(goal, e)
+      else if (hunt && dist > 350 && pool.some(o => o.slot < e.slot && o.o.visible && o.hp > 0 && !o.quit)) goal.addScaledVector(f.vel, 1.5).addScaledVector(side.set(-f.vel.z, 0, f.vel.x).normalize(), e.side * 320) // one chases, the rest cut in from the side
+    }
     goal.normalize(); if (dark) goal.y = Math.min(goal.y, -.12)
+    if ((e.shook = (e.shook || 0) - dt) <= 0 && wits && hunt && f !== war.ghost && dist < 600) { // the player is on its tail with the guns lined up: get out
+      side.set(0, 0, -1).applyQuaternion(f.mount.q); const behind = side.dot(e.d) > .3, lined = side.angleTo(spot.copy(rel).negate()) < .1
+      if (behind && lined) { e.shook = 6; e.chased = 1.4; e.duck = hide(e, f) }
+    }
     if (e.chased > 0) { e.chased -= dt; side.crossVectors(e.d, UP).normalize(); goal.copy(e.d).addScaledVector(side, Math.sin(e.t * 1.7) * 1.5).normalize() } // weave when a missile is on it
+    if (e.duck > 0) { e.duck = e.p.distanceTo(e.cover) < 60 ? 0 : e.duck - dt; goal.subVectors(e.cover, e.p).normalize(); e.burst = 0 } // behind the hill first
     const up = e.p.y > HIGH ? e.p.y : undefined, look1 = Math.max(surface(e.p.x + e.d.x * 260, e.p.z + e.d.z * 260, up), surface(e.p.x + e.d.x * 90, e.p.z + e.d.z * 90, up))
     if (e.p.y < look1 + 80 || solid(e.p.x + e.d.x * 150, e.p.y + e.d.y * 150 - 12, e.p.z + e.d.z * 150)) { goal.y = Math.max(goal.y, 0) + 1.1; goal.normalize() }
     const angle = e.d.angleTo(goal), keen = e.ace || e.era ? !(e.away > 0) : !e.away // shortcut: away ends just below 0, so ordinary jets hold their guns after their first pass. The police are tuned around that, so only the ace and the missions get it right
@@ -198,7 +220,7 @@ export function stepFoes(dt, T) { // T: the players, this one first
     e.o.position.copy(e.p); e.o.quaternion.slerp(q.setFromRotationMatrix(look.lookAt(O, e.d, e.up)), .2)
     if (solid(e.p.x, e.p.y, e.p.z)) { e.hp = 0; continue }
     e.cool -= dt; menace(e, dt, f, hunt, dist, angle < .35, e.d)
-    if (hunt && keen && dist < 620 && angle < .09 && e.cool <= 0) { e.burst = e.boss ? 14 : e.ace?.burst ?? 7; e.cool = 2.6 / pace(e) }
+    if (hunt && keen && !(e.duck > 0) && dist < 620 && angle < .09 && e.cool <= 0) { e.burst = e.boss ? 14 : e.ace?.burst ?? 7; e.cool = 2.6 / pace(e) }
     if (e.burst > 0 && (e.gap = (e.gap ?? 0) - dt) <= 0) { e.gap = .1; e.burst--; foeShoot(e) }
   }
 }
