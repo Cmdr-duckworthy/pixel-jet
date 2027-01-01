@@ -14,7 +14,7 @@ const rock = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.Doubl
 rock.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vD;void main() { vD=position;'); s.fragmentShader = hollow(s, s.fragmentShader).replace('void main() {', 'varying vec3 vD;void main() { if(hollow(vD))discard;') }
 const under = q => q.y < ground(q.x, q.z)
 hooks.bore = (f, A, ghost) => {
-  const no = s => { if (!ghost) say(s) }; if (aloft(f.pos.y)) return no('IT ONLY WORKS ON EARTH')
+  const no = s => { if (!ghost && !A.quiet) say(s) }; if (aloft(f.pos.y)) return no('IT ONLY WORKS ON EARTH')
   d.set(0, 0, -1).applyQuaternion(f.q); const r = A.bore, at = s => p.copy(f.pos).addScaledVector(d, s), inside = bored(f.pos.x, f.pos.y, f.pos.z) !== undefined; let a = 0
   if (!inside) { while (a < FAR && !under(at(a))) a += STEP; if (a >= FAR) return } // nothing there to dig into
   while (inside && a < LONG && bored(...at(a)) !== undefined) a += STEP // on to where this one ends

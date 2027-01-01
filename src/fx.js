@@ -231,7 +231,6 @@ export function explode(p, r, damage = true, byFoe = false) { // byFoe 'net': an
   if (!byFoe && r >= 50 && p.distanceTo(ear) < 900) hold(.06)
   if (r > VAST) hooks.front(p, r); bang(p, r, damage); hooks.boom?.(p, r, damage)
 }
-export const carve = (p, r, cut) => blast(p, r, onFall, undefined, cut) // see plough in main.js
 export function bang(p, r, damage) { // only what it looks and sounds like
   const vast = r > VAST; shove(p, r); if (!vast) { sfx.boom(p, r); punchHole(p, r) }
   const y = surface(p.x, p.z, p.y), wet = ground(p.x, p.z) < 0 && (vast || p.y < 8); if (vast) return hooks.nuke(p, r, y, wet)
