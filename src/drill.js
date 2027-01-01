@@ -14,7 +14,7 @@ const rock = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.Doubl
 rock.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec3 vD;void main() { vD=position;'); s.fragmentShader = hollow(s, s.fragmentShader).replace('void main() {', 'varying vec3 vD;void main() { if(hollow(vD))discard;') }
 const under = q => q.y < ground(q.x, q.z)
 hooks.bore = (f, A, ghost) => {
-  const no = s => { if (!ghost && !A.quiet) say(s) }; if (aloft(f.pos.y)) return no('IT ONLY WORKS ON EARTH')
+  const no = s => { if (!ghost) say(s) }; if (aloft(f.pos.y)) return no('IT ONLY WORKS ON EARTH')
   d.set(0, 0, -1).applyQuaternion(f.q); const r = A.bore, at = s => p.copy(f.pos).addScaledVector(d, s), inside = bored(f.pos.x, f.pos.y, f.pos.z) !== undefined; let a = 0
   if (!inside) { while (a < FAR && !under(at(a))) a += STEP; if (a >= FAR) return } // nothing there to dig into
   while (inside && a < LONG && bored(...at(a)) !== undefined) a += STEP // on to where this one ends
@@ -35,6 +35,34 @@ hooks.bore = (f, A, ghost) => {
   const o = B.mesh(rock); o.frustumCulled = true; scene.add(o); walls.push(o); dig()
   for (const m of mouths) if (m) for (let i = 0; i < 24; i++) { const e = i / 24 * PI * 2; spark(m.x, m.y, m.z, cos(e) * 60, 20 + sin(e) * 50, sin(e * 3) * 60, { size: 1.6, life: .9, color: i % 2 ? 0xffb04a : 0xffe9a0, g: 40 }); if (i % 3 === 0) puff(m.x + cos(e) * r, m.y + sin(e) * r * .6, m.z + sin(e) * r, 12, 2.2, 0x6a5a6a, 14) }
   if (!ghost) { jolt(.8); buzz(120, 1) } sfx.boom(at(a0).clone(), r)
+}
+// The finished shield shoving the ground out of its way (see plough in main.js): the hollow is only ever where the car is and has been, and grows with it
+const R = 18, NOSE = 9, earth = [0x6f4c38, 0x5c3f33, 0x7d5940, 0x4a3230]
+let cur // the stretch being pushed open now
+const strew = (at, i) => earth[(at * 7 + i * 13) % 4 | 0]
+function packed(D) { // its walls: rough earth, only where there is ground to have pushed into
+  const B = new Build(), a = new THREE.Vector3(...D.a), axis = new THREE.Vector3(...D.d), side = new THREE.Vector3(-axis.z, 0, axis.x); if (side.lengthSq() < .01) side.set(1, 0, 0); side.normalize(); const up = new THREE.Vector3().crossVectors(side, axis)
+  const K = max(1, ceil(D.len / 6)), pt = (i, s, k) => { const e = i / N * PI * 2, j = k * (.96 + .12 * Math.abs(sin((i % N) * 12.9 + s * .37))); return w.copy(a).addScaledVector(axis, s).addScaledVector(side, cos(e) * j).addScaledVector(up, sin(e) * j).toArray() }
+  const face = (q, c) => { if (q.some(v => under(p.set(...v)))) B.poly(q, c) }
+  for (let k = 0; k < K; k++) { const s = D.len * k / K, t = D.len * (k + 1) / K; for (let i = 0; i < N; i++) face([pt(i, s, R), pt(i + 1, s, R), pt(i + 1, t, R), pt(i, t, R)], strew(k, i)) }
+  for (const [s, way] of [[0, -1], [D.len, 1]]) for (let k = 0; k < 3; k++) { const c = (i, k) => pt(i, s + way * R * sin(k * PI / 6), R * cos(k * PI / 6)); for (let i = 0; i < N; i++) face([c(i, k), c(i + 1, k), c(i + 1, k + 1), c(i, k + 1)], strew(k + 2, i)) } // heaped up in front
+  const o = B.mesh(rock); o.frustumCulled = true; scene.add(o); return o
+}
+// way: which way it is going, a unit vector. True while there is ground to push
+export function shove(pos, way, step) {
+  u.set(-way.z, 0, way.x).normalize(); w.crossVectors(u, way); const nose = d.copy(pos).addScaledVector(way, NOSE + step * 2)
+  let into = under(nose); for (let i = 0; i < 8 && !into; i++) into = under(p.copy(nose).addScaledVector(u, cos(i * PI / 4) * R).addScaledVector(w, sin(i * PI / 4) * R))
+  if (!into) return false
+  let s = 0, on = digs.includes(cur) && way.dot(w.set(...cur.d)) > .99
+  if (on) { p.copy(pos).sub(u.set(...cur.a)); s = p.dot(w); on = s >= 0 && s < 220 && p.addScaledVector(w, -s).length() < R * .4 }
+  if (on && s + NOSE + step * 2 <= cur.len) return true
+  if (on) { cur.len = s + NOSE + step * 2 + 6; cur.b = w.set(...cur.a).addScaledVector(u.set(...cur.d), cur.len).toArray() } else {
+    const a = p.copy(pos).addScaledVector(way, -R).toArray(), len = R + NOSE + step * 2 + 6
+    if (digs.length > 15) { digs.splice(0, 1); fill(walls.splice(0, 1)[0]) } // the ground closes up far behind
+    digs.push(cur = { a, b: p.addScaledVector(way, len).toArray(), d: way.toArray(), len, r: R, ends: 3 }); walls.push(null)
+  }
+  const i = digs.indexOf(cur); if (walls[i]) fill(walls[i]); walls[i] = packed(cur); dig()
+  return true
 }
 const holds = (t, q) => { p.set(...t.a); const s = max(0, min(t.len, p.subVectors(q, p).dot(w.set(...t.d)))); return p.addScaledVector(w, -s).length() < t.r }
 const fill = o => { o.removeFromParent(); o.geometry.dispose() }
