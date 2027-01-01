@@ -18,7 +18,8 @@ import { land } from './landmap.js'
 import { setupDesign, stepDesign, design } from './design.js'
 import { yard, stepYard, drawYard, hideYard, berth as own, siteOf, stateOf, spy, ringOf, partner } from './yard.js'
 import { KINDS, cost } from './modules.js'
-import { shield, setupShield, full } from './shield.js'
+import { shield, setupShield, full, press } from './shield.js'
+import { shove } from './drill.js'
 import { thud as quake } from './heavy.js'
 import { warp, hasDrive, course, heading, setupWarp, stepWarp, stepCome, stay, foldWarp, showWarp, drawWarp } from './warp.js'
 import { stepScan, drawScan, scan, reached, trip, known, nameOf, placeName, canName } from './scan.js'
@@ -788,17 +789,17 @@ function meteor() {
   quake(p, 2 + v / 60, p, wet ? 0xf3f8f8 : undefined); fx.hurt(Math.min(v * 3, shield.left - 1), f, p) // height alone never breaks it
   if (f.landed) f.pos.y = tread(p.x, p.z) + f.spec.stand; sfx.sonic(); fx.hold(.12); fx.jolt(1.7); fx.buzz(200, 1); punch(16)
 }
-// Behind the finished shield the car does not go over things, it goes through them: nothing lifts it, it bores into high ground, and what is in the way comes down
+// Behind the finished shield the car does not go over things, it goes through them: nothing lifts it, it shoves high ground aside, and what is in the way comes down
 const ram = () => !!f.spec.car && !f.landed && !f.sit && !f.catching && !f.slowly && !dock && !aloft(f.pos.y) && !race.active && full(f) > 1000 && shield.left > 1 && !ashen(f.pos.x, f.pos.z) // not the volcano, which nothing digs
-const BIT = { bore: 20, quiet: true }, auger = { pos: null, q: new THREE.Quaternion() }, NOSE = new THREE.Vector3(0, 0, -1)
 let bitten = 0
-function plough() { // rock ahead that is not hollow yet: the drill's own tunnel, the way it is going
-  if (t - bitten < .3) return
+function plough() { // the shield shoves the ground aside as it goes: the hollow is made where the car is, and the earth flies off its nose
   const way = fwd.copy(f.vel).normalize()
-  for (let s = 0; s <= 48 + f.speed * .35; s += 6) {
-    const p = o.copy(f.pos).addScaledVector(way, s); if (p.y >= ground(p.x, p.z) || bored(p.x, p.y, p.z, -6) !== undefined) continue
-    bitten = t; auger.pos = f.pos; auger.q.setFromUnitVectors(NOSE, way); return void fx.hooks.bore(auger, BIT)
-  }
+  if (!shove(f.pos, way, f.speed * DT) || t - bitten < .05) return
+  bitten = t; const side = off.set(-way.z, 0, way.x).normalize(), over = up.crossVectors(side, way), nose = o.copy(f.pos).addScaledVector(way, 8)
+  for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28, x = Math.cos(a), y = Math.sin(a), v = 26 + Math.random() * 30, drag = f.speed * .6
+    fx.chunksPool.add(nose.x + (side.x * x + over.x * y) * 4, nose.y + (side.y * x + over.y * y) * 4, nose.z + (side.z * x + over.z * y) * 4, (side.x * x + over.x * y) * v + way.x * drag, (side.y * x + over.y * y) * v + way.y * drag, (side.z * x + over.z * y) * v + way.z * drag, { size: .9 + Math.random() * 1.4, life: .7, color: [0x6f4c38, 0x4a3230, 0x8a6a4a][i % 3], g: 38 }) }
+  press(f, o.copy(f.pos).addScaledVector(way, 6)); fx.jolt(.1); fx.buzz(12)
+  if (ticks % 12 === 0) sfx.impact(f.pos)
 }
 function collide() {
   const through = ram()
@@ -894,7 +895,7 @@ function fly() {
   warp.seat = cockpit; if (warp.stage) { f.power(input.throttle); stepWarp(DT, f, true, jump); return void stepCome(DT, f) }
   if (stepCome(DT, f)) return void f.power(input.throttle)
   if (!net.on) stepWarp(DT, f, true, jump)
-  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid(), slowCutter(), slowBreakers()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && !f.wheels && !f.sit && !f.catching && !dock && !aloft(f.pos.y)) { const through = ram(); f.skim(s => { const x = f.pos.x + f.vel.x * s, z = f.pos.z + f.vel.z * s; return (through ? deck(x, z) || Math.min(surface(x, z, f.pos.y), 28) : Math.max(tread(x, z), surface(x, z, f.pos.y), 0)) + f.spec.stand + 1.5 }); if (through) plough() } if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
+  f.drifting = drifts() && (keys.has('KeyH') || !!gp.name && gp.job) ; f.limit = f.space ? Math.min(pace(), slowNear(f), slowBattle(f), slowRaid(), slowCutter(), slowBreakers()) : Infinity; if (f.space) stepKnack(DT, f, false); const out = f.space, down = f.wheels, lamp = Math.floor((f.gear + .03) * 3); f.step(input); if (f.spec.car && !f.wheels && !f.sit && !f.catching && !dock && !aloft(f.pos.y)) { const through = ram(); f.skim(s => { const x = f.pos.x + f.vel.x * s, z = f.pos.z + f.vel.z * s; return (through ? deck(x, z) || Math.min(surface(x, z, f.pos.y), 21) : Math.max(tread(x, z), surface(x, z, f.pos.y), 0)) + f.spec.stand + 1.5 }); if (through) plough() } if (planet.planet.dark) f.pos.set(0, MOON + 26000, 9000); stepBurn(DT, f, true, net.on, jump); if (f.space) over(); const bump = rough(f, t, DT, f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y)); if (bump) fx.jolt(bump * .3); const pull = swirl(f, DT); if (pull) fx.jolt(pull * .6); const hot = scorch(f, DT); if (hot) fx.jolt(hot * .7); if (f.fan > .5 && f.pos.y - surface(f.pos.x, f.pos.z, f.pos.y) < 30) fx.dust(f)
   if (f.space && !out && !f.spec.any) { fx.say('SPACE THRUSTER'); sfx.ignite(); punch(12); fx.jolt(1); fx.buzz(90, 1) }
   if (f.spec.car) { f.tough = tough(); f.fall = f.tough && f.vel.y < -80 } const falling = !!f.spec.car && f.fall
   const onto = f.touch(f.spec.car && !falling && !dock && !aloft(f.pos.y) && (f.sit || f.catching ? bored(f.pos.x, f.pos.y, f.pos.z) === undefined : !race.active) ? tread : level); if (f.smash) { const v = f.smash; f.smash = 0; if (v > 25) return crash(); fx.hurt(v, f, f.pos.clone()) }

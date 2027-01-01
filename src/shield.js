@@ -29,12 +29,16 @@ export function setupShield(ride) { // over every part of the plane that has ski
 export function absorb(n, f, from) { // what gets through to the hull
   if (!f?.shell) return n
   const last = full(f) > 1000; skin.uniforms.last.value = +last; shield.rest = last ? 1 : REST; if (shield.left <= 0) return n
-  a.subVectors(from, f.pos).applyQuaternion(q.copy(f.q).invert()); let best = 1e9, x, y, z
-  for (const { geometry: { attributes: { skin: s } } } of f.shell) for (let i = 0; i < s.count; i++) { const d = (s.getX(i) - a.x) ** 2 + (s.getY(i) - a.y) ** 2 + (s.getZ(i) - a.z) ** 2; if (d < best) { best = d; x = s.getX(i); y = s.getY(i); z = s.getZ(i) } }
-  spots.reduce((o, s) => s.w > o.w ? s : o).set(x, y, z, 0)
+  light(f, from)
   const through = Math.max(0, n - shield.left); shield.left = Math.max(0, shield.left - n)
   if (shield.left) sfx.beep(520 + shield.left / full(f) * 540, .07, .07); else sfx.drain()
   return through
+}
+export function press(f, from) { if (f.shell && !(spots.some(s => s.w < .12))) { skin.uniforms.last.value = +(full(f) > 1000); light(f, from) } } // leaning on something: it shows, and costs nothing
+function light(f, from) { // the skin round the spot nearest to where it came from
+  a.subVectors(from, f.pos).applyQuaternion(q.copy(f.q).invert()); let best = 1e9, x, y, z
+  for (const { geometry: { attributes: { skin: s } } } of f.shell) for (let i = 0; i < s.count; i++) { const d = (s.getX(i) - a.x) ** 2 + (s.getY(i) - a.y) ** 2 + (s.getZ(i) - a.z) ** 2; if (d < best) { best = d; x = s.getX(i); y = s.getY(i); z = s.getZ(i) } }
+  spots.reduce((o, s) => s.w > o.w ? s : o).set(x, y, z, 0)
 }
 export function stepShield(dt, f) {
   if (!f.shell) return
