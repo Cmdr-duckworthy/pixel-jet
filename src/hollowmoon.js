@@ -81,12 +81,12 @@ export const moon = {
   },
   land(f, alive) { // on the runway
     shell.on = false; lost++; load = 8; const p = shell.p.clone(); hold(.1); explode(p, 118, true, true); blast(p, 150, ghostFall); for (let i = 0; i < 6; i++) thud(a.set(p.x + R(90), 0, p.z + R(90)), 6, f.pos); jolt(1.5); if (alive && f.pos.distanceTo(p) < 260) hurt(60, f, p)
-    say(lost >= LOSE ? 'THE RUNWAY IS GONE' : `IT HIT THE RUNWAY. ${LOSE - lost} MORE AND IT IS GONE`); if (lost >= LOSE) hurt(1e6, f, p); else said = lost > 1 ? 'ONE MORE AND THERE IS NO HOME' : 'GET CLOSE TO THE SHELL. THE HOLE HAS TO OPEN RIGHT NEXT TO IT'
+    say(lost >= LOSE ? 'THE RUNWAY IS GONE' : `IT HIT THE RUNWAY. ${LOSE - lost} MORE AND IT'S GONE`); if (lost >= LOSE) hurt(1e6, f, p); else said = lost > 1 ? "ONE MORE AND THERE'S NO HOME" : "GET IN CLOSE TO THE SHELL. THE HOLE'S GOT TO OPEN RIGHT NEXT TO IT"
   },
   hit(f) { // its own shell
     shell.on = false; load = 7; round++; hold(.2); jolt(1.7); sfx.thunder(C); sfx.creak(1); explode(shell.p.clone(), 118, true, true); for (let i = 0; i < 6; i++) bang(shell.p.clone().add(a.set(R(200), R(200), R(200))), 90, false); player.hp = min(100, player.hp + 40); crack += .035
     const { seeds } = built(), d = a.subVectors(shell.p, C).normalize().clone(), l = seeds.map((s, i) => [s.dot(d), i]).filter(([, i]) => !off[i].gone).sort((x, y) => y[0] - x[0]).slice(1, 4); for (const [, i] of l) { const s = off[i]; s.gone = .01; s.p.set(0, 0, 0); s.v.copy(seeds[i]).multiplyScalar(60 + Math.random() * 40); s.spin.set(R(.4), R(.4), R(.4)) }
-    if (round > 2) { round = 2; over = .01; load = 99; say('IT COMES APART'); said = null; return } say(round > 1 ? 'ONE MORE' : 'IT CRACKED'); said = round > 1 ? 'IT IS COMING CLOSER. SO THE SHELL COMES SOONER' : 'IT IS HOLLOW. I ALWAYS THOUGHT SO'
+    if (round > 2) { round = 2; over = .01; load = 99; say('IT COMES APART'); said = null; return } say(round > 1 ? 'ONE MORE' : 'IT CRACKED'); said = round > 1 ? "IT'S GETTING CLOSER, SO YOU'LL HAVE LESS TIME BETWEEN SHOTS" : "IT'S HOLLOW! I ALWAYS SAID IT WAS HOLLOW"
   },
   drop(s, i, dt, f) { // a piece of it as big as a village
     s.gone += dt; s.v.y -= 26 * dt; s.p.addScaledVector(s.v, dt); s.q.premultiply(Q.setFromAxisAngle(a.copy(s.spin).normalize(), s.spin.length() * dt)); a.copy(built().seeds[i]).multiplyScalar(SIZE).add(C).add(s.p); if (tick % 3 === 0) puff(a.x + R(120), a.y + R(120), a.z + R(120), 40, 4, i % 2 ? DUST : 0x3a3042, 2); if (tick % 7 === i % 7) fire(a.x + R(100), a.y + R(100), a.z + R(100), 22, 10, 1.2)

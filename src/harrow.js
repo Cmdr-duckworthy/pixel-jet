@@ -148,11 +148,11 @@ function lay(f) { // follows the ground
   dye.needsUpdate = true; sheet.visible = poles.visible = true; poles.children.forEach((o, i) => { const x = f.x + (i % 2) * FIELD.w, z = f.z + (i >> 1) * FIELD.d; o.position.set(x, floor(x, z), z) })
 }
 const squares = new Uint8Array(ACROSS * DOWN), work = { share: 1, extra: 0, n: 0, near: false, laid: false, level: 0, all: 0, told: 0 }
-const SAY = [[.25, 'THAT IS A TIDY START'], [.5, 'HALF WAY. MIND THE TRACTOR'], [.75, 'I CAN SMELL IT FROM THE PORCH. LOVELY']]
+const SAY = [[.25, "THAT'S A NICE START, LOVE"], [.5, "YOU'RE HALFWAY THERE. WATCH OUT FOR THE TRACTOR"], [.75, 'NEARLY DONE! I CAN SMELL IT FROM THE HOUSE']]
 export const dusting = { squares, work, sheet }
-const grown = () => { career.data.worlds[1].col = 8; write(); return 'SOMETHING GREEN. ON ANOTHER PLANET. YOU DID THAT' }
+const grown = () => { career.data.worlds[1].col = 8; write(); return "IT'S GREEN! LOOK AT IT, IT'S ACTUALLY COMING UP GREEN!" }
 export const dust = {
-  limit: 1e6, late: '', get call() { return career.job.kind === 'field' ? 'THE FIRST FIELD. IT IS RED AND IT IS OURS. LOW AND LEVEL' : career.data.flights ? `DUST THE ${career.job.at.name.toUpperCase()}. LOW AND LEVEL` : 'DUST THE EAST FIELD. FLY LOW AND PRESS FIRE. ROWS NOT CIRCLES' },
+  limit: 1e6, late: '', get call() { return career.job.kind === 'field' ? 'THIS IS IT, OUR FIRST FIELD! SAME AS AT HOME, NICE AND LOW' : career.data.flights ? `CAN YOU DO THE ${career.job.at.name.toUpperCase()} TODAY? STAY LOW AND KEEP HER LEVEL` : 'START WITH THE EAST FIELD, LOVE. FLY LOW, PRESS FIRE AND KEEP TO STRAIGHT ROWS' },
   find() { const f = career.job.at; squares.fill(0); Object.assign(work, { share: 0, extra: 0, n: 0, near: false, laid: false, level: 0, all: 0, told: 0 }); return { name: f.name.toUpperCase(), p: new THREE.Vector3(f.x + FIELD.w / 2, (world.i ? floor(f.x + 64, f.z + 48) : Math.max(0, height(f.x + FIELD.w / 2, f.z + FIELD.d / 2))) + 26, f.z + FIELD.d / 2) } },
   step(dt, t, f, on, left, alive) {
     if (!alive) work.near = false; if (!on || !alive) return
@@ -165,17 +165,17 @@ export const dust = {
       if (n) { work.n += n; work.share = work.n / squares.length; ink.fillStyle = '#8fb07e'; squares.forEach((v, i) => { if (v && !was[i]) ink.fillRect(i % ACROSS * 8, Math.floor(i / ACROSS) * 8, 8, 8) }); dye.needsUpdate = true; work.all++; work.level += Math.abs(f.bank) < .22 }
     }
     work.extra = work.all ? .2 * Math.max(0, work.level / work.all - .5) * 2 : 0
-    if (work.share > .97) { work.share = 1; return { won: career.job.kind === 'field' ? grown() : 'EVERY LAST ROW. THE KETTLE IS ON' } }
-    if (work.near && work.share > .08 && (f.landed || far > 750 && work.share > .7)) return { won: career.job.kind === 'field' && work.share > .7 ? grown() : work.share > .7 ? 'THAT WILL DO NICELY. COME HOME' : 'I PAY FOR WHAT YOU SPRAY. IT IS A START' }
+    if (work.share > .97) { work.share = 1; return { won: career.job.kind === 'field' ? grown() : "YOU DIDN'T MISS A SINGLE ROW! COME IN, THE KETTLE'S ON" } }
+    if (work.near && work.share > .08 && (f.landed || far > 750 && work.share > .7)) return { won: career.job.kind === 'field' && work.share > .7 ? grown() : work.share > .7 ? "THAT'LL DO FINE. COME ON HOME" : "WELL, I CAN ONLY PAY FOR WHAT YOU SPRAYED. YOU'LL GET THE HANG OF IT" }
     const s = SAY[work.told]; if (s && work.share > s[0]) { work.told++; return { say: s[1] } }
   },
   stop() { sheet.visible = poles.visible = false; return [] },
 }
 // Post for somewhere without a runway. It is on board already: come down on the water and stop beside it
 export const isle = {
-  limit: 420, late: 'THE TIDE WENT OUT WITHOUT IT', get call() { return `POST FOR ${career.job.at.name.toUpperCase()}. LAND ON THE WATER BESIDE IT` },
+  limit: 420, late: "TOO LATE, THEY'VE GONE HOME. I'LL SEND IT TOMORROW", get call() { return `I'VE GOT POST FOR ${career.job.at.name.toUpperCase()}. YOU'LL HAVE TO LAND ON THE WATER NEXT TO IT` },
   find() { const a = career.job.at; return { name: a.name.toUpperCase().slice(0, 15), p: new THREE.Vector3(a.x, Math.max(0, height(a.x, a.z)) + 45, a.z) } },
-  step(dt, t, f, on, left, alive) { if (on && alive && f.landed && f.speed < 5 && flat(f.pos, career.job.at) < 330) return { won: 'DRY AS A BONE. HOW DID YOU DO THAT' } },
+  step(dt, t, f, on, left, alive) { if (on && alive && f.landed && f.speed < 5 && flat(f.pos, career.job.at) < 330) return { won: "IT'S NOT EVEN WET! I WAS SURE IT'D BE WET" } },
   stop: () => [],
 }
 
@@ -212,7 +212,7 @@ function rivals(dt, f, alive, j) {
   c.t += dt; const u = c.t / c.all, o = ace(), x = c.from.x + (c.to.x - c.from.x) * u, z = c.from.z + (c.to.z - c.from.z) * u
   o.visible = u < 1.3 && flat(f.pos, { x, z }) < 2800; o.position.set(x, Math.max(c.from.y + (c.to.y + 40 - c.from.y) * u, surface(x, z) + 45) + Math.sin(c.t) * 3 + (c.beaten ? (u - c.off) * 900 : 0), z); o.rotation.set(0, Math.atan2(c.from.x - c.to.x, c.from.z - c.to.z), Math.sin(c.t * .7) * .2)
   if (c.beaten || !go) return
-  if (alive && flat(f.pos, c.to) < 420) { c.beaten = true; c.off = u; j.pay = Math.round(j.pay * .12) * 10; say('YOU WERE FIRST') } else if (u >= 1) { c.beaten = true; c.off = u; career.job.who = 'kestrel'; giveUp('TOO SLOW. THIS ONE IS MINE') }
+  if (alive && flat(f.pos, c.to) < 420) { c.beaten = true; c.off = u; j.pay = Math.round(j.pay * .12) * 10; say('YOU WERE FIRST') } else if (u >= 1) { c.beaten = true; c.off = u; career.job.who = 'kestrel'; giveUp("TOO SLOW! I'VE GOT THIS ONE") }
 }
 // Seeing a job through. Returns 'home' when a race is over and it is time to go back
 const AWAY = ['join', 'survey', 'goods', 'trade', 'convoy', 'second', 'field', 'scoop', 'settle'] // these end far from home, so home comes to you
@@ -234,7 +234,7 @@ export function stepHarrow(dt, t, f, alive) {
   if (!begun) {
     if (!alive || (wait -= dt) > 0) return; const as = [JOBS[j.kind].as ?? j.kind].flat(); wait = 1
     blaze.place = j.kind === 'fire' && j.at.x !== undefined ? j.at : null; const found = offer(f, as[(career.data.day + tries++) % as.length], j.at) // not every call has a place for it at once
-    if (found) { begun = quest.mark.plate = true; tries = 0; if (j.kind !== 'duel') answer(f); if (dusts(j)) swapTo(AMMO.findIndex(a => a.spray)); if (j.kind === 'supply') swapTo(1); if (j.kind === 'jump') swapTo(2) } else if (tries > 40) { tries = 0; say('THEY SORTED IT OUT'); done() }
+    if (found) { begun = quest.mark.plate = true; tries = 0; if (j.kind !== 'duel') answer(f); if (dusts(j)) swapTo(AMMO.findIndex(a => a.spray)); if (j.kind === 'supply') swapTo(1); if (j.kind === 'jump') swapTo(2) } else if (tries > 40) { tries = 0; say("DON'T WORRY, THEY SORTED IT OUT THEMSELVES"); done() }
     return
   }
   if (j.rival || chase.all) rivals(dt, f, alive, j)

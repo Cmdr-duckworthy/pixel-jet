@@ -25,7 +25,7 @@ const city = await g(() => { quiet(); go(126.5, 50, -2600); hold(126.5, 50, -260
 const cops = await g(() => { quiet(); game.setHeat(1); run(2); const a = kind(); R.left = 0; for (let i = 0; i < 22; i++) { game.setHeat(1); go(100, 900, 900); run(60) } game.setHeat(5); run(2); const b = kind(); game.setHeat(0); return [a, b] }); ok('the police talk', cops[0] === 'one' && cops[1] === 'many', cops)
 const near = await g(() => { quiet(); let c = null; for (let i = -6; i < 7 && !c; i++) for (let j = -6; j < 7 && !c; j++) c = game.skies.circle(i, j); go(c.x, c.y + 80, c.z); run(3); const q = game.skies.flying.find(q => q.o === c); for (let i = 0; i < 9; i++) hold(q.p.x, q.p.y + 22, q.p.z, 1); return [kind(), R.who] }); ok('a pilot who gets a fright', near[0] === 'plane' && /^PILOT \d\d$/.test(near[1]), near)
 ok('never in endless mode', await g(() => { game.endless(); run(5); game.hear('city'); const a = R.left > 0; run(2); const b = R.left > 0; game.showTitle(); game.play(0); return !b }))
-ok('every line fits the letters', await g(() => Object.values(R.LINES).flat().every(l => /^[A-Z0-9 .:-]+$/.test(l) && l.length < 60)))
+ok('every line fits the letters', await g(() => Object.values(R.LINES).flat().every(l => /^[A-Z0-9 .,:?!'-]+$/.test(l) && l.length < 60)))
 
 // Town events
 const fair = await g(() => { game.setClock(0); for (const [x, z] of [[-1500, 1500], [-3000, -3500], [-4500, 2500], [1000, 3000], [-6000, 3000], [-5000, -5500], [-9000, 4000]]) { go(x, 600, z); run(70); if (F.at) break } const f = F.at; if (!f) return null; go(f.x, f.y + 160, f.z + 200); hold(f.x, f.y + 160, f.z + 200, 70)

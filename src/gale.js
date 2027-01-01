@@ -15,7 +15,7 @@ import * as sfx from './audio.js'
 const V = () => new THREE.Vector3(), R = n => (Math.random() - .5) * 2 * n, { min, max, random, sin, cos } = Math, ease = x => THREE.MathUtils.smoothstep(x, 0, 1)
 const WARN = 9, BLOW = 46, FADE = 7
 // k: how hard it blows, 0 to 1. t: seconds since the first snow, or -1. bare: how much of it gets at the player, 0 with the tail to the sun. hold: a fixed strength, for the tests. sun: where it comes from
-export const gale = { k: 0, t: -1, wait: 170 + random() * 160, bare: 0, hold: null, sun: V(), begin() { gale.t = 0; speak('SPACE WEATHER', 'THE SUN JUST THREW ONE AT US. TAILS TO IT OR COOK'); sfx.quake(undefined, .5) } }
+export const gale = { k: 0, t: -1, wait: 170 + random() * 160, bare: 0, hold: null, sun: V(), begin() { gale.t = 0; speak('SPACE WEATHER', "BIG FLARE COMING OFF THE SUN. GET YOUR TAIL TO IT OR YOU'LL COOK"); sfx.quake(undefined, .5) } }
 const nose = V(), a = V(), b = V(); let arc = 3, tick = 0
 function findSun(y) { // the same turn as away() in space.js, the other way round: on the moon's side the whole sky leans over
   const s = gale.sun.fromArray(skyUniform.value, 30); if (!aloft(y)) return s

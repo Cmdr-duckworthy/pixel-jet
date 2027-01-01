@@ -29,7 +29,7 @@ JOBS.today = {
   find: () => ({ name: 'TODAY', p: new THREE.Vector3(daily.job.at.x, 200, daily.job.at.z) }),
   step(dt, t, f, go, left, alive) {
     if (!go) return
-    if (!fits(f) || Math.hypot(f.pos.x - daily.job.at.x, f.pos.z - daily.job.at.z) > daily.job.far) return { lost: 'ANOTHER TIME THEN' }
+    if (!fits(f) || Math.hypot(f.pos.x - daily.job.at.x, f.pos.z - daily.job.at.z) > daily.job.far) return { lost: 'NO WORRIES, MAYBE LATER' }
     if (daily.wait) { if ((daily.wait -= dt) <= 0) { daily.wait = 0; hooks.again() } return }
     const r = daily.job.step(dt, t, f, alive)
     if (r?.lost) { daily.wait = 3.4; sfx.drain(); return { say: r.lost } }

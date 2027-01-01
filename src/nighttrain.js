@@ -92,7 +92,7 @@ export const train = {
     if (!wild) {
       speed += (46 + lost * .5 - speed) * dt * .35; S += speed * dt
       onRails(S - 30, engine.p, Q, 30); engine.o.position.copy(engine.p); engine.o.quaternion.copy(Q); const [x, z] = along(S - 30); engine.v.set(x * speed, 0, z * speed); engine.a = (S - 30) / RING.r + PI / 2
-      if (!left && !over) { wild = .01; said = 'IT HAS SEEN YOU. LET IT COME, THEN TURN'; sfx.horn(engine.p); say('IT LEAVES THE RAILS') }
+      if (!left && !over) { wild = .01; said = "IT'S SEEN YOU. LET IT COME AT YOU, THEN TURN"; sfx.horn(engine.p); say("IT'S COMING OFF THE RAILS!") }
     } else if (!over) this.hunt(dt, f, alive)
     let close = 1e9
     for (const w of wagons) {
@@ -129,7 +129,7 @@ export const train = {
   snap(i, f) { // the coupling goes, and everything behind it with it
     const last = left, w = wagons[i], big = w.kind === 2; for (let k = i; k < last; k++) { const o = wagons[k]; list(o.foe, false); Object.assign(o, { off: true, wait: (k - i) * .13, rest: 0, hits: 0 }) } left = i
     a.copy(w.p).y += 8; bang(a.clone(), big ? 48 : 24, false); if (big) { hold(.12); bang(a.clone().setY(a.y + 16), 30, false) } sfx.horn(engine.p); player.hp = min(100, player.hp + 6 * (last - i))
-    say(left ? `${left} WAGONS LEFT` : 'ONLY THE ENGINE'); if (!told++) said = 'IT GOES FASTER NOW. IT ALWAYS DOES'; else if (left <= 30 && told < 90) { told = 90; said = 'KEEP OFF THE RAILS. THE FRONT IS COMING ROUND' }
+    say(left ? `${left} WAGONS LEFT` : 'ONLY THE ENGINE'); if (!told++) said = 'IT SPEEDS UP NOW. IT DID THAT TO ME TOO'; else if (left <= 30 && told < 90) { told = 90; said = "STAY OFF THE RAILS! THE FRONT'S COMING ROUND!" }
   },
   fling(w, k = 1) { // off it goes: not high, because it is far too heavy, but it does not stop either
     const [x, z] = [w.v.x, w.v.z], l = hypot(x, z) || 1, e = w.i % 2 ? 1 : -1, out = (9 + Math.random() * 15) * e; w.v.set(x - z / l * out, 11 + Math.random() * 9 * k, z + x / l * out); w.spin.set(R(.25), e * (.3 + Math.random() * .5), -e * (.7 + Math.random() * .8)); w.rest = 0; w.hits = 0

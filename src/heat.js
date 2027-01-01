@@ -45,15 +45,15 @@ hooks.crime = (points, p) => {
 }
 hooks.orbit = (p, r) => { if (station.built && p.distanceTo(station.p) < 420 + r) hooks.crime(r * 1.2, p) } // people live there
 // What comes over the radio when one goes down, up to where it stops, and what the next one has to say about it
-const LAST = ['TELL HER THE CAR IS IN THE', 'NO NO NO NO', 'I HAVE NO STICK. I HAVE NO', 'OH YOU ABSOLUTE BASTARD', 'FIRE IN THE COCKPIT. FIRE IN MY', 'IT IS ONLY A WING. I CAN HOLD', 'SHIT. SHIT. SHI', 'WHO THE HELL TAUGHT THEM TO', 'I AM OUT OF THE FIGHT. I AM OUT. DO NOT']
-const AFTER = [n => `${n} HAD A KID IN MY SONS CLASS`, n => `THAT WAS ${n}. FORGET THE ARREST`, n => `I DRANK WITH ${n} ON FRIDAY`, n => `SOMEBODY HAS TO CALL ${n}S WIFE. NOT ME`, n => `THIS ONE IS FOR ${n}, YOU PRICK`]
+const LAST = ["I'M HIT, I'M HIT, TELL SARAH I", 'NO NO NO NO NO', "IT'S NOT RESPONDING, I'VE GOT NO", 'OH YOU BASTARD', "I'M ON FIRE, I'M ON FI", "NO, I'M ALRIGHT, I CAN STILL HOLD IT, I CAN", 'SHIT SHIT SHIT SHI', 'WHERE DID THEY EVEN COME FR', "I'M EJECTING, I'M EJECT"]
+const AFTER = [n => `${n}'S KID IS IN MY SON'S CLASS. OH GOD`, n => `THEY JUST GOT ${n}! FORGET ARRESTING THEM, JUST SHOOT!`, n => `I WAS WITH ${n} ON FRIDAY. WE WERE JUST AT THE PUB`, n => `WHO'S GOING TO TELL ${n}'S WIFE?`, n => `THIS IS FOR ${n}, YOU PRICK`]
 let words = Math.random() * 9 | 0
 hooks.last = e => {
-  if (!e.cop || !e.name) return; gone = e.name; speak(gone, e.flee ? 'I WAS LEAVING. I WAS LEA' : LAST[words++ % LAST.length], true)
+  if (!e.cop || !e.name) return; gone = e.name; speak(gone, e.flee ? 'I WAS GOING! I WAS GO' : LAST[words++ % LAST.length], true)
   const left = craft().filter(o => o !== e && o.cop && o.hp > 0 && !o.quit); if (left.length === 1 && !left[0].ground && Math.random() < .5) rout(left[0])
 }
 // The last one left of a group sometimes has had enough: off they go, without a shot. Nobody new comes for a while
-const ENOUGH = ['NO. NO. I AM GOING HOME', 'THEY DO NOT PAY ME ENOUGH FOR THIS', 'I HAVE TWO KIDS. I AM LEAVING', 'TELL THEM MY RADIO BROKE']
+const ENOUGH = ["NOPE. NO. I'M GOING HOME", "I DON'T GET PAID ENOUGH FOR THIS", "I'VE GOT TWO KIDS, MAN, I'M OUT OF HERE", "SORRY, CAN'T HEAR YOU, RADIO'S BROKEN. BYE"]
 export function rout(e) { Object.assign(e, { quit: true, flee: true, nerve: 1.6, away: 1e9, quick: 1.55, burst: 0 }); e.out.subVectors(e.p, heat.at).setY(0).normalize().setY(.12); next = Math.max(next, 16) }
 export const packHeat = () => [Math.round(heat.points), heat.stars, +heat.seen, +heat.slip.toFixed(2), ...heat.at.toArray().map(Math.round)]
 export function unpackHeat([points, stars, seen, slip, x, y, z]) { Object.assign(heat, { points, seen: !!seen, slip }); heat.at.set(x, y, z); stars = Math.max(0, Math.min(5, stars | 0)); if (stars !== heat.stars) { if (!stars) escaped(); show(stars) } }
@@ -75,7 +75,7 @@ function send(cops, tank) { // one at a time, towards the last place they know o
   ghost.pos.copy(heat.at); ghost.mount.pos.copy(heat.at)
   let e; if (kind === 0) e = spawnBird(ghost); else if (kind === 1 || !(e = spawnTank(ghost, tank ? 420 : 800, true))) { e = spawn(ghost, up ? 1900 : 1300, true); if (e && up) patrol(e) }
   if (e && up) e.eye = false // the same craft are used again, and one that saw them last time has not seen them yet
-  if (!e || !e.name || spoke > 0) return; if (heat.grudge === e.name) { heat.grudge = null; spoke = 25; speak(e.name, 'YOU AGAIN. GOOD') } else if (gone) { spoke = 25; speak(e.name, AFTER[words++ % AFTER.length](gone)); gone = null }
+  if (!e || !e.name || spoke > 0) return; if (heat.grudge === e.name) { heat.grudge = null; spoke = 25; speak(e.name, "OH, IT'S YOU AGAIN. RIGHT") } else if (gone) { spoke = 25; speak(e.name, AFTER[words++ % AFTER.length](gone)); gone = null }
 }
 
 export function stepHeat(dt, t, T, dead, on) { // T: the players, this one first

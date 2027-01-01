@@ -12,8 +12,8 @@ import { speak } from './radio.js'
 import * as sfx from './audio.js'
 
 const V = () => new THREE.Vector3(), R = n => (Math.random() - .5) * 2 * n, { min, max, random } = Math, O = V(), UP = V().set(0, 1, 0)
-const LINES = ['HOLD STILL. WE ONLY WANT THE ENGINES', 'MIND THE PAINT. PAINT IS MONEY', 'START AT THE TAIL. THE PILOT COMES OUT LAST', 'NICE SHIP. BE A SHAME TO BUY IT BACK', 'STOP KICKING. IT GOES FASTER IF YOU STOP KICKING']
-const LAST = ['CUT ME LOOSE. CUT ME LO', 'MY OWN BLOODY CABLE', 'THAT IS MY AIR. THAT IS ALL MY', 'YOU OWE ME A SHI']
+const LINES = ['QUIT MOVING! WE JUST WANT THE ENGINES', "EASY, EASY, DON'T SCRATCH IT. I'VE GOT A BUYER FOR THAT", 'GET THE TAIL OFF FIRST. NO, THE TAIL, YOU MUPPET', "OH THIS IS A NICE ONE. WE'LL GET GOOD MONEY FOR THIS", 'KEEP WRIGGLING, MATE, SEE IF I CARE']
+const LAST = ['CUT ME LOOSE! CUT ME LO', "I'M TANGLED, I'M BLOODY TANG", "I'M LEAKING AIR, I'M LEAK", "YOU'LL PAY FOR THAT, YOU LITTLE SHI"]
 const make = big => {
   const o = new THREE.Group(), b = new Build(), l = new Build(), RUST = 0x8a4a48, DARK = 0x3a3042, STEEL = 0x8b8398, TAPE = 0xe8b050
   block(b, -3, 3, -2.4, 2, -3, 6, RUST, 0x9a5a50); block(b, -2, 2, 2, 4, -1, 3, DARK, STEEL); block(b, -3.3, 3.3, -.6, .5, -1.6, .2, TAPE); block(b, -3.3, 3.3, -.6, .5, 2, 3.8, TAPE) // a cab on an engine, with what is left of its warning tape
@@ -35,11 +35,11 @@ const snap = (e, f) => { e.on = 0; e.daze = 4; e.v.copy(f.vel).multiplyScalar(.6
 
 export function stepBreakers(dt, f, alive, on) { // on: they may turn up
   const B = breakers
-  if (!B.on) { if (!alive || !on || !f.space || f.landed) return; const was = B.wait; B.wait -= dt; if (!told && was > 14 && B.wait <= 14) { told = true; speak('ORBITAL TRAFFIC', 'BREAKERS WORKING YOUR SIDE. IF YOU HEAR A CLANK, IT IS TOO LATE') } if (B.wait <= 0) begin(f); return }
+  if (!B.on) { if (!alive || !on || !f.space || f.landed) return; const was = B.wait; B.wait -= dt; if (!told && was > 14 && B.wait <= 14) { told = true; speak('ORBITAL TRAFFIC', "HEADS UP, WE'VE GOT BREAKERS ON YOUR SIDE. IF SOMETHING GRABS ON, SHAKE IT OFF") } if (B.wait <= 0) begin(f); return }
   came += dt; let live = 0, held = 0, cuts = 0
   for (const e of crew) {
     if (!e.o.visible) continue
-    if (e.hp <= 0) { const p = e.p.clone(); bang(p, e.big ? 60 : 24, false); scraps(p, e.v); hold(e.big ? .1 : .06); if (e.big) for (let i = 1; i < 5; i++) setTimeout(() => bang(p.clone().add(b.set(R(30), R(20), R(30))), 26, false), i * 190); if (e.on) sfx.snap(); drop(e); B.out++; hooks.feat('kill'); if (e.big) hooks.feat('boss'); hooks.score?.('BREAKER', e.big ? 6 : 1, p); speak(e.name, e.big ? 'I HAVE CUT UP BETTER PILOTS THAN Y' : LAST[B.out % LAST.length], true); if (career.on) pay(e.big ? 60000 : 12000); continue }
+    if (e.hp <= 0) { const p = e.p.clone(); bang(p, e.big ? 60 : 24, false); scraps(p, e.v); hold(e.big ? .1 : .06); if (e.big) for (let i = 1; i < 5; i++) setTimeout(() => bang(p.clone().add(b.set(R(30), R(20), R(30))), 26, false), i * 190); if (e.on) sfx.snap(); drop(e); B.out++; hooks.feat('kill'); if (e.big) hooks.feat('boss'); hooks.score?.('BREAKER', e.big ? 6 : 1, p); speak(e.name, e.big ? "I'VE STRIPPED BIGGER SHIPS THAN Y" : LAST[B.out % LAST.length], true); if (career.on) pay(e.big ? 60000 : 12000); continue }
     live++; const far = e.p.distanceTo(f.pos); e.t += dt; e.saw.rotation.x += dt * (e.on ? 34 : 6)
     if (far > 14000 || !alive) { drop(e); live--; continue } // left behind
     if (e.cut > 0 || e.daze > 0) { e.daze -= dt; e.on = 0; e.p.addScaledVector(e.v, dt); e.o.rotateX(dt * 1.7); e.o.rotateZ(dt * 2.3); continue }

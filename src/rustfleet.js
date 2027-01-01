@@ -68,14 +68,14 @@ export const rustfleet = {
       if ((heave.t -= dt) <= 0 && f.pos.distanceTo(body.p) < 1500) { heave.t = 5 - round * .6; out(a, R(40), 150, R(200)); lob(a, f, { slow: .8 }); if (round) lob(out(a, R(40), 150, R(200)), f, { slow: 1.2, wide: 60 }) }
       this.bump(f)
       if ((blow -= dt) <= 0) { blow = 16; sfx.horn(body.p) }
-      const left = body.p.x - 290 - (CITY.x + CITY.r); if (left < 700 && !told) { told = 1; said = 'IT CAN SEE THE CITY. ALL SIXTEEN, NOW' }
+      const left = body.p.x - 290 - (CITY.x + CITY.r); if (left < 700 && !told) { told = 1; said = 'IT CAN SEE THE CITY NOW! ALL SIXTEEN, GO, GO!' }
       if (left < 0) { say('IT REACHED THE CITY'); hold(.15); thud(a.copy(body.p).setY(0), 7, f.pos, SAND); hurt(1e6, f, body.p) }
     }
     if (over > 9 && alive) return { won: true }
     return said && { say: said }
   },
   now(f) { // the step that is on, for the HUD: see xtreme.task. One lock at a time, and one that can be hit from here
-    if (t0 < 7) return { n: round, of: 3, goal: 'IT IS GETTING UP', p: body.p, tag: 'FLEET' }
+    if (t0 < 7) return { n: round, of: 3, goal: "IT'S GETTING BACK UP!", p: body.p, tag: 'FLEET' }
     const far = k => k.p.distanceTo(f.pos) + (foes.includes(k) ? 0 : 1e4); if (!pick || pick.out || !foes.includes(pick)) pick = locks.filter(k => !k.out).reduce((o, k) => !o || far(k) < far(o) ? k : o, null)
     const next = min(...locks.filter(k => k.out).map(k => k.out)); return { n: round, of: 3, goal: broken ? `${LOCKS - broken} LEFT. HURRY` : 'BREAK ALL 16 LOCKS AT ONCE', p: pick?.p, tag: 'LOCK', bar: broken ? next / (WELD + round) : undefined, hot: broken > 0 }
   },
@@ -107,8 +107,8 @@ export const rustfleet = {
   },
   lose(f) { // sixteen at once: a hull comes out of it
     const h = HULLS[round], g = built().hulls[round]; hold(.18); sfx.horn(body.p); sfx.thunder(body.p); out(a, h.x, h.y + 20, h.z); bang(a.clone(), 70, false); jolt(1.4); player.hp = min(100, player.hp + 40); body.drop += 26; body.roll += h.x ? h.x / 90 * -.2 : .1; body.pitch += .07; round++
-    if (round > 2) { over = .01; round = 2; for (const k of locks) list(k, false); say('IT FORGETS HOW TO STAND'); return }
-    loose.push({ g, p: out(V(), h.x, h.y, h.z), v: V(-cos(body.a) * 0 + (h.x > 0 ? 1 : -1) * cos(body.a) * 13, 6, (h.x > 0 ? 1 : -1) * sin(body.a) * 13), q: body.q.clone(), s: h.x > 0 ? 1 : -1, t: 0, hit: 0, l: h.l }); for (const k of locks) seat(k, true); say(round > 1 ? 'ONE SHIP LEFT' : 'TWO SHIPS LEFT'); said = round > 1 ? 'THAT IS THE BIG ONE. ONE SIDE, THEN THE OTHER, BEFORE IT CAN WELD' : 'THEY SANK ONCE. THEY CAN DO IT AGAIN'
+    if (round > 2) { over = .01; round = 2; for (const k of locks) list(k, false); say("IT'S GOING DOWN!"); return }
+    loose.push({ g, p: out(V(), h.x, h.y, h.z), v: V(-cos(body.a) * 0 + (h.x > 0 ? 1 : -1) * cos(body.a) * 13, 6, (h.x > 0 ? 1 : -1) * sin(body.a) * 13), q: body.q.clone(), s: h.x > 0 ? 1 : -1, t: 0, hit: 0, l: h.l }); for (const k of locks) seat(k, true); say(round > 1 ? 'ONE SHIP LEFT' : 'TWO SHIPS LEFT'); said = round > 1 ? 'OKAY, THIS IS THE BIG ONE. ONE SIDE, THEN THE OTHER, BEFORE IT CAN WELD ITSELF SHUT' : "THESE ALL SANK ONCE ALREADY. LET'S DO IT AGAIN"
   },
   crash(h, dt, f, alive) { // six thousand tonnes: slow to start, and nothing stops it
     h.t += dt; if (h.t > 40 && h.hit) return; h.v.y -= 36 * dt; h.p.addScaledVector(h.v, dt); Q.setFromAxisAngle(a.set(sin(body.a), 0, -cos(body.a)), h.s * dt * (h.hit ? 0 : .22)); h.q.premultiply(Q); const y = floor(h.p.x, h.p.z) - 4

@@ -83,7 +83,7 @@ export function answer(f) { // or, once answered, hear it again
   if (quest.stage !== 'ring') { quest.talk = Math.max(quest.talk, 5); return }
   if (quest.kind === 'today' && !JOBS.today.on) { quest.stage = 'bye'; quest.won = false; quest.age = 0; return speak(JOBS.today.hint) } // that one begins in the red smoke
   quest.stage = 'go'; clock(f)
-  speak({ attack: 'OUR TOWN IS BEING ATTACKED. PLEASE HURRY', parcel: plea || `I NEED A DELIVERY. HOOK THE BALLOON AND DROP IT AT ${quest.to?.name}`, wreck: 'OUR TOWN NEEDS DEMOLITION. LEAVE NOTHING STANDING', sea: 'I HAD TO EJECT. I AM IN THE SEA. LOOK FOR ORANGE SMOKE' }[quest.kind] ?? JOBS[quest.kind].call)
+  speak({ attack: "WE'RE UNDER ATTACK! CAN ANYONE HEAR ME? PLEASE HURRY!", parcel: plea || `HI, CAN YOU TAKE SOMETHING FOR ME? HOOK THE BALLOON AND DROP IT AT ${quest.to?.name}`, wreck: "WE'RE KNOCKING THE OLD TOWN DOWN. IT'S EMPTY, SO GO NUTS", sea: "I HAD TO EJECT, I'M IN THE SEA. LOOK FOR THE ORANGE SMOKE. IT'S REALLY COLD" }[quest.kind] ?? JOBS[quest.kind].call)
 }
 function finish(won, text) { quest.stage = 'bye'; quest.won = won; quest.age = 0; speak(text); if (won) { sfx.fanfare(); hooks.feat('quest') } else sfx.drain(); tidy(); retreat() }
 const tidy = () => { if (kit) kit.o.visible = false; if (JOBS[quest.kind]) raiders = JOBS[quest.kind].stop() }
@@ -99,7 +99,7 @@ function attack(dt, f, alive) {
   for (const e of [...raiders]) if (!e.o.visible) raiders.splice(raiders.indexOf(e), 1) // lost sight of them: they come back
     else if (e.hp <= 0 && e.down) { raiders.splice(raiders.indexOf(e), 1); due-- }
   quest.count = due
-  if (!due) return finish(true, 'THEY ARE GONE. THANK YOU PILOT')
+  if (!due) return finish(true, "THEY'RE GONE! THANK YOU, THANK YOU SO MUCH")
   if (left && tick % 24 === 0 && left.length) { const b = left[tick / 24 % left.length]; puff(b.x + 7, b.y + BH, b.z + 7, 11, 4, 0x3a3042, 12); if (here) fire(b.x + 7, b.y + BH, b.z + 7, 3, 6, .7) }
   if (!here) { quest.left -= dt; return }
   if (alive && !f.landed || f.tank && alive) while (raiders.length < due) { // around the town, not around the player
@@ -107,7 +107,7 @@ function attack(dt, f, alive) {
     if (!e) break; if (!raiders.length) sfx.alarm(); raiders.push(e)
   }
   if (!left) return
-  if (!left.length) return finish(false, 'THE TOWN IS GONE. THERE IS NOTHING LEFT')
+  if (!left.length) return finish(false, "IT'S ALL GONE. THE WHOLE TOWN'S GONE")
   if (raiders.length && (shell -= dt) <= 0) { shell = 14; const b = left[Math.floor(Math.random() * left.length)]; explode(new Vector3(b.x + 7, b.y + 9, b.z + 7), 13, true, true) }
 }
 
@@ -126,20 +126,20 @@ function deliver(dt, t, f, alive) {
   if (parcel === 0) { // at the edge of town
     const x = town.x - 80, z = town.z, y = surface(x, z), far = sea && flat(f.pos, { x, z }) > 750; o.visible = true; o.scale.setScalar(1); o.position.set(x, y, z); o.rotation.set(0, 0, Math.sin(t) * .05); if (sea && tick % 7 === 0) puff(x, 4, z, 7, 5, 0xe8803c, 22)
     if (far) { rig(0, 1, 1); quest.mark.p.set(x + town.off[0], 30, z + town.off[1]); return } // no use sending the line up yet, and the marker only knows roughly where
-    if (!kit.rope.visible && sea) { speak('I SEE YOU. MY LINE IS UP. HOOK IT'); sfx.whoosh() } rig(75, 8, 9.5); quest.mark.p.set(x, y + 78, z)
-    if (alive && flat(f.pos, o.position) < HOOK && f.pos.y < y + 125) { parcel = 1; point(to); clock(f); sfx.ratchet(); sfx.clunk(); jolt(.4); buzz(40); speak(sea ? `WOW. TAKE ME LOW OVER THE ${to.name} AND I WILL LET GO` : `GOT IT. FLY LOW OVER ${to.name} TO DROP IT`) }
+    if (!kit.rope.visible && sea) { speak("I CAN SEE YOU! MY LINE'S UP, HOOK IT!"); sfx.whoosh() } rig(75, 8, 9.5); quest.mark.p.set(x, y + 78, z)
+    if (alive && flat(f.pos, o.position) < HOOK && f.pos.y < y + 125) { parcel = 1; point(to); clock(f); sfx.ratchet(); sfx.clunk(); jolt(.4); buzz(40); speak(sea ? `OH MY GOD! OKAY, TAKE ME LOW OVER THE ${to.name} AND I'LL LET GO` : `YOU'VE GOT IT! FLY LOW OVER ${to.name} TO DROP IT`) }
   } else if (parcel === 1) {
-    if (!alive) { parcel = 0; quest.mark.tag = town.name; return speak(sea ? 'WET AGAIN. MY SMOKE STILL WORKS' : 'YOU LOST IT. WE PUT UP ANOTHER ONE') }
+    if (!alive) { parcel = 0; quest.mark.tag = town.name; return speak(sea ? "AND I'M BACK IN THE WATER. I'VE STILL GOT SMOKE, TRY AGAIN" : "YOU DROPPED IT. IT'S ALRIGHT, WE'VE PUT ANOTHER ONE UP") }
     rig(0, 1, 1); o.scale.setScalar(.6); o.position.set(0, f.tank ? 1.5 : -4.2, f.tank ? 4 : 0).applyQuaternion(f.q).add(f.pos); o.quaternion.copy(f.q)
     if (flat(f.pos, to) < DROP && f.pos.y < surface(to.x, to.z) + 260) { parcel = 2; o.rotation.set(0, 0, 0); sfx.clunk(); sfx.whoosh(); buzz(30) }
   } else { // down to the middle of town under a parachute
     o.scale.setScalar(1); rig(9, 6, 3.4); o.position.x += (to.x - o.position.x) * dt; o.position.z += (to.z - o.position.z) * dt; o.position.y -= 26 * dt; o.rotation.z = Math.sin(t * 2) * .12
-    if (o.position.y < surface(o.position.x, o.position.z)) { for (let i = 0; i < 6; i++) puff(o.position.x, o.position.y + 1, o.position.z, 5, 1, 0xc4aa80); finish(true, sea ? 'DRY LAND. I OWE YOU ONE PILOT' : 'IT ARRIVED IN ONE PIECE. THANK YOU PILOT') }
+    if (o.position.y < surface(o.position.x, o.position.z)) { for (let i = 0; i < 6; i++) puff(o.position.x, o.position.y + 1, o.position.z, 5, 1, 0xc4aa80); finish(true, sea ? 'DRY LAND! I OWE YOU A BEER. I OWE YOU ALL THE BEER' : "IT'S HERE, AND NOTHING'S BROKEN! THANK YOU") }
   }
 }
 function demolish(dt) {
   const left = houses(quest.town); quest.left -= dt; if (!left) return
-  quest.count = left.length; if (!left.length) finish(true, 'PERFECT. NOW WE CAN BUILD A NEW ONE')
+  quest.count = left.length; if (!left.length) finish(true, "PERFECT, THAT'S THE LOT. SAVED US A MONTH OF WORK")
 }
 
 const spring = (x, v, to, dt) => { v += ((to - x) * 160 - v * 17) * dt; return [x + v * dt, v] }
@@ -159,5 +159,5 @@ export function stepQuests(dt, t, f, alive, on) { // on: free flight by yourself
   }
   if (q.stage === 'bye') { if (q.talk <= 0) clear(); return }
   if (q.kind === 'attack') attack(dt, f, alive); else if (q.kind === 'parcel' || q.kind === 'sea') deliver(dt, t, f, alive); else if (!job) demolish(dt)
-  if (q.stage === 'go' && q.left <= 0) finish(false, { attack: 'TOO LATE. WE HAD TO RUN', parcel: 'NEVER MIND. SOMEONE ELSE WILL TAKE IT', wreck: 'NEVER MIND. WE WILL DO IT OURSELVES', sea: 'A SHIP FOUND ME. IT SMELLS OF FISH' }[q.kind] ?? JOBS[q.kind].late)
+  if (q.stage === 'go' && q.left <= 0) finish(false, { attack: "WE COULDN'T WAIT ANY LONGER, WE HAD TO RUN", parcel: "DON'T WORRY ABOUT IT, SOMEONE ELSE IS TAKING IT", wreck: "FORGET IT, WE'LL DO IT OURSELVES", sea: "IT'S OKAY, A FISHING BOAT PICKED ME UP" }[q.kind] ?? JOBS[q.kind].late)
 }
