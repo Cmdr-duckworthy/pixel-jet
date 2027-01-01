@@ -18,11 +18,11 @@ function chain(...n) { n.reduce((a, b) => (a.connect(b), b)); return n.at(-1) }
 function loop(type, f, q, to = drone) {
   const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true
   const b = filter(type, f, q), g = gain(0); chain(s, b, g, to); s.start(0, Math.random() * 2)
-  return { f: b.frequency, g: g.gain }
+  return { f: b.frequency, g: Object.assign(g.gain, { idle: 0, end: g, to }) }
 }
 function tone(type, f) {
   const o = ctx.createOscillator(); o.type = type; o.frequency.value = f
-  const g = gain(0); chain(o, filter('lowpass', 3200), g, drone); o.start(); return { f: o.frequency, g: g.gain }
+  const g = gain(0); chain(o, filter('lowpass', 3200), g, drone); o.start(); return { f: o.frequency, g: Object.assign(g.gain, { idle: 0, end: g, to: drone }) }
 }
 
 // Browsers only allow audio after a click or key press, so main.js calls this from those.
@@ -53,7 +53,8 @@ export function toggleMute() { muted = !muted; mix(); return muted }
 export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it rains, 0 to 1
   camera.getWorldPosition(ear); right.setFromMatrixColumn(camera.matrixWorld, 0)
   if (!ctx || silent() || tick++ % 3) return
-  const set = (p, v) => p.setTargetAtTime(v, ctx.currentTime, .07)
+  const set = (p, v) => { const on = v > .0005; if (on && p.idle > 10) p.end.connect(p.to); if (on) p.idle = 0; p.setTargetAtTime(v, ctx.currentTime, .07) }
+  for (const { g } of Object.values(loops)) if (g.idle++ === 10) g.end.disconnect() // silent for half a second: unplugged until it is wanted, or the phone goes on working it out
   set(loops.rain.g, wet * .07)
   still += (hushed - still) * (hushed ? .06 : .4); set(drone.gain, 1 - still * .96); set(dull.gain, 1 - still * .82)
   if (still > .5 && alive && every('heart', .86)) for (const [vol, wait] of [[.9, 0], [.6, .24]]) hit({ vol, wait, dur: .3, f0: 120, f1: 40, thump: 58, attack: .012, to: engines })

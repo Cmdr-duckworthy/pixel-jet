@@ -3,7 +3,7 @@
 import { Vector3 } from 'three'
 import { W, H } from './render.js'
 import { height, fbm, baseDist, strip, deck, cityDist, CITY, CARRIER } from './height.js'
-import { chunks, SIZE } from './world.js'
+import { chunks, SIZE, detail } from './world.js'
 import { pointsNear, clear, nearestDock } from './roads.js'
 import { railNear } from './rail.js'
 import { HIGH } from './flight.js'
@@ -97,7 +97,7 @@ function paint(f, t, m, dock) {
 }
 export function drawMinimap(f, inside, touch, t, dock) {
   const m = touch ? 2 : 1
-  if (t >= next || t < next - 1) { next = t + .1; paint(f, t, m, dock) }
+  if (t >= next || t < next - 1) { next = t + (detail.saver ? .2 : .1); c.rev = (c.rev ?? 0) + 1; paint(f, t, m, dock) }
   const x = minimap.x = Math.round(touch ? safe.l + 14 + O : W - 13 - O), y = minimap.y = Math.round(touch ? safe.t + 76 + O + (f.tank && !inside ? 34 : 0) + Math.round(inside ? heat.plate * 28 : 0) : inside ? 13 + O : H - 20 - O)
   hudParts.g.drawImage(c, x - full, y - full)
 }

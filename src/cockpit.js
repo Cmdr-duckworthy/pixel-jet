@@ -5,8 +5,9 @@ import { ROSTER } from './roster.js'
 import { aloft, lunar } from './lunar.js'
 import { world } from './worlds.js'
 import { nameOf } from './scan.js'
-import { Vector3 } from 'three'
-import { hudParts, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
+import { Vector3, Mesh, PlaneGeometry, ShaderMaterial, CanvasTexture, NearestFilter, Vector2 } from 'three'
+import { scene, H } from './render.js'
+import { hudParts, OX, OY, runs, px, text, big, line, disc, polar, hand, GREEN, CREAM, AMBER, RED, INK, LABEL } from './hud.js'
 import { surface, blockAt } from './world.js'
 import { foes, mates, missileCount, AMMO, sel, kit } from './fx.js'
 
@@ -76,7 +77,7 @@ let beam = 0, inks, swept = 0
 const AMBERS = ['#1a100c', '#3a2214', '#6b4018', '#a86a24', '#e8b050', '#ffe9a0'], GREENS = ['#0c1a12', '#143a24', '#1f6b3c', '#3fa862', '#86f0a8', '#d8ffe0'], GREYS = ['#242133', '#4c495d', '#686077', '#8b8396', '#c5cad6', '#fffdf5'], BLUES = ['#142850', '#24563f', '#3f8050', '#8fa860', '#d8c890', '#fffdf5']
 export function sweep(f, heading, t) { // only while someone can see it; after a break the whole fan is painted at once
   const moon = aloft(f.pos.y), ramp = moon ? world.i ? AMBERS : GREYS : cockpitOf(f).ramp; if (inks !== ramp) { inks = ramp; rg.clearRect(0, 0, 82, 44) } // another jet, another screen
-  const n = Math.abs(t - swept) > .1 ? fan.length : 26; swept = t
+  const n = Math.abs(t - swept) > .1 ? fan.length : 26; swept = t; radar.rev = (radar.rev ?? 0) + 1
   for (let i = 0; i < n; i++) {
     const p = fan[beam = (beam + 1) % fan.length], a = heading + p.a, x = f.pos.x + Math.sin(a) * p.r * 42, z = f.pos.z - Math.cos(a) * p.r * 42, h = moon ? lunar(x, z) : surface(x, z)
     const slope = h - (moon ? lunar(x + 14, z) : surface(x + 14, z)), k = moon ? Math.max(1, Math.min(4, Math.round(2.4 + slope / 2))) : h <= 0 ? 0 : blockAt(x, h + 5, z) ? 4 + (p.x & 1) : Math.max(1, Math.min(5, Math.floor(1.5 + h / 130 + slope / 7)))
@@ -275,6 +276,16 @@ export function drawCockpit(s, input) { // s: the flight and its figures
   s.pitch = Math.asin(d.set(0, 0, -1).applyQuaternion(s.f.q).y); const n = new Date(); s.clock = pad(n.getHours(), 2) + ':' + pad(n.getMinutes(), 2)
   hudParts.g.drawImage(made[key].c, -FX, -FY); made[key].parts.forEach((p, i) => { if ((!s.dark || p.metal) && !(s.f.sick && i % 3 === 0)) p(s) }) // sick: an old plane that has not been mended, see barns.js
   return C
+}
+// What the dashboard and the frame hide is never painted: their outline goes into the picture first, right in front of the eye, and everything behind it fails the depth test. Not with the sun in the picture: its rays are made from what is round it, hidden or not
+export const behind = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ colorWrite: false, uniforms: { t: { value: null }, off: { value: new Vector2() } },
+  vertexShader: 'void main(){gl_Position=vec4(position.xy,-1.,1.);}',
+  fragmentShader: `uniform sampler2D t;uniform vec2 off;void main(){ivec2 p=ivec2(floor(vec2(gl_FragCoord.x,-gl_FragCoord.y)+off));if(p.y<${360 + FY}&&texelFetch(t,p,0).a<1.)discard;gl_FragColor=vec4(0.);}` }))
+behind.frustumCulled = behind.visible = false; behind.renderOrder = -9; scene.add(behind)
+export function cover(f) { // false until the cockpit has been drawn once
+  const m = made[f.ride + units.tall]; if (!m) return false
+  if (!m.t) { m.t = new CanvasTexture(m.c); m.t.flipY = m.t.generateMipmaps = false; m.t.minFilter = m.t.magFilter = NearestFilter }
+  const u = behind.material.uniforms; u.t.value = m.t; u.off.value.set(FX - OX, H - OY + FY); return true
 }
 // The planes out of the barns. A Camel is wood and brass, and the others are painted the way they were
 COCKPITS[23] = { ...COCKPITS[7], T: { panel: '#7d5840', edge: '#b98f63', deep: '#4a3428', label: '#f0d594' } }

@@ -114,7 +114,7 @@ export const chunksPool = new Pool(1500, new THREE.MeshLambertMaterial())
 const glow = new Pool(300, new THREE.MeshBasicMaterial()), puffs = new Puffs(3000), tower = new Puffs(110) // tower: the mega bomb's cloud, kept apart so that the smoke of falling buildings doesn't use it up
 chunksPool.mesh.castShadow = true
 
-const smoke = (x, y, z, size, life, color, vy = 5) => puffs.add(x, y, z, R(3), vy + R(2), R(3), { size: size * .35, end: size, life, color, drag: .6, spin: 0 })
+const smoke = (x, y, z, size, life, color, vy = 5) => detail.saver && Math.random() < .4 || puffs.add(x, y, z, R(3), vy + R(2), R(3), { size: size * .35, end: size, life, color, drag: .6, spin: 0 })
 export const puff = smoke
 export const fire = (x, y, z, spread, size, life, delay = 0) => puffs.add(x, y, z, R(spread), Math.abs(R(spread)), R(spread), { size: size * .5, end: size, life, fire: true, drag: 2.5, delay, spin: 0 })
 export const litter = (x, y, z, v, bin) => bin ? chunksPool.add(x, y, z, v.x, v.y, v.z, { size: 1.5, life: 4, color: 0x4f7a5e, g: 34, spin: 8, ring: true }) : puffs.add(x, y, z, v.x, v.y, v.z, { size: .35, end: .35, life: 2.4, color: Math.random() < .5 ? 0xf4f1e4 : 0xdcc98a, g: 5, drag: .9, spin: 9 }) // what a street has lying about

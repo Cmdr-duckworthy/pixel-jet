@@ -21,14 +21,26 @@ import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, f
 import { saved } from './touch.js'
 
 const hud = document.getElementById('hud')
-let g = hud.getContext('2d')
+// What goes on the glass is written down first. If it is word for word what is there already, the canvas is left alone, which saves a phone from sending it all again. A canvas that is painted anew and drawn from here has to count up its `rev`
+const glass = hud.getContext('2d'), pen = {}; let said = [], there = []
+for (const [k, { value }] of Object.entries(Object.getOwnPropertyDescriptors(CanvasRenderingContext2D.prototype))) if (!value) Object.defineProperty(pen, k, { set(v) { said.push(k, -1, v) } }); else if (typeof value === 'function') pen[k] = (...a) => { said.push(k, a.length, ...a, k === 'drawImage' ? a[0].rev : 0) }
+pen.fillRect = (x, y, w, h) => { said.push('fillRect', 4, x, y, w, h, 0) } // nearly all of it
+export const glassy = { n: 0 } // how often the canvas was painted
+export function show() {
+  if (g === glass) { there.length = 0; glassy.n++; return }
+  if (said.length !== there.length || said.some((v, i) => v !== there[i])) {
+    glassy.n++; for (let i = 0; i < said.length;) { const k = said[i], n = said[i + 1]; if (n < 0) { glass[k] = said[i + 2]; i += 3 } else { if (k === 'fillRect') glass.fillRect(said[i + 2], said[i + 3], said[i + 4], said[i + 5]); else glass[k](...said.slice(i + 2, i + 2 + n)); i += n + 3 } }
+  }
+  [said, there] = [there, said]; said.length = 0
+}
+let g = pen
 // OX, OY: where the 640x360 cockpit art sits. safe: the area clear of the notch and home bar. box: the ammo reel, which touch.js makes tappable
 export let OX = 0, OY = 0, scale = 1
 export const hudParts = { get g() { return g }, swap(c) { const was = g; g = c; return was } } // lets rushhud.js draw with the same pens
 export const safe = { l: 0, t: 0, r: 640, b: 360 }
 export const box = { x: 0, y: 0, w: 0, h: 0 }
 export function fitHud(width) {
-  hud.width = W; hud.height = H; scale = width / W
+  hud.width = W; hud.height = H; there.length = 0; scale = width / W
   OX = Math.round((W - 640) / 2); OY = (W < H ? Math.round(H * .7) : H) - 360
   const p = getComputedStyle(document.getElementById('pad')), n = k => Math.round(parseFloat(p[k]) / scale) || 0
   safe.l = n('paddingLeft'); safe.t = n('paddingTop'); safe.r = W - n('paddingRight'); safe.b = H - n('paddingBottom')
@@ -269,7 +281,7 @@ const WALK_KEYS = 'W/A/S/D TURN   SPACE MORE GAS   Q STOP   H REEL IN   P MENU',
 const KEYS = 'W/S PITCH   A/D ROLL   E/Q THROTTLE   ARROWS YAW   2X A/D BARREL ROLL   SPACE GUNS   F FIRE   X SWAP AMMO   V CHAFF   C VIEW   P MENU   R RESET'
 let odSeen = 0, odAt = -9 // the overdrive step last drawn, and when it changed
 export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused, touch, controller, floor, mark, going, room, out, dock, task, signs = [] }) { // out: on a spacewalk
-  g.clearRect(0, 0, W, H)
+  g = view > .55 && alive ? glass : pen; g.clearRect(0, 0, W, H) // in the cockpit some needle always moves, so there it goes straight on the glass
   const deg = 180 / Math.PI, az = Math.atan2(f.vel.x, -f.vel.z), hd = (Math.round(az * deg) + 360) % 360, blink = t % .4 < .24, dark = f.cut > .5 || f.cut > 0 && f.cut < .25 // the screens die with the power and catch once before they are back
   const pad = (n, l) => String(Math.max(0, Math.round(n))).padStart(l, '0'), kt = f.speed * 3, ft = units.height(f.pos.y - (aloft(f.pos.y) ? MOON + (buried(f.pos.y) ? CAVE : 0) : 0)), quick = f.speed > 222 ? '  M' + (f.speed / 222).toFixed(1) : '', agl = f.pos.y - floor
   const pull = (f.space ? f.pulling ?? 1 : f.g).toFixed(1), inside = view > .55 && alive, slide = Math.round(Math.max(0, 1 - (view - .55) / .45) ** 2 * 150) // cockpit rises into place

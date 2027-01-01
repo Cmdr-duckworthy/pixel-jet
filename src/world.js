@@ -1,7 +1,7 @@
 import { MOON, SPLIT, lunar } from './lunar.js'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { renderer, canvas, scene, DEEP, NOISE, skyTime, clock, skyUniform, lights } from './render.js'
+import { renderer, canvas, scene, DEEP, NOISE, skyTime, clock, skyUniform, lights, curtains } from './render.js'
 import { season, setSeason } from './season.js'
 import { height, hash, noise, forest, leaf, cityDist, baseDist, strip, deck, CITY, CITIES, BASE, SPAN, FLAK, VOLCANO, clamp, ss } from './height.js'
 import { life, lifeAt } from './life.js'
@@ -184,7 +184,7 @@ export const kept = { map: null, now: 0, drawn: 0 }, land = new THREE.Object3D()
 canvas.addEventListener('webglcontextrestored', () => { kept.now = 0 })
 export const detail = { level: 0, trees: 1900, near: 620, saver: false, calm: false } // lower levels draw fewer trees and shadows
 export function setDetail(l) {
-  if (detail.saver) l = 3
+  curtains.value = detail.saver ? 1 : 3; if (detail.saver) l = 3
   if (l > 3) return
   Object.assign(detail, { level: l, trees: [1900, 1400, 1000, 700][l], near: [620, 330, 180, 0][l] })
   for (const c of chunks.values()) shade(c)
