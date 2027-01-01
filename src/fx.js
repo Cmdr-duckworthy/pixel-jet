@@ -308,6 +308,21 @@ function shoot(f) {
   if (!detail.saver && !detail.calm && flare[7] <= Math.max(45, muzzle.reach + .1)) flare.set([e.p.x, e.p.y, e.p.z, muzzle.reach = (18 + Math.random() * 10)], 4); muzzle.k = detail.calm ? 0 : clock.dark * (.6 + Math.random() * .4) // by night shine.js throws it on the ground as well
   if (gatling && next % 2) smoke(e.p.x, e.p.y, e.p.z, 1.6, .5, 0xdbd2d0, 1)
 }
+const gunWay = new THREE.Vector3(), gunRel = new THREE.Vector3(), gunNose = new THREE.Vector3()
+// Which gunWay to point the nose so the guns hit the enemy plane nearest to it, allowing for both speeds. Nothing if none is in reach
+export function lead(f) {
+  let found = null, near = .45
+  gunNose.set(0, 0, -1).applyQuaternion(f.q)
+  for (const e of foes) {
+    if (e.friend || e.wing || e.ground || e.hp <= 0) continue
+    gunRel.subVectors(e.p, f.mount.pos); const off = gunRel.angleTo(gunNose); if (off >= near) continue
+    gunWay.subVectors(e.v, f.vel); const a = gunWay.lengthSq() - SPEED * SPEED, b = 2 * gunRel.dot(gunWay), c = gunRel.lengthSq()
+    if (a >= 0) continue
+    const t = 2 * c / (-b + Math.sqrt(b * b - 4 * a * c)); if (t > 1.1) continue // about a kilometre
+    near = off; found = gunRel.addScaledVector(gunWay, t).normalize().clone()
+  }
+  return found
+}
 export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's round, which can only hurt this player
   if (!ghost) tell('g', ...o.p, ...o.d)
   const e = shots[next = (next + 1) % SHOTS]; e.foe = true; e.ghost = ghost; e.big = false; e.life = 1.6; sfx.foeGun(o.p)

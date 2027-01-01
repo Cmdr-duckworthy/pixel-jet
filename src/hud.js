@@ -17,7 +17,7 @@ import { race } from './races.js'
 import { drawMinimap } from './minimap.js'
 import { drawCanopy } from './canopy.js'
 import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
-import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW, glare, muzzle } from './fx.js'
+import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, lead, LOW, glare, muzzle } from './fx.js'
 import { saved } from './touch.js'
 
 const hud = document.getElementById('hud')
@@ -332,6 +332,8 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
   if (alive) {
     const p = project(aim), near = helped(f.mount, aim), c = near ? RED : inside ? '#f9f4f3' : '#f5c890' // corner brackets sit on the exact point weapons will hit
     if (p.ok && !f.spec.rocket && !f.spec.foot && !(inside && p.y > OY + 270)) for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let i = 0; i < 3; i++) { px(p.x + a * (6 - i), p.y + b * 6, 1, 1, c); px(p.x + a * 6, p.y + b * (6 - i), 1, 1, c) }
+    const way = !dark && !f.tank && !f.spec.rocket && !f.spec.foot && lead(f) // the dot: put the sight on it and fire
+    if (way) { const q = project(d.copy(way).multiplyScalar(aim.distanceTo(f.mount.pos)).add(f.mount.pos)); if (q.ok && !(inside && q.y > OY + 270)) { disc(q.x, q.y, 3, INK); disc(q.x, q.y, 2, RED) } }
     if (f.spec.rocket) { const y = touch ? safe.t + 56 : 66, x = touch ? safe.l + 84 : 10; if (!f.landed) { text('FUEL', x, y, f.fuel < .25 && blink ? RED : CREAM, 0, true); px(x + 18, y, 42, 5, INK); px(x + 19, y + 1, f.fuel * 40, 3, f.fuel < .25 ? RED : AMBER) } }
     else if (f.gauge) { const [name, v] = f.gauge, y = touch ? safe.t + 74 : 66, x = touch ? safe.l + 14 : 10; text(name, x, y, CREAM, 0, true); px(x + 20, y, 42, 5, INK); px(x + 21, y + 1, v * 40, 3, v > .95 && blink ? CREAM : AMBER) }
     if (f.spec.rocket || f.tank) {} else if (f.stalled && blink) big('STALL', mid, top, RED, 1)
