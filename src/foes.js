@@ -26,7 +26,7 @@ const RED = { name: 'Factory', c: [0, 0, 0] }, POLICE = { name: 'Police', c: [0x
 const NAMES = ['OKAFOR', 'DUNNE', 'VESELY', 'TRAN', 'HOLLIS', 'ABADI', 'PRICE', 'KOWAL', 'NAIR', 'FITCH', 'REYES', 'HADDAD', 'SORENSEN', 'GALLO', 'MBEKI', 'LINDT']; let turn = Math.random() * 16 | 0
 export const roll = { next: null } // next: who has asked to come
 const sign = () => { const n = roll.next ?? NAMES[turn++ % NAMES.length]; roll.next = null; return n }
-const dress = (e, cop) => { e.name = cop && war.mode !== 'guest' ? sign() : ''; e.cop = cop; e.quit = false; e.coat = cop ? POLICE : RED; if (!e.bird) paint(e.jet ?? e.m, e.coat, e.ground ? TINT[1] : TINT[0]) }
+const dress = (e, cop) => { e.name = cop && war.mode !== 'guest' ? sign() : ''; e.cop = cop; e.quit = e.flee = false; e.coat = cop ? POLICE : RED; if (!e.bird) paint(e.jet ?? e.m, e.coat, e.ground ? TINT[1] : TINT[0]) }
 export const TINT = [0xb0506a, 0xc8606c]
 const plain = e => { if (e.era) uncast(e); e.raid = null; e.war = false; e.prey = e.ace = null; e.wing = false; e.turn = e.quick = 1; if (e.boss) { e.boss = false; e.size = 1; e.name = ''; e.full = e.ground ? 26 : 10; e.o.scale.setScalar(1) } e.by = null; e.who = 0 }
 // era: an enemy in some other plane, for the missions: { slow: how fast it is next to a jet, skill, guns: no missiles }. It keeps the pace of that plane
@@ -39,7 +39,7 @@ export function cast(e, kind, era) {
 }
 export const patrol = e => { cast(e, 61, { slow: 1.7, skill: .55 }); e.turn = 1.5; paint(e.jet, POLICE, TINT[0]) } // what the police fly in space
 const birds = [1, -1, 1].map(turn => { const jet = chopperModel(); return { make: ['bird', 0], jet, o: jet.o, bird: true, turn, full: 14, yaw: 0, p: V(), v: V(), d: V(), up: V(), out: V(), hp: 0, foe: true } })
-const downed = e => { hooks.feat('kill'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
+const downed = e => { hooks.feat('kill'); if (e.cop && !e.ground && !e.bird) hooks.feat('cops'); if (e.ground) hooks.feat('tank'); if (e.boss) hooks.feat('boss') }
 const down = e => { if (e.cop && (e.by || e.who)) hooks.crime?.(e.bird ? 25 : 40, e.p); e.who = e.by ? war.me : e.who ?? 0; if (e.by) { downed(e); hooks.last?.(e) } foes.splice(foes.indexOf(e), 1); if (hooks.fallen) hooks.fallen(e); else if (!e.name || !e.by) say('TARGET DOWN'); if (e.by) hold(.06) }
 const remove = e => { plain(e); e.cut = 0; e.hp = 0; e.down = 0; e.o.visible = false; const i = foes.indexOf(e); if (i >= 0) foes.splice(i, 1) }
 

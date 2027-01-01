@@ -48,7 +48,13 @@ hooks.orbit = (p, r) => { if (station.built && p.distanceTo(station.p) < 420 + r
 const LAST = ['TELL HER THE CAR IS IN THE', 'NO NO NO NO', 'I HAVE NO STICK. I HAVE NO', 'OH YOU ABSOLUTE BASTARD', 'FIRE IN THE COCKPIT. FIRE IN MY', 'IT IS ONLY A WING. I CAN HOLD', 'SHIT. SHIT. SHI', 'WHO THE HELL TAUGHT THEM TO', 'I AM OUT OF THE FIGHT. I AM OUT. DO NOT']
 const AFTER = [n => `${n} HAD A KID IN MY SONS CLASS`, n => `THAT WAS ${n}. FORGET THE ARREST`, n => `I DRANK WITH ${n} ON FRIDAY`, n => `SOMEBODY HAS TO CALL ${n}S WIFE. NOT ME`, n => `THIS ONE IS FOR ${n}, YOU PRICK`]
 let words = Math.random() * 9 | 0
-hooks.last = e => { if (!e.cop || !e.name) return; gone = e.name; speak(gone, LAST[words++ % LAST.length], true) }
+hooks.last = e => {
+  if (!e.cop || !e.name) return; gone = e.name; speak(gone, e.flee ? 'I WAS LEAVING. I WAS LEA' : LAST[words++ % LAST.length], true)
+  const left = craft().filter(o => o !== e && o.cop && o.hp > 0 && !o.quit); if (left.length === 1 && !left[0].ground && Math.random() < .5) rout(left[0])
+}
+// The last one left of a group sometimes has had enough: off they go, without a shot. Nobody new comes for a while
+const ENOUGH = ['NO. NO. I AM GOING HOME', 'THEY DO NOT PAY ME ENOUGH FOR THIS', 'I HAVE TWO KIDS. I AM LEAVING', 'TELL THEM MY RADIO BROKE']
+export function rout(e) { Object.assign(e, { quit: true, flee: true, nerve: 1.6, away: 1e9, quick: 1.55, burst: 0 }); e.out.subVectors(e.p, heat.at).setY(0).normalize().setY(.12); next = Math.max(next, 16) }
 export const packHeat = () => [Math.round(heat.points), heat.stars, +heat.seen, +heat.slip.toFixed(2), ...heat.at.toArray().map(Math.round)]
 export function unpackHeat([points, stars, seen, slip, x, y, z]) { Object.assign(heat, { points, seen: !!seen, slip }); heat.at.set(x, y, z); stars = Math.max(0, Math.min(5, stars | 0)); if (stars !== heat.stars) { if (!stars) escaped(); show(stars) } }
 
@@ -83,7 +89,7 @@ export function stepHeat(dt, t, T, dead, on) { // T: the players, this one first
   if (war.mode === 'solo') { out = dead; if (dead && heat.points) { if (heat.stars) { const by = cops.filter(e => e.name && e !== cutter).sort((a, b) => a.p.distanceToSquared(T[0].f.pos) - b.p.distanceToSquared(T[0].f.pos))[0]; say(by ? `${by.name} GOT YOU` : 'THEY GOT YOU'); if (by) roll.next = heat.grudge = by.name; gone = null; cutters = 0; show(0); dismiss() } heat.points = 0 } } else out = false
   war.fierce = heat.stars ? FIERCE[heat.stars] : 1
   if (!heat.stars) { cutters = 0; heat.points = Math.max(0, heat.points - dt * .5); heat.seen = false; heat.slip = 0; war.ghost = null; return }
-  for (const e of craft()) if (e.quit && e.hp > 0) { e.quit = false; e.away = 0 } // back on duty
+  for (const e of craft()) if (e.flee) { if (e.hp > 0 && e.nerve > 0 && (e.nerve -= dt) <= 0) speak(e.name, ENOUGH[words++ % ENOUGH.length]) } else if (e.quit && e.hp > 0) { e.quit = false; e.away = 0 } // back on duty
   cutter.quit = false
   look(T, cops)
   if (tempo.hold && !cops.length) { heat.at.copy(T[0].f.pos); vel.copy(T[0].f.vel); heat.lost = heat.slip = 0; next = 6; return } // something else has the player busy: the stars stay up, and whoever they are for comes a moment after it is over

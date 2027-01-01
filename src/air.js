@@ -10,6 +10,7 @@ import { under } from './wash.js'
 import { season } from './season.js'
 import { embers, spark, spray } from './fx.js'
 import { stepShine } from './shine.js'
+import { streak, showRubber } from './rubber.js'
 import * as sfx from './audio.js'
 
 const tone = new THREE.Color(), v = new THREE.Vector3(), w = new THREE.Vector3(), R = (a = 1) => (Math.random() - .5) * 2 * a, { smoothstep: ss, clamp } = THREE.MathUtils
@@ -42,7 +43,7 @@ passes.push(level => {
 
 const few = () => (1 - detail.level * .2) * (detail.saver ? .4 : 1) * (detail.calm ? .5 : 1)
 export function stepAir(dt, f, alive, inside) {
-  me = alive ? f : null; seat = inside; fresh = 3; stepShine(f, alive, inside)
+  me = alive ? f : null; seat = inside; fresh = 3; stepShine(f, alive, inside); showRubber(f.pos)
   const cam = camera.position; if (!alive || cam.y > HIGH) return
   const speed = f.vel.length(), k = few() * dt, up = cam.y - Math.max(0, ground(cam.x, cam.z)); v.copy(f.vel).divideScalar(speed || 1)
   const ahead = (near, far, wide) => { const d = near + Math.random() * far; return w.set(cam.x + v.x * d + R(wide), cam.y + v.y * d + R(wide * .6), cam.z + v.z * d + R(wide)) }
@@ -59,7 +60,7 @@ export function stepAir(dt, f, alive, inside) {
 const wheels = (f, n, look, vy, wide) => { for (const s of [-1, 1]) for (let i = 0; i < n; i++) { w.set(s * 1.5, 0, 1.5).applyQuaternion(f.q).add(f.pos); spray(w.x + R(.6), w.y - f.spec.stand + .4, w.z + R(.6), f.vel.x * .25 + R(wide), Math.random() * vy, f.vel.z * .25 + R(wide), { drag: 1.4, spin: 0, ...look() }) } }
 export function touchdown(f) { // the wheels meet the runway
   if (f.wet || f.spec.heli || f.spec.hop || f.spec.foot || f.speed < 45 || aloft(f.pos.y)) return
-  sfx.chirp(); wheels(f, detail.saver ? 3 : 7, () => ({ size: .5, end: 2.4 + Math.random() * 1.6, life: .9 + Math.random() * .7, color: 0xdbd2d0 }), 3, 3)
+  streak(f); sfx.chirp(); wheels(f, detail.saver ? 3 : 7, () => ({ size: .5, end: 2.4 + Math.random() * 1.6, life: .9 + Math.random() * .7, color: 0xdbd2d0 }), 3, 3)
   if (wet.k > .3) wheels(f, 8, splash, 13, 9)
 }
 const splash = () => ({ size: .4, end: 2.2, life: .6 + Math.random() * .4, color: Math.random() < .5 ? 0xf3f8f8 : 0xcfe0e4, g: 24 })

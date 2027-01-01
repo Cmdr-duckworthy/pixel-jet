@@ -35,14 +35,14 @@ for (const along of [0, 1]) for (let k = -10; k <= 12; k++) for (const dir of [-
   if (half > 150) LANES.push({ along, dir, line, half, v: 15 + hash(k, dir, 90 + along) * 12, id: LANES.length })
 }
 export const CARS = LANES.length * EACH
-const carAt = (i, c) => { // c: the city
+export const carAt = (i, c) => { // c: the city
   const l = LANES[i / EACH | 0], n = i % EACH, L = l.half * 2, s = ((n + hash(l.id, n, 92) * .6) / EACH * L + life.t * l.v) % L - l.half, u = s * l.dir
   pose.s = clamp((l.half - Math.abs(s)) / 20, 0, 1); pose.a = l.along ? (l.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : l.dir > 0 ? Math.PI : 0
   if (l.along) { pose.x = c.x + u; pose.z = l.line + c.z - CITY.z } else { pose.x = l.line + c.x - CITY.x; pose.z = c.z + u }
   if (life.pit(pose.x, pose.z)) pose.s = 0
   return pose
 }
-const plate = (i, c) => i + CARS * CITIES.indexOf(c)
+export const plate = (i, c) => i + CARS * CITIES.indexOf(c)
 export const fill = (body, lights, n) => { const o = many(body, n), l = many(lights, n, glow); l.instanceMatrix = o.instanceMatrix; return [o, l] }
 export const carsOf = n => fill(box(box(new Build(), 0, .5, 0, 2.8, 1.2, 6.4, 0xffffff, 0xd0d0d8), 0, 1.7, .4, 2.4, 1.1, 3.2, 0xffffff, INK), box(box(new Build(), 0, .8, -3.3, 2.6, .7, .3, 0xffe9a0), 0, .8, 3.3, 2.6, .7, .3, 0xe0402c), n)
 const [cars, beams] = carsOf(CARS)
