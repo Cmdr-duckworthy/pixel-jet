@@ -7,7 +7,7 @@ import { player } from './fx.js'
 import { aloft } from './lunar.js'
 
 const rnd = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }, ease = (x, a, b) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x) }
-const sheet = paint => { let c = null, key = ''; return k => { const now = W + ',' + H + ',' + k; if (now !== key) { key = now; c ??= document.createElement('canvas'); c.width = W; c.height = H; paint(c.getContext('2d'), k) } return c } } // drawn once, and again only when it changes
+const sheet = paint => { let c = null, key = ''; return k => { const now = W + ',' + H + ',' + k; if (now !== key) { key = now; c ??= document.createElement('canvas'); c.width = W; c.height = H; c.rev = (c.rev ?? 0) + 1; paint(c.getContext('2d'), k) } return c } } // drawn once, and again only when it changes
 const frost = sheet((g, k) => { // k: 1 to 6, how far it has crept in from the edges
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
     const edge = Math.min(x, W - x, y * 1.2) / (k * 13), fern = .5 + .5 * Math.sin(x * .11 + Math.sin(y * .09) * 2.4) * Math.sin(y * .13 + Math.sin(x * .07) * 2.1); if (edge > 1) continue

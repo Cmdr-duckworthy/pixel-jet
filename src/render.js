@@ -171,11 +171,12 @@ export const skyTime = { value: 0 }
 export const far = { folk: { value: 0 }, seed: { value: 0 }, slots: { value: new THREE.Vector4() }, mist: { value: new THREE.Vector4() }, tint: { value: [0, 0, 0, 0].map(() => new THREE.Color()) }, sea: { value: new THREE.Vector4() }, state: { value: new THREE.Vector2() }, seaTone: { value: new THREE.Color() }, light: { value: new THREE.Vector4() }, dye: { value: new THREE.Vector4(1, 1, 1, 0) }, sunTone: { value: new THREE.Vector4(1, 1, 1, 0) }, twin: { value: new THREE.Vector4() }, trip: { value: 0 }, back: { value: 0 }, on: { value: 0 }, thick: { value: 0 }, dive: { value: 0 }, beam: { value: new THREE.Vector4() }, beamAt: { value: new THREE.Vector3() } }
 // Everything that draws far ground is built for one world at a time, with its four grounds and its shape written in. For all fifteen at once Windows needs minutes, and Chrome gives up before that. No loops round land() or tone() either, for the same reason: lost.mjs watches both
 export const shapeOf = c => ({ SLOTS: `ivec4(${c.ground})`, SHAPE: (c.isles ? 2 : +!!c.hollow) + '.' })
+export const curtains = { value: 3 } // of the northern lights. One in power saver
 const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1]) : {},
   side: THREE.BackSide, depthWrite: false, // as far away as can be, and drawn once the land is there: only what shows of it is worked out
   vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
-  uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot }, ...far },
-  fragmentShader: `varying vec3 d;uniform float time;${NOISE}${deep ? SKY.replace('/100800.', '/(100800.-52000.*smoothstep(300000.,420000.,p.y))') : SKY}${PITTED}${REGOLITH}${deep ? TERRAIN + GROUND + AIRY + GLOBE + HEAVENS + INSIDE + 'uniform float trip,on;' : 'uniform float on;uniform vec3 tint[4];'}
+  uniforms: { time: skyTime, sky: skyUniform, spot: { value: spot }, curtains, ...far },
+  fragmentShader: `varying vec3 d;uniform float time;uniform int curtains;${NOISE}${deep ? SKY.replace('/100800.', '/(100800.-52000.*smoothstep(300000.,420000.,p.y))') : SKY}${PITTED}${REGOLITH}${deep ? TERRAIN + GROUND + AIRY + GLOBE + HEAVENS + INSIDE + 'uniform float trip,on;' : 'uniform float on;uniform vec3 tint[4];'}
   void main(){
     vec3 v=normalize(d),n=v,c=on>.5?vec3(.006,.005,.012):skyCol(v);${deep ? 'c=mix(c,vec3(.006,.005,.012),trip);' : ''}if(moonside())n=away(n);float s=dot(n,sky[10]),mo=dot(n,sky[11]),dark=sky[12].x,E=on>.5?1.:n.y+rise(),away=smoothstep(9000.,24000.,cameraPosition.y),night=max(dark,away);
     float open=E*max(1.,eye().y/100000.);
@@ -185,7 +186,7 @@ const dome = deep => new THREE.ShaderMaterial({ defines: deep ? shapeOf(WORLDS[1
     }
     if(sky[14].x*dark>.01&&n.y>.02){ // northern lights: three curtains of rays, opposite where the sun went down
       float az=atan(n.x*${LOW.y.toFixed(4)}-n.z*${LOW.x.toFixed(4)},-dot(n.xz,vec2(${LOW.x.toFixed(4)},${LOW.y.toFixed(4)}))),show=sky[14].x*dark*smoothstep(2.6,1.3,abs(az));
-      if(show>0.)for(int i=0;i<3;i++){
+      if(show>0.)for(int i=0;i<curtains;i++){
         float k=float(i),w=az*(1.6+k*.5)+k*2.1,y=n.y-(.05+.06*k+.03*sin(w*2.+time*.06+k)+.04*vn(vec2(w*4.,time*.09+k*7.)));
         c+=mix(hex(0x5fd8a0),hex(0x6a4a9a),smoothstep(.03,.2,y))*show*1.25*smoothstep(-.012,.015,y)*exp(-max(y,0.)*(8.-k))*(.25+.75*vn(vec2(w*34.-time*.3,k*5.+time*.15)));
       }

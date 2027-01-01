@@ -27,7 +27,7 @@ passes.push(level => {
   // no shadows by night, when nobody would see them
   mood[0] = sky.drift % 8192; mood[1] = rich ? .5 * (1 - clock.storm) * Math.max(0, 1 - clock.dark * 1.6) : 0; mood[2] = .44; mood[3] = .54
   const dawn = ss(clock.t, 455, 505) * (1 - ss(clock.t, 545, 610))
-  mood[4] = rich ? .013 * Math.max(dawn, wet.k * .45) * (1 - clock.storm) : 0; mood[5] = low ? wet.k : 0; mood[6] = fine ? 1 : 0
+  mood[4] = rich ? .013 * Math.max(dawn, wet.k * .45) * (1 - clock.storm) : 0; mood[5] = rich ? wet.k : 0; mood[6] = fine ? 1 : 0
   const g = gust.value; mood[11] = 0; if (fresh > 0 && me && me.pos.y - Math.max(0, ground(me.pos.x, me.pos.z)) < 90) { mood.set([...me.pos, 560], 8); mood.set([g[1].x, g[1].y, g[1].z], 12) }
   shaft.z = 0
   if (fine && s[31] > -.02 && s[31] < .3 && clock.dark < .7 && onScreen(w.set(s[30], s[31], s[32]).multiplyScalar(2000).add(camera.position)) && Math.abs(v.x) < 1.5 && Math.abs(v.y) < 1.5)
