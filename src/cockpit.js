@@ -292,7 +292,7 @@ const wheel = (x, y, r) => metal(() => { // turns with the stick
   disc(x, y, 13, INK); disc(x, y, 11, '#33323e'); for (const [u, c] of [[-7, '#3fa862'], [0, '#d9482f'], [4, '#d9482f']]) px(x + u, y - 2, 3, 5, c)
 })
 const wire = (c, ...p) => { for (let i = 2; i < p.length; i += 2) line(p[i - 2], p[i - 1], p[i], p[i + 1], c) }
-const row = (y, word, colour, of, time) => { px(276, y, 92, 14, time ? '#8b929b' : '#1d1a2c'); px(277, y + 1, 90, 12, INK); if (time) px(279, y + 3, 20, 8, '#d9482f'); text(word, 280, y + 5, time ? CREAM : T.label, 1); return s => big(of(s), 303, y + 3, colour, 0, false) }
+const row = (y, word, colour, of, time) => { px(276, y, 92, 14, time ? '#8b929b' : '#1d1a2c'); px(277, y + 1, 90, 12, INK); if (time) px(279, y + 3, 20, 8, '#d9482f'); text(word, 281, y + 5, time ? CREAM : T.label); return s => big(of(s), 303, y + 3, colour, 0, false) }
 const car = time => ({ T: { panel: '#2f3038', edge: '#6a6e80', deep: '#1c1c22', label: '#c9c4b0' }, ramp: AMBERS, glass: null, figures: false, draw() {
   coaming(281, 9, '#8b929b')
   px(-FX, -FY, 640 + FX * 2, FY + 12, T.deep); px(-FX, 12, 640 + FX * 2, 1, '#8b929b'); bows(13, '#686077', i => Math.round(Math.max(-20, 44 - i * .24))) // pillars wide apart and nearly upright, as in a car
@@ -311,7 +311,7 @@ const car = time => ({ T: { panel: '#2f3038', edge: '#6a6e80', deep: '#1c1c22', 
   const lamps = metal(s => { for (let i = 0; i < 12; i++) px(241 + i * 13, 16 + (i % 2) * 2, 9, 9, kit.near !== null ? i < Math.floor(kit.near * 12) || i < kit.near * 12 && s.t % .5 < .25 ? '#86f0a8' : '#22352c' : i < (s.f.spec.won ?? 0) * 2 && (Math.floor(s.t * 3) + i * 5) % 7 > 1 ? ['#86f0a8', '#ffe9a0', '#ff6a4a'][i * 3 / 12 | 0] : '#3a2a30') })
   return [throttle(), fast, rpm,
     row(283, 'HDG', time ? '#ff6a4a' : CREAM, s => pad(s.hd, 3), time), row(298, time ? 'NOW' : 'TIME', time ? '#86f0a8' : CREAM, s => s.clock, time), row(313, units.tall, time ? '#ffd070' : CREAM, s => pad(s.ft, 5), time),
-    s => { text(AMMO[sel].name, 323, 332, CREAM, 1) }, horizon(430, 278, 15, 15), heat(470, 292), warnings(454, 346, 28, 0), ...time ? [lamps] : [], wheel(214, 372, 50)]
+    s => { text(AMMO[sel].name, 323, 332, CREAM, 1) }, horizon(430, 278, 15, 15), heat(470, 292), warnings(162, 262, 28, 0), ...time ? [lamps] : [], wheel(214, 372, 50)]
 } })
 COCKPITS[66] = car(false); COCKPITS[67] = car(true)
 COCKPITS[28] = { ...COCKPITS[10], T: { panel: '#4a4f45', edge: '#7a8270', deep: '#23261f', label: '#e0d8a8' } }

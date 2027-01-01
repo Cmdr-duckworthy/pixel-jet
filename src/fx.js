@@ -131,6 +131,7 @@ export function light(p, r) {
   if (p.y > 250 && p.y < 1500 && detail.level < 3) { heart.p.copy(p); heart.w = Math.min(1.2, r / 40) * (detail.calm ? .4 : 1) }
 }
 function stepLight(dt) {
+  muzzle.k = Math.max(0, muzzle.k - dt * 14); muzzle.reach *= Math.exp(-dt * 4.5)
   for (const i of [3, 7]) if ((flare[i] *= Math.exp(-dt * 4.5)) < 14) flare[i] = 0
   if ((heart.w *= Math.exp(-dt * 5)) > .06 && heart.w > sky.flash.w) sky.flash.set(...heart.p, heart.w)
 }
@@ -295,6 +296,7 @@ const missed = (e, d) => { // a missile that only just misses goes for the neare
   const o = foes.filter(o => !o.friend && o.hp > 0).sort((a, b) => a.p.distanceToSquared(e.o.position) - b.p.distanceToSquared(e.o.position))[0]; e.near = d; if (!o) return false
   Object.assign(e, { lock: o, foe: false, ghost: false, bite: false, A: ARMS[0], r: 30, top: 640, life: 8, age: 1, near: undefined }); e.o.material = TIPS[0]; sfx.whoosh(); sfx.graze(e.o.position, 2); return true
 }
+export const muzzle = { k: 0, reach: 0 } // the flash of this player's guns. k: how bright the cockpit is lit by it, 0 to 1
 function shoot(f) {
   const e = shots[next = (next + 1) % SHOTS]; side = -side; e.foe = e.ghost = false
   const { power = 1, gatling, nose } = f.spec; e.power = power; e.big = gatling
@@ -303,7 +305,7 @@ function shoot(f) {
   e.p.set(gatling ? 0 : f.spec.ship ? side * 7 : side * (nose ? .13 : .9), gatling ? -.36 : f.spec.ship ? -12 : .1, gatling ? -9 : -5).applyQuaternion(f.q).add(f.pos)
   e.v.set(R(.004), R(.004) + (f.spec.ship ? .02 : 0), -1).applyQuaternion(f.q).multiplyScalar(SPEED).add(f.vel); e.life = 1.7
   if (!e.plasma && !detail.saver && (!gatling || next % 2)) { v.set(side * 11 + R(4), -7 + R(3), 12 + R(6)).applyQuaternion(f.q).add(f.vel); chunksPool.add(e.p.x, e.p.y - .4, e.p.z, v.x, v.y, v.z, { size: gatling ? .62 : .42, life: 3.6, color: 0xe0a838, g: 34, drag: .5, spin: 11, ring: true }) } // spent shells
-  if (!detail.saver && !detail.calm && flare[7] < 45) flare.set([e.p.x, e.p.y, e.p.z, 18 + Math.random() * 10], 4)
+  if (!detail.saver && !detail.calm && flare[7] <= Math.max(45, muzzle.reach + .1)) flare.set([e.p.x, e.p.y, e.p.z, muzzle.reach = (18 + Math.random() * 10)], 4); muzzle.k = detail.calm ? 0 : clock.dark * (.6 + Math.random() * .4) // by night shine.js throws it on the ground as well
   if (gatling && next % 2) smoke(e.p.x, e.p.y, e.p.z, 1.6, .5, 0xdbd2d0, 1)
 }
 export function foeShoot(o, ghost = false) { // ghost 'ai': a copy of an enemy's round, which can only hurt this player

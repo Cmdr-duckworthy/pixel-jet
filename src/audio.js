@@ -3,6 +3,7 @@ import { Vector3 } from 'three'
 import { height } from './height.js'
 // Every sound is synthesised from one noise buffer and a few oscillators.
 let deaf = 0, thin = false // deaf: 0 to 1, how much a blast close by has taken out of your ears. thin: out in space, where only what comes through the frame is heard
+let spool = 0, held = 0, gasp = 0 // spool: 0 to 1, how fast the engine turns while parked. held: seconds of hard turning, gasp: until the next breath
 let still = 0, hushed = 0, beat = 0; export const hush = k => { hushed = k } // nearly dead: nothing but the wind and a heartbeat, see details.js
 const WAYS = 12, FAR = 1900, walls = new Float32Array(WAYS); let way = 0 // how far off the nearest mountainside is, looked up one direction at a time
 export const deafen = k => { deaf = Math.max(deaf, Math.min(1, k)) }
@@ -58,6 +59,7 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   if (still > .5 && alive && every('heart', .86)) for (const [vol, wait] of [[.9, 0], [.6, .24]]) hit({ vol, wait, dur: .3, f0: 120, f1: 40, thump: 58, attack: .012, to: engines })
   { const a = (way = (way + 1) % WAYS) / WAYS * 6.2832, x = Math.cos(a), z = Math.sin(a); walls[way] = 0; if (ear.y < 1600 && !f.space) for (let r = 90; r < FAR; r += 60 + r * .16) if (height(ear.x + x * r, ear.z + z * r) > ear.y + r * .04 + 12) { walls[way] = r; break } }
   deaf = Math.max(0, deaf - .035); thin = !!f.space; canopy.forEach((c, i) => set(c.frequency, (cockpit && alive ? i < 2 ? 340 : 1000 : 2e4) * (i < 2 ? .012 ** deaf : 1)))
+  spool += clamp((f.rest > 0 ? Math.max(0, 1 - f.rest / 4.5) : 1) - spool, -.05, .09); breathe(f, alive && cockpit && !f.tank && !f.space)
   if (f.tank) { // diesel clatter and a turret motor instead of a jet
     const on = alive && !f.spec.foot ? 1 : 0, r = f.throttle, k = f.spec.ship ? .5 : cockpit ? .6 : 1
     set(loops.roar.f, (170 + r * 300 + f.speed * 2) * k); set(loops.roar.g, on * (.05 + r * .09)); set(loops.burner.g, 0); set(loops.wind.g, 0)
@@ -65,15 +67,20 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
     set(loops.buffet.f, 90 + f.speed * 2); set(loops.buffet.g, on * clamp(f.speed / 70, 0, 1) * .45); return
   }
   if (f.spec.prop) { // a piston engine: a low beat that rises with the throttle, and more wind than noise
-    const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, r = f.throttle, k = cockpit ? .7 : 1, beat = 20 + f.spec.slow * 30
-    set(loops.rumble.f, beat + r * 34 + f.speed * .06); set(loops.rumble.g, run * (.07 + r * .08) * k); set(loops.roar.f, (150 + r * 260) * k); set(loops.roar.g, run * (.08 + r * .13)); set(loops.burner.g, 0); set(loops.whine.g, 0)
+    const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, r = f.throttle, k = cockpit ? .7 : 1, beat = (20 + f.spec.slow * 30) * (.35 + spool * .65)
+    set(loops.rumble.f, beat + r * 34 + f.speed * .06); set(loops.rumble.g, run * (.07 + r * .08) * k * Math.min(1, spool * 3)); set(loops.roar.f, (150 + r * 260) * k); set(loops.roar.g, run * (.08 + r * .13) * spool); set(loops.burner.g, 0); set(loops.whine.g, 0)
     const v = clamp(f.speed / f.spec.slow / 240, 0, 1.3); set(loops.wind.f, 240 + v * 300); set(loops.wind.g, on * v * v * .14); set(loops.buffet.f, 100); set(loops.buffet.g, on * (f.stalled ? .7 : clamp((Math.abs(f.g) - 3) / 6, 0, .7))); return
   }
-  const on = alive ? 1 : 0, run = f.cut > 0 ? 0 : on, t = f.spec.dry ? f.throttle * .7 : burn(f), ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
+  if (f.spec.car && f.landed) { // on its wheels it is a car: the engine climbs through five gears
+    const on = alive && !(f.cut > 0) ? spool : 0, v = Math.abs(f.v), g = Math.min(4, v / 16 | 0), r = clamp(g ? .42 + (v / 16 - g) * .5 : v / 17, 0, 1), k = cockpit ? .7 : 1, gas = f.throttle
+    set(loops.rumble.f, 38 + r * 78); set(loops.rumble.g, on * (.06 + gas * .1) * k); set(loops.roar.f, (190 + r * 420) * k); set(loops.roar.g, on * (.05 + gas * .12)); set(loops.burner.g, 0); set(loops.whine.g, 0)
+    set(loops.wind.f, 260 + v * 3); set(loops.wind.g, on * (v / 90) ** 2 * .14); set(loops.buffet.f, 110 + v); set(loops.buffet.g, on * (f.brake && v > 12 ? .35 : Math.min(.16, v / 400))); return
+  }
+  const on = alive ? 1 : 0, run = (f.cut > 0 ? 0 : on) * spool, t = f.spec.dry ? f.throttle * .7 : burn(f), ab = clamp((t - .75) * 4, 0, 1), v = clamp(f.speed / 240, 0, 1.3), hull = cockpit ? .55 : 1
   set(loops.roar.f, (220 + t * 480) * hull); set(loops.roar.g, run * (.12 + t * .24) * hull)
   set(loops.burner.f, 150 + ab * 180); set(loops.burner.g, on * ab * .55 * hull)
   set(loops.rumble.f, 42 + t * 34); set(loops.rumble.g, run * (.025 + t * .035))
-  set(loops.whine.f, 260 + t * 240 + v * 40); set(loops.whine.g, run * (.012 + t * .008) * (cockpit ? 1.5 : 1)) // a hum: anything higher is tiring on a phone's speaker
+  set(loops.whine.f, (260 + t * 240 + v * 40) * (.3 + spool * .7)); set(loops.whine.g, (f.cut > 0 ? 0 : on) * Math.min(1, spool * 2.5) * (.012 + t * .008 + (f.rest > 0) * .008) * (cockpit ? 1.5 : 1)) // a hum: anything higher is tiring on a phone's speaker
   set(loops.wind.f, 260 + v * 420); set(loops.wind.g, on * v * v * (cockpit ? .24 : .16) * Math.min(1, Math.exp((2900 - f.pos.y) / 9000)))
   if (f.space) { // no wind out here: only what comes through the frame, a deep growl under a hollow whistle, and the hiss of the brakes
     set(loops.roar.f, 160 + t * 260); set(loops.burner.f, 80 + t * 90); set(loops.burner.g, on * (t * .5 + f.retro * .3) * hull); set(loops.rumble.f, 30 + t * 22); set(loops.rumble.g, run * (.03 + t * .05))
@@ -83,6 +90,24 @@ export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it
   set(loops.buffet.f, 130 + strain * 160); set(loops.buffet.g, on * clamp(strain, 0, 1) * .9)
 }
 
+// The pilot, heard from the inside: short breaths held against the pull, and one long one when it is over
+const air = (vol, dur, f0, f1, attack, wait = 0) => hit({ vol, dur, f0, f1, attack, wait, type: 'bandpass', q: 1.6, to: tones })
+export const gasps = (k = 1, wait = 0) => { air(.34 * k, .2, 620, 1150, .07, wait); air(.46 * k, .3, 900, 420, .015, wait + .27) }, sigh = (wait = .15) => air(.55, 1.5, 980, 340, .22, wait)
+function breathe(f, on) {
+  const g = on ? Math.abs(f.g) : 0
+  if (!on) { held = 0; return }
+  if (g > 4.5) { held += .05; if (held > .5 && (gasp -= .05) <= 0) { gasp = 1.15 + Math.random() * .3; gasps(Math.min(1, .45 + held * .1)) } }
+  else if (g < 2.2) { if (held > 1.4) sigh(); held = gasp = 0 }
+}
+// A plane that crosses close by. Where it will be is known well enough to write the whole sound at once: the side it is on, how loud, and its pitch, which drops as it goes past. r: from the ear to it, v: how it moves past
+export function scream(r, v, near) { // near: seconds until it is closest
+  if (!ctx || silent() || voices > 26) return
+  const N = 40, T = near + 1.3, t = ctx.currentTime, [side, loud, pitch, hiss] = Array.from({ length: 4 }, () => new Float32Array(N))
+  for (let i = 0; i < N; i++) { const s = i / (N - 1) * T; d.copy(r).addScaledVector(v, s); const far = d.length() || 1, k = SOUND_SPEED / Math.max(180, SOUND_SPEED + d.dot(v) / far); side[i] = clamp(d.dot(right) / (far + 8), -.95, .95); loud[i] = .5 * Math.min(1, i / 4, (N - 1 - i) / 8) / (1 + (far / 75) ** 1.6) + 1e-5; pitch[i] = Math.min(900, 210 * k); hiss[i] = Math.min(2600, 720 * k) }
+  const o = ctx.createOscillator(), s = ctx.createBufferSource(), b = filter('bandpass', 700, 1.4), g = gain(0), og = gain(.22), st = ctx.createStereoPanner(); o.type = 'sawtooth'; s.buffer = noise; s.loop = true
+  o.frequency.setValueCurveAtTime(pitch, t, T); b.frequency.setValueCurveAtTime(hiss, t, T); st.pan.setValueCurveAtTime(side, t, T); g.gain.setValueCurveAtTime(loud, t, T)
+  chain(o, og, g); chain(s, b, gain(2.4), g, st, tones); for (const n of [o, s]) { n.start(t); n.stop(t + T) } voices++; s.onended = () => voices--
+}
 // Filtered noise hit that falls from f0 to f1, plus an optional falling sine thump.
 function hit({ p, vol, dur, f0, f1, type = 'lowpass', q = .7, thump = 0, attack = .003, range = 260, wait = 0, to = out }) {
   if (!ctx || silent() || voices > 28) return
@@ -180,7 +205,7 @@ export const fanfare = boss => (boss ? [[0, 196], [160, 185], [320, 175], [480, 
 export const alarm = () => { for (const [i, f] of [[0, 620], [1, 880], [2, 620], [3, 880]]) setTimeout(beep, i * 130, f, .09, .1) }
 export const pops = p => { for (let i = 0; i < 5; i++) setTimeout(() => hit({ p, vol: .7, dur: .09, f0: 3800, f1: 700, thump: 190 }), i * 55) }
 export const tink = p => every('tink', .045) && hit({ p, vol: .3, dur: .09, f0: 6200 + Math.random() * 1800, f1: 4200, type: 'bandpass', q: 14, range: 130 }) // brass on a roof
-export const cooling = () => hit({ vol: .13, dur: .025, f0: 5200, f1: 3800, type: 'bandpass', q: 9 }) // hot metal cooling
+export const cooling = (k = 1) => hit({ vol: .13 * k, dur: .025, f0: 5200, f1: 3800, type: 'bandpass', q: 9 }) // hot metal cooling
 export const ricochet = p => { if (!every('ricochet', .12)) return; const f = 2600 + Math.random() * 1500; hit({ p, vol: .42, dur: .38, f0: f, f1: f * .35, type: 'bandpass', q: 16, range: 260 }) }
 export const slam = p => { hit({ p, vol: 1.4, dur: 1.6, f0: 900, f1: 60, thump: 46, attack: .03, range: 700 }); hit({ p, vol: .6, dur: 1.9, f0: 3600, f1: 700, type: 'bandpass', q: .6, attack: .12, range: 420 }) } // the sea falling shut
 export const fooled = () => { beep(660, .08, .1); setTimeout(beep, 90, 990, .16, .1) }

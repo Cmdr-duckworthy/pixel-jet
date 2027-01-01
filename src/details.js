@@ -16,6 +16,7 @@ import { Build, makeMat } from './jet.js'
 import { box } from './life.js'
 import { saved, save } from './touch.js'
 import { worn } from './looks.js'
+import { stepAlarms } from './alarms.js'
 import * as sfx from './audio.js'
 
 const R = a => (Math.random() - .5) * 2 * a, { clamp } = THREE.MathUtils, v = new THREE.Vector3(), w = new THREE.Vector3()
@@ -118,8 +119,15 @@ function stepFilth(dt, f, on, model, wet, parked) {
   u.set(d.soot, d.salt, d.dust, saved.patch ? 1 : 0)
 }
 export function clearDetails() { trail.length = details.waves.length = details.fuses.length = 0; sea.visible = false; for (const m of details.men) m.on = m.model.o.visible = false }
+// Parked: the engine winds down (audio.js), its glow fades (jet.js) and the hot metal ticks, slower and slower. f.rest: seconds since it came to a stop, f.warm: 0 to 1, how hot it still is
+let tock = 0
+function stepCool(dt, f, on) {
+  const s = f.spec, still = on && !f.tank && !s.foot && !s.heli && !s.rocket && f.landed && f.speed < 1 && f.throttle < .05
+  f.rest = still ? (f.rest ?? 9) + dt : 0; f.warm = (f.warm ?? 0) + (still ? -f.warm / 9 : Math.max(((f.cut > 0 ? 0 : burn(f)) - (f.warm ?? 0)) / 6, -f.warm / 30 || 0)) * dt
+  if (f.rest > .8 && f.warm > .05 && (tock -= dt) <= 0) { tock = (.07 + Math.random() * .22) / (f.warm + .12); sfx.cooling(.5 + f.warm) }
+}
 // on: this player is in the air or on the ground, and alive. alone: not in a room
 export function stepDetails(dt, t, f, on, alone, model, parked) {
   const air = on && !f.landed && !f.tank && f.pos.y < HIGH
-  stepSea(dt, f, air); stepBlast(dt, f, on && !f.tank && f.pos.y < HIGH, alone); stepWaves(dt, f, air); stepFuse(dt); stepMen(dt, t, f, on); stepHush(f, on); stepFilth(dt, f, on, model, clock.storm, parked)
+  stepSea(dt, f, air); stepBlast(dt, f, on && !f.tank && f.pos.y < HIGH, alone); stepWaves(dt, f, air); stepFuse(dt); stepMen(dt, t, f, on); stepHush(f, on); stepFilth(dt, f, on, model, clock.storm, parked); stepCool(dt, f, on); stepAlarms(f.pos)
 }

@@ -137,7 +137,7 @@ export const camera = new THREE.PerspectiveCamera(55, W / H, 1, 4000)
 const sun = new THREE.DirectionalLight(0xffdcb4, 3.3)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
-sun.shadow.bias = -0.002
+sun.shadow.bias = -0.0008
 Object.assign(sun.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 2600 })
 const air = new THREE.HemisphereLight()
 scene.add(sun, sun.target, air)

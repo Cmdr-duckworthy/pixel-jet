@@ -17,7 +17,7 @@ import { race } from './races.js'
 import { drawMinimap } from './minimap.js'
 import { drawCanopy } from './canopy.js'
 import { cockpitOf, drawCockpit, sweep, tint } from './cockpit.js'
-import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW, glare } from './fx.js'
+import { chaff, loaded, missileCount, AMMO, reel, sel, swapping, salvoTargets, foes, player, news, helped, LOW, glare, muzzle } from './fx.js'
 import { saved } from './touch.js'
 
 const hud = document.getElementById('hud')
@@ -305,6 +305,7 @@ export function drawHud({ f, input, view, seeker, aim, alive, t, muted, focused,
       for (let i = 0; i < (AMMO[sel].one ? 1 : 6); i++) px(235 + i * 5, 211, 3, 7, i < missileCount() ? GREEN : 'rgba(134,240,168,.25)')
     }
     drawCockpit({ f, t, az, hd, kt, ft, blink, low, dark }, input); if (H - OY > 360) px(-OX, 360, W, H, cab.T.deep)
+    if (muzzle.k > .05) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(255,176,84,${muzzle.k * .32})`; g.fillRect(-OX, -OY, W, H); g.globalCompositeOperation = 'source-over' } // the guns light up what is in here, not the glass
     g.restore(); g.restore()
   } else if (dark) {
   } else if (alive && touch) { // just the two numbers: the slider already shows the throttle

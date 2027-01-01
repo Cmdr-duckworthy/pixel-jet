@@ -14,6 +14,10 @@ for (const [kind, o] of [['computer', { viewport: { width: 1000, height: 600 } }
   await hit('World 1'); let r = await hit('Nearest town'); ok(kind + ': a settled world has a town to go to', !r.open && r.w === 1 && await g(() => game.settled()), r)
   r = await g(() => { Object.assign(game.cheat, { safe: true, ammo: true }); game.fx.hurt(60, game.f, game.f.pos.clone()); game.step(); const a = [game.fx.player.hp]; game.f.pos.y -= 5000; for (let i = 0; i < 60; i++) game.step(); a.push(!!game.dead, game.f.pos.y > 399000); for (let i = 0; i < 200; i++) { game.act('KeyF'); game.step() } a.push(game.fx.missileCount()); game.cheat.safe = game.cheat.ammo = false; return a }); ok(kind + ': no damage, no crash, no end of missiles', r.join() === '100,false,true,6', r)
   for (const n of ['Morning', 'Noon', 'Sunset', 'Night', 'Storm', 'Storm', 'Phone call', 'Repair', 'Enemy jet', 'Runway', 'Wanted: 5 stars', 'Wanted: none']) { r = await hit(n); if (r.dead || r.nan) ok(kind + ': ' + n, false, r) }
+  const SPACE = ['Solar storm', 'Breakers', 'Space battle', 'Meteor shower'], rest = await g(() => [...document.querySelectorAll('[data-page=cheats] fieldset')].filter(s => /DeLorean|Make it happen|Ring me|Small touches/.test(s.querySelector('legend')?.textContent)).flatMap(s => [...s.querySelectorAll('button')].map(b => b.textContent))), bad = []
+  await g(() => { game.cheat.safe = true }) // the last button's trouble must not fail the next one
+  for (const n of rest) { if (SPACE.includes(n)) await hit('Space'); else if (n === 'Car alarms') { await hit('The DeLorean'); await hit('Biggest city') } else if (/Spring|Attack|One more/.test(n)) await hit('Runway'); r = await hit(n); if (r.dead || r.nan || /undefined|NaN|Press /.test(r.say)) bad.push([n, r]) }
+  ok(`${kind}: the ${rest.length} newer buttons`, rest.length > 40 && !bad.length, bad); await g(() => { game.cheat.safe = false })
   r = await hit('1,000,000 credits'); ok(kind + ': money only in a career', /Only in a career/.test(r.say), r)
   r = await g(() => { game.cheat.stats = true; document.getElementById('q-stats').hidden = false; menu.close(); return true }); await p.close()
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { Build, pivot, propeller, strut } from './jet.js'
 import { DT } from './flight.js'
+import { clock } from './render.js'
 import { flip, lean, disc, arms, mirror, flap, INK, STEEL, GLASS, DEEP } from './olds.js'
 
 const folded = f => f.wings ?? f.fan ?? 0 // friends in a room and the black box carry it where the others keep their lift fan
@@ -44,11 +45,14 @@ const delorean = time => (mat, T) => {
     box(-1.39, 1.39, -.52, -.12, -3.6, -3.36, INK); box(-1.39, 1.39, -.52, -.04, 3.3, 3.52, INK) // bumpers
     box(-1.05, 1.05, -.12, .07, -3.53, -3.45, HOLE); for (const y of [-.07, 0]) box(-.42, .42, y, y + .03, -3.55, -3.5, LINE) // grille
     box(-1.3, 1.3, -.02, .42, 3.36, 3.41, INK) // the back panel
+    for (const z of [-2.05, 2.05]) box(-1.2, 1.2, -.56, -.5, z - .1, z + .1, INK); box(-.33, .33, -.64, -.5, .5, 2.6, INK, 0x55597a); box(-.28, .28, -.6, -.5, -1.7, -.6, STRIP, LINE) // axles, engine and tank
     mirror(s => {
       for (const x of [.6, .9]) box(s * x - .13, s * x + .13, -.09, .05, -3.57, -3.5, CREAM) // four square lamps
       box(s * .8 - .2, s * .8 + .2, -.36, -.27, -3.63, -3.58, AMB)
       for (let i = 0; i < 4; i++) box(s * (.5 + i * .21) - .09, s * (.5 + i * .21) + .09, .08, .32, 3.4, 3.44, i < 2 ? RED : i < 3 ? AMB : CREAM)
-      box(s * 1.33, s * 1.385, -.2, -.1, -3.3, 3.3, STRIP) // the black strip down each side
+      for (const [a, c] of [[-3.3, -2.68], [-1.42, 1.42], [2.68, 3.3]]) box(s * 1.33, s * 1.385, -.2, -.1, a, c, STRIP) // the black strip down each side
+      for (const z of [-2.05, 2.05]) k.b.poly(Array.from({ length: 9 }, (_, i) => [s * 1.365, -.5 + Math.sin(i * .3927) * .62, z + Math.cos(i * .3927) * .62]), HOLE) // wheel arches
+      box(s * .42 - .09, s * .42 + .09, -.57, -.5, -3, 3.1, LINE, LINE); tube([[s * .5, -.56, .4], [s * .7, -.58, 1.2], [s * .7, -.5, 3.2]], .09, WIRE) // underneath: the frame and the pipes back to the exhausts
       k.b.slab(PIPE(.2), 3.7, .56, BLACK, BLACK, ([x, y, z]) => [x + s * .7, z - .3, y]).slab(PIPE(.23), 3.96, .08, LINE, INK, ([x, y, z]) => [x + s * .7, z - .3, y]).slab(PIPE(.15), 4, .04, HOLE, HOLE, ([x, y, z]) => [x + s * .7, z - .3, y]) // black exhausts, see exhaust.js
     })
     // the cabin: windscreen, roof, the long back window under its louvres, and dark inside where the doors are
@@ -57,7 +61,7 @@ const delorean = time => (mat, T) => {
     k.b.poly([[-.82, .57, -1], [-.55, .57, -1], [-.05, 1.08, -.33], [-.32, 1.08, -.33]].map(([x, y, z]) => [x, y + .02, z - .01]), GLINT) // one glint across the windscreen
     for (let z = 1.15; z < 2.7; z += .3) box(-.72, .72, 1.1 - (z - .95) * .33, 1.17 - (z - .95) * .33, z, z + .16, INK)
     mirror(s => {
-      k.b.poly([[s * 1.26, .42, -1], [s * .87, 1.09, -.22], [s * .87, 1.09, .9], [s * 1.26, .45, 1.15]], HOLE).poly([[s * 1.36, -.12, -1], [s * 1.36, .42, -1], [s * 1.36, .44, 1.15], [s * 1.36, -.12, 1.15]], HOLE)
+      k.b.poly([[s * 1.26, .42, -1], [s * .87, 1.09, -.22], [s * .87, 1.09, .9], [s * 1.26, .45, 1.15]], HOLE).poly([[s * 1.36, -.12, -1], [s * 1.36, .46, -1], [s * 1.36, .49, 1.15], [s * 1.36, -.12, 1.15]], HOLE).poly([[s * 1.2, .46, -1], [s * 1.36, .46, -1], [s * 1.36, .49, 1.15], [s * 1.2, .49, 1.15]], HOLE)
       // a gullwing door, hinged along the roof: up when the car stands still
       const d = new Build(), X = s * 1.385
       d.poly([[s * .06, 1.17, -.24], [s * .84, 1.16, -.24], [s * .84, 1.16, .94], [s * .06, 1.17, .94]], T[0])
@@ -67,6 +71,11 @@ const delorean = time => (mat, T) => {
         .poly([[X + s * .01, -.01, -1], [X + s * .01, .05, -1], [X + s * .01, .05, 1.16], [X + s * .01, -.01, 1.16]], T[1])
       const door = pivot(d.mesh(mat), s * .06, 1.17, 0); k.surf.push({ m: door, move: f => { door.rotation.z += ((f.landed && Math.abs(f.v ?? 0) < 1 ? s * 1.25 : 0) - door.rotation.z) * .15 } })
     })
+    // its lamps: lit at night, and the red ones also when it brakes
+    const lit = (on, draw) => { const b = new Build(); mirror(s => draw((x0, x1, y0, y1, z0, z1, c) => b.slab([[s * x0, z0], [s * x1, z0], [s * x1, z1], [s * x0, z1]], (y0 + y1) / 2, y1 - y0, c))); const m = b.mesh(LIT); m.visible = false; k.surf.push({ m, move: f => { m.visible = !(f.cut > 0) && !f.sit && on(f) } }) }
+    lit(() => clock.dark > .3, q => { for (const x of [.6, .9]) q(x - .13, x + .13, -.09, .05, -3.6, -3.57, 0xfffdf0); for (const x of [.5, .71]) q(x - .09, x + .09, .08, .32, 3.44, 3.46, 0xe0301c) })
+    lit(f => f.landed && f.brake, q => { for (const x of [.5, .71]) q(x - .1, x + .1, .07, .33, 3.45, 3.48, 0xff6a4a) })
+    lit(f => f.landed && f.v < -.5, q => q(1.04, 1.22, .08, .32, 3.44, 3.47, 0xfffdf0))
     if (time) {
     // the back: two finned vents, the white reactor between them and the boxes round it
     mirror(s => {
@@ -104,9 +113,9 @@ const delorean = time => (mat, T) => {
       for (const z of [-2.05, 2.05]) { // turbine wheels: the time machine's lie flat to fly, the others tuck up
         const wheel = new Build(), ring = (r, w, c) => wheel.slab(Array.from({ length: 12 }, (_, i) => [Math.sin(i * .5236) * r, Math.cos(i * .5236) * r]), 0, w, c, c, ([x, y, z]) => [y, x, z])
         ring(.52, .34, 0x242133); ring(.36, .37, WIRE); for (let i = 0; i < 12; i++) { const a = i * .5236, c = Math.cos(a), q = Math.sin(a); wheel.slab([[-.025, .1], [.025, .1], [.04, .31], [-.04, .31]], 0, .4, LINE, LINE, ([u, t, v]) => [t, u * c - v * q, u * q + v * c]) } ring(.09, .42, INK)
-        const m = wheel.mesh(mat), glow = new Build().slab(Array.from({ length: 10 }, (_, i) => [Math.sin(i * .6283) * .34, Math.cos(i * .6283) * .34]), 0, .06, GLOW).mesh(mat); m.rotation.order = 'YXZ'; m.position.set(s * 1.3, -.45, z); glow.position.set(s * 1.3, -.68, z); glow.visible = false; let turned = 0
-        k.surf.push({ m, move: f => { const g = f.gear ?? 1; if (!time) { m.position.set(s * 1.3, -.45 + (1 - g) * .48, z); m.scale.setScalar(.6 + g * .4) } else m.position.set(s * (1.3 + (1 - g) * .3), -.45 - (1 - g) * .06, z); turned -= (f.landed ? f.v ?? 0 : 0) * DT / .5; m.rotation.set((turned % 6.2832) * (g > .9), z < 0 ? -(f.wheel ?? 0) * .45 * g : 0, time ? s * (1 - g) * 1.5708 : 0) } })
-        if (time) k.surf.push({ m: glow, move: f => { glow.position.x = s * 1.6; glow.visible = !(f.gear > .4) && !f.landed } })
+        const m = wheel.mesh(mat), glow = new Build().slab(Array.from({ length: 10 }, (_, i) => [Math.sin(i * .6283) * .34, Math.cos(i * .6283) * .34]), 0, .06, GLOW).mesh(LIT); m.rotation.order = 'YXZ'; m.position.set(s * 1.3, -.45, z); glow.position.set(s * 1.6, -.74, z); glow.visible = false; let turned = 0
+        k.surf.push({ m, move: f => { const g = f.gear ?? 1; if (!time) { m.position.set(s * (1.24 + g * .06), -.45 + (1 - g) * .2, z); m.scale.setScalar(.7 + g * .3) } else m.position.set(s * (1.3 + (1 - g) * .3), -.45 - (1 - g) * .06, z); turned -= (f.landed ? f.v ?? 0 : 0) * DT / .5; m.rotation.set((turned % 6.2832) * (g > .9), z < 0 ? -(f.wheel ?? 0) * .45 * g : 0, time ? s * (1 - g) * 1.5708 : 0) } })
+        if (time) k.surf.push({ m: glow, move: f => { glow.visible = !(f.gear > .4) && !f.landed } })
       }
     })
     return k.end([[.3, -.3, -1], [.6, -.3, -1], [.9, -.3, -1]], [], {}, HID)

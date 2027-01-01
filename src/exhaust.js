@@ -30,6 +30,6 @@ export function exhaust(time) { // time: the Xtreme's, longer and with overdrive
     const bang = spit > 0 && Math.sin(spit * 57) > 0 ? 1 : 0, shake = .9 + .1 * Math.sin(t * 61)
     od.value += (step - od.value) * Math.min(1, dt * 9); mat.uniforms.meet.value = Math.min(1, Math.max(0, power - .45) * 2.2); burner.value = Math.max(ab, bang * .6); cold.value = +!!space
     len.value = Math.max((.5 + power * 1.7 + ab * 2 + od.value * 2 + kick * 4) * (time ? 1 : .72), bang * 2.6) * shake * (space ? 1.4 : 1); wid.value = (root.value + power * .07 + ab * .08 + od.value * .045 + kick * .22 + bang * .2) * (time ? 1 : .95)
-    for (const o of m) o.scale.setScalar(f.cut > 0 ? .001 : 1)
+    for (const o of m) o.scale.setScalar(f.cut > 0 || f.sit || f.landed && f.speed < 1 && power < .1 ? .001 : 1) // switched off, or standing with its doors open
   } }
 }

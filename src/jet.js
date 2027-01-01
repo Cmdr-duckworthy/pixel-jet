@@ -742,8 +742,8 @@ export function jetModel(kind, foe) { // foe: painted dark red, or the colour gi
     for (const r of rotors) r.m.rotation[r.k] = (r.m.rotation[r.k] + DT * r.v * (cold ? 0 : f.landed ? f.throttle > .02 ? .5 : .3 : 1)) % (Math.PI * 2)
     if (swing) for (const l of flames) { const a = fan * 1.5 + n * (1 - fan), r = F[0][1] - swing; l.rotation.x = a; l.position.y = l.userData.y - Math.sin(a) * r; l.position.z = swing + Math.cos(a) * r } // follows the nozzle
     const power = Math.max(burn(f), (f.flip ?? 0) * .85), ab = Math.max(0, power - .75) * 4
-    if (!own) for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : 1)
-    m.coat.hot.value = cold || f.cut > 0 ? 0 : ab * clock.dark * (.55 + .12 * Math.sin(t * 31)) // the burner lights the tail at night
+    if (!own) for (const l of flames) l.scale.set(.75 + ab * .3, .75 + ab * .3, (.35 + power * .5 + ab * .7) * (.85 + .3 * Math.abs(Math.sin(t * 47 + l.position.x)))).multiplyScalar(f.cut > 0 ? .001 : Math.max(.001, 1 - (f.rest ?? 0) / 1.5))
+    m.coat.hot.value = cold || f.cut > 0 ? 0 : f.rest > 0 ? JETS[kind].prop || JETS[kind].dry || own ? 0 : f.warm * (.35 + .35 * clock.dark) : ab * clock.dark * (.55 + .12 * Math.sin(t * 31)) // the burner lights the tail at night
     const space = JETS[kind].orbit && f.pos.y > EDGE && !f.landed; own?.step(f, t, power, ab, space)
     if (JETS[kind].rocket) for (const l of flames) { l.visible = power > .02; l.scale.multiplyScalar(f.left ? .55 : 1); l.scale.z *= 6 }
     if (JETS[kind].orbit && !own) for (const l of flames) { l.material = JETS[kind].plum ? plumMat : space ? ionMat : flameMat; if (space) l.scale.multiply(LONGER).multiplyScalar(f.throttle < .03 && !(f.kick > 0) ? .3 : 1) }
