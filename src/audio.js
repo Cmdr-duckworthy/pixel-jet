@@ -50,10 +50,12 @@ const mix = () => { if (silent()) pause(); else resume(); if (ctx) for (const [o
 export function setLevel(k, v) { level[k] = v; mix() }
 export function toggleMute() { muted = !muted; mix(); return muted }
 
+let pitch = 1
+export const setPitch = k => { pitch = k } // focus drops the whole engine note
 export function update(f, camera, alive, cockpit, wet = 0) { // wet: how hard it rains, 0 to 1
   camera.getWorldPosition(ear); right.setFromMatrixColumn(camera.matrixWorld, 0)
   if (!ctx || silent() || tick++ % 3) return
-  const set = (p, v) => { const on = v > .0005; if (on && p.idle > 10) p.end.connect(p.to); if (on) p.idle = 0; p.setTargetAtTime(v, ctx.currentTime, .07) }
+  const set = (p, v) => { const on = v > .0005; if (on && p.idle > 10) p.end.connect(p.to); if (on) p.idle = 0; p.setTargetAtTime(v > 2 ? v * pitch : v, ctx.currentTime, .07) } // over 2 it is a frequency, not a loudness
   for (const { g } of Object.values(loops)) if (g.idle++ === 10) g.end.disconnect() // silent for half a second: unplugged until it is wanted, or the phone goes on working it out
   set(loops.rain.g, wet * .07)
   still += (hushed - still) * (hushed ? .06 : .4); set(drone.gain, 1 - still * .96); set(dull.gain, 1 - still * .82)

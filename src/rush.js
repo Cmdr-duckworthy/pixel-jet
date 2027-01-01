@@ -7,6 +7,7 @@ import { war, clearFoes, spawn, spawnTank, enemy } from './foes.js'
 import { blockAt, ground } from './world.js'
 import { opts } from './touch.js'
 import * as sfx from './audio.js'
+import { fillFocus } from './focus.js'
 
 export const TOP = 25, TIERS = [[5, 'HOT STREAK'], [10, 'ON FIRE'], [15, 'UNSTOPPABLE'], [20, 'LEGENDARY'], [25, 'MAXIMUM']]
 // heat: 1 right after a kill, 0 costs a step of the multiplier. feed: the latest kill and its bonuses. calls: big announcements. pops: points floating where they were earned
@@ -110,7 +111,7 @@ function begins(n) { // for everyone in the room
   const boss = n % 4 === 0; rush.wave = n; rush.back = true; war.fierce = Math.min(2.2, .85 + n * .06); player.guard = Math.min(1, .25 + n * .03) // hits hurt less in the early waves
   call(boss ? 'BOSS WAVE' : 'WAVE ' + n, boss ? 'fire' : 'gold', 4, 2.2); sfx.fanfare(boss)
 }
-const cleared = () => call('WAVE CLEAR +' + worth(400 + rush.wave * 100, 0), 'cyan', 2, 1.8)
+const cleared = () => fillFocus() ?? call('WAVE CLEAR +' + worth(400 + rush.wave * 100, 0), 'cyan', 2, 1.8)
 const crown = (e, full) => { if (!e || e.boss) return; Object.assign(e, { boss: true, size: e.ground ? 1.8 : 2.3, full, name: e.ground ? 'JUGGERNAUT' : 'WARLORD' }); e.o.scale.setScalar(e.size); rush.boss = e }
 function send(f, near, team) {
   const kind = queue[0], n = rush.wave / 4, big = kind === 'boss' && n % 2 === 0
