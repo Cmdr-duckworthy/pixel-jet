@@ -45,11 +45,11 @@ export const drain = {
     const dx = C.x - f.pos.x, dz = C.z - f.pos.z, d = hypot(dx, dz) || 1, up = f.pos.y - C.y
     if (!over) {
       r += dt * 1.4; beat += dt; const cycle = SHUT + OPEN, u = beat % cycle, want = u > SHUT ? 1 : 0; jaw += (want - jaw) * min(1, dt * 3)
-      if (u > SHUT - 2.4 && u - dt <= SHUT - 2.4) { sfx.thunder(throat.p); sfx.creak(1); jolt(.7); if (!warned++) said = 'IT IS BREATHING IN. NOW. DOWN ITS THROAT'; else say('IT OPENS') }
+      if (u > SHUT - 2.4 && u - dt <= SHUT - 2.4) { sfx.thunder(throat.p); sfx.creak(1); jolt(.7); if (!warned++) said = "IT'S BREATHING IN! NOW, SHOOT DOWN ITS THROAT!"; else say('IT OPENS') }
       if (u > SHUT && u - dt <= SHUT) { throat.hp = throat.full; jolt(1); sfx.quake(throat.p, 1.4) }
-      const hot = jaw > .5; if (throat.hp < throat.full) { if (!hot) { const k = min(10, (throat.full - throat.hp) * .12); r += k; grew += k; throat.hp = throat.full; if (grew > 24) { grew = -60; said = 'YOU ARE FEEDING IT. WAIT FOR THE MOUTH' } } else if (throat.hp <= 0) this.choke(f); else throat.hp = min(throat.full, throat.hp + 45 * dt) }
+      const hot = jaw > .5; if (throat.hp < throat.full) { if (!hot) { const k = min(10, (throat.full - throat.hp) * .12); r += k; grew += k; throat.hp = throat.full; if (grew > 24) { grew = -60; said = "STOP, YOU'RE FEEDING IT! WAIT FOR THE MOUTH" } } else if (throat.hp <= 0) this.choke(f); else throat.hp = min(throat.full, throat.hp + 45 * dt) }
       if ((shot -= dt) <= 0 && alive && d < r + 800 && !hot) { shot = 2.4 - round * .3; const near = high.filter(h => h.wait <= 0).sort((x, y) => place(x, V()).distanceTo(f.pos) - place(y, V()).distanceTo(f.pos))[Math.random() * 6 | 0]; if (near) { place(near, a); lob(a, f, { size: 24, hit: 34, slow: 0 }); lob(a, f, { size: 15, hit: 26, slow: .5, wide: 60 }); near.wait = 6; for (let i = 0; i < few(6); i++) puff(a.x + R(12), a.y + R(12), a.z + R(12), 9, 1.4, DUST, 4) } }
-      if (alive && r > 480 && warned < 90) { warned = 90; said = 'HALF OF THE CITY IS GONE. HURRY' }
+      if (alive && r > 480 && warned < 90) { warned = 90; said = "HALF THE CITY'S GONE, HURRY UP!" }
       if (r > FULL && alive) { say('THE CITY IS GONE'); r = 400; hurt(1e6, f, throat.p) }
     } else this.close(dt, f)
     if (alive && !over) for (const h of high) if (h.wait < 0 && place(h, a).distanceTo(f.pos) < 22) { b.subVectors(f.pos, a).normalize(); ram(f, a.clone(), 22, b.x * 60, b.z * 60, 10) }
@@ -72,8 +72,8 @@ export const drain = {
     round++; hold(.18); jolt(1.6); sfx.thunder(throat.p); sfx.horn(throat.p); r = max(FIRST, r - 70); player.hp = min(100, player.hp + 40); beat = 0; throat.hp = throat.full; explode(throat.p.clone(), 110, true, true)
     for (let i = 0; i < 7; i++) bang(V(C.x + R(r * .3), C.y - r * .7 + i * 45, C.z + R(r * .3)), 40 + i * 7, false) // up out of the throat
     for (let i = 0; i < few(60); i++) { const w = Math.random() * TAU, v = 40 + Math.random() * 90; chunksPool.add(C.x + cos(w) * 30, C.y - 20, C.z + sin(w) * 30, cos(w) * v, 90 + Math.random() * 110, sin(w) * v, { size: 3 + Math.random() * 6, life: 8, color: [0xe9c49b, 0x4e4a66, 0xb39ca5, 0x6f4c38][i % 4], g: 40 }) }
-    if (round > 2) { over = .01; list(throat, false); say('IT CHOKES ON THE CITY'); return }
-    say(round > 1 ? 'ONCE MORE' : 'IT CHOKES'); said = round > 1 ? 'IT IS SPITTING THE CITY BACK AT YOU. ONE MORE' : 'IT DID NOT LIKE THAT. TWICE MORE'; for (let i = 0; i < 3 + round; i++) { place(high[i * 3], a); lob(a, f, { size: 26, hit: 30, slow: .5 + i * .5, wide: 90 }) }
+    if (round > 2) { over = .01; list(throat, false); say("IT'S CHOKING ON IT!"); return }
+    say(round > 1 ? 'ONCE MORE' : 'IT CHOKES'); said = round > 1 ? "IT'S THROWING THE CITY BACK AT YOU! ONE MORE" : "IT DIDN'T LIKE THAT. TWO MORE LIKE THAT ONE"; for (let i = 0; i < 3 + round; i++) { place(high[i * 3], a); lob(a, f, { size: 26, hit: 30, slow: .5 + i * .5, wide: 90 }) }
   },
   close(dt, f) { // it eats itself
     const was = over; over += dt; jaw += (1 - jaw) * dt * 3; if (over < 3) { if (tick % 10 === 0) { jolt(.5); bang(V(C.x + R(r * .6), C.y - r * .4, C.z + R(r * .6)), 34, false) } } else if (r > 1) r = max(0, r - dt * (30 + (over - 3) * 190))

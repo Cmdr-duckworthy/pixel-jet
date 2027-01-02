@@ -18,5 +18,5 @@ export function talkAbout(n, known, learn) {
     return { who: 'guest', tones: r.say, mood: wrong.length ? 'happy' : 'calm', line: '', keys: three(r.fits, n + at).map(w => ({ word: w, means: known >> w & 1 ? WORDS[w].m : '', off: wrong.includes(w), go() { if (w === r.fits) { at++; wrong = []; known |= 1 << w; learn(w); if (r.say.length < 3) { known |= 1 << r.say.at(-1); learn(r.say.at(-1)) } return true } wrong.push(w); return false } })), known }
   }
 }
-export const look = (want, has, then) => ({ who: 'guest', tones: [3], show: WANTS[want], mood: 'calm', line: '', keys: has ? [{ say: 'GIVE IT', next: () => then(true) }, { say: 'NOT TODAY', next: () => then(false) }] : [{ say: 'I WILL LOOK FOR ONE', next: () => then(false) }] })
+export const look = (want, has, then) => ({ who: 'guest', tones: [3], show: WANTS[want], mood: 'calm', line: '', keys: has ? [{ say: 'GIVE IT', next: () => then(true) }, { say: 'NOT TODAY', next: () => then(false) }] : [{ say: "I'LL FIND ONE", next: () => then(false) }] })
 export const thanks = (line, end) => ({ who: 'guest', tones: [4], mood: 'happy', line, keys: [{ say: 'GOODBYE', next: end }] })

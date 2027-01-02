@@ -29,13 +29,13 @@ const first = f => { toGun(f); return { name: aloft(f.pos.y) ? 'RAILGUN' : 'MOON
 
 // A box let go over the settlement, and after the first field anything they buy
 const pod = podMesh(), box = { t: -1, v: V(), y: 0 }; pod.visible = false; scene.add(pod)
-const LINES = [['THEY FOUND THE FOOD. THEY FOUND THE CHOCOLATE FIRST', 'NO WALLS YET. MAKE IT QUICK'], ['TENTS ARE UP. ONE OF THEM IS UP TWICE', 'IT IS COLD THERE AT NIGHT. BRING A PLUG'], ['THE LIGHTS ARE ON. I CAN NEARLY SEE THEM FROM HERE', 'WATER NEXT. IT DOES NOT RAIN THERE. YET'], ['WATER. IT CAME OUT OF THE TAP. THEY ALL CLAPPED', 'THREE ROUND HOUSES. ROOM FOR A LOT OF PEOPLE']]
-const FAR = { 2: ['THEY ATE IT ALL AND ASKED WHAT SOUP IS MADE OF', 'THE TENTS ARE BLUE NOW. EVERYTHING IS BLUE THERE', 'THE LAMPS ARE ON. YOU CAN SEE THEM THROUGH THE HOLES', 'PIPES IN, AND WATER COMES OUT. THEY WILL SHARE'], 3: ['IT ARRIVED WARM. EVERYTHING ARRIVES WARM', 'ROOFS. GOOD. IT RAINS ASH THERE', 'THEY HAD PLENTY OF POWER. NOW IT IS IN A WIRE', 'COLD WATER. SOMEBODY CRIED. IT WAS A GROWN MAN'], 4: ['LUNCH ON A BALCONY. NO FLOOR FOR NINE THOUSAND FEET', 'WALLS. THE WIND WAS IN THE BEDS', 'THE LIFT BAGS HAVE HEATERS NOW. IT IS A GOOD DAY', 'WATER. THEY WILL SEND FUEL BACK IN THE SAME CANS'] }
+const LINES = [['THE FOOD GOT THERE. THE CHOCOLATE WAS GONE IN ABOUT A MINUTE', "THEY'RE STILL SLEEPING OUTSIDE, SO QUICK AS YOU CAN"], ["THE TENTS ARE UP! ONE'S INSIDE OUT BUT IT'S UP", 'IT GETS REALLY COLD THERE AT NIGHT. THEY NEED POWER'], ["THEY'VE GOT LIGHTS! I SWEAR I CAN SEE THEM FROM HERE", "WATER NEXT. IT'S NEVER RAINED THERE, AS FAR AS I CAN TELL"], ['SOMEONE TURNED A TAP ON AND WATER CAME OUT AND EVERYONE CHEERED', "THERE'S THREE PROPER HOUSES NOW. WE CAN FIT A LOT MORE PEOPLE IN"]]
+const FAR = { 2: ["THEY'VE EATEN ALL OF IT ALREADY. THEY'RE ASKING FOR MORE SOUP", "TENTS ARE UP. EVERYTHING LOOKS BLUE IN THERE, IT'S GORGEOUS", 'THE LIGHTS ARE ON! YOU CAN SEE THEM SHINING OUT THROUGH THE HOLES', "THE WATER'S RUNNING, AND THERE'S LOADS OF IT. THEY SAID THEY'LL SHARE"], 3: ["THE FOOD GOT THERE HOT. THEY DIDN'T HAVE TO COOK IT", "THEY'VE GOT ROOFS NOW, THANK GOD. IT KEEPS RAINING ASH", "WE'VE GOT THEM PLUGGED INTO ALL THAT HEAT. THEY'LL NEVER RUN OUT", 'COLD WATER, FINALLY. ONE OF THE BUILDERS BURST INTO TEARS'], 4: ["THEY HAD LUNCH OUT ON THE EDGE. I COULDN'T, I'D BE SICK", "THEY'VE GOT WALLS. THE WIND WAS BLOWING THE BLANKETS OFF THEM", "THE BALLOONS ARE HEATED NOW, SO IT'S NOT SINKING ANY MORE. IT WAS SINKING A BIT", "THEY'VE GOT WATER. THEY'RE SENDING US FUEL BACK IN THE EMPTY CANS"] }
 export const goods = {
-  limit: 1e6, late: '', get call() { return career.job.kind === 'trade' ? career.job.at.what ? `${career.job.at.what.toUpperCase()}. IT CAME IN LAST NIGHT AND IT GOES OUT TODAY` : 'THEY HAVE MONEY NOW. AND TASTE. FLY THIS OVER' : ['BEFORE PEOPLE THERE HAS TO BE LUNCH. TAKE THIS TO THE LIGHT', 'WALLS AND ROOFS. SOFT ONES. TAKE THEM TO THE LIGHT', 'THIS BOX HUMS. PLEASE DO NOT DROP IT TWICE', 'PIPES AND PUMPS. THE LAST BOX BEFORE THE BIG THING'][here().col ?? 0] },
+  limit: 1e6, late: '', get call() { return career.job.kind === 'trade' ? career.job.at.what ? `${career.job.at.what.toUpperCase()}. IT ONLY CAME IN LAST NIGHT, CAN YOU TAKE IT STRAIGHT OUT?` : "THEY'VE GOT MONEY TO SPEND NOW! COULD YOU TAKE THIS OVER FOR ME?" : ["NOBODY CAN MOVE THERE TILL THERE'S FOOD. DROP THIS BY THE LIGHT", "IT'S TENTS, BASICALLY. REALLY GOOD TENTS. DROP THEM BY THE LIGHT", "THAT'S THE GENERATOR, IT'S MEANT TO HUM. DON'T DROP IT TOO HARD", 'PIPES AND PUMPS. LAST BOX, AND THEN WE CAN START SENDING PEOPLE'][here().col ?? 0] },
   find(f) { box.t = -1; if (f.spec.tug) tow.held = true; return first(f) },
   step(dt, t, f, on, left, alive) {
-    const { mark: m } = quest, trade = career.job?.kind === 'trade'; if (box.t > 9) return { won: trade ? ['SOLD OUT BEFORE THE BOX TOUCHED THE GROUND', 'THEY SENT YOU A TOMATO. IT IS SMALL AND PERFECT', 'ANOTHER HOUSE. I HAVE LOST COUNT AND I AM GLAD'][career.data.day % 3] : (FAR[career.job.at.w] ?? LINES.map(l => l[0]))[(here().col ?? 1) - 1] }
+    const { mark: m } = quest, trade = career.job?.kind === 'trade'; if (box.t > 9) return { won: trade ? ["IT'S ALL SOLD ALREADY! THEY WERE QUEUING!", "THEY SENT YOU A TOMATO! THEY GREW IT! IT'S TINY", "THEY'VE PUT UP ANOTHER HOUSE. I CAN'T KEEP UP WITH IT"][career.data.day % 3] : (FAR[career.job.at.w] ?? LINES.map(l => l[0]))[(here().col ?? 1) - 1] }
     tow.ready = false; if (!alive || box.t >= 0) return; if (world.i !== (career.job.at.w ?? 1) || !aloft(f.pos.y)) return toGun(f); if (f.spec.tug && !tow.held) { m.tag = 'LOAD'; mark.copy(tow.p); return }
     const p = place(); m.tag = 'DROP'; mark.set(p.x + 40, MOON + p.y + low(40, 40) + 14, p.z + 40); tow.ready = on && !f.landed && f.pos.y - mark.y < 700 && flat(f.pos, mark) < 700
     tow.drop = () => { tow.ready = tow.held = false; box.t = 0; pod.visible = true; pod.position.copy(f.pos); pod.quaternion.copy(f.q); box.v.copy(f.pos); sfx.whoosh() }
@@ -48,14 +48,14 @@ function fall(dt) { // it finds its own way down on four little rockets
   if (was < 3.2 && box.t >= 3.2) { const w = here(); if (career.job.kind === 'trade') w.town = (w.town ?? 0) + 1; else { w.col = (w.col ?? 0) + 1; career.data.ch = Math.max(career.data.ch, 6) } write(); sfx.clunk(); jolt(.2) }
 }
 // The whole ship goes up in one last launch and is put together beside Halo
-export const hullJob = { limit: 1e6, call: 'EIGHT PIECES. ONE LAUNCH. DO NOT ASK HOW THEY FIT', late: '', find(f) { mark.copy(padAt(f.pos)); mark.y += 70; return { name: 'LAUNCH PAD', p: mark } }, step(dt, t, f, on) { if (on && f.stage === 4) { here().col = 5; write(); return { won: 'THAT WAS ALL OF IT. LOOK UP. LOOK AT THE SIZE OF HER' } } }, stop: () => [] }
+export const hullJob = { limit: 1e6, call: "THE WHOLE SHIP'S PACKED IN THERE, ALL EIGHT PIECES. ONE LAUNCH, NO PRESSURE", late: '', find(f) { mark.copy(padAt(f.pos)); mark.y += 70; return { name: 'LAUNCH PAD', p: mark } }, step(dt, t, f, on) { if (on && f.stage === 4) { here().col = 5; write(); return { won: "THAT'S ALL OF IT. LOOK UP! LOOK AT THE SIZE OF HER!" } } }, stop: () => [] }
 // The families walk over to the plane by themselves once it stands still near the hall
 export const boarding = {
-  limit: 1e6, call: 'EVERYBODY I KNOW IS STANDING OUTSIDE THAT HALL. PULL UP NEXT TO THEM', late: '',
+  limit: 1e6, call: "EVERYONE I KNOW'S STOOD OUTSIDE THAT HALL. PULL UP NEXT TO THEM, YEAH?", late: '',
   find() { gate.t = -1; mark.set(gate.hall.x + 24, gate.hall.y + 24, gate.hall.z); return { name: 'FAMILIES', p: mark } },
   step(dt, t, f, on, left, alive) {
-    if (!on || !alive) return; if (gate.t >= 9) { quest.mark.tag = 'HALO'; mark.copy(station.p); if (f.landed && f.speed < 4 && onStrip(f.pos)) { here().col = 6; write(); return { won: 'THEY ARE ON THE BIG SHIP. THE TWINS HAVE FOUND THE HORN' } } return }
-    const near = f.landed && f.speed < 4 && flat(f.pos, gate.hall) < 230; if (!near) { gate.t = -1; return } gate.to.copy(f.pos); const was = gate.t; gate.t = Math.max(0, gate.t) + dt; if (was < 0) return { say: 'HERE THEY COME. HOLD STILL A MOMENT' }; if (gate.t >= 9) return { say: 'ALL ABOARD. HALO IS EXPECTING YOU. GENTLY PLEASE' }
+    if (!on || !alive) return; if (gate.t >= 9) { quest.mark.tag = 'HALO'; mark.copy(station.p); if (f.landed && f.speed < 4 && onStrip(f.pos)) { here().col = 6; write(); return { won: "THEY'RE ALL ON THE BIG SHIP. THE TWINS FOUND THE HORN ALREADY, SORRY" } } return }
+    const near = f.landed && f.speed < 4 && flat(f.pos, gate.hall) < 230; if (!near) { gate.t = -1; return } gate.to.copy(f.pos); const was = gate.t; gate.t = Math.max(0, gate.t) + dt; if (was < 0) return { say: 'HERE THEY COME. STAY STILL A SEC' }; if (gate.t >= 9) return { say: "THAT'S EVERYONE. TAKE THEM UP TO HALO, AND GO EASY, MY NAN'S IN THERE" }
   },
   stop() { gate.t = -1; return [] },
 }
@@ -95,16 +95,16 @@ function hunt(dt, r, f, alive) {
   if (r.away <= 0 && r.gun <= 0 && d < 650 && b.set(0, 0, -1).applyQuaternion(r.o.quaternion).dot(nose) > .95) { r.burst = (r.burst ?? 0) + 1; r.gun = r.burst % 4 ? .16 : 2.2; foeShoot({ p: r.p, d: nose.clone() }); if (!me && r.burst % 4 === 0) wreckShip(.035, undefined, a.set(R(40), 26, r.off.z * .5).applyQuaternion(show.q).add(c.p)) }
   for (const m of meteors.pile) if (m.on && m.p.distanceTo(r.p) < (m.big ? 16 : 9)) { r.hp = 0; m.hp = 0 } // their own fault
 }
-const QUICK = [[2, 'rocks', 12], [7, 'raid', 3]], PLAN = [[8, 'rocks', 22], [55, 'raid', 3], [90, 'rocks', 16], [94, 'raid', 3], [125, 'mother']], SAID = { rocks: 'ROCKS. SHOOT THE BIG ONES BEFORE THEY REACH US', raid: 'THOSE ARE NOT ROCKS. ROCKS DO NOT TURN ROUND', mother: 'THAT IS A VERY BIG ONE. IT HAS FOUR DOORS. CLOSE THEM' }
+const QUICK = [[2, 'rocks', 12], [7, 'raid', 3]], PLAN = [[8, 'rocks', 22], [55, 'raid', 3], [90, 'rocks', 16], [94, 'raid', 3], [125, 'mother']], SAID = { rocks: 'ROCKS! GET THE BIG ONES BEFORE THEY HIT US!', raid: "HANG ON, THOSE AREN'T ROCKS. THEY'RE TURNING ROUND!", mother: "OH NO, THAT'S A BIG ONE. IT'S GOT FOUR BAY DOORS, SHOOT THE DOORS!" }
 let rocks = 0, next = 0, brood = 0, tell = '' 
 function clear() { wing.forEach(r => { take(r); r.o.visible = false }); doors.forEach(take); mother.visible = false; c.mother = null; meteors.high = false; if (rocks > 0) clearMeteors(); rocks = 0 }
 function reset() { clear(); Object.assign(c, { stage: 0, t: 0, u: 0 }); c.harm = [0, 0, 0]; show.mode = ''; show.sled = false; tell = '' }
 export const escort = {
-  limit: 1e6, late: '', get call() { return settling() ? 'A WHOLE SHIP OF PEOPLE WHO WANT A DIFFERENT SUN. SHE HAS HER OWN RINGS. YOU GO FIRST' : second() ? 'MY SHIP. MY RULES. RULE ONE: SHOOT THE OTHERS' : 'FOUR HUNDRED PEOPLE AND ONE GOAT. YOU GO WHEN I GO. THE RAILGUN PLEASE' },
+  limit: 1e6, late: '', get call() { return settling() ? "WE'VE GOT A FULL SHIP AND THEY WANT A NEW SUN. SHE'LL FOLLOW YOU, SO YOU JUMP FIRST" : second() ? "MY SHIP, SO I'M IN CHARGE. ALL YOU'VE GOT TO DO IS SHOOT THE OTHERS" : "THERE'S FOUR HUNDRED OF US AND A GOAT. WE'RE READY WHEN YOU ARE. HEAD FOR THE RAILGUN" },
   find(f) { reset(); corvus.first = false; if (!settling()) return first(f); course(goal().star, goal().w); mark.copy(f.pos).setY(f.pos.y + 3000); return { name: 'UP', p: mark } },
   step(dt, t, f, on, left, alive) {
-    const m = quest.mark; m.small = false; if (corvus.first) { corvus.first = false; return { lost: 'THEY WERE DOWN BEFORE US. WE ARE COMING HOME' } } if (tell) { const s = tell; tell = ''; return { say: s } }
-    if (c.stage === 4) return haul.on ? undefined : { won: whole() > .97 ? 'NOT ONE LIGHT WENT OUT. I AM NOT CRYING. IT IS THE DUST' : whole() > .6 ? 'WE ARE DOWN. A BIT DARK IN THERE BUT EVERYONE IS WALKING' : 'WE ARE LATE AND WE ARE GRUMPY AND WE ARE HERE' }
+    const m = quest.mark; m.small = false; if (corvus.first) { corvus.first = false; return { lost: "CORVUS GOT THERE FIRST. WE'RE TURNING BACK" } } if (tell) { const s = tell; tell = ''; return { say: s } }
+    if (c.stage === 4) return haul.on ? undefined : { won: whole() > .97 ? "WE'RE DOWN! EVERYONE'S FINE! I'M NOT CRYING, SHUT UP" : whole() > .6 ? "WE'RE DOWN. THE LIGHTS ARE OUT IN A FEW PLACES BUT EVERYONE'S WALKING" : "IT TOOK US AGES AND EVERYONE'S IN A MOOD, BUT WE'RE HERE" }
     if (c.stage < 2 && settling()) { const { star, w } = goal(); if (!warp.to && !warp.stage && !there()) course(star, w); m.small = f.space; m.tag = 'UP'; mark.copy(f.pos).setY(f.pos.y + 3000); return } // from there the rings show the way
     if (c.stage < 2) { if (!world.i) toGun(f); return }
     m.tag = `HOMES ${Math.round(whole() * 100)}`; mark.copy(c.p).setY(c.p.y + 60)
@@ -147,7 +147,7 @@ export function stepConvoy(dt, f, alive) {
     for (const d of doors) if (d.on) { d.p.copy(d.o.position).applyQuaternion(mother.quaternion).add(mother.at); d.v.copy(c.v); if (d.hp <= 0) { take(d); d.o.visible = false; bang(d.p.clone(), 34, false); say('DOOR SHUT') } else left++; if (d.on && Math.random() < (1 - d.hp / d.full) * .4) fire(d.p.x, d.p.y, d.p.z, 4, 9, .8, 0) }
     if (left && (brood -= dt) <= 0) { const open = doors.filter(d => d.on), d = open[Math.floor(Math.random() * open.length)]; brood = 9 + 2 * (4 - left); launch(d.p, 3) }
     if (left && alive && f.pos.distanceTo(mother.at) < 900 && (M.gun = (M.gun ?? 2) - dt) <= 0) { M.gun = .5; const d = doors.find(d => d.on); foeShoot({ p: d.p, d: a.subVectors(f.pos, d.p).addScaledVector(f.vel, .5).normalize().clone() }) }
-    if (!left) { for (let i = 0; i < 7; i++) bang(a.set(R(40), R(20), R(300)).applyQuaternion(mother.quaternion).add(mother.at).clone(), 50, false); jolt(1); sfx.fanfare(); mother.visible = false; c.mother = null; for (const r of wing) if (r.on) { r.away = 99; (r.flee ??= V()).set(R(2), 1, R(2)).normalize() } tell = 'FOUR DOORS SHUT AND NO MORE HOUSE' }
+    if (!left) { for (let i = 0; i < 7; i++) bang(a.set(R(40), R(20), R(300)).applyQuaternion(mother.quaternion).add(mother.at).clone(), 50, false); jolt(1); sfx.fanfare(); mother.visible = false; c.mother = null; for (const r of wing) if (r.on) { r.away = 99; (r.flee ??= V()).set(R(2), 1, R(2)).normalize() } tell = "THAT'S ALL FOUR DOORS! IT'S BREAKING UP!" }
     if (alive && inside(f.pos)) hurt(200, f, mother.at)
   }
   if (c.u >= 1) { // down. What it went through is written down before anybody watches it land
@@ -155,7 +155,7 @@ export function stepConvoy(dt, f, alive) {
   }
 }
 // Beside them from here on, ship and escort going the same way
-function come(f) { c.stage = 2; c.t = 0; c.u = 0; c.trip = again() ? SHORT : TRIP; from.copy(f.pos).addScaledVector(f.vel, 1400 / Math.max(1, f.speed)); from.x += 220; from.y -= 120; trail(0, c.p); show.q.identity(); meteors.high = true; tell = `THERE IT IS. ${c.trip < TRIP ? 'HALF A MINUTE' : 'THREE MINUTES'} DOWN. STAY CLOSE`; for (let i = 0; i < 300; i++) steer(1 / 60) }
+function come(f) { c.stage = 2; c.t = 0; c.u = 0; c.trip = again() ? SHORT : TRIP; from.copy(f.pos).addScaledVector(f.vel, 1400 / Math.max(1, f.speed)); from.x += 220; from.y -= 120; trail(0, c.p); show.q.identity(); meteors.high = true; tell = `THERE IT IS! ${c.trip < TRIP ? 'HALF A MINUTE' : 'THREE MINUTES'} TO THE GROUND. STAY CLOSE, YEAH?`; for (let i = 0; i < 300; i++) steer(1 / 60) }
 const inside = p => { a.subVectors(p, mother.at).applyQuaternion((b.i ??= new THREE.Quaternion()).copy(mother.quaternion).invert()); return Math.abs(a.z) < 170 && Math.abs(a.x) < 24 && Math.abs(a.y) < 14 }
 const calmDown = () => { for (const r of wing) if (r.on) r.angry = 0 }
 function steer(dt) { trail(Math.min(1, c.u + .004), a); trail(Math.min(1, c.u), b); a.sub(b); if (a.lengthSq() < 1e-4) return; a.y *= .45; look.lookAt(O, a, UP); show.q.slerp((show.want ??= new THREE.Quaternion()).setFromRotationMatrix(look), 1 - Math.exp(-dt * .7)) } // nose a little down, not all the way

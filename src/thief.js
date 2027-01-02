@@ -15,7 +15,7 @@ function make() {
 }
 const listed = on => { const i = foes.indexOf(e); if (on && i < 0) foes.push(e); else if (!on && i >= 0) foes.splice(i, 1) }
 export const thief = {
-  limit: 130, get call() { return `SOMEONE STOLE MY JET. THEY ARE RUNNING THROUGH THE ${name}. SHOOT IT DOWN` }, late: 'THEY ARE OVER THE BORDER. SO MUCH FOR MY JET',
+  limit: 130, get call() { return `SOMEONE'S NICKED MY JET! THEY'RE GOING THROUGH THE ${name}. JUST SHOOT IT DOWN, I DON'T CARE` }, late: "THEY'RE OVER THE BORDER. THAT'S THAT, THEN",
   find(f) { // joins the nearest course with at least half of it still to go
     if (f.tank || f.spec.steady || f.landed) return
     let best = 4500; line = null
@@ -26,7 +26,7 @@ export const thief = {
     if (!on) return
     const d = e.p.distanceTo(f.pos)
     if (!running) { if (d > 1300) return; running = true; e.speed = 90; e.o.visible = true; line.getTangentAt(s / long, ahead); e.o.quaternion.setFromRotationMatrix(look.lookAt(O, ahead, UP)); listed(true); say('THERE IT GOES'); sfx.alarm() }
-    if (e.hp <= 0) { const p = e.p.clone(); bang(p, 34, false); scraps(p, e.v); hold(.08); hooks.feat('kill'); hooks.score?.('THIEF', 3, p); return { won: 'THAT WAS MY JET. WORTH IT. THANK YOU PILOT' } }
+    if (e.hp <= 0) { const p = e.p.clone(); bang(p, 34, false); scraps(p, e.v); hold(.08); hooks.feat('kill'); hooks.score?.('THIEF', 3, p); return { won: 'YES! OH. THAT WAS MY JET. NO, WORTH IT, THANK YOU' } }
     if (d > 4500) return { lost: this.late }
     e.speed += ((d < 220 ? 185 : d < 700 ? 150 : 105) * Math.min(1.1, Math.max(.5, f.spec.slow)) - e.speed) * Math.min(1, dt * .9) // never quite out of reach, never easy to sit behind
     if ((s += e.speed * dt) >= long) return { lost: this.late }

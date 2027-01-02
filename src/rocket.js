@@ -113,7 +113,7 @@ export function arrive() { // whatever was going on is over: the sky is as it is
 }
 arrive()
 const OVER = { raise: () => career.data.up < 2 ? 'OUR FIRST STATION' : career.data.up < 6 ? `HALO, PART ${career.data.up - 1} OF 5` : 'HALO IS FINISHED', sat: () => 'SATELLITE IN ORBIT', piece: () => `${piece.k.toUpperCase()} IS UP`, station: () => `STATION ${saved.parts} IN ORBIT` }
-const finish = () => { const { n } = raise, s = n > 13 ? n > 14 ? 'THEY ARE HOME' : 'THE COLONY SHIP IS READY' : n > 6 ? n > 12 ? 'THE RAILGUN WORKS' : `MOON BASE, LOAD ${n - 6} OF 6` : OVER[haul.what](); arrive(); say(s); if (n === 12) { luna.assemble(6); startWalk(haul.f) } }
+const finish = () => { const { n } = raise, s = n > 13 ? n > 14 ? "THEY'RE HOME" : 'THE COLONY SHIP IS READY' : n > 6 ? n > 12 ? 'THE RAILGUN WORKS' : `MOON BASE, LOAD ${n - 6} OF 6` : OVER[haul.what](); arrive(); say(s); if (n === 12) { luna.assemble(6); startWalk(haul.f) } }
 // Load n has been let go over the moon. n 7: the last cable is in, so the lights come on
 export function dig(n, f) { if (n === 7) { career.data.moon = 6; write() } arrive(); Object.assign(haul, { t: 0, on: 1e-3, what: 'raise', f }); asked = -9; startRaise(6 + n) }
 export function land(f, hurt) { arrive(); Object.assign(haul, { t: 0, on: 1e-3, what: 'raise', f }); asked = -9; startRaise(15, hurt) } // the colony ship comes down, see convoy.js

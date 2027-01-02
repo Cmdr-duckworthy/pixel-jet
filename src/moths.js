@@ -43,12 +43,12 @@ export function calm() { for (const e of [...flock, queen]) drop(e); if (m.dark)
 function begin(at = yard.at) { // also for the tests
   const n = min(3, mine().moth), p = siteOf(at); Object.assign(m, { on: true, at, t: 0, lost: 0, lure: 0 }); m.mark.p.copy(p); scent = 0
   ;[...flock.slice(0, COUNT[n]), ...n === 3 ? [queen] : []].forEach((e, i) => { const big = e === queen, A = random() * 6.28, d = big ? 5200 : 1500 + i * 260; Object.assign(e, { hp: e.full, last: e.full, eat: 0, angry: 0, to: -1, gun: 0, by: null }); e.p.set(cos(A) * d, 500 + rnd(500), sin(A) * d).add(p); e.v.set(0, 0, 0); e.o.visible = true; foes.push(e) })
-  say(n === 3 ? 'SOMETHING VERY BIG IS NEAR YOUR STATION' : n ? 'THEY ARE BACK AT YOUR STATION' : 'SOMETHING IS ON YOUR STATION'); sfx.alarm()
+  say(n === 3 ? 'SOMETHING VERY BIG IS NEAR YOUR STATION' : n ? "THEY'RE BACK AT YOUR STATION" : 'SOMETHING IS ON YOUR STATION'); sfx.alarm()
 }
 function over(how) { // 'won', 'led', 'fed'
   const c = mine(), big = c.moth > 2; calm(); rest(); if (big && how !== 'won') m.wait *= .5; else c.moth = min(3, c.moth + 1)
   if (big && how === 'won') { c.end = 1; m.wait = 1e9; visitors.wait = 40 } keep()
-  if (how === 'won') { sfx.fanfare(true); say(big ? 'THE QUEEN IS GONE' : 'YOUR STATION IS SAFE') } else say(how === 'led' ? big ? 'SHE LOST YOU IN THE DARK. SHE IS STILL HUNGRY' : 'THEY LOST YOU IN THE DARK' : 'THEY HAVE EATEN, AND LEFT')
+  if (how === 'won') { sfx.fanfare(true); say(big ? 'THE QUEEN IS GONE' : 'YOUR STATION IS SAFE') } else say(how === 'led' ? big ? "SHE LOST YOU IN THE DARK. SHE'S STILL HUNGRY" : 'THEY LOST YOU IN THE DARK' : 'THEY HAVE EATEN, AND LEFT')
 }
 function bite(at, k) { // module k goes dark until it is mended
   const l = [...yards()[at] ?? []], o = l[k] === undefined ? null : read(l[k]); if (!o || o.state !== 1) return; l[k] += 3456; setYard(at, l); m.lost++
@@ -95,7 +95,7 @@ function jumped(id) {
 function ending(dt, f) { // she comes out of the dark, crosses in front of you, and opens her wings to the red sun
   if (m.finale < .02) { a.set(0, 0, -1).applyQuaternion(f.q); queen.p.copy(f.pos).addScaledVector(a, 900).add(b.set(-900, -200, 0)); m.dir = a.clone().add(b.set(.5, .16, 0)).normalize(); say('SHE FOLLOWED YOU') }
   m.finale += dt; queen.v.copy(m.dir).multiplyScalar(150 + m.finale * 40); queen.p.addScaledVector(queen.v, dt).addScaledVector(f.vel, dt * max(0, 1 - m.finale / 14)); look.lookAt(O, m.dir, UP); queen.o.quaternion.setFromRotationMatrix(look); queen.eat = min(15, m.finale); queen.t += dt
-  if (m.finale > 7 && !m.told) { m.told = true; say('A FIRE THAT LASTS FOR EVER') } if (m.finale > 16) { m.finale = 0; m.told = false; calm(); m.wait = 1e9; const c = mine(); c.end = 2; visitors.wait = 40; keep(); sfx.fanfare(true); say('SHE WILL NOT BE BACK') }
+  if (m.finale > 7 && !m.told) { m.told = true; say('A FIRE THAT LASTS FOR EVER') } if (m.finale > 16) { m.finale = 0; m.told = false; calm(); m.wait = 1e9; const c = mine(); c.end = 2; visitors.wait = 40; keep(); sfx.fanfare(true); say("SHE WON'T BE BACK") }
 }
 export function drawMoths() {
   for (const e of [...flock, queen]) if (e.o.visible) {

@@ -15,10 +15,10 @@ const past = () => saved.rival ??= { met: 0, won: 0, lost: 0, last: '' } // won 
 let ace = null, flares = 0, gap = 0, due = 0, begun = false
 const wait = first => { due = (first ? 240 : 540) + Math.random() * 300 }
 wait(true)
-const greet = r => !r.met ? 'I AM KESTREL. THEY SAY YOU ARE GOOD. PROVE IT' : r.last === 'lost' ? 'KESTREL HERE. BACK FOR MORE? I KEPT YOUR TAIL FIN' : r.last === 'draw' ? 'WE NEVER FINISHED. FULL TANKS THIS TIME' : ['', 'YOU GOT LUCKY. I GOT A NEW ENGINE', 'TWICE IS NOT LUCK. SO I PRACTISED', 'THREE TIMES. I HAVE STOPPED SLEEPING'][r.won] ?? `THAT MAKES ${r.won}. I REBUILT THE WHOLE JET FOR YOU`
+const greet = r => !r.met ? "SO YOU'RE THE ONE EVERYONE KEEPS GOING ON ABOUT. I'M KESTREL. LET'S SEE IT THEN" : r.last === 'lost' ? "BACK FOR MORE? I'VE STILL GOT A BIT OF YOUR TAIL FIN" : r.last === 'draw' ? "WE NEVER FINISHED THAT. I'VE GOT FULL TANKS THIS TIME" : ['', "YOU GOT LUCKY LAST TIME. I'VE PUT A NEW ENGINE IN", "OKAY, TWICE ISN'T LUCK. I'VE BEEN PRACTISING THOUGH", "THAT'S THREE. I'M NOT SLEEPING GREAT, IF I'M HONEST"][r.won] ?? `YOU'RE ${r.won} UP ON ME NOW. I REBUILT THE WHOLE JET FOR THIS`
 
 export const duel = {
-  limit: 240, get call() { return greet(past()) }, get late() { this.end('draw'); return 'OUT OF FUEL. WE FINISH THIS ANOTHER DAY' },
+  limit: 240, get call() { return greet(past()) }, get late() { this.end('draw'); return "I'M OUT OF FUEL. THIS ISN'T OVER" },
   // Counts down in free flight only. True once it is time for another visit
   ripe: dt => (due -= dt) <= 0, get due() { return due }, set due(s) { due = s },
   find(f) {
@@ -29,14 +29,14 @@ export const duel = {
   },
   step(dt, t, f, on, left, alive) {
     const e = ace
-    if (!e.o.visible && e.hp > 0) { this.end('draw'); return { lost: 'YOU RAN. SO DID I. SAY NOTHING' } }
+    if (!e.o.visible && e.hp > 0) { this.end('draw'); return { lost: "WHERE'D YOU GO? FINE, WE'LL CALL IT A DRAW" } }
     if (!on) { // off the right wing, a little ahead, close enough to see them look across
       side.set(-f.vel.z, 0, f.vel.x).normalize(); spot.copy(f.pos).addScaledVector(side, 24).addScaledVector(f.vel, .09); spot.y = Math.max(spot.y + 3, surface(spot.x, spot.z) + 20)
       const was = side.copy(e.p); e.p.addScaledVector(f.vel, dt).lerp(spot, 1 - Math.exp(-1.8 * dt)); e.v.subVectors(e.p, was).divideScalar(dt); e.d.copy(e.v).normalize(); e.o.position.copy(e.p); e.o.quaternion.slerp(f.q, .08); return e.hp < e.full && { go: true } // shooting first is an answer too
     }
     if (!begun) { begun = true; past().met++; save(); e.wing = false; e.up.set(0, 1, 0); e.away = 3.5; side.crossVectors(e.d, up).normalize(); e.out.copy(e.d).add(side).setY(.5); e.next = 6; sfx.alarm() } // breaks away first, so nobody starts with the other in their sights
-    if (e.hp <= 0) { this.end('won'); pilot.p.copy(e.p); pilot.v.copy(e.v).multiplyScalar(.4).setY(28); pilot.t = 14; return { won: 'OUCH. NICE SHOT. I WILL BE BACK' } }
-    if (!alive) { this.end('lost'); return { lost: 'TOO SLOW. CALL ME WHEN YOU HAVE PRACTISED' } }
+    if (e.hp <= 0) { this.end('won'); pilot.p.copy(e.p); pilot.v.copy(e.v).multiplyScalar(.4).setY(28); pilot.t = 14; return { won: "OW! OKAY, GOOD SHOT. I'LL BE BACK" } }
+    if (!alive) { this.end('lost'); return { lost: 'TOO SLOW! GO AND PRACTISE, THEN CALL ME' } }
     if ((gap -= dt) <= 0 && e.chased > 0 && flares) { flares--; gap = 5; decoy({ pos: e.p, vel: e.v, q: e.o.quaternion, tank: false }, e) } // the same chaff the player has
   },
   end(how) { const r = past(); r.last = how; if (how !== 'draw') r[how]++; save() },

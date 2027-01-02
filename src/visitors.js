@@ -118,9 +118,9 @@ export function meet() {
   const m = mine(), want = m.gave % 3, talk = talkAbout(m.m, m.w, w => { m.w |= 1 << w }), end = then => { m.m = min(9999, m.m + 1); keep(); then?.(); away() }
   converse(() => talk() ?? look(want, has(want), give => {
     if (!give) return thanks('THEY WILL BE BACK', () => end())
-    if (m.end && !(free() ? saved.tally?.oldG : career.data.own.includes(32))) { if (!free()) career.data.own.push(32); feat('oldG'); keep(); sfx.fanfare(true); return thanks('A SHIP NO BIGGER THAN A LEAF. IT UNFOLDS WHEN YOU LOOK AT IT', () => end()) }
+    if (m.end && !(free() ? saved.tally?.oldG : career.data.own.includes(32))) { if (!free()) career.data.own.push(32); feat('oldG'); keep(); sfx.fanfare(true); return thanks('THEY HAND YOU A TINY SHIP, ABOUT THE SIZE OF A LEAF. IT STARTS TO UNFOLD', () => end()) }
     const first = !m.gave, map = m.gave % 2; m.gave = min(9999, m.gave + 1); m.parts = min(999, m.parts + 1); if (map) m.to = far(); if (first) feat('guest'); keep(); sfx.fanfare()
-    return thanks(first ? 'A SMALL WARM STONE. IT HUMS. AND A POT OF PAINT THAT WILL NOT DECIDE' : map && m.to ? `ANOTHER WARM STONE. AND THEY DRAW YOU A STAR. ${star(m.to).name}` : 'ANOTHER WARM STONE. THIS ONE HUMS HIGHER', () => end())
+    return thanks(first ? 'THEY GIVE YOU A WARM LITTLE STONE THAT HUMS, AND A POT OF PAINT THAT KEEPS CHANGING COLOUR' : map && m.to ? `THEY GIVE YOU ANOTHER STONE AND DRAW YOU A STAR. ${star(m.to).name}` : 'ANOTHER WARM STONE. THIS ONE HUMS HIGHER', () => end())
   }), () => { if (v.what === 'land' && !v.leave) { keep(); away() } })
 }
 

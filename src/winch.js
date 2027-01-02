@@ -57,7 +57,7 @@ const danger = f => flat(f.pos, site) < (kind === 'flood' || kind === 'ruins' ? 
 
 function run(dt, t, f, on, alive) {
   tick++; const w = winch, near = flat(f.pos, site) < 900; let say = '', lost = false, n = 0
-  if (on && !alive) for (const p of who) if (p.state === 'hook' || p.state === 'in') { p.state = 'wait'; p.p.copy(p.at); say = 'WE JUMPED CLEAR. WE ARE BACK WHERE WE WERE' }
+  if (on && !alive) for (const p of who) if (p.state === 'hook' || p.state === 'in') { p.state = 'wait'; p.p.copy(p.at); say = "WE JUMPED! WE'RE ALRIGHT, WE'RE BACK WHERE WE STARTED" }
   for (const p of who) {
     if (p.state === 'wait') {
       if (near && kind !== 'overboard' && chunks.has(Math.floor(p.p.x / SIZE) + ',' + Math.floor(p.p.z / SIZE))) { // a roof that has not been loaded yet is not gone
@@ -75,17 +75,17 @@ function run(dt, t, f, on, alive) {
     if (p.state !== 'in' && p.gone < 5 && n < 6) put(crowd, n++, p.p.x, p.p.y, p.p.z, (p.a ?? 0) + (p.state === 'wait' ? Math.sin(t * 3 + p.id) * .5 : 0), 1, p.state === 'hook' ? 0 : Math.sin(t * 7 + p.id) * .12)
   }
   crowd.count = n; crowd.visible = n > 0; crowd.instanceMatrix.needsUpdate = true
-  if (lost) return { lost: kind === 'flood' || kind === 'ruins' ? 'THE HOUSE IS GONE. THEY FELL IN' : 'THE ROOF IS GONE. THEY HAD NOWHERE TO GO' }
+  if (lost) return { lost: kind === 'flood' || kind === 'ruins' ? 'THE HOUSE CAME DOWN. THEY WERE STILL ON IT' : "THE ROOF'S GONE. THEY COULDN'T GET OFF" }
   if (on && f.landed && alive && aboard() && !danger(f) && (wait -= dt) <= 0) { const p = who.find(p => p.state === 'in'); wait = .6; p.state = 'out'; p.a = (f.heading ?? 0) + Math.PI / 2 + R(1); p.p.copy(f.pos); p.p.x += Math.sin(p.a) * 3; p.p.z -= Math.cos(p.a) * 3; p.p.y -= f.spec.stand; sfx.combo(4 - aboard(), 1); hooks.score?.('DIVE', 800, { name: 'RESCUED' }) }
-  if (on && !need() && who[0].gone > .8) return { won: { tower: 'WE CAN BREATHE AGAIN. THANK YOU PILOT', flood: 'DRY FEET. THANK YOU PILOT', overboard: 'I AM NEVER GOING NEAR A BOAT AGAIN', ruins: 'WE WILL BUILD IT AGAIN. FURTHER AWAY' }[kind] }
-  const full = aboard() && !who.some(p => p.state === 'wait' || p.state === 'hook'); if (full) { const s = strip(f.pos.x, f.pos.z); mark.set(s.x, height(s.x, s.z) + 30, s.z); if (!told) { told = true; say = 'THAT IS ALL OF US. SET US DOWN ANYWHERE SAFE' } } else if (!on || !told) mark.copy(site)
+  if (on && !need() && who[0].gone > .8) return { won: { tower: 'OH, FRESH AIR. THANK YOU. THANK YOU', flood: "I'VE NEVER BEEN SO HAPPY TO SEE DRY GROUND. THANK YOU", overboard: "I'M NEVER GETTING ON A BOAT AGAIN. NEVER", ruins: "WE'RE ALL HERE. WE'RE ALL OKAY. THANK YOU" }[kind] }
+  const full = aboard() && !who.some(p => p.state === 'wait' || p.state === 'hook'); if (full) { const s = strip(f.pos.x, f.pos.z); mark.set(s.x, height(s.x, s.z) + 30, s.z); if (!told) { told = true; say = "THAT'S EVERYONE! PUT US DOWN ANYWHERE SAFE" } } else if (!on || !told) mark.copy(site)
   return { count: need(), say, tag: full ? 'AIRSTRIP' : '' }
 }
 const stop = () => { crowd.visible = false; who = []; winch.load = null; winch.on = false; if (water) water.visible = false; if (boat) boat.visible = false; return [] }
 const some = () => 3 + Math.floor(Math.random() * 3)
 
 export const rooftop = {
-  limit: 300, call: 'THE STAIRS ARE ON FIRE. WE ARE ON THE ROOF. SEND A HELICOPTER', late: 'THE FIRE BRIGADE GOT US. NEXT TIME BE QUICKER',
+  limit: 300, call: "THE STAIRS ARE ON FIRE, WE'RE STUCK ON THE ROOF! CAN YOU SEND A HELICOPTER?", late: 'THE FIRE BRIGADE GOT US DOWN. IT WAS REALLY CLOSE',
   find(f) {
     const list = []; for (const c of chunks.values()) for (const b of c.buildings) if (b.ny > 3 && b.alive === b.nx * b.nz * b.ny && b.nx * b.nz > 1) { const d = flat(f.pos, b); if (d > 250 && d < 1900) list.push(b) }
     if (!list.length) return
@@ -109,7 +109,7 @@ function pool() {
   p.needsUpdate = c.needsUpdate = true; water.geometry.computeVertexNormals(); water.position.set(site.x, 0, site.z); water.visible = true
 }
 export const flood = {
-  limit: 300, call: 'THE RIVER IS IN THE HOUSES. WE CLIMBED ON THE ROOFS', late: 'THE BOATS GOT HERE FIRST. BUT THANK YOU',
+  limit: 300, call: "THE RIVER'S COME RIGHT UP! WE'RE ALL ON THE ROOFS, PLEASE HURRY!", late: 'A BOAT GOT TO US FIRST. THANKS FOR COMING OUT THOUGH',
   find(f) {
     const cx = Math.floor(f.pos.x / SIZE), cz = Math.floor(f.pos.z / SIZE), list = []
     for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const h = hamlet(cx + i, cz + j); if (!h || h.houses.length < 5 || edits.get(h.k)?.blocks.size) continue; const d = flat(f.pos, h), y = h.houses.map(b => height(b.x + 7, b.z + 7)); if (d > 500 && d < 2400 && Math.min(...y) > 7 && Math.max(...y) - Math.min(...y) < 9) list.push(h) }
@@ -121,7 +121,7 @@ export const flood = {
 }
 // After a disaster, see disaster.js: on whatever roofs are left, or between the rubble. place: the town, wet: the sea is still in it
 export const ruins = {
-  limit: 420, place: null, call: 'EVERYTHING FELL DOWN. SOME OF US ARE STILL IN THE MIDDLE OF IT', late: 'WE WALKED OUT. IT TOOK ALL DAY',
+  limit: 420, place: null, call: "THERE'S BEEN AN EARTHQUAKE, EVERYTHING'S COME DOWN. SOME OF US ARE STILL STUCK IN HERE", late: 'WE GOT OURSELVES OUT IN THE END. IT TOOK ALL DAY',
   find() {
     const h = ruins.place; if (!h) return; kind = 'ruins'; site.set(h.x, height(h.x, h.z) + 14, h.z)
     people([...h.houses].sort(() => Math.random() - .5).slice(0, some()).map(b => { const x = b.x + 7 + R(4), z = b.z + 7 + R(4); return V(x, topOf(x, z, height(x, z) + 14), z) })); if (water) water.visible = false; mark.copy(site); return { name: h.name, p: mark }
@@ -134,7 +134,7 @@ export const ruins = {
   }, stop,
 }
 export const overboard = {
-  limit: 300, call: 'WE HIT A ROCK. THE BOAT IS GOING DOWN AND SO ARE WE', late: 'A FISHERMAN PICKED US UP. IT IS VERY COLD',
+  limit: 300, call: "WE'VE HIT A ROCK AND WE'RE SINKING! SEND SOMEONE, PLEASE!", late: "A FISHERMAN'S PICKED US UP. WE'RE FREEZING BUT WE'RE OKAY",
   find(f) {
     for (let i = 0; i < 60; i++) {
       const a = Math.random() * 6.3, d = 600 + Math.random() * 1500, x = f.pos.x + Math.sin(a) * d, z = f.pos.z - Math.cos(a) * d

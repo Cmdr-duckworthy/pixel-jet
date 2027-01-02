@@ -62,23 +62,23 @@ export const lastcar = {
   },
   drive(dt, f, alive) { // it turns towards the player like something that weighs a million tonnes, and sometimes it floors it
     if (t0 < 3) return; const far = hypot(P.x - MID.x, P.z - MID.z) > 1300, x = far ? MID.x : f.pos.x, z = far ? MID.z : f.pos.z; let turn = atan2(x - P.x, -(z - P.z)) - body.a; turn = atan2(sin(turn), cos(turn)); const w = max(-1, min(1, turn)) * (body.dash > 0 || inside ? .02 : .13); body.a += w * dt; body.bank += (-w * 1.8 - body.bank) * dt
-    if (!g.home && !inside && alive && t0 > 16 && body.dash <= 0) { if ((body.rev += dt) > 17 - round && body.rev < 90 && Math.abs(turn) < .5) { body.rev = 99; body.dash = -2.2; say('IT IS REVVING'); sfx.horn(P); sfx.creak(1) } }
+    if (!g.home && !inside && alive && t0 > 16 && body.dash <= 0) { if ((body.rev += dt) > 17 - round && body.rev < 90 && Math.abs(turn) < .5) { body.rev = 99; body.dash = -2.2; say("IT'S REVVING"); sfx.horn(P); sfx.creak(1) } }
     if (body.rev === 99) { const was = body.dash; body.dash += dt; if (was < 0 && body.dash >= 0) { sfx.sonic(); sfx.thunder(P); jolt(1.3); white = .35 } if (body.dash < 0 && tick % 3 === 0) for (const s of [-1, 1]) { world(b, a.set(s * .7, -.3, 3.9).multiplyScalar(BIG)); fire(b.x + R(30), b.y + R(30), b.z + R(30), 40, 30, .8) } if (body.dash > 2.3) { body.dash = body.rev = 0 } }
     const go = body.dash > 0 ? 400 : inside ? 20 : 46; body.v += (go - body.v) * dt * (body.dash > 0 ? 3 : .9); body.pitch += ((body.dash > 0 ? .05 : body.dash < 0 ? -.05 : 0) + (inside ? sin(t0 * 1.7) * .02 : 0) - body.pitch) * dt * 2
     body.vel.set(sin(body.a) * body.v, (HIGH - round * 25 + sin(t0 * .4) * 16 - P.y) * .4, -cos(body.a) * body.v); P.addScaledVector(body.vel, dt); body.q.setFromEuler(E.set(body.pitch, -body.a, body.bank))
     if (tick % 4 === 0) for (const s of [-1, 1]) { world(b, a.set(s * 1.7, 0, 2.05).multiplyScalar(BIG)); b.y = max(0, surface(b.x, b.z)) + 2; fire(b.x + R(12), b.y, b.z + R(12), 16, 16, 1.6); if (body.dash > 0) { bang(b.clone(), 40, false); if (tick % 12 === 0) thud(b, 6, f.pos) } } // two lines of fire on the ground below, as ever
   },
   ghosts(dt, f, alive) {
-    if (!g.on) { if (inside || !alive || (g.wait -= dt) > 0) return; Object.assign(g, { on: true, home: false, t: 0, path: flights(round) }); b.subVectors(f.pos, P).normalize(); g.a = atan2(b.x, -b.z); const l = local(c, f.pos).divide(AX).length(); g.from.copy(P).addScaledVector(f.pos.clone().sub(P), 1.12 / l); g.p.copy(g.from); g.v.copy(b).multiplyScalar(90); let long = 0; for (let i = 1; i < PIECE; i++) long += hypot(...g.path[i].map((v, k) => v - g.path[i - 1][k])); g.s = min(1.6, 130 * PIECE * EVERY / max(200, long)); flash(g.from); sfx.whoosh(); say(['THAT IS YOU, BEATING THE TRAIN', 'YOU, BEATING THE FLOCK', 'YOU, BEATING THE FLEET', 'YOU, BEATING THE DRAIN', 'YOU, BEATING THE MOON'][round]); if (!round && !tries) said = 'STAY BEHIND YOURSELF. IT IS GOING HOME IN A MOMENT, AND THE SHIELD LETS IT IN'; return }
+    if (!g.on) { if (inside || !alive || (g.wait -= dt) > 0) return; Object.assign(g, { on: true, home: false, t: 0, path: flights(round) }); b.subVectors(f.pos, P).normalize(); g.a = atan2(b.x, -b.z); const l = local(c, f.pos).divide(AX).length(); g.from.copy(P).addScaledVector(f.pos.clone().sub(P), 1.12 / l); g.p.copy(g.from); g.v.copy(b).multiplyScalar(90); let long = 0; for (let i = 1; i < PIECE; i++) long += hypot(...g.path[i].map((v, k) => v - g.path[i - 1][k])); g.s = min(1.6, 130 * PIECE * EVERY / max(200, long)); flash(g.from); sfx.whoosh(); say(["THAT'S YOU, BEATING THE TRAIN", 'YOU, BEATING THE FLOCK', 'YOU, BEATING THE FLEET', 'YOU, BEATING THE DRAIN', 'YOU, BEATING THE MOON'][round]); if (!round && !tries) said = "STAY BEHIND YOURSELF. IT'S ABOUT TO HEAD HOME, AND THE SHIELD WILL LET IT IN"; return }
     g.t += dt; const i = g.t / EVERY | 0
     if (!g.home) {
-      if (i >= PIECE - 1) { g.home = true; g.t = 0; say('IT IS GOING HOME. GET BEHIND IT'); sfx.gate?.(2) } else {
+      if (i >= PIECE - 1) { g.home = true; g.t = 0; say("IT'S GOING HOME. GET IN BEHIND IT!"); sfx.gate?.(2) } else {
         const p = g.path[i], q = g.path[i + 1], u = g.t / EVERY - i, k = cos(g.a), n = sin(g.a), at = j => (p[j] + (q[j] - p[j]) * u) * g.s, x = at(0), z = at(2); b.set(g.from.x + x * k - z * n, g.from.y + at(1), g.from.z + x * n + z * k); b.y = min(1400, max(b.y, max(0, surface(b.x, b.z)) + 45)); if (depth(b) < 1.08) { local(a, b).divide(AX).normalize().multiplyScalar(1.1).multiply(AX); world(b, a) }
         c.subVectors(b, g.p).divideScalar(dt).clampLength(20, 230); g.v.lerp(c, .12); if (alive) guns(own, dt, f, [g.p], 1.6) }
     } else { // straight for its own piece, with the weave it flew with
       world(b, PIECES[round]); c.subVectors(b, g.p); const d = c.length(), w = min(1, d / 900) * 34, near = f.pos.distanceTo(g.p) > 420 ? .72 : 1; c.multiplyScalar(118 * near / d); c.y += sin(t0 * 1.7) * w; c.x += cos(t0 * 1.3) * w; g.v.lerp(c.add(body.vel), dt * 1.6)
       const was = depth(g.p); a.copy(g.p).addScaledVector(g.v, dt); if (was > 1 && depth(a.copy(g.p).addScaledVector(g.v, dt)) <= 1) { hole.t = 0; local(hole.p, g.p); flash(g.p); sfx.beam?.(g.p) }
-      if (d < 60 || depth(g.p) < .6) { g.on = false; g.wait = inside ? 2 : 5; if (!inside && alive) { tries++; said = tries > 1 ? 'CLOSER. RIGHT ON ITS TAIL' : 'YOU MISSED YOURSELF. ANOTHER ONE IS COMING' } }
+      if (d < 60 || depth(g.p) < .6) { g.on = false; g.wait = inside ? 2 : 5; if (!inside && alive) { tries++; said = tries > 1 ? 'CLOSER. RIGHT ON ITS TAIL' : "YOU MISSED IT. DON'T WORRY, THERE'S ANOTHER ONE COMING" } }
     }
     g.p.addScaledVector(g.v, dt); M.lookAt(O, a.copy(g.v), UP); g.q.slerp(Q.setFromRotationMatrix(M), dt * 5); if (tick % 2) for (const s of [-1, 1]) { b.set(s * 4, -1, 9).applyQuaternion(g.q).add(g.p); spark(b.x, b.y, b.z, 0, 0, 0, { size: 3.4, life: 1.6, color: s > 0 ? 0xf0e953 : 0xf6c985, spin: 0 }) }
   },
@@ -88,15 +88,15 @@ export const lastcar = {
     if (inside) {
       inside += dt; if (d > .96) { a.normalize().multiplyScalar(.95).multiply(AX); world(b, a); c.subVectors(b, f.pos).normalize(); f.pos.copy(b); const k = f.vel.dot(c); if (k < 0) f.vel.addScaledVector(c, -k * 1.4); if (tick % 14 === 0) { flash(f.pos); sfx.clunk() } }
       local(a, f.pos); const X = 1.45 * BIG, Y = 1.05 * BIG, Z = 3.6 * BIG; if (Math.abs(a.x) < X && a.y > -.6 * BIG && a.y < (Math.abs(a.z) > 1.4 * BIG ? .5 : 1.2) * BIG && Math.abs(a.z) < Z) { const s = a.x < 0 ? -1 : 1; if (a.y > .3 * BIG) a.y = (Math.abs(a.z) > 1.4 * BIG ? .52 : 1.22) * BIG; else a.x = s * X; world(b, a); f.vel.addScaledVector(c.subVectors(b, f.pos), 2); f.pos.copy(b); ram(f, b.clone().addScaledVector(c, -3), 8, 0, 0, 0) }
-      if (inside > LIMIT) { this.out(f, 90); say('IT SHOOK YOU OUT'); said = 'SAME AGAIN. THE PIECE IS STILL CRACKED' }
+      if (inside > LIMIT) { this.out(f, 90); say('IT SHOOK YOU OUT'); said = 'GO AGAIN, THAT PIECE IS STILL CRACKED' }
     } else if (d < 1) {
-      world(b, hole.p); if (hole.t < 3.2 && b.distanceTo(f.pos) < 170) { inside = .01; core.name = ['THE VENT', 'THE CABLES', 'THE NOSE', 'THE WHEEL', 'THE REACTOR'][round]; flash(f.pos); hold(.12); white = .5; jolt(.8); sfx.fanfare(); say('YOU ARE IN'); if (!round) said = 'ONE PIECE GLOWS. TAKE IT OFF'; return }
+      world(b, hole.p); if (hole.t < 3.2 && b.distanceTo(f.pos) < 170) { inside = .01; core.name = ['THE VENT', 'THE CABLES', 'THE NOSE', 'THE WHEEL', 'THE REACTOR'][round]; flash(f.pos); hold(.12); white = .5; jolt(.8); sfx.fanfare(); say("YOU'RE IN"); if (!round) said = "SEE THE PIECE THAT'S GLOWING? SHOOT IT OFF"; return }
       a.normalize().multiplyScalar(1.02).multiply(AX); world(b, a); c.subVectors(b, P).divide(AX).divide(AX).normalize(); f.pos.copy(b); const k = f.vel.dot(c) - body.vel.dot(c); if (k < 0) f.vel.addScaledVector(c, -k * 1.7); flash(b); ram(f, b.clone().addScaledVector(c, -8), body.dash > 0 ? 200 : 30, c.x * 40, c.z * 40, c.y * 40)
     }
   },
   now() { // the step that is on, for the HUD: see xtreme.task
     const o = { n: round, of: 5 }; if (inside) return { ...o, goal: 'SHOOT ' + core.name, p: core.p, tag: core.name.slice(4), bar: 1 - inside / LIMIT, hot: true }
-    if (hole.t < 3.2) return { ...o, goal: 'THROUGH THE HOLE, NOW', p: world(gap, hole.p), tag: 'HOLE', bar: 1 - hole.t / 3.2, hot: true }
+    if (hole.t < 3.2) return { ...o, goal: 'NOW! THROUGH THE HOLE!', p: world(gap, hole.p), tag: 'HOLE', bar: 1 - hole.t / 3.2, hot: true }
     if (body.rev === 99) return { ...o, goal: 'GET OUT OF ITS WAY', p: g.on ? g.p : null, tag: 'YOU', hot: true }
     if (g.on) return { ...o, goal: g.home ? 'FOLLOW YOURSELF INSIDE' : 'GET BEHIND YOURSELF', p: g.p, tag: 'YOU', hot: g.home }
     return { ...o, goal: 'WAIT FOR YOURSELF', bar: 1 - min(1, g.wait / 9) }
@@ -104,7 +104,7 @@ export const lastcar = {
   out(f, v) { inside = 0; list(core, false); local(a, f.pos).divide(AX).normalize().multiplyScalar(1.06).multiply(AX); world(b, a); c.subVectors(b, P).normalize(); f.pos.copy(b); f.vel.copy(body.vel).addScaledVector(c, v); g.on = false; g.wait = 5; flash(b); jolt(1.2); sfx.sonic() },
   broke(f) {
     const p = core.p.clone(); hold(.2); explode(p, 118, true, true); for (let i = 0; i < 6; i++) bang(p.clone().add(a.set(R(130), R(90), R(130))), 70, false); sfx.thunder(p); sfx.horn(P); player.hp = min(100, player.hp + 45); body.bank += R(.16); body.pitch -= .06; round++; tries = 0; core.hp = core.full = 150 + round * 30; body.rev = 0
-    this.out(f, 160); if (round > 4) { round = 4; over = .01; say('THE SHIELD IS DOWN'); said = null; return } say(`${5 - round} PIECES LEFT`); said = [, 'YOU FELT THAT TOO, DID YOU NOT', 'EVERY PIECE YOU TAKE IS ONE I HAD TO CARRY', 'IT IS GETTING ANGRY. I REMEMBER BEING THAT ANGRY', 'ONE LEFT. THEN I CAN STOP TALKING'][round]
+    this.out(f, 160); if (round > 4) { round = 4; over = .01; say('THE SHIELD IS DOWN'); said = null; return } say(`${5 - round} PIECES LEFT`); said = [, "YOU FELT THAT AS WELL, DIDN'T YOU?", 'I REMEMBER BOLTING THAT BIT ON. TOOK ME A WHOLE WEEKEND', "IT'S GETTING ANGRY NOW. YEAH, I REMEMBER THIS PART", "ONE MORE. COME ON, ONE MORE AND WE'RE DONE"][round]
   },
   end(dt, f, alive) { // it folds up into the car the player is sitting in
     const was = over; over += dt; list(core, false); P.addScaledVector(body.vel, dt); body.vel.multiplyScalar(1 - dt); if (over < 3.6) { body.bank += dt * .03; body.pitch += dt * .02; P.y -= dt * 14 * over; if (tick % 9 === 0) { bang(world(V(), a.set(R(1.3), R(.7), R(3.3)).multiplyScalar(BIG)), 80, false); jolt(.6) } if (tick % 7 === 0) flash(world(V(), a.set(R(1), R(1), R(1)).normalize().multiply(AX))) }

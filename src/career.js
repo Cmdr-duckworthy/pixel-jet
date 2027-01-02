@@ -9,45 +9,45 @@ import { KINDS, PLACES, TOP, build, balance, save } from './modules.js'
 
 // The planes for sale, cheapest work first. says and mood: what Otis thinks of them. rate: what a flight in one usually brings in. extra: not on the way to anywhere, only nice to have
 export const PLANES = [
-  { ride: 7, name: 'Ag Cat', job: 'Crop dusting', cost: 0, rate: 500, says: 'SHE IS OLD. SHE IS SLOW. SHE HAS NEVER LET ANYONE DOWN.', mood: 'calm' },
-  { ride: 16, name: 'Beaver', job: 'Islands, ships', cost: 2500, rate: 650, extra: true, says: 'SHE LANDS ON WATER. NOT IN IT. KNOW THE DIFFERENCE.', mood: 'smug' },
-  { ride: 8, name: 'P-51D', job: 'Racing, fast mail', cost: 4000, rate: 1000, says: 'NOW THAT IS AN ENGINE. BRING HER BACK IN ONE PIECE.', mood: 'happy' },
-  { ride: 12, name: 'Jayhawk', job: 'Rescues', cost: 12000, rate: 2500, says: 'HOVERING IS JUST FALLING VERY CAREFULLY.', mood: 'smug' },
-  { ride: 3, name: 'Light tank', job: 'Holding a line', cost: 16000, rate: 3000, extra: true, says: 'SHE DOES NOT FLY. PLEASE DO NOT TRY.', mood: 'worried' },
-  { ride: 9, name: 'B-25', job: 'Knocking down', cost: 20000, rate: 3500, extra: true, says: 'SHE WAS OLD WHEN I WAS YOUNG. LISTEN TO THAT.', mood: 'happy' },
-  { ride: 13, name: 'C-130', job: 'Cargo', cost: 30000, rate: 5000, says: 'I WILL NEED A BIGGER SHED.', mood: 'worried' },
-  { ride: 2, name: 'Heavy tank', job: 'Holding a line', cost: 36000, rate: 5500, extra: true, says: 'KEEP HER OFF THE GRASS. I MEAN IT.', mood: 'worried' },
-  { ride: 17, name: 'CL-415', job: 'Firefighting', cost: 45000, rate: 7000, extra: true, says: 'SIX TONS OF WATER. DO NOT PRESS THAT IN MY SHED.', mood: 'smug' },
-  { ride: 10, name: 'A-10', job: 'Protection', cost: 60000, rate: 10000, says: 'IT IS A GUN. SOMEBODY PUT WINGS ON IT.', mood: 'smug' },
-  { ride: 1, name: 'Gripen', job: 'Escort', cost: 120000, rate: 25000, says: 'DO NOT EVEN LOOK AT THE PAINT.', mood: 'worried' },
-  { ride: 0, name: 'Su-27', job: 'Escort', cost: 120000, rate: 25000, says: 'TWO ENGINES. TWICE THE BILLS. I LOVE HER.', mood: 'happy' },
-  { ride: 5, name: 'F-35B', job: 'Escort', cost: 160000, rate: 28000, extra: true, says: 'SHE STOPS IN THE AIR. I HAD TO SIT DOWN.', mood: 'worried' },
-  { ride: 4, name: 'F-22', job: 'Escort', cost: 200000, rate: 30000, extra: true, says: 'I CANNOT SEE HER ON THE RADAR. I CANNOT FIND MY SPANNER EITHER.', mood: 'smug' },
-  { ride: 6, name: 'SR-72', job: 'Far and fast', cost: 260000, rate: 32000, extra: true, says: 'THE PAINT GETS HOT. SO DO I WHEN YOU SCRATCH IT.', mood: 'smug' },
-  { ride: 15, name: 'Rocket', job: 'Launches', cost: 400000, rate: 100000, open: c => c.met.vale !== undefined, says: 'IT IS A FIREWORK WITH A DOOR. I LOVE IT. I HATE IT.', mood: 'worried' },
-  { ride: 14, name: 'Starling', job: 'Space', space: true, cost: 1000000, rate: 120000, open: c => c.up > 5, says: 'SHE FLIES TO SPACE. FROM HERE. FROM MY SHED.', mood: 'happy' },
-  { ride: 18, name: 'Mule', job: 'Heavy loads', space: true, cost: 300000, rate: 125000, extra: true, open: c => c.up > 5, says: 'TWO ARMS. NO WINGS. SHE LIFTS MORE THAN I DO.', mood: 'smug' },
-  { ride: 19, name: 'Albatross', job: 'Thin air', cost: 500000, rate: 150000, open: c => !!c.worlds[1]?.beacon, says: 'SHE WEIGHS LESS THAN MY LUNCH. DO NOT SNEEZE.', mood: 'worried' },
-  { ride: 20, name: 'Wren', job: 'Space fights', cost: 700000, rate: 160000, extra: true, open: c => c.worlds[1]?.col > 4, says: 'SHE FLIES ONE WAY AND LOOKS THE OTHER. LIKE ME IN THE KITCHEN.', mood: 'smug' },
-  { ride: 21, name: 'Heron', job: 'Cloud skimming', space: true, cost: 1200000, rate: 220000, open: c => !!c.worlds[4]?.beacon, says: 'SHE DRINKS CLOUDS. NOW THE SHED IS DAMP.', mood: 'worried' },
-  { ride: 29, name: 'Cricket', job: 'Leaps, any slope', space: true, cost: 400000, rate: 110000, extra: true, open: c => c.moon > 5, says: 'FOUR LEGS. NO WINGS. I DID NOT SIGN UP TO BE A VET.', mood: 'worried' },
-  { ride: 30, name: 'Lantern', job: 'Swims', space: true, cost: 900000, rate: 170000, extra: true, open: c => !!c.worlds[2]?.beacon, says: 'A PLANE THAT DIVES ON PURPOSE. USUALLY THAT IS MY CUE TO DUCK.', mood: 'smug' },
-  { ride: 31, name: 'Salamander', job: 'Lives off heat', space: true, cost: 1500000, rate: 240000, extra: true, open: c => !!c.worlds[3]?.beacon, says: 'SHE PURRS IF YOU PARK HER ON THE STOVE. DO NOT ASK HOW I KNOW.', mood: 'happy' },
-  { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: 'WHERE AM I SUPPOSED TO PUT THAT.', mood: 'worried' },
-  { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: 'I DID NOT ORDER THIS. THE RECEIPT IS DATED NEXT YEAR.', mood: 'worried' }, // after three other stars
-  { ride: 34, name: 'Shrike', job: 'Too much', space: true, cost: 20000000, rate: 900000, open: c => c.own.includes(22), says: 'I ASKED WHO SIGNED FOR THIS. EVERYBODY LEFT THE ROOM.', mood: 'worried' }, // the last one of all
-  { ride: 35, name: 'Tu-95V', job: 'One very big bomb', cost: 2500000, rate: 90000, extra: true, says: 'EIGHT PROPELLERS. ONE BOMB. PLEASE DO NOT PARK IT NEAR MY LUNCH.', mood: 'worried' },
-  { ride: 32, name: 'Guest', job: 'Any way up', space: true, cost: 0, rate: 250000, extra: true, open: () => false, says: 'NO NOSE. NO TAIL. SO WHICH END DO I WASH.', mood: 'worried' }, // a present, see visitors.js
-  { ride: 33, name: 'Stray', job: 'Only one ever built', space: true, cost: 400000, rate: 200000, extra: true, stray: true, open: c => c.strays.l.length > 0, says: 'NO MAKER. NO PLATE. SOMEBODY LOVED IT, THOUGH.', mood: 'smug' }, // any of them, see strays.js
+  { ride: 7, name: 'Ag Cat', job: 'Crop dusting', cost: 0, rate: 500, says: "SHE'S SLOW AND SHE LEAKS A BIT, BUT SHE ALWAYS STARTS.", mood: 'calm' },
+  { ride: 16, name: 'Beaver', job: 'Islands, ships', cost: 2500, rate: 650, extra: true, says: 'THOSE ARE FLOATS, SO YOU CAN PUT HER DOWN ON WATER. GENTLY.', mood: 'smug' },
+  { ride: 8, name: 'P-51D', job: 'Racing, fast mail', cost: 4000, rate: 1000, says: "OH, LISTEN TO THAT ENGINE. PLEASE DON'T WRECK THIS ONE.", mood: 'happy' },
+  { ride: 12, name: 'Jayhawk', job: 'Rescues', cost: 12000, rate: 2500, says: "HOVERING'S HARDER THAN IT LOOKS. GIVE IT A WEEK.", mood: 'smug' },
+  { ride: 3, name: 'Light tank', job: 'Holding a line', cost: 16000, rate: 3000, extra: true, says: "IT'S A TANK. YOU KNOW IT'S A TANK, RIGHT?", mood: 'worried' },
+  { ride: 9, name: 'B-25', job: 'Knocking down', cost: 20000, rate: 3500, extra: true, says: 'MY DAD WORKED ON THESE. NOISY AS HELL.', mood: 'happy' },
+  { ride: 13, name: 'C-130', job: 'Cargo', cost: 30000, rate: 5000, says: "YEAH, THAT'S NOT GOING TO FIT IN HERE.", mood: 'worried' },
+  { ride: 2, name: 'Heavy tank', job: 'Holding a line', cost: 36000, rate: 5500, extra: true, says: "STAY OFF JUNE'S GRASS WITH THIS, SHE'LL KILL US BOTH.", mood: 'worried' },
+  { ride: 17, name: 'CL-415', job: 'Firefighting', cost: 45000, rate: 7000, extra: true, says: 'CARRIES SIX TONS OF WATER. CHECK THE LEVER BEFORE YOU PARK HER INSIDE.', mood: 'smug' },
+  { ride: 10, name: 'A-10', job: 'Protection', cost: 60000, rate: 10000, says: 'THEY BUILT THE GUN FIRST, THEN WORKED OUT HOW TO FLY IT. TRUE STORY.', mood: 'smug' },
+  { ride: 1, name: 'Gripen', job: 'Escort', cost: 120000, rate: 25000, says: 'I JUST FINISHED THE PAINT, SO HANDS OFF.', mood: 'worried' },
+  { ride: 0, name: 'Su-27', job: 'Escort', cost: 120000, rate: 25000, says: "TWO ENGINES, SO THAT'S TWO LOTS OF BILLS. STILL, LOOK AT HER.", mood: 'happy' },
+  { ride: 5, name: 'F-35B', job: 'Escort', cost: 160000, rate: 28000, extra: true, says: "SHE JUST STOPS, MID AIR. I STILL CAN'T GET USED TO IT.", mood: 'worried' },
+  { ride: 4, name: 'F-22', job: 'Escort', cost: 200000, rate: 30000, extra: true, says: "DOESN'T SHOW UP ON RADAR AT ALL. I'VE CHECKED.", mood: 'smug' },
+  { ride: 6, name: 'SR-72', job: 'Far and fast', cost: 260000, rate: 32000, extra: true, says: "DON'T TOUCH THE SKIN WHEN SHE'S JUST LANDED. I LEARNT THAT ONE MYSELF.", mood: 'smug' },
+  { ride: 15, name: 'Rocket', job: 'Launches', cost: 400000, rate: 100000, open: c => c.met.vale !== undefined, says: "I DON'T REALLY DO ROCKETS, BUT VALE SAYS IT'S SAFE.", mood: 'worried' },
+  { ride: 14, name: 'Starling', job: 'Space', space: true, cost: 1000000, rate: 120000, open: c => c.up > 5, says: 'GOES ALL THE WAY TO SPACE, THAT ONE. WE USED TO DO TRACTORS IN HERE.', mood: 'happy' },
+  { ride: 18, name: 'Mule', job: 'Heavy loads', space: true, cost: 300000, rate: 125000, extra: true, open: c => c.up > 5, says: "HANDY THING, IF YOU'VE GOT SOMETHING HEAVY TO SHIFT.", mood: 'smug' },
+  { ride: 19, name: 'Albatross', job: 'Thin air', cost: 500000, rate: 150000, open: c => !!c.worlds[1]?.beacon, says: "CAREFUL, SHE WEIGHS NEXT TO NOTHING. A GOOD GUST'LL HAVE HER.", mood: 'worried' },
+  { ride: 20, name: 'Wren', job: 'Space fights', cost: 700000, rate: 160000, extra: true, open: c => c.worlds[1]?.col > 4, says: 'YOU CAN POINT HER ONE WAY AND GO ANOTHER. MAKES ME FEEL SICK.', mood: 'smug' },
+  { ride: 21, name: 'Heron', job: 'Cloud skimming', space: true, cost: 1200000, rate: 220000, open: c => !!c.worlds[4]?.beacon, says: 'SHE SCOOPS UP GAS AS SHE GOES. THE WHOLE SHED STINKS OF EGGS NOW.', mood: 'worried' },
+  { ride: 29, name: 'Cricket', job: 'Leaps, any slope', space: true, cost: 400000, rate: 110000, extra: true, open: c => c.moon > 5, says: "IT'S GOT LEGS. I'M A MECHANIC, WHAT AM I SUPPOSED TO DO WITH LEGS?", mood: 'worried' },
+  { ride: 30, name: 'Lantern', job: 'Swims', space: true, cost: 900000, rate: 170000, extra: true, open: c => !!c.worlds[2]?.beacon, says: "IT GOES UNDERWATER. I'VE DONE THE SEALS TWICE, JUST IN CASE.", mood: 'smug' },
+  { ride: 31, name: 'Salamander', job: 'Lives off heat', space: true, cost: 1500000, rate: 240000, extra: true, open: c => !!c.worlds[3]?.beacon, says: "MADE FOR LAVA, THIS. DON'T LEAN ON HER AFTERWARDS.", mood: 'happy' },
+  { ride: 11, name: 'Battleship', job: 'Sea battles', cost: 320000, rate: 35000, extra: true, says: "THAT'S A BATTLESHIP. WHERE AM I MEANT TO KEEP A BATTLESHIP?", mood: 'worried' },
+  { ride: 22, name: 'Peregrine', job: 'Everything', space: true, cost: 3000000, rate: 300000, open: c => c.drive > 3 && Object.keys(c.sys).filter(k => +k).length > 2, says: "DID YOU ORDER THIS? THE RECEIPT'S GOT NEXT YEAR'S DATE ON IT.", mood: 'worried' }, // after three other stars
+  { ride: 34, name: 'Shrike', job: 'Too much', space: true, cost: 20000000, rate: 900000, open: c => c.own.includes(22), says: 'I ASKED ROUND AND NOBODY WILL TELL ME WHERE THIS CAME FROM.', mood: 'worried' }, // the last one of all
+  { ride: 35, name: 'Tu-95V', job: 'One very big bomb', cost: 2500000, rate: 90000, extra: true, says: "THERE'S A BOMB IN THERE. CAN YOU PARK IT SOMEWHERE ELSE?", mood: 'worried' },
+  { ride: 32, name: 'Guest', job: 'Any way up', space: true, cost: 0, rate: 250000, extra: true, open: () => false, says: "I CAN'T FIND A SINGLE SCREW ON IT. HOW DO I EVEN SERVICE THAT?", mood: 'worried' }, // a present, see visitors.js
+  { ride: 33, name: 'Stray', job: 'Only one ever built', space: true, cost: 400000, rate: 200000, extra: true, stray: true, open: c => c.strays.l.length > 0, says: 'NO IDEA WHO BUILT HER. SOMEONE TOOK GOOD CARE OF HER THOUGH.', mood: 'smug' }, // any of them, see strays.js
 ]
 // Old planes out of a barn, see barns.js. Three parts from three kinds of job, and then the price for the rest. Not in the hangar until one stands at home
 export const OLD = [
-  { name: 'Camel', job: 'Biplane, snaps right', cost: 6000, rate: 900, says: 'SHE TURNS RIGHT LIKE A SLAMMED DOOR. LEFT TAKES A LETTER IN ADVANCE.', mood: 'smug' },
-  { name: 'Gee Bee', job: 'Very fast, bites', cost: 15000, rate: 1400, says: 'AN ENGINE WITH A SEAT ON THE BACK. DO NOT PULL HARD WHEN SHE IS SLOW.', mood: 'worried' },
-  { name: 'Spitfire', job: 'Smoothest turns', cost: 24000, rate: 2600, says: 'I HAVE TO GO AND LOOK AT SOMETHING OVER THERE. DUST. IN BOTH EYES.', mood: 'happy' },
-  { name: 'P-38', job: 'Guns in the nose', cost: 40000, rate: 6500, says: 'TWO TAILS. TWO ENGINES. ALL HER GUNS IN A ROW DOWN THE MIDDLE.', mood: 'happy' },
-  { name: 'Vampire', job: 'Light jet, quick roll', cost: 70000, rate: 14000, says: 'HALF OF HER IS PLYWOOD. THE OTHER HALF IS SCREAMING.', mood: 'smug' },
-  { name: 'Ho 229', job: 'Hard to spot, spins', cost: 140000, rate: 26000, says: 'SOMEBODY FORGOT THE REST OF IT. KEEP HER FAST OR SHE LETS GO.', mood: 'worried' },
+  { name: 'Camel', job: 'Biplane, snaps right', cost: 6000, rate: 900, says: "SHE WHIPS ROUND TO THE RIGHT. GOING LEFT, YOU'VE GOT TO PUSH HER.", mood: 'smug' },
+  { name: 'Gee Bee', job: 'Very fast, bites', cost: 15000, rate: 1400, says: "THESE KILLED A LOT OF GOOD PILOTS. DON'T PULL HARD WHEN SHE'S SLOW.", mood: 'worried' },
+  { name: 'Spitfire', job: 'Smoothest turns', cost: 24000, rate: 2600, says: 'GIVE ME A MINUTE. MY GRANDAD FLEW ONE OF THESE.', mood: 'happy' },
+  { name: 'P-38', job: 'Guns in the nose', cost: 40000, rate: 6500, says: 'ALL THE GUNS ARE IN THE NOSE, SO SHE SHOOTS DEAD STRAIGHT.', mood: 'happy' },
+  { name: 'Vampire', job: 'Light jet, quick roll', cost: 70000, rate: 14000, says: "THAT'S PLYWOOD, THAT FRONT BIT. ON A JET! YOU'RE WELCOME TO IT.", mood: 'smug' },
+  { name: 'Ho 229', job: 'Hard to spot, spins', cost: 140000, rate: 26000, says: "THERE'S NO TAIL ON THIS. KEEP YOUR SPEED UP OR SHE'LL DROP YOU.", mood: 'worried' },
 ].map((p, i) => ({ ...p, ride: 23 + i })).concat(ROSTER.filter(p => p.barn)).map((p, i) => ({ ...p, old: i, extra: true, open: c => c.barn.p[i] > 1 })) // only ever grows at the end
 PLANES.push(...ROSTER.filter(p => !p.barn && !p.secret), ...OLD)
 function part(kind) { // whoever paid throws in a part for the first old plane that has none from that kind of job yet

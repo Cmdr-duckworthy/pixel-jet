@@ -18,23 +18,23 @@ let plane = null, raiders = [], to = 0, hull = 0, wait = 0
 const prey = { id: 0, tank: false, landed: false, bank: 0, speed: 118, spec: {}, pos: V(), vel: V(), q: null }
 const high = (p, d) => { let m = 0; for (let s = -800; s < 13000; s += 120) m = Math.max(m, height(p.x + d.x * s, p.z + d.z * s)); return m + 190 }
 export const escort = {
-  limit: 130, call: 'JETS ARE CLOSING IN ON US. WE HAVE 200 PEOPLE ON BOARD', late: 'THEY LET US GO. NO THANKS TO YOU',
+  limit: 130, call: "WE'VE GOT FIGHTERS COMING IN BEHIND US AND 200 PEOPLE ON BOARD. CAN ANYONE HELP?", late: "THEY'VE BROKEN OFF. WE'RE OKAY. COULD'VE USED YOU THOUGH",
   find(f) {
     const a = Math.random() * 6.3, b = Math.random() * 6.3; prey.vel.set(Math.sin(b), 0, -Math.cos(b)); prey.pos.set(f.pos.x + Math.sin(a) * 1700, 0, f.pos.z - Math.cos(a) * 1700); prey.pos.y = high(prey.pos, prey.vel); if (prey.pos.y > 640) return
     plane ??= (() => { const o = skies.liner.clone(false); scene.add(o); return o })(); plane.rotation.set(0, -b, 0); prey.q = plane.quaternion; prey.vel.multiplyScalar(prey.speed); raiders = []; to = 4; hull = 100; wait = 0; life.dead.delete('escort'); return { name: 'FLIGHT 27', p: prey.pos }
   },
   step(dt, t, f, on) { // on: once the call has been answered
     prey.pos.addScaledVector(prey.vel, dt); plane.position.copy(prey.pos); plane.visible = true
-    if (gone('escort')) return { lost: 'THAT WAS YOU. WE ARE GOING DOWN' }
+    if (gone('escort')) return { lost: "YOU HIT US! WHAT ARE YOU DOING? WE'RE GOING DOWN!" }
     life.things.push({ k: 'escort', kind: 'airliner', x: prey.pos.x, y: prey.pos.y - 4, z: prey.pos.z, w: 20, h: 14, back: 40, boom: 34, frail: false })
     if (!on) return
     for (const e of [...raiders]) if (e.hp <= 0 && e.down) { raiders.splice(raiders.indexOf(e), 1); to-- } else if (!e.o.visible) raiders.splice(raiders.indexOf(e), 1)
       else { if (e.hp < e.full || flat(e.p, f.pos) < 160) e.prey = null; if (e.prey && e.p.distanceTo(prey.pos) < 520) hull -= dt * 1.5 }
-    if (!to) return { won: 'ALL CLEAR. DRINKS ARE ON US PILOT' }
+    if (!to) return { won: "THAT'S THE LAST OF THEM. THANK YOU. DRINKS ARE ON US, SERIOUSLY" }
     if (flat(f.pos, prey.pos) < 1500 && raiders.length < Math.min(2, to) && (wait -= dt) <= 0) { const e = spawn({ pos: prey.pos, q: plane.quaternion }, 750); wait = 3; if (e) { if (to === 4 && !raiders.length) sfx.alarm(); e.prey = prey; e.next = 1e9; raiders.push(e) } }
     if (hull < 60) { const p = plane.localToWorld(V(-15, -2, 4)); if (Math.random() < .5) puff(p.x, p.y, p.z, 3, 3, 0x4a4252, 4); if (hull < 30 && Math.random() < .4) fire(p.x, p.y, p.z, 2, 5, .5) }
-    if (hull <= 0) { for (const s of [-20, 0, 20]) explode(plane.localToWorld(V(0, 0, s)), 34, false, true); return { lost: 'MAYDAY. MAYDAY. WE ARE GOING' } }
-    return { count: to, say: hull < 60 && hull + dt * 4 >= 60 ? 'ENGINE ONE IS ON FIRE. GET THEM OFF US' : '' }
+    if (hull <= 0) { for (const s of [-20, 0, 20]) explode(plane.localToWorld(V(0, 0, s)), 34, false, true); return { lost: "MAYDAY, MAYDAY, WE'RE GOING DOWN, WE'RE" } }
+    return { count: to, say: hull < 60 && hull + dt * 4 >= 60 ? "ENGINE ONE'S ON FIRE! GET THEM OFF US!" : '' }
   },
   stop(ok) { if (plane) plane.visible = false; const l = raiders; raiders = []; for (const e of l) e.prey = null; return l },
 }
@@ -44,7 +44,7 @@ const pose = {}, motor = { p: V(), v: V(), hp: 0, full: 30, size: 1.6, foe: true
 let v = 0, broke = false
 const pull = n => { const i = foes.indexOf(motor); if (n && i < 0) foes.push(motor); else if (!n && i >= 0) foes.splice(i, 1) }
 export const runaway = {
-  limit: 110, call: 'NO BRAKES. SHOOT THE ENGINE OUT. ONLY GUNS OR WE DERAIL', late: 'IT NEVER MADE THE BEND',
+  limit: 110, call: "WE'VE GOT NO BRAKES! SHOOT THE ENGINE OUT. JUST GUNS, OR WE'LL COME OFF THE RAILS!", late: 'IT CAME OFF AT THE BEND. WE WERE TOO LATE',
   find(f) {
     const near = []; for (let n = 0; n < TRAINS; n++) { wagon(life.t, n, 0, pose); const d = flat(pose, f.pos), x = pose.x, z = pose.z; wagon(life.t + 1, n, 0, pose); if (d > 500 && d < 3200 && Math.hypot(pose.x - x, pose.z - z) > 50 && !gone('t' + n) && !(armour.on && n === armour.n) && cityDist(x, z) > 900 && loose.n < 0) near.push([d, n]) }
     if (!near.length) return; const n = near.sort((a, b) => a[0] - b[0])[0][1]
@@ -52,11 +52,11 @@ export const runaway = {
   },
   place() { wagon(life.t, loose.n, 0, pose); motor.p.set(pose.x, pose.y + 4, pose.z); motor.v.set(Math.sin(pose.a), 0, -Math.cos(pose.a)).multiplyScalar(v) },
   step(dt, t, f, on, left) {
-    if (gone('t' + loose.n)) return { lost: 'YOU BLEW IT OFF THE TRACK' }
+    if (gone('t' + loose.n)) return { lost: 'YOU BLEW IT OFF THE TRACK! THERE WERE PEOPLE ON THAT!' }
     this.roll(dt); if (!on) return
     pull(!broke); if (flat(f.pos, motor.p) < 1800 && v > 70 && Math.random() < .7) spark(pose.x + R(6), pose.y + .6, pose.z + R(6), R(12), 6 + Math.random() * 10, R(12), { size: .5, life: .5, g: 30 })
     if (!broke && motor.hp <= 0) { broke = true; pull(false); sfx.ratchet(); bang(motor.p.clone(), 9, false) }
-    if (broke) { if (Math.random() < .4) puff(motor.p.x, motor.p.y + 3, motor.p.z, 4, 3, 0x4a4252, 8); if (v === 0) return { won: 'WE STOPPED. I NEED TO SIT DOWN' } }
+    if (broke) { if (Math.random() < .4) puff(motor.p.x, motor.p.y + 3, motor.p.z, 4, 3, 0x4a4252, 8); if (v === 0) return { won: "WE'VE STOPPED. OH THANK GOD, WE'VE STOPPED" } }
     else if (left <= 0) explode(motor.p.clone(), 24, true, true)
     return { count: motor.hp }
   },
@@ -88,7 +88,7 @@ const burns = (x, z, k = .47) => { const y = height(x, z); return y > 9 && y < 2
 export const shore = (x, z) => { for (let r = 200; r < 2100; r += 190) for (let i = 0; i < 12; i++) if (height(x + Math.cos(i / 1.91) * r, z + Math.sin(i / 1.91) * r) < -9) return true }
 const heart = V(); const centre = () => { heart.set(0, 0, 0); for (const s of spots) heart.add(s); return heart.multiplyScalar(1 / (spots.length || 1)).setY(heart.y + 30) }
 export const blaze = {
-  limit: 240, call: 'THE FOREST IS BURNING. YOU HAVE WATER ON BOARD. GO IN LOW', late: 'IT IS TOO BIG NOW. WE ARE LEAVING',
+  limit: 240, call: "THE FOREST'S ON FIRE. YOU'VE GOT WATER ON BOARD, SO GO IN LOW AND DROP IT", late: "IT'S GOT TOO BIG, WE'RE PULLING EVERYONE OUT",
   place: null, // career mode's own fires: { spots } for houses, or { x, z, ok } for anywhere else
   find(f) {
     creep = 14; water = 1; sip = 0; told = wet = false; ok = burns; most = 17
@@ -108,11 +108,11 @@ export const blaze = {
     if ((near || !this.place) && (creep -= dt) <= 0) { creep = 11; for (let i = 0, n = spots.length; i < 12 && spots.length === n; i++) this.spread(); const s = spots[Math.random() * spots.length | 0], h = near && treeAt(s.x, s.y + 4, s.z, 12); if (h) fellTree(h, R(2), R(2)) }
     const low = f.pos.y - surface(f.pos.x, f.pos.z), was = wet, { scoop } = f.spec
     if (!scoop && water && low < 130 && spots.some(s => flat(s, f.pos) < 60 + f.speed * .25)) { water = 0; hooks.pour(f, 1, false) }
-    wet = pouring(f); if (!spots.length) return { won: 'THE FIRE IS OUT. GOOD FLYING PILOT' }
-    if (was && !wet && !told) { told = true; say = scoop ? 'GOOD HIT. SKIM THE WATER TO FILL UP' : 'MORE WATER. SKIM THE SEA TO FILL UP' }
+    wet = pouring(f); if (!spots.length) return { won: "IT'S OUT! THAT WAS SOME GOOD FLYING" }
+    if (was && !wet && !told) { told = true; say = scoop ? 'GOOD HIT! SKIM THE WATER TO FILL UP AGAIN' : 'WE NEED MORE. SKIM THE SEA TO FILL UP' }
     if (!scoop && !wet && !water && !f.landed && low < 24 && ground(f.pos.x, f.pos.z) < -2) {
       sip += dt; if (tick % 3 === 0) spray(f.pos.x, 1, f.pos.z, R(14), 16, R(14), { size: 2, end: 5, life: .7, color: 0xdfeceb, g: 30 })
-      if (sip > .8) { sip = 0; water = 1; sfx.ratchet(); sfx.clunk(); buzz(40); say = 'FULL. NOW GO BACK' }
+      if (sip > .8) { sip = 0; water = 1; sfx.ratchet(); sfx.clunk(); buzz(40); say = "YOU'RE FULL. GO, GO!" }
     }
     if (spots.length >= most) return { lost: this.late }
     return { count: spots.length, say }

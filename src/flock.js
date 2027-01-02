@@ -81,7 +81,7 @@ export const flock = {
     if (jumps > 4) { over = .01; list(false); say('LIGHTS OUT'); return }
     for (const e of all) if (e.tossed && e.down === 2) { e.down = 0; e.tossed = false; e.wait = 0; e.p.y = max(floor(e.p) + 2, 2) } // the ones it threw get up again
     rank(); from.copy(p); who = pickNext(); leap = 1; list(false); phase = 0; wait = shape() === 'wall' ? 3.4 : 2.4; if (shape() === 'fist') body.v.set(0, 0, 0)
-    say(`${5 - jumps} TO GO`); said = [null, 'IT JUMPS. YOU GET USED TO IT', 'WHEN IT STOPS OVER YOU, GO. DO NOT LOOK UP', 'AGAIN. IT ONLY KNOWS THE ONE TRICK', 'ONE HOLE. I KNOW YOU FIT, I WAS THERE'][jumps]
+    say(`${5 - jumps} TO GO`); said = [null, "YEAH, IT TELEPORTS. YOU'LL GET USED TO IT", "IF IT STOPS ABOVE YOU, JUST GO. DON'T LOOK UP", "HERE WE GO AGAIN. IT'S ONLY GOT THE ONE TRICK", "SEE THE HOLE? YOU'LL FIT. IT'S TIGHT, BUT YOU'LL FIT"][jumps]
   },
   limp(e, p, k = 1) { e.down = 1; e.hot = 0; e.spin = V(R(3), R(1.4), R(4)); a.subVectors(e.p, p); const d = a.length() || 1; e.v.multiplyScalar(.5).addScaledVector(a, k * 40 / d); if (e.i % 4 === 0) fire(e.p.x, e.p.y, e.p.z, 3, 7, .7) },
   // The bird: a slow heavy circle over the city. Each stroke of its wings is a wall of air, and it throws pieces of itself
